@@ -1,0 +1,103 @@
+name: Android release
+
+# Every commit on master builds a signed release APK and publishes it as a GitHub release (not a pre-release).
+#
+# libhalo3.so is compiled from the player's own retail default.xex, which CI cannot have, so the two native
+# libraries are taken from NATIVE_LIBS_TAG's published APK (upstream), together with the shader pack and the bot
+# navmeshes built from the same release. The Java code, resources and pipeline seeds are built from this commit
+# by port/packaging/android/package.sh --release. A change to the C++ sources does NOT reach the APK until
+# NATIVE_LIBS_TAG is moved to an upstream release built from it.
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+env:
+  NATIVE_LIBS_REPO: summers-aaron/halo-3
+  NATIVE_LIBS_TAG: v0.11.2
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Fetch the native libraries and prebuilt assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          up="$RUNNER_TEMP/upstream"
+          mkdir -p "$up" build-android
+          gh release download "$NATIVE_LIBS_TAG" -R "$NATIVE_LIBS_REPO" -p 'Halo3-Android-arm64.apk' -D "$up"
+          unzip -o -j "$up/Halo3-Android-arm64.apk" 'lib/arm64-v8a/libhalo3.so' 'lib/arm64-v8a/libhalo3_settings.so' -d build-android
+          unzip -o -j "$up/Halo3-Android-arm64.apk" 'assets/halo3_shaders_performance.pack' -d "$up/pack"
+          mkdir -p "$up/navmeshes"
+          unzip -o -j "$up/Halo3-Android-arm64.apk" 'assets/navmeshes/*.nav' -d "$up/navmeshes"
+          for f in build-android/libhalo3.so build-android/libhalo3_settings.so "$up/pack/halo3_shaders_performance.pack"; do
+            test -s "$f" || { echo "missing $f in the upstream APK"; exit 1; }
+          done
+          ls -l build-android "$up/pack"
+          echo "UP=$up" >> "$GITHUB_ENV"
+
+      - name: Restore the release signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64" && test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD" ||
+            { echo "ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD are required"; exit 1; }
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          echo "HALO3_ANDROID_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Build the release APK
+        env:
+          HALO3_ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          HALO3_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          HALO3_ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          HALO3_VERSION: ${{ env.NATIVE_LIBS_TAG }}
+          HALO3_ANDROID_VERSION_CODE: ${{ github.run_number }}
+          HALO3_ANDROID_PERFORMANCE_PACK: ${{ env.UP }}/pack/halo3_shaders_performance.pack
+          HALO3_NAVMESH_DIR: ${{ env.UP }}/navmeshes
+          HALO3_HD_MAP_ICONS_DIR: ''
+          HALO3_UPDATE_URL: https://api.github.com/repos/${{ github.repository }}/releases?per_page=20
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          test -d "$tools" || sdkmanager "build-tools;35.0.0" "platforms;android-35"
+          strip=$(ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip | tail -1)
+          bash port/packaging/android/package.sh --release build-android 28 "$strip"
+          sha256sum -c build-android/Halo3-Android-arm64.apk.sha256
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${NATIVE_LIBS_TAG}-build.${GITHUB_RUN_NUMBER}"
+          cd build-android
+          gh release create "$tag" Halo3-Android-arm64.apk Halo3-Android-arm64.apk.sha256 \
+            --target "$GITHUB_SHA" \
+            --title "Halo 3 ${tag}" \
+            --notes "Signed release APK of commit ${GITHUB_SHA::7}. Native libraries from ${NATIVE_LIBS_REPO} ${NATIVE_LIBS_TAG}." \
+            --prerelease=false \
+            --latest
