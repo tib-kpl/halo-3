@@ -288,7 +288,7 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
             if (!model.checking) {
                 installGranted = false;
                 requestedTag = null;
-                model.message = "Install permission granted. Check for updates to see available releases.";
+                model.message = getString(R.string.perm_granted);
             }
         }
         primary.removeAllViews();
@@ -297,9 +297,9 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
         if (model.busy) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         LinearLayout hero = card(primary, true);
-        String title = model.optimizing ? "Optimizing shaders" : model.busy ? (model.installing ? "Installing update" : model.cancellable ? "Importing files" : "Preparing library")
-                : activePack != null && activePack.equals(model.incompatiblePack) ? "Graphics compatibility"
-                : ready ? "Ready to play" : hasDisc ? "Add a shader pack" : "Set up Halo 3";
+        String title = model.optimizing ? getString(R.string.t_optimizing) : model.busy ? (model.installing ? getString(R.string.t_installing) : model.cancellable ? getString(R.string.t_importing) : getString(R.string.t_preparing))
+                : activePack != null && activePack.equals(model.incompatiblePack) ? getString(R.string.t_compat)
+                : ready ? getString(R.string.t_ready) : hasDisc ? getString(R.string.t_addpack) : getString(R.string.t_setup);
         label(hero, title, 28, TEXT);
         if (model.busy) {
             bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -309,18 +309,19 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
             transfer = label(hero, "", 14, MUTED);
             transfer.setPadding(0, dp(10), 0, 0);
             updateProgress();
-            if (model.cancellable) action(hero, model.optimizing ? "Cancel" : "Cancel import", false, () -> model.canceled = true);
+            if (model.cancellable) action(hero, model.optimizing ? getString(R.string.cancel) : getString(R.string.cancel_import), false, () -> model.canceled = true);
         } else if (ready) {
-            label(hero, mapCount + " map files   ·   " + packLabel(activePack), 15, MUTED);
-            action(hero, "Play Halo 3", true, this::play);
+            label(hero, getString(R.string.map_files, mapCount) + "   ·   " + packLabel(activePack), 15, MUTED);
+            action(hero, getString(R.string.play), true, this::play);
         } else {
-            label(hero, hasDisc ? "Choose a Halo 3 shader pack or check for a game data update." :
-                    "Import your Halo 3 disc image or the folder containing default.xex.", 16, MUTED);
+            label(hero, hasDisc ? getString(R.string.hint_pack) :
+                    getString(R.string.hint_disc), 16, MUTED);
             if (model.prepared && !hasDisc) {
-                action(hero, "Import Halo 3 disc ISO", true, () -> pick(LauncherModel.ISO));
-                action(hero, "Import extracted folder", false, () -> pick(LauncherModel.TREE));
-            } else if (model.prepared) action(hero, "Import shader pack", true, () -> pick(LauncherModel.PACK));
-            else action(hero, "Retry setup", false, model::prepare);
+                action(hero, getString(R.string.imp_iso), true, () -> pick(LauncherModel.ISO));
+                action(hero, getString(R.string.imp_tree), false, () -> pick(LauncherModel.TREE));
+                action(hero, getString(R.string.storage_btn, storageName(model.root)), false, this::storageMenu);
+            } else if (model.prepared) action(hero, getString(R.string.imp_pack), true, () -> pick(LauncherModel.PACK));
+            else action(hero, getString(R.string.retry), false, model::prepare);
         }
         if (!model.message.isEmpty()) {
             TextView m = label(hero, model.message, 15, GOLD);
@@ -329,28 +330,28 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
         }
         if (!model.busy && model.prepared && hasDisc) {
             LinearLayout library = card(primary, false);
-            label(library, "DLC Map Packs", 19, TEXT);
+            label(library, getString(R.string.dlc), 19, TEXT);
             LinearLayout actions = library;
             if (compact) {
                 actions = new LinearLayout(this);
                 library.addView(actions);
             }
-            action(actions, "Add ODST Disc 2 (MP) ISO", false, () -> pick(LauncherModel.ODST));
-            action(actions, "Import game files", false, this::importMenu);
+            action(actions, getString(R.string.odst), false, () -> pick(LauncherModel.ODST));
+            action(actions, getString(R.string.imp_files), false, this::importMenu);
         }
         LinearLayout release = card(secondary, false);
-        label(release, "Updates", 19, TEXT);
+        label(release, getString(R.string.updates), 19, TEXT);
         label(release, model.updateStatus, 15, MUTED);
         if (!model.busy && model.prepared) {
-            if (model.available != null) action(release, "Install " + model.available.tag, true, this::install);
-            Button check = action(release, model.checking ? "Checking…" : "Check for updates", false, () -> model.check(true));
+            if (model.available != null) action(release, getString(R.string.install_tag, model.available.tag), true, this::install);
+            Button check = action(release, model.checking ? getString(R.string.checking) : getString(R.string.check_updates), false, () -> model.check(true));
             check.setEnabled(!model.checking);
         }
         if (!model.busy && model.prepared) {
             LinearLayout settings = card(secondary, false);
-            label(settings, "Settings", 19, TEXT);
-            label(settings, "Display, language and launch preferences", 15, MUTED);
-            action(settings, "Open settings", false, this::settings);
+            label(settings, getString(R.string.settings), 19, TEXT);
+            label(settings, getString(R.string.settings_sub), 15, MUTED);
+            action(settings, getString(R.string.open_settings), false, this::settings);
         }
     }
 
@@ -364,18 +365,30 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
         bar.setIndeterminate(!known);
         if (known) bar.setProgress(percent);
         if (model.optimizing) {
-            transfer.setText(known ? String.format(Locale.US, "Preparing graphics for this device (%,d / %,d)...\n%d%%",
-                    model.bytes, model.total, percent) : "Preparing graphics for this device...");
+            transfer.setText(known ? getString(R.string.gfx_progress, model.bytes, model.total, percent) : getString(R.string.gfx_wait));
             return;
         }
         transfer.setText(LauncherModel.displayName(model.progressFile) + (known ? String.format(Locale.ROOT, "\n%d%%  ·  %.1f / %.1f MiB",
                 percent, model.bytes / 1048576., model.total / 1048576.) :
-                model.bytes > 0 ? String.format(Locale.ROOT, "\n%.1f MiB copied", model.bytes / 1048576.) : ""));
+                model.bytes > 0 ? getString(R.string.mib_copied, model.bytes / 1048576.) : ""));
+    }
+    private String storageName(File dir) {
+        File[] all = model.volumes();
+        return all.length > 0 && dir != null && dir.equals(all[0]) ? getString(R.string.internal_lc) : getString(R.string.sd_lc);
+    }
+    private void storageMenu() {
+        File[] all = model.volumes();
+        String[] labels = new String[all.length];
+        for (int i = 0; i < all.length; i++)
+            labels[i] = (i == 0 ? getString(R.string.internal) : getString(R.string.sd)) +
+                    getString(R.string.gb_free, all[i].getUsableSpace() / 1e9);
+        new AlertDialog.Builder(this).setTitle(getString(R.string.storage_title)).setItems(labels, (d, i) -> model.chooseStorage(all[i]))
+                .setMessage(getString(R.string.storage_msg)).show();
     }
     private void importMenu() {
-        String[] labels = {"Halo 3 disc ISO", "Extracted folder", "Shader pack"};
+        String[] labels = {getString(R.string.l_iso), getString(R.string.l_tree), getString(R.string.l_pack)};
         int[] kinds = {LauncherModel.ISO, LauncherModel.TREE, LauncherModel.PACK};
-        new AlertDialog.Builder(this).setTitle("Import game files").setItems(labels, (d, i) -> pick(kinds[i])).show();
+        new AlertDialog.Builder(this).setTitle(R.string.imp_files).setItems(labels, (d, i) -> pick(kinds[i])).show();
     }
     private void pick(int kind) {
         autoPending = false;
@@ -383,19 +396,19 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
         if (kind != LauncherModel.TREE) intent.setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try { startActivityForResult(intent, kind); }
-        catch (ActivityNotFoundException e) { showError("Install or enable an Android document picker to import files."); }
+        catch (ActivityNotFoundException e) { showError(getString(R.string.no_picker)); }
     }
     private void install() {
         autoPending = false;
         if (getPackageManager().canRequestPackageInstalls()) { model.install(); return; }
         requestedTag = model.available.tag;
-        new AlertDialog.Builder(this).setTitle("Allow Halo 3 updates")
-                .setMessage("Turn on “Allow from this source” for Halo 3, then return to confirm the update.")
-                .setPositiveButton("Open Android settings", (d, i) -> {
+        new AlertDialog.Builder(this).setTitle(getString(R.string.allow_title))
+                .setMessage(getString(R.string.allow_msg))
+                .setPositiveButton(getString(R.string.open_android), (d, i) -> {
                     try { startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                             Uri.parse("package:" + getPackageName())), INSTALL_PERMISSION); }
-                    catch (ActivityNotFoundException e) { showError("Open Android Settings → Install unknown apps → Halo 3."); }
-                }).setNegativeButton("Cancel", null).show();
+                    catch (ActivityNotFoundException e) { showError(getString(R.string.allow_manual)); }
+                }).setNegativeButton(R.string.cancel, null).show();
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
@@ -406,7 +419,7 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
                 result == RESULT_OK && data != null && data.getData() != null) model.importDocument(request, data.getData());
     }
     private void showError(String text) {
-        new AlertDialog.Builder(this).setMessage(text).setPositiveButton("Close", null).show();
+        new AlertDialog.Builder(this).setMessage(text).setPositiveButton(R.string.close, null).show();
     }
     private Spinner choice(LinearLayout form, String title, String selected, String... options) {
         TextView label = label(form, title, 14, CYAN);
@@ -432,25 +445,25 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
             pad(form, 24, 6);
             DisplayResolutions sizes = new DisplayResolutions(this, snapshot);
             String[] values = sizes.labels.keySet().toArray(new String[0]);
-            Spinner resolution = choice(form, "Resolution", sizes.labels.get(sizes.selected),
+            Spinner resolution = choice(form, getString(R.string.resolution), sizes.labels.get(sizes.selected),
                     sizes.labels.values().toArray(new String[0]));
-            Spinner fps = choice(form, "FPS cap", snapshot.get("display", "fps_cap", "60"), "60", "120");
-            Spinner shadow = choice(form, "Shadow resolution", snapshot.get("display", "shadow_resolution", "512"), "512", "1024");
+            Spinner fps = choice(form, getString(R.string.fps_cap), snapshot.get("display", "fps_cap", "60"), "60", "120");
+            Spinner shadow = choice(form, getString(R.string.shadow), snapshot.get("display", "shadow_resolution", "512"), "512", "1024");
             String mapsDirCfg = snapshot.get("paths", "maps_dir", "");
             File discDir = mapsDirCfg.isEmpty() ? model.root : resolve(mapsDirCfg);
             if (!mapsDirCfg.isEmpty() && new File(discDir, "mainmenu.map").isFile() && !new File(discDir, "maps").isDirectory())
                 discDir = discDir.getParentFile();
             int langMask = DiscImport.scanMapLanguages(new File(discDir, "maps/mainmenu.map"));
             Map<String, String> langMap = new LinkedHashMap<>();
-            langMap.put("Auto (System)", "auto");
+            langMap.put(getString(R.string.lang_auto), "auto");
             String[][] allLangs = {
-                {"0", "en", "English"}, {"3", "fr", "French"}, {"2", "de", "German"},
-                {"4", "es", "Spanish"}, {"5", "es-mx", "Spanish (MX)"}, {"6", "it", "Italian"},
-                {"10", "pt", "Portuguese"}, {"1", "ja", "Japanese"}, {"7", "ko", "Korean"},
-                {"8", "zh-tw", "Chinese (Trad.)"}, {"9", "zh-cn", "Chinese (Simp.)"}, {"11", "pl", "Polish"}
+                {"0", "en", getString(R.string.lang_en)}, {"3", "fr", getString(R.string.lang_fr)}, {"2", "de", getString(R.string.lang_de)},
+                {"4", "es", getString(R.string.lang_es)}, {"5", "es-mx", getString(R.string.lang_es_mx)}, {"6", "it", getString(R.string.lang_it)},
+                {"10", "pt", getString(R.string.lang_pt)}, {"1", "ja", getString(R.string.lang_ja)}, {"7", "ko", getString(R.string.lang_ko)},
+                {"8", "zh-tw", getString(R.string.lang_zh_tw)}, {"9", "zh-cn", getString(R.string.lang_zh_cn)}, {"11", "pl", getString(R.string.lang_pl)}
             };
             String curLangCode = snapshot.get("display", "language", "auto").trim().toLowerCase(Locale.ROOT);
-            String curLangLabel = "Auto (System)";
+            String curLangLabel = getString(R.string.lang_auto);
             for (String[] entry : allLangs) {
                 int bit = Integer.parseInt(entry[0]);
                 if ((langMask & (1 << bit)) != 0 || entry[1].equals(curLangCode)) {
@@ -459,15 +472,15 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
                 }
             }
             String originalLang = curLangLabel;
-            Spinner language = choice(form, "Language", curLangLabel, langMap.keySet().toArray(new String[0]));
+            Spinner language = choice(form, getString(R.string.language), curLangLabel, langMap.keySet().toArray(new String[0]));
             Switch auto = new Switch(this);
-            auto.setText("Auto-launch when ready");
+            auto.setText(getString(R.string.autolaunch));
             auto.setMinHeight(dp(56));
             auto.setChecked(model.updates.prefs.getBoolean("auto", false));
             form.addView(auto);
-            label(form, "Long-press the app icon for Setup & Updates.", 14, MUTED);
+            label(form, getString(R.string.longpress), 14, MUTED);
             Button importPack = action(form, "Import shader pack", false, () -> pick(LauncherModel.PACK));
-            TextView sourceLabel = label(form, "Release feed URL", 14, CYAN);
+            TextView sourceLabel = label(form, getString(R.string.feed), 14, CYAN);
             sourceLabel.setPadding(0, dp(16), 0, 0);
             EditText endpoint = new EditText(this);
             endpoint.setSingleLine();
@@ -481,8 +494,8 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
             form.setFocusableInTouchMode(true);
             ScrollView sheet = new ScrollView(this);
             sheet.addView(form);
-            AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Settings").setView(sheet)
-                    .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create();
+            AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.settings).setView(sheet)
+                    .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.save, null).create();
             importPack.setOnClickListener(v -> { dialog.dismiss(); pick(LauncherModel.PACK); });
             dialog.show();
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {

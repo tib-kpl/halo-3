@@ -180,6 +180,18 @@ final class Updates {
             ini.save();
         }
     }
+    // Points the game at the storage volume chosen in the launcher. A shader pack the user imported
+    // elsewhere is only replaced when the volume actually changed.
+    void useRoot(File root) throws IOException {
+        String path = root.getAbsolutePath();
+        if (path.equals(prefs.getString("storage-root", ""))) return;
+        GameIni ini = ini();
+        ini.set("paths", "maps_dir", path);
+        File pack = new File(root, DiscImport.PERFORMANCE);
+        if (DiscImport.validPack(pack)) ini.set("paths", "shaders_pack", pack.getAbsolutePath());
+        ini.save();
+        prefs.edit().putString("storage-root", path).apply();
+    }
     GameIni ini() throws IOException { return new GameIni(new File(app.getFilesDir(), "halo3.ini")); }
 
     boolean hot(Release release, String sums, File root, DiscImport.Progress keepChecking) throws IOException {
