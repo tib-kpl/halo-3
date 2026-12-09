@@ -382,8 +382,7 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
         for (int i = 0; i < all.length; i++)
             labels[i] = (i == 0 ? getString(R.string.internal) : getString(R.string.sd)) +
                     getString(R.string.gb_free, all[i].getUsableSpace() / 1e9);
-        new AlertDialog.Builder(this).setTitle(getString(R.string.storage_title) + "
-" + getString(R.string.storage_msg))
+        new AlertDialog.Builder(this).setTitle(getString(R.string.storage_title) + "\n" + getString(R.string.storage_msg))
                 .setItems(labels, (d, i) -> model.chooseStorage(all[i])).show();
     }
     private void importMenu() {
