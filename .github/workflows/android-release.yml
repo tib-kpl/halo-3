@@ -86,7 +86,7 @@ jobs:
           test -d "$tools" || sdkmanager "build-tools;35.0.0" "platforms;android-35"
           strip=$(ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip | tail -1)
           bash port/packaging/android/package.sh --release build-android 28 "$strip"
-          sha256sum -c build-android/Halo3-Android-arm64.apk.sha256
+          (cd build-android && sha256sum -c Halo3-Android-arm64.apk.sha256)
 
       - name: Publish the release
         env:
