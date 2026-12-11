@@ -23,7 +23,7 @@ concurrency:
 
 env:
   NATIVE_LIBS_REPO: summers-aaron/halo-3
-  NATIVE_LIBS_TAG: v0.11.2
+  NATIVE_LIBS_TAG: v0.11.3
 
 jobs:
   apk:
