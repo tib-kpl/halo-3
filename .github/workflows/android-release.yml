@@ -3,10 +3,10 @@ name: Android release
 # Every commit on master builds a signed release APK and publishes it as a GitHub release (not a pre-release).
 #
 # libhalo3.so is compiled from the player's own retail default.xex, which CI cannot have, so the two native
-# libraries are taken from NATIVE_LIBS_TAG's published APK (upstream), together with the shader pack and the bot
+# libraries are taken from the published APK of the release named in port_release_notes.h (NATIVE_LIBS_TAG) (upstream), together with the shader pack and the bot
 # navmeshes built from the same release. The Java code, resources and pipeline seeds are built from this commit
 # by port/packaging/android/package.sh --release. A change to the C++ sources does NOT reach the APK until
-# NATIVE_LIBS_TAG is moved to an upstream release built from it.
+# the version in port_release_notes.h (NATIVE_LIBS_TAG) is an upstream release built from it.
 on:
   push:
     branches: [master]
@@ -23,7 +23,6 @@ concurrency:
 
 env:
   NATIVE_LIBS_REPO: summers-aaron/halo-3
-  NATIVE_LIBS_TAG: v0.11.3
 
 jobs:
   apk:
@@ -35,6 +34,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Read the release version from the sources
+        run: |
+          set -euo pipefail
+          tag=$(sed -n 's/^#define PORT_RELEASE_VERSION "\(v[0-9][0-9.]*\)"$/\1/p' port/sdk/include/port_release_notes.h)
+          test -n "$tag" || { echo "PORT_RELEASE_VERSION not found"; exit 1; }
+          echo "NATIVE_LIBS_TAG=$tag" >> "$GITHUB_ENV"
 
       - name: Fetch the native libraries and prebuilt assets
         env:
