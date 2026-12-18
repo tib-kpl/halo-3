@@ -3,7 +3,7 @@
 // or 0 to suppress).
 #pragma once
 
-#define PORT_RELEASE_VERSION "v0.11.3"
+#define PORT_RELEASE_VERSION "v0.13.2"
 #define PORT_RELEASE_MOTD_HEADER "HALO 3 UPDATED"
 #define PORT_RELEASE_MOTD_SUBTITLE "TITLE UPDATE " PORT_RELEASE_VERSION
 
@@ -13,10 +13,12 @@ typedef struct {
 } port_release_note_item;
 
 static const port_release_note_item k_port_release_notes[] = {
-    { "Pre-Release Channel",
-      "Opt into preview builds anytime from the launcher version menu or Android settings." },
-    { "High-Res Graphics Fixes",
-      "Fixed bloom, depth of field, and sniper scope outlines at higher resolutions." },
-    { "High-FPS Exposure & Bloom",
-      "Locked bloom and color transitions to retail timing at high frame rates." },
+    { "Faster Loads",
+      "Cut loading hitches between level areas (2x-3x faster transitions) and sped up map decompression." },
+    { "Cooler Android Play",
+      "Improved frame pacing, lower heat and reduced memory pressure on mobile." },
+    { "Lower GPU Overhead",
+      "Moved FXAA and SMAA onto the graphics pass and skipped unneeded depth copies on Vulkan." },
+    { "Controller Zoom Fix",
+      "Fixed thumbstick click zoom sensitivity at 60 FPS and higher." },
 };
