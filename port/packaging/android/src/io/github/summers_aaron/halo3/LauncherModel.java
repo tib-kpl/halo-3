@@ -7,6 +7,8 @@ import android.os.*;
 import android.provider.OpenableColumns;
 import java.io.*;
 import java.nio.file.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.*;
 
 // Owned by the launcher process. A picker, rotation or new shortcut activity
@@ -29,7 +31,7 @@ final class LauncherModel {
     boolean optimizing, exporting;
     File launchPack, launchData;
     volatile boolean canceled;
-    String message = "", progressFile = "", updateStatus = "Check for a new version";
+    String message = "", progressFile = "", updateStatus;
     long bytes, total = -1;
     Release available;
     String manifest;
@@ -41,6 +43,7 @@ final class LauncherModel {
     private LauncherModel(Context context) {
         app = context.getApplicationContext();
         updates = new Updates(app);
+        updateStatus = app.getString(R.string.st_check);
     }
     void changed(boolean progressOnly) { if (listener != null) listener.changed(progressOnly); }
 
@@ -310,7 +313,7 @@ final class LauncherModel {
                 if (result == null && !canceled) {
                     launchPack = pack;
                     launchData = data;
-                } else message = result != null ? result : "Shader optimization canceled.";
+                } else message = result != null ? result : app.getString(R.string.m_canceled);
                 changed(false);
             });
         });
@@ -323,12 +326,32 @@ final class LauncherModel {
         String detail = e.getLocalizedMessage();
         return detail == null || detail.isEmpty() ? "Could not read or write the selected file." : displayName(detail);
     }
+    // App-specific folders on every mounted volume (internal storage first, then the SD card if any).
+    File[] volumes() {
+        List<File> found = new ArrayList<>();
+        for (File dir : app.getExternalFilesDirs(null))
+            if (dir != null && Environment.getExternalStorageState(dir).equals(Environment.MEDIA_MOUNTED)) found.add(dir);
+        return found.toArray(new File[0]);
+    }
+    private File storageRoot() {
+        File[] all = volumes();
+        String saved = updates.prefs.getString("storage-choice", "");
+        for (File dir : all) if (dir.getAbsolutePath().equals(saved)) return dir;
+        return all.length > 0 ? all[0] : null;
+    }
+    void chooseStorage(File dir) {
+        if (busy) return;
+        updates.prefs.edit().putString("storage-choice", dir.getAbsolutePath()).apply();
+        prepared = false;
+        message = app.getString(R.string.st_stored, dir.getAbsolutePath());
+        prepare();
+    }
     void prepare() {
         if (busy) return;
-        root = app.getExternalFilesDir(null);
+        root = storageRoot();
         if (root == null) {
             prepared = false;
-            message = "Game storage is unavailable. Reconnect the device storage and retry.";
+            message = app.getString(R.string.st_unavail);
             changed(false);
             return;
         }
@@ -338,9 +361,10 @@ final class LauncherModel {
             return;
         }
         prepared = false;
-        job("Preparing game files", false, () -> {
+        job(app.getString(R.string.j_prepare), false, () -> {
             DiscImport.recover(root);
             updates.bundle(root, this::progress);
+            updates.useRoot(root);
             updates.bundleHdMapIcons(app.getFilesDir(), this::progress);
             updates.bundleNavmeshes(app.getFilesDir(), this::progress);
             bundled = updates.prefs.contains("bundle");
@@ -459,7 +483,7 @@ final class LauncherModel {
     void check(boolean manual) {
         if (checking || installing || !prepared) return;
         checking = true;
-        if (manual) updateStatus = "Checking GitHub Releases…";
+        if (manual) updateStatus = app.getString(R.string.st_checking);
         changed(false);
         int revision = feedRevision;
         network.execute(() -> {
@@ -508,7 +532,7 @@ final class LauncherModel {
                 main.post(() -> {
                     if (revision != feedRevision) return;
                     checking = false;
-                    if (manual) updateStatus = "Update check failed. " + error(e);
+                    if (manual) updateStatus = app.getString(R.string.st_failed, error(e));
                     changed(false);
                 });
             }
@@ -520,9 +544,9 @@ final class LauncherModel {
         Release release = available;
         String sums = manifest;
         installing = true;
-        job("Downloading " + release.tag, false, () -> {
+        job(app.getString(R.string.j_download, release.tag), false, () -> {
             try { updates.install(release, sums, this::progress); }
             finally { main.post(() -> installing = false); }
-        }, () -> message = "Continue in the Android installer.");
+        }, () -> message = app.getString(R.string.m_continue));
     }
 }
