@@ -52,6 +52,7 @@ jobs:
           gh release download "$NATIVE_LIBS_TAG" -R "$NATIVE_LIBS_REPO" -p 'Halo3-Android-arm64.apk' -D "$up"
           unzip -o -j "$up/Halo3-Android-arm64.apk" 'lib/arm64-v8a/libhalo3.so' 'lib/arm64-v8a/libhalo3_settings.so' -d build-android
           unzip -o -j "$up/Halo3-Android-arm64.apk" 'assets/halo3_shaders_performance.pack' -d "$up/pack"
+          touch "$up/pack/halo3_shaders_performance.pack"
           mkdir -p "$up/navmeshes"
           unzip -o -j "$up/Halo3-Android-arm64.apk" 'assets/navmeshes/*.nav' -d "$up/navmeshes"
           for f in build-android/libhalo3.so build-android/libhalo3_settings.so "$up/pack/halo3_shaders_performance.pack"; do
