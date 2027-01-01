@@ -22,7 +22,6 @@ extern "C" void progress_new(const char *description)
 {
     progress_done();
     progress_globals.currently_valid = true;
-    // March: csstrnzcpy(progress_globals.description, description, NUMBEROF(progress_globals.description))
     strncpy(progress_globals.description, description, NUMBEROF(progress_globals.description));
     progress_globals.description[NUMBEROF(progress_globals.description) - 1] = 0;
     progress_globals.last_percentage = -1;

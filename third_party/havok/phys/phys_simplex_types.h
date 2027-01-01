@@ -8,7 +8,6 @@
 #include "phys/phys_simplex_status.h"
 #include "phys/phys_simplex_out.h"
 
-// March 0x82bf8288 and 0x82bf8428 establish the state and initialization.
 class phys_simplex
 {
 public:

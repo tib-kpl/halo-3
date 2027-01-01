@@ -79,9 +79,18 @@ extern "C" void player_marketplace_handle_request_state(s_player_marketplace_use
     bool success = false;
     s_network_http_buffer_url begin_url;
     s_network_http_buffer_url complete_url;
+    enum
+    {
+        _marketplace_request_idle = 0,
+        _marketplace_request_enumerate_assets = 1,
+        _marketplace_request_begin_consume = 2,
+        _marketplace_request_consume_assets = 3,
+        _marketplace_request_complete_consume = 4,
+        _marketplace_request_user_catalog = 5,
+    };
     switch (state)
     {
-    case 0:
+    case _marketplace_request_idle:
         if (user->message_start_time != -1)
         {
             success = true;
@@ -94,7 +103,7 @@ extern "C" void player_marketplace_handle_request_state(s_player_marketplace_use
         else
             success = true;
         break;
-    case 1:
+    case _marketplace_request_enumerate_assets:
         user->owns_asset = false;
         user->enumeration_state = 1;
         g_marketplace_asset_enumeration_overlapped_task.m_enumeration_handle = (void *)-1;
@@ -103,7 +112,7 @@ extern "C" void player_marketplace_handle_request_state(s_player_marketplace_use
         success = overlapped_task_start_internal(&g_marketplace_asset_enumeration_overlapped_task,
                                                  "..\\interface\\c_player_marketplace.cpp" /* __FILE__ */, 0x1be);
         break;
-    case 2:
+    case _marketplace_request_begin_consume:
     {
         s_network_http_buffer_url &url = begin_url;
         long asset_id = user->asset.asset_id;
@@ -135,13 +144,13 @@ extern "C" void player_marketplace_handle_request_state(s_player_marketplace_use
         }
     }
     break;
-    case 3:
+    case _marketplace_request_consume_assets:
         g_marketplace_consume_assets_task.controller_index = controller->get_controller_index();
         memcpy(&g_marketplace_consume_assets_task.asset, &user->asset, sizeof(user->asset));
         success = overlapped_task_start_internal(&g_marketplace_consume_assets_task,
                                                  "..\\interface\\c_player_marketplace.cpp" /* __FILE__ */, 0x233);
         break;
-    case 4:
+    case _marketplace_request_complete_consume:
     {
         s_network_http_buffer_url &url = complete_url;
         long asset_id = user->asset.asset_id;
@@ -161,7 +170,7 @@ extern "C" void player_marketplace_handle_request_state(s_player_marketplace_use
         success = true;
     }
     break;
-    case 5:
+    case _marketplace_request_user_catalog:
         success = player_marketplace_request_user_catalog(user, controller);
         break;
     }

@@ -7,7 +7,7 @@ union real_vector3d;
 struct squad_datum;
 
 void objectives_update(void);
-bool squad_valid_task(struct squad_datum *_sym_p0);
+bool squad_valid_task(struct squad_datum *squad);
 void objective_update_leadership(short objective_index, short task_index, short mode, long actor_index);
 void objective_task_break(short objective_index, short task_index);
 void objective_task_request_engage(short objective_index, short task_index, bool force);

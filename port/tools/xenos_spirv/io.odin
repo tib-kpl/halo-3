@@ -738,8 +738,8 @@ sample :: proc(t: ^T, f: ^Texture_Fetch, kind: u32, coord: u32) -> u32 {
 		return op1(b, .ImageSampleImplicitLod, t.t_v4, si, coord)
 	}
 	if frag && kind == TEX_CUBE {
-		// Halo 3 PC MCC (environment_mapping.fx): bias explicit-LOD cubemap fetches by screen-space
-		// derivative of the normalized direction to eliminate 1px bevel/silhouette rim aliasing.
+		// Bias explicit-LOD cubemap fetches by screen-space derivative of the normalized
+		// direction to eliminate 1px bevel/silhouette rim aliasing.
 		ff := t.t_f
 		v3 := b.t_vec[3]
 		dir := ext(b, v3, .Normalize, coord)
@@ -758,7 +758,7 @@ sample :: proc(t: ^T, f: ^Texture_Fetch, kind: u32, coord: u32) -> u32 {
 // constant's (dword 4 bits 0 / 1, which Xbox D3D sets from MAGFILTER / MINFILTER, or MAGFILTERZ / MINFILTERZ with
 // SEPARATEZFILTERENABLE) — point taking the layer floor(z * depth), linear lerping the layers on either side of
 // z * depth - 0.5 by its fraction (Xenia's stacked fetch; Halo 3's water vertex shader samples its 16-layer wave
-// displacement array with the time as z, MCC's DX11 build of water_shading.fx doing this lerp by hand). The
+// displacement array with the time as z). The
 // minification filter applies where the layer coordinate changes by more than one layer per pixel (computed
 // gradients only: a fetch without them magnifies). Layer indices follow the fetch constant's ClampZ (dword 0 bits
 // 16-18): wrap repeats them (the wave animation's last layer blends into its first); the other modes clamp to the

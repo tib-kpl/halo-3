@@ -1,4 +1,5 @@
 #include <stddef.h>
+#include "objects/object_types.h"
 #include "physics/havok_group_types.h"
 #include "cseries/cseries.h"
 #include "math/real_math.h"
@@ -55,7 +56,7 @@ void c_character_physics_mode_dead_datum::update(s_character_physics_update_outp
     output->velocity = input->external_velocity;
     if (input->accepted_physics != NONE)
     {
-        object_datum *support_object = (object_datum *)object_get_and_verify_type(input->accepted_physics, 0xffffffff);
+        object_datum *support_object = (object_datum *)object_get_and_verify_type(input->accepted_physics, _object_mask_all);
         if (support_object->havok_component_index != NONE)
         {
             c_havok_component *support_component =
@@ -96,10 +97,10 @@ void c_character_physics_mode_dead_datum::update(s_character_physics_update_outp
 
     if (magnitude_squared3d(&input->acceleration) > 0.000000009999999f)
     {
-        if (TEST_BIT(output->flags, 0))
-            output->flags |= FLAG(0);
+        if (TEST_BIT(output->flags, _character_physics_output_at_rest_bit))
+            output->flags |= FLAG(_character_physics_output_at_rest_bit);
         else
-            output->flags &= ~FLAG(0);
+            output->flags &= ~FLAG(_character_physics_output_at_rest_bit);
         real_point2d acceleration;
         acceleration.x = input->acceleration.i * input->forward.i - input->acceleration.j * input->forward.j;
         acceleration.y = input->acceleration.i * input->forward.j + input->acceleration.j * input->forward.i;
@@ -108,14 +109,14 @@ void c_character_physics_mode_dead_datum::update(s_character_physics_update_outp
         delta.j = acceleration.y - input->external_velocity.j;
         float magnitude = magnitude2d(&delta);
         float maximum;
-        if (TEST_BIT(input->flags, 2))
+        if (TEST_BIT(input->flags, _character_physics_input_disable_ground_bit))
             maximum = input->maximum_slope;
         else
             maximum = input->maximum_velocity;
         float limit = game_tick_length() * maximum;
         if (magnitude > limit)
             scale_vector2d(&delta, limit / magnitude, &delta);
-        if (!TEST_BIT(input->flags, 2))
+        if (!TEST_BIT(input->flags, _character_physics_input_disable_ground_bit))
         {
             output->velocity.i += delta.i;
             output->velocity.j += delta.j;
@@ -123,7 +124,8 @@ void c_character_physics_mode_dead_datum::update(s_character_physics_update_outp
     }
 
     const float k_slow_speed = 1.5f;
-    if (TEST_BIT(input->flags, 1) || magnitude_squared3d(&output->velocity) < k_slow_speed * k_slow_speed)
+    if (TEST_BIT(input->flags, _character_physics_input_airborne_bit) ||
+        magnitude_squared3d(&output->velocity) < k_slow_speed * k_slow_speed)
     {
         m_slow_ticks = character_physics_mode_dead_increment_ticks(m_slow_ticks);
         m_fast_ticks = 0;
@@ -208,7 +210,8 @@ void c_character_physics_mode_dead_datum::update(s_character_physics_update_outp
 void c_character_physics_mode_dead_datum::snap_facing(real_vector3d *forward, real_vector3d *up,
                                                       const s_character_physics_update_input_datum *input)
 {
-    if ((input->flags & (1 << 9)) || input->force_facing || m_contact_ticks <= 2 || m_ground_ticks <= 2)
+    if (TEST_BIT(input->flags, _character_physics_input_skip_relaxation_bit) || input->force_facing ||
+        m_contact_ticks <= 2 || m_ground_ticks <= 2)
     {
         *forward = input->forward;
         *up = input->up;
@@ -245,7 +248,7 @@ void c_character_physics_mode_dead_datum::move(s_character_physics_move_output_d
     bool has_contact = false;
     m_contact_on_relaxable_surface = false;
     unsigned long flags = input->flags;
-    if (!TEST_BIT(flags, 9))
+    if (!TEST_BIT(flags, _character_physics_input_skip_relaxation_bit))
     {
         c_havok_component *component =
             datum_get<c_havok_component>(g_havok_component_data, input->havok_component_index);
@@ -268,7 +271,7 @@ void c_character_physics_mode_dead_datum::move(s_character_physics_move_output_d
                 component->get_contact_point(best.rigid_body_index, best.contact_point_index);
             if (input->local_physics != NONE && contact_point->get_contact_point_object_index() == input->local_physics)
                 output->object_index = input->local_physics;
-            if (TEST_BIT(flags, 1))
+            if (TEST_BIT(flags, _character_physics_input_airborne_bit))
                 m_ground_plane = *contact_point->get_normal();
             else
                 add_vectors3d(&m_ground_plane, contact_point->get_normal(), &m_ground_plane);
@@ -290,7 +293,7 @@ void c_character_physics_mode_dead_datum::move(s_character_physics_move_output_d
     }
     if (has_contact)
     {
-        if (TEST_BIT(input->flags, 0))
+        if (TEST_BIT(input->flags, _character_physics_input_crouching_bit))
             m_ground_ticks = MIN(m_ground_ticks + 1, 254);
         else
             m_ground_ticks = (dot_product3d(global_up3d, &m_ground_plane) > 0.5f) ? MIN(m_ground_ticks + 1, 254) : 0;
@@ -305,11 +308,11 @@ void c_character_physics_mode_dead_datum::move(s_character_physics_move_output_d
     {
         if (m_resting_ticks <= game_seconds_to_ticks_round(k_dead_resting_seconds))
         {
-            output->flags |= FLAG(0);
+            output->flags |= FLAG(_character_physics_move_output_ground_contact_bit);
             return;
         }
     }
-    output->flags &= ~FLAG(0);
+    output->flags &= ~FLAG(_character_physics_move_output_ground_contact_bit);
 }
 
 #if !defined(_WIN64) && !defined(__LP64__)

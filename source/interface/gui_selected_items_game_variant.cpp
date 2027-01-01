@@ -160,7 +160,6 @@ bool c_gui_game_variant_category_datasource::initialize(long name)
     return true;
 }
 
-// March 82c89e30: public wrapper around the variant's protected virtual.
 __forceinline void
 c_game_engine_base_variant::get_game_engine_description(c_static_wchar_string<1024> *description) const
 {
@@ -589,11 +588,11 @@ bool c_gui_game_variant_selected_item::get_game_variant(c_game_variant *game_var
     bool result = false;
     switch (get_location())
     {
-    case 0:
+    case _gui_stored_item_location_built_in:
         result = game_engine_tag_defined_variant_get_built_in_variant((e_game_engine_type)m_metadata.game_engine_type,
                                                                       builtin, game_variant);
         break;
-    case 1:
+    case _gui_stored_item_location_saved_game_file:
         if (game_engine_index_to_saved_game_file_type((e_game_engine_type)m_metadata.game_engine_type) !=
             _saved_game_file_type_none)
         {

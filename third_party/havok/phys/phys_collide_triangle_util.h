@@ -51,7 +51,6 @@ public:
                                                               closest_point_tri_result &result);
     static const signed char mask_to_index[];
     static const signed char vertex_to_edge_lut[];
-    // March 2007 (0x8354a680, 0x8354a6a0): (i + 1) % 3 and (i + 2) % 3 through the lookup table.
     static __forceinline int next_mod3(int i) { return vertex_to_edge_lut[i + 2]; }
     static __forceinline int get_prev_modulo3(int i) { return vertex_to_edge_lut[i]; }
 };

@@ -81,6 +81,16 @@ struct s_campaing_metagame_damage_event
     bool multikill;
 };
 
+enum e_campaign_metagame_flags
+{
+    _campaign_metagame_flag_script_disabled = 1 << 0,
+    _campaign_metagame_flag_initialized = 1 << 1,
+    _campaign_metagame_flag_final_scores_computed = 1 << 2,
+    _campaign_metagame_flag_carnage_report_active = 1 << 3,
+    _campaign_metagame_flag_disabled_by_cheat = 1 << 4,
+    _campaign_metagame_flag_disabled_by_map = 1 << 5,
+};
+
 struct s_campaing_metagame_globals
 {
     char pad0[0x68];

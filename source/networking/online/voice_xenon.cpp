@@ -409,10 +409,10 @@ static __forceinline bool voice_xenon_get_active_session(c_network_session **ses
     {
         switch (g_voice_interface_globals.matchmaking_state)
         {
-        case 1:
+        case _network_session_type_squad:
             result = network_life_cycle_try_and_get_squad_session(session);
             break;
-        case 2:
+        case _network_session_type_group:
             result = network_life_cycle_in_group_session(session);
             break;
         }
@@ -668,7 +668,7 @@ void voice_interface_set_voice_repeater(void)
                     }
                     if (repeater_peer_index == -1 &&
                         (!voice_xenon_lifecycle_in_game() ||
-                         (simulation_starting_up() && tls_game_globals()->options.game_mode == 1)))
+                         (game_in_progress() && tls_game_globals()->options.game_mode == _game_mode_campaign)))
                         repeater_peer_index = local_peer_index;
                     if (!((c_generic_network_session_parameter<e_campaign_difficulty_level> *)&parameters->m_parameters
                               .voice_repeater)
@@ -807,7 +807,7 @@ static __forceinline unsigned char slot_flag(long index)
 bool voice_player_is_valid_in_game(long player_index)
 {
     bool result = false;
-    if (g_voice_interface_globals.initialized && simulation_starting_up() && g_simulation_globals.world != 0)
+    if (g_voice_interface_globals.initialized && game_in_progress() && g_simulation_globals.world != 0)
     {
         long index = player_index & 0xffff;
         result = slot_valid(index) && slot_flag(index);
@@ -1164,21 +1164,28 @@ extern "C" long voice_get_out_of_game_lifecycle(void)
 {
     long result = 0;
     s_voice_hopper_settings settings;
+    enum e_hopper_voice_chat_mode
+    {
+        _hopper_voice_chat_mode_default = 0,
+        _hopper_voice_chat_mode_all = 1,
+        _hopper_voice_chat_mode_team_only = 2,
+        _hopper_voice_chat_mode_none = 3
+    };
     if (voice_try_and_get_hopper_settings(&settings))
     {
         switch (settings.voice_mode)
         {
-        case 0:
-            result = settings.teams ? 4 : 3;
+        case _hopper_voice_chat_mode_default:
+            result = settings.teams ? _voice_lifecycle_out_of_game_pending : _voice_lifecycle_out_of_game;
             break;
-        case 1:
-            result = 3;
+        case _hopper_voice_chat_mode_all:
+            result = _voice_lifecycle_out_of_game;
             break;
-        case 2:
-            result = 4;
+        case _hopper_voice_chat_mode_team_only:
+            result = _voice_lifecycle_out_of_game_pending;
             break;
-        case 3:
-            result = 0;
+        case _hopper_voice_chat_mode_none:
+            result = _voice_lifecycle_none;
             break;
         }
     }
@@ -1187,21 +1194,28 @@ extern "C" long voice_get_out_of_game_lifecycle(void)
 
 extern "C" long voice_get_in_game_lifecycle(void)
 {
+    enum e_hopper_voice_chat_mode
+    {
+        _hopper_voice_chat_mode_default = 0,
+        _hopper_voice_chat_mode_all = 1,
+        _hopper_voice_chat_mode_team_only = 2,
+        _hopper_voice_chat_mode_none = 3
+    };
     long result = 0;
     s_voice_hopper_settings settings;
     if (voice_try_and_get_hopper_settings(&settings))
     {
         switch (settings.voice_option_40)
         {
-        case 0:
-        case 1:
-            result = 1;
+        case _hopper_voice_chat_mode_default:
+        case _hopper_voice_chat_mode_all:
+            result = _voice_lifecycle_in_game;
             break;
-        case 2:
-            result = 2;
+        case _hopper_voice_chat_mode_team_only:
+            result = _voice_lifecycle_in_game_pending;
             break;
-        case 3:
-            result = 0;
+        case _hopper_voice_chat_mode_none:
+            result = _voice_lifecycle_none;
             break;
         }
     }
@@ -1238,10 +1252,10 @@ void voice_interface_update_voice_lifecycle(void)
         break;
     case _life_cycle_state_in_game:
         g_voice_interface_globals.lifecycle =
-            simulation_starting_up() ? _voice_lifecycle_in_game : _voice_lifecycle_out_of_game;
+            game_in_progress() ? _voice_lifecycle_in_game : _voice_lifecycle_out_of_game;
         break;
     case _life_cycle_state_in_match:
-        if (simulation_starting_up())
+        if (game_in_progress())
             g_voice_interface_globals.lifecycle = (e_voice_lifecycle)voice_get_in_game_lifecycle();
         else
             g_voice_interface_globals.lifecycle = (e_voice_lifecycle)voice_get_out_of_game_lifecycle();
@@ -1255,16 +1269,23 @@ void voice_interface_update_voice_lifecycle(void)
         s_voice_hopper_settings settings;
         if (voice_try_and_get_hopper_settings(&settings))
         {
+            enum e_hopper_voice_chat_mode
+            {
+                _hopper_voice_chat_mode_default = 0,
+                _hopper_voice_chat_mode_all = 1,
+                _hopper_voice_chat_mode_team_only = 2,
+                _hopper_voice_chat_mode_none = 3
+            };
             switch (settings.voice_option_44)
             {
-            case 0:
-            case 1:
+            case _hopper_voice_chat_mode_default:
+            case _hopper_voice_chat_mode_all:
                 lifecycle = _voice_lifecycle_out_of_game;
                 break;
-            case 2:
+            case _hopper_voice_chat_mode_team_only:
                 lifecycle = _voice_lifecycle_out_of_game_pending;
                 break;
-            case 3:
+            case _hopper_voice_chat_mode_none:
                 lifecycle = _voice_lifecycle_none;
                 break;
             }
@@ -1376,13 +1397,13 @@ void voice_interface_queue_voice_data_for_sending(e_controller_index controller_
                 if (route.routed_peer_mask)
                 {
                     bool team_only = false;
-                    if (simulation_is_pending_start())
+                    if (simulation_starting_up())
                         team_only = true;
-                    else if (simulation_starting_up())
+                    else if (game_in_progress())
                     {
-                        if (game_is_cooperative() || tls_game_globals()->options.game_mode == 1)
+                        if (game_is_playback() || tls_game_globals()->options.game_mode == _game_mode_campaign)
                             team_only = true;
-                        else if (tls_game_globals()->options.game_mode == 2)
+                        else if (tls_game_globals()->options.game_mode == _game_mode_multiplayer)
                         {
                             unsigned long recent =
                                 voice_observer_is_push_to_talk_active(&g_voice_observer, player_index);
@@ -1645,7 +1666,7 @@ void voice_interface_update_local_player_voice(long player_index)
     unsigned char *status_flags = &voice_player_get_state(player_index)->status_flags.m_storage;
     s_voice_player_state *player = voice_player_get_state(player_index);
     controller_state->input_preference = profile->voice.voice_mask;
-    controller_state->voice_output = profile->voice.unknown_setting_104;
+    controller_state->voice_output = profile->voice.voice_matchmaking;
     controller_state->output_preference = profile->voice.voice_output_setting;
     bool disabled = profile->voice.voice_output_setting == 1;
     bool allowed = true;
@@ -1663,11 +1684,19 @@ void voice_interface_update_local_player_voice(long player_index)
         bool processing = voice_interface_set_player_processing_mode(player_index, _voice_processing_mode_chat);
         voice_set_process_status(status_flags, processing);
     }
-    SET_BIT(player->voice_flags, 1, disabled);
-    SET_BIT(player->voice_flags, 0, voice_device_is_connected(controller_index));
-    SET_BIT(player->voice_flags, 2, !allowed);
-    SET_BIT(player->voice_flags, 3, g_voice_interface_globals.pad3b8 != 0);
-    SET_BIT(player->voice_flags, 4, controller_state->voice_output == 1);
+    enum e_voice_player_voice_flags
+    {
+        _voice_player_voice_headset_connected_bit = 0,
+        _voice_player_voice_muted_bit = 1,
+        _voice_player_voice_restricted_bit = 2,
+        _voice_player_voice_remote_muted_bit = 3,
+        _voice_player_voice_tv_output_bit = 4
+    };
+    SET_BIT(player->voice_flags, _voice_player_voice_muted_bit, disabled);
+    SET_BIT(player->voice_flags, _voice_player_voice_headset_connected_bit, voice_device_is_connected(controller_index));
+    SET_BIT(player->voice_flags, _voice_player_voice_restricted_bit, !allowed);
+    SET_BIT(player->voice_flags, _voice_player_voice_remote_muted_bit, g_voice_interface_globals.pad3b8 != 0);
+    SET_BIT(player->voice_flags, _voice_player_voice_tv_output_bit, controller_state->voice_output == 1);
     unsigned short muted_players = 0;
     for (long other_index = 0; other_index < 16; ++other_index)
     {
@@ -1728,7 +1757,7 @@ extern "C" void voice_get_player_voice_state(long player_index, long *state, lon
     long talking_state = 0;
     do
     {
-        if (g_voice_interface_globals.initialized && simulation_starting_up())
+        if (g_voice_interface_globals.initialized && game_in_progress())
         {
             if (voice_xenon_player_is_valid(player_index) && voice_xenon_player_is_local(player_index))
             {

@@ -7,7 +7,6 @@
 #include "networking/messages/network_message_type_collection.h"
 #include "networking/network_globals.h"
 
-// the 64-bit window internals (no name in the March 2007 build)
 
 void c_network_message_delegate_leadership::encode(c_bitstream *stream, long message_storage_size,
                                                    const void *message_storage)

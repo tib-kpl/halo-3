@@ -96,8 +96,6 @@ private:
     bool is_enabled(long element_handle);
 
 public:
-    // set_disabled_element (March 0x836ab978) appends {element_handle, reason} at 0x8 + 8 * count while count + 1 < 32;
-    // the constructor (March 0x836ab4f0) clears only the count. Element names as user_interface_data.cpp had them.
     s_disabled_element m_disabled_elements[k_maximum_ordered_elements];
     long m_disabled_element_count;
 };

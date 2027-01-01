@@ -9,12 +9,12 @@ enum e_game_simulation_type;
 
 void game_simulation_set(e_game_simulation_type simulation_type);
 
-bool game_is_cooperative(void);
+bool game_is_playback(void);
 bool game_is_distributed(void);
 bool game_is_predicted(void);
 extern "C" void game_options_validate_active_variants(void);
 bool game_is_authoritative(void);
-bool game_campaign_is_multiplayer(void);
+bool game_is_cooperative(void);
 short game_difficulty_level_get(void);
 bool game_test_cluster_activation(const s_cluster_reference *cluster_reference);
 void game_clusters_or(const s_game_cluster_bit_vectors *a, const s_game_cluster_bit_vectors *b,
@@ -34,12 +34,12 @@ void game_tick();
 
 class c_bitstream;
 
-extern "C" bool game_is_map_active(void);
+extern "C" bool game_options_valid(void);
 extern "C" void game_options_initialize_default(game_options *options);
 extern "C" void game_options_validate_variants(game_options *options);
 extern "C" void game_options_encode(c_bitstream *packet, const game_options *options);
 extern "C" bool game_campaign_has_multiple_players(void);
-extern "C" bool game_is_film_playback_active();
+extern "C" bool game_is_playback_authority();
 extern "C" bool game_is_coop_respawn_allowed();
 extern "C" float game_time_get_holiday(void);
 extern "C" void game_saved_film_start_timer(void);
@@ -51,7 +51,7 @@ struct simulation_update;
 
 extern "C" void game_mark_map_completed_at_difficulty(short campaign_difficulty);
 extern "C" void game_pvs_update();
-void game_tick_pulse_random_seed_deterministic(struct simulation_update const *_sym_p0);
+void game_tick_pulse_random_seed_deterministic(struct simulation_update const *update);
 void __tls_set_g_game_globals_allocator(void *value);
 
 // Shared declarations used by game.cpp.

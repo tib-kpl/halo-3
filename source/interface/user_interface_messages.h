@@ -1,14 +1,8 @@
 #ifndef INTERFACE_USER_INTERFACE_MESSAGES_H
 #define INTERFACE_USER_INTERFACE_MESSAGES_H
 
-// The user interface's message classes (Bungie's interface\user_interface_messages.cpp: the March 2007 debug
-// build asserts there in c_load_screen_message's constructor, lines 807-809). Shapes and method lists from the
-// original source file.
-//
-// The vtables: c_message, c_controller_input_message, c_dialog_result_message and c_xenon_message share
-// one vtable at 0x8204e480 (identical-COMDAT folding): { scalar deleting destructor 0x824c4bb8, initialize
-// 0x825bec98, update 0x825bec98 } (both virtuals are the shared empty function). c_load_screen_message
-// (0x8204e48c) adds apply_initial_state, empty in the base (0x825bec98).
+// UI message hierarchy. Base initialize/update virtuals are empty no-ops;
+// c_load_screen_message adds apply_initial_state (also empty in the base).
 
 #include "shell/shell.h"
 #include "interface/user_interface_error_manager.h"
@@ -46,9 +40,14 @@ enum e_event_type
 enum e_controller_component
 {
     _controller_component_none = 0,
+    _controller_component_button_a = 0,
     _controller_component_button_b = 1,
     _controller_component_button_x = 2,
     _controller_component_button_y = 3,
+    _controller_component_button_right_bumper = 4,
+    _controller_component_button_left_bumper = 5,
+    _controller_component_button_left_trigger = 6,
+    _controller_component_button_right_trigger = 7,
     _controller_component_dpad_up = 8,
     _controller_component_dpad_down = 9,
     _controller_component_dpad_left = 10,
@@ -66,6 +65,8 @@ enum e_gui_dialog_choice
     _gui_dialog_choice_none = -1,
     _gui_dialog_choice_first = 0,
     _gui_dialog_choice_second = 1,
+    _gui_dialog_choice_third = 2,
+    _gui_dialog_choice_fourth = 3,
 };
 
 #include "interface/screen_transition_types.h"

@@ -30,7 +30,7 @@ extern "C" void font_cache_handle_exit(void);
 extern "C" unsigned char font_cache_is_page_valid(void *data);
 void font_cache_idle();
 
-// Data defined in tu/blamlibxbox/font_cache.cpp that other units use.
+// Data defined in source/text/font_cache.cpp that other units use.
 
 struct s_font_cache_globals;
 

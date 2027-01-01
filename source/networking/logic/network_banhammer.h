@@ -23,7 +23,7 @@ extern "C" unsigned short network_banhammer_find_cheaters_in_current_session(voi
 extern "C" void network_banhammer_update_user_download(c_online_service_record_manager *download);
 extern "C" void network_banhammer_update_map_manifest();
 
-// Data defined in tu/networkinglibxbox/network_banhammer.cpp that other units use.
+// Data defined in source/networking/logic/network_banhammer.cpp that other units use.
 struct s_network_banhammer_globals;
 extern s_network_banhammer_globals g_network_banhammer_globals;
 

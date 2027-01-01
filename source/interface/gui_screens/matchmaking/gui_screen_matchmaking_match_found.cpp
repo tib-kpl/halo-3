@@ -430,7 +430,7 @@ void c_gui_screen_matchmaking_match_found::update_status()
     c_gui_text_widget *text_b = get_child_text_widget(STRING_ID(gui, status_line_2));
     c_gui_text_widget *text_c = get_child_text_widget(STRING_ID(gui, field_line_1));
     c_gui_text_widget *text_d = get_child_text_widget(STRING_ID(gui, field_line_2));
-    c_gui_text_widget *text_e = get_child_text_widget(0x29e);
+    c_gui_text_widget *text_e = get_child_text_widget(STRING_ID(global, description));
     c_gui_text_widget *text_f = get_child_text_widget(STRING_ID(gui, veto));
     c_gui_bitmap_widget *bitmap_a = get_child_bitmap_widget(STRING_ID(gui, veto_bg));
     c_gui_text_widget *text_g = get_child_text_widget(STRING_ID(gui, game_name));
@@ -441,7 +441,7 @@ void c_gui_screen_matchmaking_match_found::update_status()
     set_child_visible(_gui_text_widget, STRING_ID(gui, status_line_2), false);
     set_child_visible(_gui_text_widget, STRING_ID(gui, field_line_1), false);
     set_child_visible(_gui_text_widget, STRING_ID(gui, field_line_2), false);
-    set_child_visible(_gui_text_widget, 0x29e, false);
+    set_child_visible(_gui_text_widget, STRING_ID(global, description), false);
     set_child_visible(_gui_text_widget, STRING_ID(gui, veto), false);
     set_child_visible(_gui_bitmap_widget, STRING_ID(gui, veto_bg), false);
 
@@ -454,17 +454,26 @@ void c_gui_screen_matchmaking_match_found::update_status()
     bitmap_b->set_sprite_frame(veto->m_matchmaking_progress.game_engine_index);
     map_image->set_map_image(_custom_map_image_type_normal, (e_map_id)veto->m_matchmaking_progress.lobby_type, false);
 
+    enum e_configuring_match_state
+    {
+        _configuring_match_state_loading = 0,
+        _configuring_match_state_veto_countdown = 1,
+        _configuring_match_state_veto_succeeded = 2,
+        _configuring_match_state_veto_disabled = 3,
+        _configuring_match_state_veto_failed = 4,
+        _configuring_match_state_game_start = 5
+    };
     switch (veto->m_matchmaking_progress.configuring_match.state)
     {
-    case 0:
+    case _configuring_match_state_loading:
         text_a->set_text_from_string_id(this, STRING_ID(gui, status_configuring_loading));
         break;
-    case 3:
+    case _configuring_match_state_veto_disabled:
         text_a->set_text_from_string_id(this, STRING_ID(gui, status_configuring_game_start));
         text_b->set_text_from_string_id(this, STRING_ID(gui, status_configuring_veto_disabled));
         text_b->set_visible(true);
         return;
-    case 1:
+    case _configuring_match_state_veto_countdown:
     {
         bool all_local_players_vetoed = true;
         for (long player_index = 0; player_index < 16; player_index++)
@@ -491,15 +500,15 @@ void c_gui_screen_matchmaking_match_found::update_status()
         text_e->set_visible(true);
     }
         return;
-    case 4:
+    case _configuring_match_state_veto_failed:
         text_a->set_text_from_string_id(this, STRING_ID(gui, status_configuring_veto_failed));
         break;
-    case 2:
+    case _configuring_match_state_veto_succeeded:
         text_a->set_text_from_string_id(this, STRING_ID(gui, status_configuring_veto_succeeded));
         text_b->set_text_from_string_id(this, STRING_ID(gui, status_configuring_loading));
         text_b->set_visible(true);
         return;
-    case 5:
+    case _configuring_match_state_game_start:
         text_a->set_text_from_string_id(this, STRING_ID(gui, status_configuring_game_start));
         break;
     default:

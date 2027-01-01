@@ -27,8 +27,7 @@ struct s_object_change_color_initial_permutation
 
 struct s_object_change_color_function
 {
-    // TagTool ChangeColorFunction Unused: 4 pad bytes on Original (MCC drops them, size 0x24).
-    char function_padding[4];
+    char function_padding[4]; // +0 (4 pad bytes; total struct size 0x28)
     unsigned long flags; // +4
     real_rgb_color color_a; // +8
     real_rgb_color color_b; // +20

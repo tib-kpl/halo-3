@@ -42,7 +42,6 @@ extern "C" void particle_emitter_gpu_render_callback(const void *data, long user
     static_cast<const c_particle_emitter_gpu *>(data)->render();
 }
 
-// Per-emitter body of March c_particle_definition::render_particles (the caller loops over locations/emitters).
 extern "C" void particle_emitter_render(c_particle_emitter *emitter, long pass)
 {
     s_particle_location_datum *location =

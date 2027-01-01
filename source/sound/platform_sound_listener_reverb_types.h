@@ -4,7 +4,6 @@
 #include <stddef.h>
 #include "sound/sound_manager_types.h"
 
-// March update_reverb compares and copies exactly 72 bytes per sound_environment.
 struct sound_environment
 {
     unsigned int : 32;

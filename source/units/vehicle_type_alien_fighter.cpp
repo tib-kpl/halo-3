@@ -154,7 +154,8 @@ e_vehicle_trick_type c_vehicle_type_alien_fighter::compute_new_trick_type(long o
 {
     vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(object_index, NONE);
     e_vehicle_trick_type trick_type = _vehicle_trick_type_none;
-    if (alien_fighter_flags_test(vehicle->vehicle.flags, 3) && !(vehicle->unit.control_flags & 0x800))
+    if (alien_fighter_flags_test(vehicle->vehicle.flags, _vehicle_flag_3) &&
+        !TEST_BIT(vehicle->unit.control_flags, _unit_control_boost_bit))
     {
         float forward_abs = vehicle->unit.throttle.i >= 0.0f ? vehicle->unit.throttle.i : -vehicle->unit.throttle.i;
         float strafe_abs = vehicle->unit.throttle.j >= 0.0f ? vehicle->unit.throttle.j : -vehicle->unit.throttle.j;

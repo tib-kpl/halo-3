@@ -16,11 +16,9 @@ public:
     virtual phys_shape_key get_next_key(phys_shape_key old_key) const = 0;
     virtual unsigned int get_collision_filter_info(phys_shape_key key) const;
     virtual const phys_shape *get_child_shape(phys_shape_key key, phys_shape_buffer &buffer) const = 0;
-    // March 0x827e9c78; collections can disable welding in their override.
     virtual __forceinline bool edge_weld_enabled() const { return true; }
 };
 
-// Method set and bodies follow the March 2007 debug build (marchbody class hkSingleShapeContainer): the
 // constructor and destructor take and drop the child's reference without a null test; getChildShape is out of line.
 class phys_single_shape_container : public phys_shape_container
 {

@@ -50,7 +50,7 @@ extern "C" void sound_xaudio_xenon_initialize_voice_routing(c_xenon_audio_output
                                                             c_xenon_audio_dsp_manager *);
 extern "C" void sound_xaudio_xenon_initialize_dsp_manager(c_xenon_audio_dsp_manager *dsp_manager);
 
-// Data defined in tu/blamlibxbox/sound_xaudio_xenon.cpp that other units use.
+// Data defined in source/sound/sound_xaudio_xenon.cpp that other units use.
 extern c_xenon_audio_source_manager g_xaudio_source_manager;
 extern c_xenon_audio_output_manager g_xaudio_output_manager;
 

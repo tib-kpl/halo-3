@@ -21,7 +21,14 @@ __declspec(thread) long g_registered_thread_index;
 
 enum e_thread_priority
 {
-    priority_default = 0
+    priority_default = 0,
+    _thread_priority_idle = 1,
+    _thread_priority_lowest = 2,
+    _thread_priority_below_normal = 3,
+    _thread_priority_normal = 4,
+    _thread_priority_above_normal = 5,
+    _thread_priority_highest = 6,
+    _thread_priority_time_critical = 7,
 };
 
 #include "multithreading/thread_definitions.h"
@@ -242,31 +249,31 @@ void initialize_thread_management()
 void thread_set_priority(long thread_index, e_thread_priority priority)
 {
     long priority_value = priority;
-    if (priority_value == 0)
+    if (priority_value == priority_default)
         priority_value = k_thread_default_definitions[thread_index].default_priority;
 
     long native_priority;
-    switch (priority_value - 1)
+    switch (priority_value)
     {
-    case 0:
+    case _thread_priority_idle:
         native_priority = -15;
         break;
-    case 1:
+    case _thread_priority_lowest:
         native_priority = -2;
         break;
-    case 2:
+    case _thread_priority_below_normal:
         native_priority = -1;
         break;
-    case 3:
+    case _thread_priority_normal:
         native_priority = 0;
         break;
-    case 4:
+    case _thread_priority_above_normal:
         native_priority = 1;
         break;
-    case 5:
+    case _thread_priority_highest:
         native_priority = 2;
         break;
-    case 6:
+    case _thread_priority_time_critical:
         native_priority = 15;
         break;
     default:

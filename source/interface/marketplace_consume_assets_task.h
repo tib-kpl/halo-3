@@ -12,9 +12,8 @@ typedef struct _XMARKETPLACE_ASSET
 } XMARKETPLACE_ASSET;
 #endif
 
-// The catalog-request task at 0x827c33dc holds the owned asset at +0x0c.
-// The asset-consumption task at 0x827c33f0 uses +0x10 instead.
-// The two tasks use different packing, so each keeps its own layout.
+// The catalog-request task holds the owned asset at +0x0c, whereas the asset-consumption
+// task uses +0x10; the two tasks use different packing so each keeps its own layout.
 #pragma pack(push, 4)
 class c_marketplace_request_consume_assets_task : public c_overlapped_task
 {

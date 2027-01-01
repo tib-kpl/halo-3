@@ -48,8 +48,13 @@ enum e_easing_type
 
 enum e_camera_script_mode
 {
-    _camera_script_mode_none,
-    _camera_script_mode_point,
+    _camera_script_mode_none = 0,
+    _camera_script_mode_point = 1,
+    _camera_script_mode_pan = 2,
+    _camera_script_mode_animated = 3,
+    _camera_script_mode_first_person = 4,
+    _camera_script_mode_cinematic = 5,
+    k_camera_script_mode_count = 6
 };
 struct s_camera_script_globals
 {
@@ -130,8 +135,7 @@ struct s_camera_script_globals
             long total_ticks;
             long cinematic_time;
         };
-        // March: scripted_camera_set_cinematic stamps game_time_get() here on entry (82a1bad4),
-        // and scripted_camera_game_tick passes (game_time_get() - this) to cinematic_set_frame_status (82a1b3c4).
+        // Elapsed ticks since start_tick are passed to cinematic_set_frame_status by scripted_camera_game_tick.
         union
         {
             long start_tick;

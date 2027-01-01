@@ -343,7 +343,7 @@ extern "C" void giant_scarab_update_animation_from_slider(long object_index, s_g
 
 static __forceinline short giant_scarab_game_difficulty_level_get()
 {
-    return tls_game_globals()->options.game_mode == 1 ? tls_game_globals()->options.campaign_difficulty_level : 1;
+    return tls_game_globals()->options.game_mode == _game_mode_campaign ? tls_game_globals()->options.campaign_difficulty_level : 1;
 }
 
 static __forceinline s_giant_variant *giant_scarab_get_variant(long object_index)
@@ -488,7 +488,7 @@ bool giant_update_buckling_state(long object_index, s_animation_control_data *co
             else
             {
                 result = false;
-                ((c_animation_manager *)manager)->m_flags |= FLAG(0);
+                ((c_animation_manager *)manager)->m_flags |= FLAG(_animation_manager_paused_bit);
                 giant->motor_flags.set(6);
             }
         }

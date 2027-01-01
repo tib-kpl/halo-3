@@ -488,7 +488,7 @@ extern "C" bool path_obstacle_avoidance_add_object_discs(long actor_index, long 
     long object_type = obstacle_object_get_type(object);
     switch (object_type)
     {
-    case 0:
+    case _object_type_biped:
     {
         unit_datum *unit = (unit_datum *)object;
         if (actor && actor_is_giant(actor))
@@ -570,7 +570,7 @@ extern "C" bool path_obstacle_avoidance_add_object_discs(long actor_index, long 
         }
         break;
     }
-    case 1:
+    case _object_type_vehicle:
     {
         unit_datum *unit = (unit_datum *)object;
         if (actor && actor->root_vehicle_index == -1 &&
@@ -578,7 +578,7 @@ extern "C" bool path_obstacle_avoidance_add_object_discs(long actor_index, long 
             friendly = true;
         break;
     }
-    case 7:
+    case _object_type_machine:
     {
         s_machine_datum *machine = (s_machine_datum *)object;
         s_machine_definition *machine_definition = (s_machine_definition *)tag_get('mach', object->definition_index);
@@ -602,7 +602,7 @@ extern "C" bool path_obstacle_avoidance_add_object_discs(long actor_index, long 
         if (havok_component && havok_component->get_maximum_rigid_body_size() <= 1)
             return false;
         break;
-    case 3:
+    case _object_type_equipment:
     {
         s_equipment_definition *equipment_definition =
             (s_equipment_definition *)tag_get('eqip', object->definition_index);

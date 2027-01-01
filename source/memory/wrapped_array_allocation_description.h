@@ -6,7 +6,6 @@ template <typename T> class c_wrapped_array;
 
 class c_raw_storage_buffer_iterator;
 
-// March 82e2d400: array at +4, element count at +8 after the allocation-description base.
 template <typename T> class c_wrapped_array_allocation_description : public c_allocation_description
 {
 public:

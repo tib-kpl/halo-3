@@ -17,6 +17,8 @@
 #include "game/map_variant.h"
 #include "game/game_globals_storage.h"
 #include "objects/object_datum.h"
+#include "objects/object_damage_flags.h"
+#include "objects/object_flags.h"
 #include "game/game.h"
 #include "objects/objects.h"
 #include "objects/object_hierarchy.h"
@@ -45,6 +47,25 @@
 #include "networking/simulation/simulation_accessors.h"
 #include "networking/simulation/simulation_gamestate_encoding.h"
 #include "networking/replication/replication_entity.h"
+
+enum e_simulation_object_update_flag
+{
+    _simulation_object_update_flag_dead_bit = 0,
+    _simulation_object_update_flag_position_bit = 1,
+    _simulation_object_update_flag_forward_and_up_bit = 2,
+    _simulation_object_update_flag_scale_bit = 3,
+    _simulation_object_update_flag_translational_velocity_bit = 4,
+    _simulation_object_update_flag_angular_velocity_bit = 5,
+    _simulation_object_update_flag_body_vitality_bit = 6,
+    _simulation_object_update_flag_shield_vitality_bit = 7,
+    _simulation_object_update_flag_region_state_bit = 8,
+    _simulation_object_update_flag_constraint_state_bit = 9,
+    _simulation_object_update_flag_owner_team_index_bit = 10,
+    _simulation_object_update_flag_parent_state_bit = 11,
+    _simulation_object_update_flag_multiplayer_properties_bit = 12,
+    _simulation_object_update_flag_map_variant_index_bit = 13,
+    k_simulation_object_update_flag_count = 14
+};
 
 struct s_game_state;
 
@@ -137,7 +158,7 @@ long simulation_object_get_replicated_object_from_entity(long entity_index)
 long simulation_object_get_authoritative_entity_internal(long object_index, bool validate)
 {
     long result = -1;
-    if (!game_is_cooperative() && object_index != -1)
+    if (!game_is_playback() && object_index != -1)
     {
         c_simulation_world *world = simulation_get_world();
         c_simulation_entity_database *database = &world->m_distributed_world->m_entity_database;
@@ -160,7 +181,7 @@ long simulation_object_get_authoritative_entity_internal(long object_index, bool
 long simulation_object_get_predictive_entity_internal(long object_index, bool validate)
 {
     long result = -1;
-    if (!game_is_cooperative() && object_index != -1)
+    if (!game_is_playback() && object_index != -1)
     {
         c_simulation_world *world = simulation_get_world();
         c_simulation_entity_database *database = &world->m_distributed_world->m_entity_database;
@@ -246,7 +267,7 @@ bool c_simulation_object_entity_definition::create_game_entity(long gamestate_in
             if (creation_data_local != 0)
                 this->apply_object_update(object_index, creation_data_local, state_data_size, state_data);
             is_simulation_mode = 0;
-            if (tls_game_globals()->options.game_simulation == 4)
+            if (tls_game_globals()->options.game_simulation == _game_simulation_distributed_client)
                 is_simulation_mode = 1;
             if (is_simulation_mode)
             {
@@ -402,19 +423,19 @@ unsigned long c_simulation_object_entity_definition::object_handle_update(long o
     s_object_datum *object = object_get(object_index);
     unsigned long changed = 0;
     real_point3d position;
-    if (update_mask & 1)
+    if (update_mask & FLAG(_simulation_object_update_flag_dead_bit))
     {
         if (state_data->dead != (bool)((object->damage_flags >> 2) & 1))
         {
             state_data->dead = (bool)((object->damage_flags >> 2) & 1);
-            changed |= 1;
+            changed |= FLAG(_simulation_object_update_flag_dead_bit);
         }
     }
 
     float epsilon = 0.0001f;
     if (object->parent_object_index == -1)
     {
-        if (update_mask & 2)
+        if (update_mask & FLAG(_simulation_object_update_flag_position_bit))
         {
             real_rectangle3d bounds;
             simulation_encoding_get_world_bounds(&bounds);
@@ -426,10 +447,10 @@ unsigned long c_simulation_object_entity_definition::object_handle_update(long o
                 fabsf(state_data->position.z - position.z) >= epsilon)
             {
                 state_data->position = position;
-                changed |= 2;
+                changed |= FLAG(_simulation_object_update_flag_position_bit);
             }
         }
-        if ((update_mask & 4) &&
+        if ((update_mask & FLAG(_simulation_object_update_flag_forward_and_up_bit)) &&
             (fabsf(state_data->forward.i - object->forward.i) >= epsilon ||
              fabsf(state_data->forward.j - object->forward.j) >= epsilon ||
              fabsf(state_data->forward.k - object->forward.k) >= epsilon ||
@@ -438,21 +459,21 @@ unsigned long c_simulation_object_entity_definition::object_handle_update(long o
         {
             state_data->forward = object->forward;
             state_data->up = object->up;
-            changed |= 4;
+            changed |= FLAG(_simulation_object_update_flag_forward_and_up_bit);
         }
     }
-    if (update_mask & 8)
+    if (update_mask & FLAG(_simulation_object_update_flag_scale_bit))
     {
         float scale = PIN(object->scale, 0.0f, 10.0f);
         if (state_data->scale != scale)
         {
             state_data->scale = scale;
-            changed |= 8;
+            changed |= FLAG(_simulation_object_update_flag_scale_bit);
         }
     }
     {
         real_vector3d velocity;
-        if (update_mask & 16)
+        if (update_mask & FLAG(_simulation_object_update_flag_translational_velocity_bit))
         {
             velocity = object->translational_velocity;
             limit3d(&velocity, 350.0f);
@@ -461,10 +482,10 @@ unsigned long c_simulation_object_entity_definition::object_handle_update(long o
                 fabsf(state_data->translational_velocity.k - velocity.k) >= epsilon)
             {
                 state_data->translational_velocity = velocity;
-                changed |= 16;
+                changed |= FLAG(_simulation_object_update_flag_translational_velocity_bit);
             }
         }
-        if (update_mask & 32)
+        if (update_mask & FLAG(_simulation_object_update_flag_angular_velocity_bit))
         {
             velocity = object->angular_velocity;
             limit3d(&velocity, 30.0f);
@@ -473,11 +494,11 @@ unsigned long c_simulation_object_entity_definition::object_handle_update(long o
                 fabsf(state_data->angular_velocity.k - velocity.k) >= epsilon)
             {
                 state_data->angular_velocity = velocity;
-                changed |= 32;
+                changed |= FLAG(_simulation_object_update_flag_angular_velocity_bit);
             }
         }
     }
-    if (update_mask & 64)
+    if (update_mask & FLAG(_simulation_object_update_flag_body_vitality_bit))
     {
         float vitality = PIN(object->body_vitality, -1.0f, 1.0f);
         bool unstunned = object->body_stun_ticks == 0;
@@ -485,10 +506,10 @@ unsigned long c_simulation_object_entity_definition::object_handle_update(long o
         {
             state_data->body_vitality = vitality;
             state_data->body_stun_ticks_zero = unstunned;
-            changed |= 64;
+            changed |= FLAG(_simulation_object_update_flag_body_vitality_bit);
         }
     }
-    if (update_mask & 128)
+    if (update_mask & FLAG(_simulation_object_update_flag_shield_vitality_bit))
     {
         float vitality = PIN(object->shield_vitality, 0.0f, 4.0f);
         bool unstunned = object->shield_stun_ticks == 0;
@@ -501,10 +522,10 @@ unsigned long c_simulation_object_entity_definition::object_handle_update(long o
             state_data->shield_stun_ticks_zero = unstunned;
             state_data->shield_stunned = stunned;
             state_data->shield_depleted = depleted;
-            changed |= 128;
+            changed |= FLAG(_simulation_object_update_flag_shield_vitality_bit);
         }
     }
-    if (update_mask & 256)
+    if (update_mask & FLAG(_simulation_object_update_flag_region_state_bit))
     {
         object_region_information *regions = 0;
         long region_count = 0;
@@ -520,7 +541,7 @@ unsigned long c_simulation_object_entity_definition::object_handle_update(long o
                 if (*destination != (signed char)value)
                 {
                     *destination = value;
-                    changed |= 256;
+                    changed |= FLAG(_simulation_object_update_flag_region_state_bit);
                 }
                 remaining = remaining - 1;
                 source = source + 8;
@@ -528,7 +549,7 @@ unsigned long c_simulation_object_entity_definition::object_handle_update(long o
             } while (remaining != 0);
         }
     }
-    if (update_mask & 512)
+    if (update_mask & FLAG(_simulation_object_update_flag_constraint_state_bit))
     {
         const s_object_definition *definition = TAG_GET('obje', const s_object_definition, object->definition_index);
         long constraint_count = 0;
@@ -545,16 +566,17 @@ unsigned long c_simulation_object_entity_definition::object_handle_update(long o
             {
                 state_data->destroyed_constraints |= object->destroyed_constraints;
                 state_data->loosened_constraints |= object->loosened_constraints;
-                changed |= 512;
+                changed |= FLAG(_simulation_object_update_flag_constraint_state_bit);
             }
         }
     }
-    if ((update_mask & 1024) && state_data->destroyed_regions != object->destroyed_regions)
+    if ((update_mask & FLAG(_simulation_object_update_flag_owner_team_index_bit)) &&
+        state_data->destroyed_regions != object->destroyed_regions)
     {
         state_data->destroyed_regions = object->destroyed_regions;
-        changed |= 1024;
+        changed |= FLAG(_simulation_object_update_flag_owner_team_index_bit);
     }
-    if (update_mask & 2048)
+    if (update_mask & FLAG(_simulation_object_update_flag_parent_state_bit))
     {
         long parent_object_index = object->parent_object_index;
         long parent_entity_index = -1;
@@ -601,10 +623,10 @@ unsigned long c_simulation_object_entity_definition::object_handle_update(long o
                 simulation_game_objects_transform_vector(rotation, &state_data->parent_forward,
                                                          &state_data->parent_forward);
             }
-            changed |= 2048;
+            changed |= FLAG(_simulation_object_update_flag_parent_state_bit);
         }
     }
-    if (update_mask & 4096)
+    if (update_mask & FLAG(_simulation_object_update_flag_multiplayer_properties_bit))
     {
         void *object_data = object_try_and_get_and_verify_type(object_index, (unsigned long)-1);
         if (object_data != 0)
@@ -617,18 +639,18 @@ unsigned long c_simulation_object_entity_definition::object_handle_update(long o
                 if (multiplayer != 0 && state_data->multiplayer_flags != multiplayer->flags)
                 {
                     state_data->multiplayer_flags = multiplayer->flags;
-                    changed |= 4096;
+                    changed |= FLAG(_simulation_object_update_flag_multiplayer_properties_bit);
                 }
             }
         }
     }
-    if (update_mask & 8192)
+    if (update_mask & FLAG(_simulation_object_update_flag_map_variant_index_bit))
     {
         long map_variant_index = object->map_variant_index;
         if (map_variant_index != state_data->map_variant_index)
         {
             state_data->map_variant_index = map_variant_index;
-            changed |= 8192;
+            changed |= FLAG(_simulation_object_update_flag_map_variant_index_bit);
             return changed;
         }
     }
@@ -674,9 +696,9 @@ static __forceinline void simulation_game_objects_object_set_shield_vitality(lon
     object->shield_vitality = shield_vitality;
     simulation_game_objects_object_set_shield_stun_ticks(object_index, stun_ticks);
     if (recharging)
-        object->damage_flags |= FLAG(11);
+        object->damage_flags |= FLAG(_object_shield_charging_networked_bit);
     else
-        object->damage_flags &= ~FLAG(11);
+        object->damage_flags &= ~FLAG(_object_shield_charging_networked_bit);
     object_set_shield_depleted(object_index, depleted, damage_owner_unknown());
 }
 static __forceinline void simulation_game_objects_object_set_region_state(long object_index, long region_count,
@@ -705,10 +727,13 @@ static __forceinline real_matrix4x3 *simulation_game_objects_object_get_node_mat
 void c_simulation_object_entity_definition::object_apply_update(long object_index, unsigned long update_mask,
                                                                 const s_simulation_object_state_data *state_data)
 {
-    if (TEST_BIT(update_mask, 0) && state_data->dead)
+    if (TEST_BIT(update_mask, _simulation_object_update_flag_dead_bit) && state_data->dead)
         object_cause_fatal_damage_aftermath(object_index);
 
-    if (TEST_BIT(update_mask, 1) || TEST_BIT(update_mask, 2) || TEST_BIT(update_mask, 4) || TEST_BIT(update_mask, 5))
+    if (TEST_BIT(update_mask, _simulation_object_update_flag_position_bit) ||
+        TEST_BIT(update_mask, _simulation_object_update_flag_forward_and_up_bit) ||
+        TEST_BIT(update_mask, _simulation_object_update_flag_translational_velocity_bit) ||
+        TEST_BIT(update_mask, _simulation_object_update_flag_angular_velocity_bit))
     {
         if (object_get(object_index)->parent_object_index == -1)
         {
@@ -717,16 +742,16 @@ void c_simulation_object_entity_definition::object_apply_update(long object_inde
             const real_vector3d *up = 0;
             const real_vector3d *translational_velocity = 0;
             const real_vector3d *angular_velocity = 0;
-            if (TEST_BIT(update_mask, 1))
+            if (TEST_BIT(update_mask, _simulation_object_update_flag_position_bit))
                 position = &state_data->position;
-            if (TEST_BIT(update_mask, 2))
+            if (TEST_BIT(update_mask, _simulation_object_update_flag_forward_and_up_bit))
             {
                 forward = &state_data->forward;
                 up = &state_data->up;
             }
-            if (TEST_BIT(update_mask, 4))
+            if (TEST_BIT(update_mask, _simulation_object_update_flag_translational_velocity_bit))
                 translational_velocity = &state_data->translational_velocity;
-            if (TEST_BIT(update_mask, 5))
+            if (TEST_BIT(update_mask, _simulation_object_update_flag_angular_velocity_bit))
                 angular_velocity = &state_data->angular_velocity;
             e_simulation_game_position_update_context context =
                 simulation_query_local_predictive_control(object_index, 0)
@@ -739,14 +764,14 @@ void c_simulation_object_entity_definition::object_apply_update(long object_inde
         }
     }
 
-    if (TEST_BIT(update_mask, 3))
+    if (TEST_BIT(update_mask, _simulation_object_update_flag_scale_bit))
         object_set_scale(object_index, state_data->scale, 0.0f, true);
 
-    if (TEST_BIT(update_mask, 6))
+    if (TEST_BIT(update_mask, _simulation_object_update_flag_body_vitality_bit))
         simulation_game_objects_object_set_body_vitality(object_index, state_data->body_vitality,
                                                          !state_data->body_stun_ticks_zero);
 
-    if (TEST_BIT(update_mask, 7))
+    if (TEST_BIT(update_mask, _simulation_object_update_flag_shield_vitality_bit))
     {
         float shield_vitality = state_data->shield_vitality;
         s_object_datum *object = object_get(object_index);
@@ -758,7 +783,7 @@ void c_simulation_object_entity_definition::object_apply_update(long object_inde
                                                            state_data->shield_depleted, state_data->shield_stunned);
     }
 
-    if (TEST_BIT(update_mask, 8))
+    if (TEST_BIT(update_mask, _simulation_object_update_flag_region_state_bit))
     {
         long region_count;
         get_model_region_information(object_index, &region_count, 0, 0, 0);
@@ -767,7 +792,7 @@ void c_simulation_object_entity_definition::object_apply_update(long object_inde
                                                             state_data->region_states);
     }
 
-    if (TEST_BIT(update_mask, 9))
+    if (TEST_BIT(update_mask, _simulation_object_update_flag_constraint_state_bit))
     {
         s_object_datum *object = object_get(object_index);
         const s_object_definition *definition = (const s_object_definition *)tag_get('obje', object->definition_index);
@@ -787,14 +812,14 @@ void c_simulation_object_entity_definition::object_apply_update(long object_inde
         }
     }
 
-    if (TEST_BIT(update_mask, 10))
+    if (TEST_BIT(update_mask, _simulation_object_update_flag_owner_team_index_bit))
     {
         short destroyed_regions = state_data->destroyed_regions;
         if (destroyed_regions == -1 || VALID_INDEX(destroyed_regions, 8))
             object_get(object_index)->destroyed_regions = destroyed_regions;
     }
 
-    if (TEST_BIT(update_mask, 11))
+    if (TEST_BIT(update_mask, _simulation_object_update_flag_parent_state_bit))
     {
         long parent_gamestate_index = state_data->parent_gamestate_index;
         long parent_object_index = -1;
@@ -860,15 +885,15 @@ void c_simulation_object_entity_definition::object_apply_update(long object_inde
                     object_attach_to_node_with_type(parent_object_index, object_index,
                                                     (short)state_data->parent_node_index);
                     if (state_data->parent_attached)
-                        object->flags |= FLAG(26);
+                        object->flags |= FLAG(_object_data_flag_26);
                     else
-                        object->flags &= ~FLAG(26);
+                        object->flags &= ~FLAG(_object_data_flag_26);
                 }
             }
         }
     }
 
-    if (TEST_BIT(update_mask, 12))
+    if (TEST_BIT(update_mask, _simulation_object_update_flag_multiplayer_properties_bit))
     {
         void *object_data = object_try_and_get_and_verify_type(object_index, (unsigned long)-1);
         if (object_data)
@@ -893,7 +918,7 @@ void c_simulation_object_entity_definition::object_apply_update(long object_inde
         }
     }
 
-    if (TEST_BIT(update_mask, 13))
+    if (TEST_BIT(update_mask, _simulation_object_update_flag_map_variant_index_bit))
     {
         if (object_get_and_verify_type(object_index, (unsigned long)-1) != 0)
         {
@@ -951,69 +976,70 @@ void c_simulation_object_entity_definition::object_calculate_update_requirements
 {
     long minimum_bits = 0x7fffffff;
     unsigned long update_mask = update->update_mask;
-    if ((update_mask & 2) != 0)
+    if ((update_mask & FLAG(_simulation_object_update_flag_position_bit)) != 0)
     {
         long bits = 62;
         minimum_bits = minimum_bits > bits ? bits : minimum_bits;
     }
-    if ((update_mask & 4) != 0)
+    if ((update_mask & FLAG(_simulation_object_update_flag_forward_and_up_bit)) != 0)
     {
         long bits = 41;
         minimum_bits = minimum_bits > bits ? bits : minimum_bits;
     }
-    if ((update_mask & 8) != 0)
+    if ((update_mask & FLAG(_simulation_object_update_flag_scale_bit)) != 0)
     {
         long bits = 22;
         minimum_bits = minimum_bits > bits ? bits : minimum_bits;
     }
-    if ((update_mask & 16) != 0 || (update_mask & 32) != 0)
+    if ((update_mask & FLAG(_simulation_object_update_flag_translational_velocity_bit)) != 0 ||
+        (update_mask & FLAG(_simulation_object_update_flag_angular_velocity_bit)) != 0)
     {
         long bits = 43;
         minimum_bits = minimum_bits > bits ? bits : minimum_bits;
     }
-    if ((update_mask & 64) != 0)
+    if ((update_mask & FLAG(_simulation_object_update_flag_body_vitality_bit)) != 0)
     {
         long bits = 23;
         minimum_bits = minimum_bits > bits ? bits : minimum_bits;
     }
-    if ((update_mask & 128) != 0)
+    if ((update_mask & FLAG(_simulation_object_update_flag_shield_vitality_bit)) != 0)
     {
         long bits = 24;
         minimum_bits = minimum_bits > bits ? bits : minimum_bits;
     }
-    if ((update_mask & 1) != 0)
+    if ((update_mask & FLAG(_simulation_object_update_flag_dead_bit)) != 0)
     {
         long bits = 15;
         minimum_bits = minimum_bits > bits ? bits : minimum_bits;
     }
-    if ((update_mask & 256) != 0)
+    if ((update_mask & FLAG(_simulation_object_update_flag_region_state_bit)) != 0)
     {
         long bits = 18;
         bits += 48;
         minimum_bits = minimum_bits > bits ? bits : minimum_bits;
     }
-    if ((update_mask & 512) != 0)
+    if ((update_mask & FLAG(_simulation_object_update_flag_constraint_state_bit)) != 0)
     {
         long bits = 19;
         bits += 32;
         minimum_bits = minimum_bits > bits ? bits : minimum_bits;
     }
-    if ((update_mask & 1024) != 0)
+    if ((update_mask & FLAG(_simulation_object_update_flag_owner_team_index_bit)) != 0)
     {
         long bits = 19;
         minimum_bits = minimum_bits > bits ? bits : minimum_bits;
     }
-    if ((update_mask & 2048) != 0)
+    if ((update_mask & FLAG(_simulation_object_update_flag_parent_state_bit)) != 0)
     {
         long bits = 112;
         minimum_bits = minimum_bits > bits ? bits : minimum_bits;
     }
-    if ((update_mask & 4096) != 0)
+    if ((update_mask & FLAG(_simulation_object_update_flag_multiplayer_properties_bit)) != 0)
     {
         long bits = 26;
         minimum_bits = minimum_bits > bits ? bits : minimum_bits;
     }
-    if ((update_mask & 8192) != 0)
+    if ((update_mask & FLAG(_simulation_object_update_flag_map_variant_index_bit)) != 0)
     {
         long bits = 30;
         minimum_bits = minimum_bits > bits ? bits : minimum_bits;
@@ -1032,21 +1058,21 @@ bool c_simulation_object_entity_definition::object_update_encode(bool initial_up
 {
     c_entity_update_encode_helper helper;
     bool result = false;
-    if (helper.make_room_for_update(packet, maximum_bits, 0, 14, update_mask))
+    if (helper.make_room_for_update(packet, maximum_bits, 0, k_simulation_object_update_flag_count, update_mask))
     {
-        if (helper.write_component_header(0, "dead-exists"))
+        if (helper.write_component_header(_simulation_object_update_flag_dead_bit, "dead-exists"))
             packet->write_bool("dead", state_data->dead);
         helper.finish_component();
-        if (helper.write_component_header(1, "position-exists"))
+        if (helper.write_component_header(_simulation_object_update_flag_position_bit, "position-exists"))
         {
             bool within_world = initial_update || final_update;
             simulation_write_quantized_position(packet, &state_data->position, 16, within_world, 0);
         }
         helper.finish_component();
-        if (helper.write_component_header(2, "forward-and-up-exists"))
+        if (helper.write_component_header(_simulation_object_update_flag_forward_and_up_bit, "forward-and-up-exists"))
             packet->write_axes("forward-and-up", &state_data->forward, &state_data->up);
         helper.finish_component();
-        if (helper.write_component_header(3, "scale-exists"))
+        if (helper.write_component_header(_simulation_object_update_flag_scale_bit, "scale-exists"))
         {
             bool identity = (float)fabs(state_data->scale - 1.0f) < k_real_epsilon;
             packet->write_bool("scale-is-identity", identity);
@@ -1055,16 +1081,18 @@ bool c_simulation_object_entity_definition::object_update_encode(bool initial_up
                                              false, false);
         }
         helper.finish_component();
-        if (helper.write_component_header(4, "translational-velocity-exists"))
+        if (helper.write_component_header(_simulation_object_update_flag_translational_velocity_bit,
+                                          "translational-velocity-exists"))
             packet->write_vector("translational-velocity", &state_data->translational_velocity,
                                  k_simulation_object_minimum_velocity,
                                  k_simulation_object_maximum_translational_velocity, 10);
         helper.finish_component();
-        if (helper.write_component_header(5, "angular-velocity-exists"))
+        if (helper.write_component_header(_simulation_object_update_flag_angular_velocity_bit,
+                                          "angular-velocity-exists"))
             packet->write_vector("angular-velocity", &state_data->angular_velocity,
                                  k_simulation_object_minimum_velocity, k_simulation_object_maximum_angular_velocity, 8);
         helper.finish_component();
-        if (helper.write_component_header(6, "body-vitality-exists"))
+        if (helper.write_component_header(_simulation_object_update_flag_body_vitality_bit, "body-vitality-exists"))
         {
             packet->write_quantized_real("body-vitality", state_data->body_vitality,
                                          k_simulation_object_minimum_body_vitality,
@@ -1072,7 +1100,7 @@ bool c_simulation_object_entity_definition::object_update_encode(bool initial_up
             packet->write_bool("body-stun-ticks-is-zero", state_data->body_stun_ticks_zero);
         }
         helper.finish_component();
-        if (helper.write_component_header(7, "shield-vitality-exists"))
+        if (helper.write_component_header(_simulation_object_update_flag_shield_vitality_bit, "shield-vitality-exists"))
         {
             packet->write_quantized_real("shield-vitality", state_data->shield_vitality,
                                          k_simulation_object_minimum_shield_vitality,
@@ -1082,14 +1110,15 @@ bool c_simulation_object_entity_definition::object_update_encode(bool initial_up
             packet->write_bool("shield-depleted", state_data->shield_depleted);
         }
         helper.finish_component();
-        if (helper.write_component_header(8, "region-state-exists"))
+        if (helper.write_component_header(_simulation_object_update_flag_region_state_bit, "region-state-exists"))
         {
             packet->write_integer("region-count", state_data->region_count, 4);
             for (long region_index = 0; region_index < 16; region_index++)
                 packet->write_integer("region-state", state_data->region_states[region_index], 3);
         }
         helper.finish_component();
-        if (helper.write_component_header(9, "constraint-state-exists"))
+        if (helper.write_component_header(_simulation_object_update_flag_constraint_state_bit,
+                                          "constraint-state-exists"))
         {
             packet->write_integer("constraint-count", state_data->constraint_count, 5);
             if (state_data->constraint_count > 0)
@@ -1101,10 +1130,11 @@ bool c_simulation_object_entity_definition::object_update_encode(bool initial_up
             }
         }
         helper.finish_component();
-        if (helper.write_component_header(10, "owner-team-index-exists"))
+        if (helper.write_component_header(_simulation_object_update_flag_owner_team_index_bit,
+                                          "owner-team-index-exists"))
             packet->write_integer("owner-team-index", state_data->destroyed_regions + 1, 5);
         helper.finish_component();
-        if (helper.write_component_header(11, "parent-state-exists"))
+        if (helper.write_component_header(_simulation_object_update_flag_parent_state_bit, "parent-state-exists"))
         {
             if (is_replicated)
             {
@@ -1146,10 +1176,12 @@ bool c_simulation_object_entity_definition::object_update_encode(bool initial_up
             }
         }
         helper.finish_component();
-        if (helper.write_component_header(12, "multiplayer-properties-exists"))
+        if (helper.write_component_header(_simulation_object_update_flag_multiplayer_properties_bit,
+                                          "multiplayer-properties-exists"))
             packet->write_integer("multiplayer-properties-data-flags", state_data->multiplayer_flags, 12);
         helper.finish_component();
-        if (helper.write_component_header(13, "map-variant-index-exists"))
+        if (helper.write_component_header(_simulation_object_update_flag_map_variant_index_bit,
+                                          "map-variant-index-exists"))
             packet->write_integer("map-variant-index", (unsigned short)state_data->map_variant_index, 16);
         helper.finish_component();
         helper.finish_update(updated_mask);
@@ -1166,18 +1198,18 @@ bool c_simulation_object_entity_definition::object_update_decode(bool initial_up
     if (packet->read_bool("dead-exists"))
     {
         state_data->dead = packet->read_bool("dead");
-        *update_mask |= 1;
+        *update_mask |= FLAG(_simulation_object_update_flag_dead_bit);
     }
     if (packet->read_bool("position-exists"))
     {
         ::simulation_read_quantized_position(packet, &state_data->position, 16, 0);
-        *update_mask |= 2;
+        *update_mask |= FLAG(_simulation_object_update_flag_position_bit);
         valid = valid && valid_real_point3d(&state_data->position);
     }
     if (packet->read_bool("forward-and-up-exists"))
     {
         packet->read_axes("forward-and-up", &state_data->forward, &state_data->up);
-        *update_mask |= 4;
+        *update_mask |= FLAG(_simulation_object_update_flag_forward_and_up_bit);
         valid = valid && valid_real_vector3d_axes2(&state_data->forward, &state_data->up);
     }
     if (packet->read_bool("scale-exists"))
@@ -1186,7 +1218,7 @@ bool c_simulation_object_entity_definition::object_update_decode(bool initial_up
             state_data->scale = 1.0f;
         else
             state_data->scale = packet->read_quantized_real("scale", 0.0f, k_simulation_object_maximum_scale, 7, false);
-        *update_mask |= 8;
+        *update_mask |= FLAG(_simulation_object_update_flag_scale_bit);
         valid = valid && valid_real(state_data->scale);
     }
     if (packet->read_bool("translational-velocity-exists"))
@@ -1194,14 +1226,14 @@ bool c_simulation_object_entity_definition::object_update_decode(bool initial_up
         packet->read_vector("translational-velocity", &state_data->translational_velocity,
                             k_simulation_object_minimum_velocity, k_simulation_object_maximum_translational_velocity,
                             10);
-        *update_mask |= 16;
+        *update_mask |= FLAG(_simulation_object_update_flag_translational_velocity_bit);
         valid = valid && valid_real_vector3d(&state_data->translational_velocity);
     }
     if (packet->read_bool("angular-velocity-exists"))
     {
         packet->read_vector("angular-velocity", &state_data->angular_velocity, k_simulation_object_minimum_velocity,
                             k_simulation_object_maximum_angular_velocity, 8);
-        *update_mask |= 32;
+        *update_mask |= FLAG(_simulation_object_update_flag_angular_velocity_bit);
         valid = valid && valid_real_vector3d(&state_data->angular_velocity);
     }
     if (packet->read_bool("body-vitality-exists"))
@@ -1210,7 +1242,7 @@ bool c_simulation_object_entity_definition::object_update_decode(bool initial_up
             packet->read_quantized_real("body-vitality", k_simulation_object_minimum_body_vitality,
                                         k_simulation_object_maximum_body_vitality, 8, true);
         state_data->body_stun_ticks_zero = packet->read_bool("body-stun-ticks-is-zero");
-        *update_mask |= 64;
+        *update_mask |= FLAG(_simulation_object_update_flag_body_vitality_bit);
         valid = valid && valid_real(state_data->body_vitality);
     }
     if (packet->read_bool("shield-vitality-exists"))
@@ -1221,7 +1253,7 @@ bool c_simulation_object_entity_definition::object_update_decode(bool initial_up
         state_data->shield_stun_ticks_zero = packet->read_bool("shield-stun-ticks-is-zero");
         state_data->shield_stunned = packet->read_bool("shield-charging");
         state_data->shield_depleted = packet->read_bool("shield-depleted");
-        *update_mask |= 128;
+        *update_mask |= FLAG(_simulation_object_update_flag_shield_vitality_bit);
         valid = valid && valid_real(state_data->shield_vitality);
     }
     if (packet->read_bool("region-state-exists"))
@@ -1233,7 +1265,7 @@ bool c_simulation_object_entity_definition::object_update_decode(bool initial_up
             state_data->region_states[region_index] = (unsigned char)packet->read_integer("region-state", 3);
             valid = valid && state_data->region_states[region_index] < 12;
         }
-        *update_mask |= 256;
+        *update_mask |= FLAG(_simulation_object_update_flag_region_state_bit);
     }
     if (packet->read_bool("constraint-state-exists"))
     {
@@ -1246,12 +1278,12 @@ bool c_simulation_object_entity_definition::object_update_decode(bool initial_up
             state_data->loosened_constraints =
                 (unsigned short)packet->read_integer("loosened-constraints", state_data->constraint_count);
         }
-        *update_mask |= 512;
+        *update_mask |= FLAG(_simulation_object_update_flag_constraint_state_bit);
     }
     if (packet->read_bool("owner-team-index-exists"))
     {
         state_data->destroyed_regions = (short)(packet->read_integer("owner-team-index", 5) - 1);
-        *update_mask |= 1024;
+        *update_mask |= FLAG(_simulation_object_update_flag_owner_team_index_bit);
     }
     if (packet->read_bool("parent-state-exists"))
     {
@@ -1273,12 +1305,12 @@ bool c_simulation_object_entity_definition::object_update_decode(bool initial_up
             state_data->parent_node_index = -1;
             state_data->parent_attached = false;
         }
-        *update_mask |= 2048;
+        *update_mask |= FLAG(_simulation_object_update_flag_parent_state_bit);
     }
     if (packet->read_bool("multiplayer-properties-exists"))
     {
         state_data->multiplayer_flags = (unsigned short)packet->read_integer("multiplayer-properties-data-flags", 12);
-        *update_mask |= 4096;
+        *update_mask |= FLAG(_simulation_object_update_flag_multiplayer_properties_bit);
     }
     if (packet->read_bool("map-variant-index-exists"))
     {
@@ -1286,7 +1318,7 @@ bool c_simulation_object_entity_definition::object_update_decode(bool initial_up
         if (map_variant_index & 0x8000)
             map_variant_index |= 0xffff0000;
         state_data->map_variant_index = (short)map_variant_index;
-        *update_mask |= 8192;
+        *update_mask |= FLAG(_simulation_object_update_flag_map_variant_index_bit);
     }
     return valid && !packet->overflowed();
 }
@@ -1343,9 +1375,9 @@ void c_simulation_object_entity_definition::object_attach_to_initial_parent(
             {
                 object_attach_to_marker_with_type(parent_object_index, attachment->parent_marker, object_index,
                                                   attachment->child_marker);
-                child->flags |= 1 << 26;
+                child->flags |= FLAG(_object_data_flag_26);
                 child->marker = creation_data->child_variant_index;
-                if (((1 << parent->object_type) & 0x1003) != 0 && ((1 << child->object_type) & 0x1003) != 0)
+                if (((1 << parent->object_type) & _object_mask_unit) != 0 && ((1 << child->object_type) & _object_mask_unit) != 0)
                     unit_update_driver_and_gunner(parent_object_index);
             }
         }

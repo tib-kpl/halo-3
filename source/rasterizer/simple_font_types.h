@@ -4,7 +4,6 @@
 #include <stddef.h>
 
 struct bitmap_data;
-// March simple_font::s_font_data::install and render_text identify the common
 // font descriptor. Its texture reference is a 32-bit handle.
 namespace simple_font
 {
@@ -27,7 +26,6 @@ struct s_font_data
     const char *pixels;
 };
 
-// March simple_font::begin_rendering stores its drop-shadow argument in the
 // first byte of g_simple_font_globals; render_text reads it back.
 struct s_simple_font_globals
 {

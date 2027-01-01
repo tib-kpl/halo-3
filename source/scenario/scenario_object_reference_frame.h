@@ -4,8 +4,7 @@
 #include <stddef.h>
 #include "objects/object_types.h"
 
-// Elements of scenario::object_reference_frames. March object_refresh_reference_frames
-// (82ec2d68) indexes 16-byte records and compares their object identifiers.
+// 16-byte scenario object reference frame record.
 struct s_scenario_object_reference_frame
 {
     c_object_identifier identifier;

@@ -9,12 +9,11 @@ struct s_atom_definition;
 
 bool cs_movement_perform(long actor_index, cs_command *command, long command_index, bool *failed);
 
-// Grenade atom start, defined in tu/ailibxbox/behavior.cpp.
+// Grenade atom start, defined in source/ai/behavior.cpp.
 bool grenade_start(long actor_index, long unit_index, cs_command *command, s_atom_control *control, long script_index);
-// Equipment atom start, defined in tu/objectslibxbox/units.cpp; it ignores the command arguments.
+// Equipment atom start, defined in source/units/units.cpp; it ignores the command arguments.
 extern "C" unsigned char unit_actor_try_use_equipment(long actor_index, long unit_index);
 
-// Atom definitions indexed by e_ai_atom, in g_atom_definitions order. March 2007 names all but the approach-object
 // (6) and equipment (8) atoms, which it lacks.
 extern s_atom_definition g_atom_pause;
 extern s_atom_definition g_atom_go_to;

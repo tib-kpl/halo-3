@@ -1,7 +1,6 @@
 #ifndef AI_DIALOGUE_EVENT_TYPES_H
 #define AI_DIALOGUE_EVENT_TYPES_H
 
-// March g_dialogue_names (0x83d6f220), indexed by dialogue event type.
 enum e_dialogue_event_type
 {
     _dialogue_event_evict_driver = 62,

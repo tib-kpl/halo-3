@@ -19,7 +19,6 @@ extern "C"
 // call below inline (lwarx/stwcx. retry loops) at /O1 and /O2, so the pragma
 // spellings changed no standalone listing with or without them.
 
-// March synchronized_value.obj emits these operations; unlike c_synchronized_long,
 // c_interlocked_long does not add an lwsync around the atomic operation.
 class c_interlocked_long
 {
@@ -54,8 +53,6 @@ public:
 static_assert(sizeof(c_interlocked_long) == 4, "c_interlocked_long_size");
 static_assert(offsetof(c_interlocked_long, value) == 0, "c_interlocked_long_value_offset");
 
-// March's header string names multithreading/synchronized_value.h.
-// Methods and ordering within their bodies are from the March debug build.
 class c_synchronized_long
 {
 public:
@@ -69,62 +66,80 @@ public:
 
     long set(long new_value)
     {
+#ifndef HALO3_64BIT
         __lwsync();
+#endif
         return _InterlockedExchange(&value, new_value);
     }
 
     long set_if_equal(long new_value, long comparison_value)
     {
+#ifndef HALO3_64BIT
         __lwsync();
+#endif
         return _InterlockedCompareExchange(&value, new_value, comparison_value);
     }
 
     long peek() const
     {
+#ifdef HALO3_64BIT
+        return __atomic_load_n(&value, __ATOMIC_ACQUIRE);
+#else
         long result = value;
         __lwsync();
         return result;
+#endif
     }
 
     long add(long amount)
     {
+#ifndef HALO3_64BIT
         __lwsync();
+#endif
         return _InterlockedExchangeAdd(&value, amount);
     }
 
     long increment()
     {
+#ifndef HALO3_64BIT
         __lwsync();
+#endif
         return _InterlockedIncrement(&value);
     }
 
     long decrement()
     {
+#ifndef HALO3_64BIT
         __lwsync();
+#endif
         return _InterlockedDecrement(&value);
     }
 
-    // March spells these methods and/or/xor, which are standard C++ keywords.
     long bitwise_and(long mask)
     {
+#ifndef HALO3_64BIT
         __lwsync();
+#endif
         return _InterlockedAnd(&value, mask);
     }
 
     long bitwise_or(long mask)
     {
+#ifndef HALO3_64BIT
         __lwsync();
+#endif
         return _InterlockedOr(&value, mask);
     }
 
     long bitwise_xor(long mask)
     {
+#ifndef HALO3_64BIT
         __lwsync();
+#endif
         return _InterlockedXor(&value, mask);
     }
 
     // Defined out of line in synchronized_value.cpp.
-    // March: return enabled ? bitwise_or(1 << bit) : bitwise_and(~(1 << bit));
     long set_bit(long bit, bool enabled);
 
     bool test_bit(long bit) const
@@ -185,8 +200,7 @@ extern "C"
     __int64 _InterlockedDecrement64(volatile __int64 *);
 }
 
-// March cache_file_tag_resource_runtime.obj, constructor 0x8298ea00, clears the
-// single 64-bit value. set (0x8293c7b8) and peek (0x82e600e0) add no lwsync.
+// Interlocked 64-bit integer wrapper.
 class c_interlocked_int64
 {
 public:
@@ -200,8 +214,6 @@ public:
 static_assert(sizeof(c_interlocked_int64) == 8, "c_interlocked_int64_size");
 static_assert(offsetof(c_interlocked_int64, value) == 0, "c_interlocked_int64_value_offset");
 
-// March synchronized_value.h: the 64-bit twin of c_synchronized_long (set/peek/add/increment each lwsync, then the
-// ldarx/stdcx. sequence; operator= reads the other value raw and calls set; operator __int64 is peek). March also
 // has and/or/xor methods, omitted here as unused (and/or/xor are standard C++ keywords).
 class c_synchronized_int64
 {
@@ -211,38 +223,52 @@ public:
 
     __int64 set(__int64 new_value)
     {
+#ifndef HALO3_64BIT
         __lwsync();
+#endif
         return _InterlockedExchange64(&value, new_value);
     }
 
     __int64 set_if_equal(__int64 new_value, __int64 comparison_value)
     {
+#ifndef HALO3_64BIT
         __lwsync();
+#endif
         return _InterlockedCompareExchange64(&value, new_value, comparison_value);
     }
 
     __int64 peek() const
     {
+#ifdef HALO3_64BIT
+        return __atomic_load_n(&value, __ATOMIC_ACQUIRE);
+#else
         __int64 result = value;
         __lwsync();
         return result;
+#endif
     }
 
     __int64 add(__int64 amount)
     {
+#ifndef HALO3_64BIT
         __lwsync();
+#endif
         return _InterlockedExchangeAdd64(&value, amount);
     }
 
     __int64 increment()
     {
+#ifndef HALO3_64BIT
         __lwsync();
+#endif
         return _InterlockedIncrement64(&value);
     }
 
     __int64 decrement()
     {
+#ifndef HALO3_64BIT
         __lwsync();
+#endif
         return _InterlockedDecrement64(&value);
     }
 

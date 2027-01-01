@@ -96,7 +96,7 @@ void c_patchy_fog::set_rasterizer_state(const s_tag_reference *tag_reference)
     if (c_rasterizer::g_current_alpha_blend_mode != 7)
     {
         D3DDevice *device = c_rasterizer::get_device();
-        c_rasterizer::g_current_alpha_blend_mode = (c_rasterizer::e_alpha_blend_mode)7;
+        c_rasterizer::g_current_alpha_blend_mode = c_rasterizer::_alpha_blend_multiply_add;
         D3DDevice_SetRenderState_AlphaBlendEnable(device, 1);
         D3DDevice_SetRenderState_BlendOp(device, 0);
         D3DDevice_SetRenderState_SrcBlend(device, 1);
@@ -115,7 +115,7 @@ void c_patchy_fog::set_rasterizer_state(const s_tag_reference *tag_reference)
     c_rasterizer::set_sampler_address_mode(1, c_rasterizer::_sampler_address_clamp,
                                            c_rasterizer::_sampler_address_clamp, c_rasterizer::_sampler_address_clamp);
     c_rasterizer::set_sampler_filter_mode(1, c_rasterizer::_sampler_filter_mode_point);
-    c_rasterizer::set_aliased_surface_as_texture(1, (c_rasterizer::e_surface)3);
+    c_rasterizer::set_aliased_surface_as_texture(1, c_rasterizer::_surface_depth_stencil);
     c_atmosphere_fog_interface::set_constant(&c_atmosphere_fog_interface::m_default_parameters, true, false);
     c_rasterizer::set_explicit_shaders(56, _vertex_type_patchy_fog, _transfer_vector_vertex_none, _entry_point_default);
 }

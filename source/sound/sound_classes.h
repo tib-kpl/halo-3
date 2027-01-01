@@ -37,7 +37,7 @@ template <> void *t_sound_class_data_allocator::allocate(unsigned int size, cons
 template <> void t_sound_class_data_allocator::deallocate(void *memory);
 extern t_sound_class_data_allocator g_sound_class_data_allocator;
 
-// Data defined in tu/blamlibxbox/sound_classes.cpp: the name of each sound class (k_sound_class_count, 54 entries).
+// Data defined in source/sound/sound_classes.cpp: the name of each sound class (k_sound_class_count, 54 entries).
 
 extern const char *sound_class_names[];
 

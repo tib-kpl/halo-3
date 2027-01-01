@@ -572,7 +572,7 @@ bool behavior_charge_recover_activate(long actor_index, c_behavior_state *state)
     object_header_datum *header = object_header_get(ref->object_index);
     long object_index = ref->object_index;
     long object_type_bit = 1 << header->object_type;
-    if ((object_type_bit & 0x1003) != 0)
+    if ((object_type_bit & _object_mask_unit) != 0)
     {
         unit_datum *unit = (unit_datum *)header->datum;
         recover->target_position = unit->unit.aiming_position;

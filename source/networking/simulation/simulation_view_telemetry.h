@@ -2,7 +2,6 @@
 #define NETWORKING_SIMULATION_SIMULATION_VIEW_TELEMETRY_H
 
 // Bungie: simulation\simulation_view_telemetry.cpp. c_simulation_view_telemetry_provider::get_telemetry_for_for_view
-// fills one of these per view (March 2007 assert: "m_telemetry_data.number_of_players<k_number_of_users").
 
 #include "math/real_math_types.h"
 

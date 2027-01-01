@@ -30,7 +30,6 @@
 #include "ai/joint_behavior_allocators.h"
 #include "ai/prop_view_inline.h"
 
-// TLS slot 0x831df6b4, tagged at the top of this file.
 __declspec(thread) s_data_array *g_joint_data;
 
 static __forceinline invitation_data *actor_get_invitation(long actor_index, short invitation_index)
@@ -331,19 +330,20 @@ void joint_state_update(long i)
     bool limits_success = joint_behavior_get_participant_limits(state->behavior_index, &minimum, &maximum);
     switch (state->status)
     {
-    case 0:
+    case _joint_status_inviting:
         --state->invitation_timer;
-        if (state->invitation_timer <= 0 || (state->joint_type == 1 && joint_behavior_num_undecided(state) == 0) ||
-            (state->joint_type == 2 && state->participant_count >= minimum))
+        if (state->invitation_timer <= 0 ||
+            (state->joint_type == _joint_type_invitation && joint_behavior_num_undecided(state) == 0) ||
+            (state->joint_type == _joint_type_blackboard && state->participant_count >= minimum))
         {
             if (state->participant_count >= minimum)
             {
-                if (state->joint_type == 1 && state->participant_count >= maximum)
+                if (state->joint_type == _joint_type_invitation && state->participant_count >= maximum)
                     choose_participants(i, minimum, maximum);
-                state->status = 1;
+                state->status = _joint_status_active;
             }
             else
-                state->status = 3;
+                state->status = _joint_status_failed;
         }
         break;
     }
@@ -383,7 +383,7 @@ extern "C" bool joint_post_invitation(long actor_index, c_joint_behavior_data *d
     joint->invitation_timer = (short)duration;
     switch (type)
     {
-    case 1:
+    case _joint_type_invitation:
     {
         short participants = count(actor_index, joint_index, data);
         success = participants + 1 >= minimum;
@@ -391,13 +391,13 @@ extern "C" bool joint_post_invitation(long actor_index, c_joint_behavior_data *d
             joint_submit_invitation_all(actor_index, &invitation);
         break;
     }
-    case 2:
+    case _joint_type_blackboard:
     {
         actor_datum *actor = datum_get<actor_datum>(tls_actor_data(), actor_index);
         if (actor->clump_index != -1)
         {
             joint_behavior_clump_post_invitation(actor->clump_index, &invitation);
-            joint->status = 1;
+            joint->status = _joint_status_active;
             joint->clump_index = actor->clump_index;
             success = true;
         }
@@ -604,7 +604,7 @@ extern "C" void joint_withdraw(long actor_index, c_joint_behavior_data *data)
     {
         switch (jstate->joint_type)
         {
-        case 1:
+        case _joint_type_invitation:
             for (short slot = 0; slot < 10; ++slot)
             {
                 if (jstate->participants[slot].actor_index != -1 && jstate->participants[slot].status == 0)
@@ -622,7 +622,7 @@ extern "C" void joint_withdraw(long actor_index, c_joint_behavior_data *data)
                 }
             }
             break;
-        case 2:
+        case _joint_type_blackboard:
             if (jstate->clump_index != -1)
             {
                 long clump_index = jstate->clump_index;

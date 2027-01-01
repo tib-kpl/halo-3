@@ -733,39 +733,39 @@ __forceinline struct structure_bsp *main_render_prediction_bsp_get(long scenario
     return (struct structure_bsp *)tag_get('sbsp', structure_bsp);
 }
 } // namespace
-void predict_structure_cluster_resources(class c_tag_resource_collector *_sym_p0, long scenario_index,
-                                         struct s_cluster_reference const &_sym_p2)
+void predict_structure_cluster_resources(class c_tag_resource_collector *collector, long scenario_index,
+                                         struct s_cluster_reference const &cluster_reference)
 {
     const scenario_structure_bsp_reference *reference =
         (const scenario_structure_bsp_reference *)main_render_prediction_scenario_get(scenario_index)
             ->structure_bsps.address +
-        ((const s_cluster_reference *)&_sym_p2)->bsp_index;
-    long group = ((c_visitor *)_sym_p0)
-                     ->begin(reference->structure_bsp.index, ((const s_cluster_reference *)&_sym_p2)->cluster_index, 0);
-    if (!((c_visitor *)_sym_p0)->has_handle(group))
+        ((const s_cluster_reference *)&cluster_reference)->bsp_index;
+    long group = ((c_visitor *)collector)
+                     ->begin(reference->structure_bsp.index, ((const s_cluster_reference *)&cluster_reference)->cluster_index, 0);
+    if (!((c_visitor *)collector)->has_handle(group))
     {
-        ((c_visitor *)_sym_p0)->enter(group);
+        ((c_visitor *)collector)->enter(group);
         {
-            s_cluster_reference cluster = *((const s_cluster_reference *)&_sym_p2);
+            s_cluster_reference cluster = *((const s_cluster_reference *)&cluster_reference);
             struct structure_bsp *bsp = main_render_prediction_bsp_get(scenario_index, cluster.bsp_index);
             predicted_resources_add_resources_from_render_geometry_parts(
-                (c_visitor *)_sym_p0, ::scenario_structure_bsp_get_render_geometry(scenario_index, cluster.bsp_index),
+                (c_visitor *)collector, ::scenario_structure_bsp_get_render_geometry(scenario_index, cluster.bsp_index),
                 &bsp->materials,
                 (int)((const structure_cluster *)bsp->clusters.address)[cluster.cluster_index].mesh_index);
         }
         {
-            s_cluster_reference cluster = *((const s_cluster_reference *)&_sym_p2);
+            s_cluster_reference cluster = *((const s_cluster_reference *)&cluster_reference);
             struct structure_bsp *bsp = main_render_prediction_bsp_get(scenario_index, cluster.bsp_index);
             predicted_resources_add_resources_from_render_geometry_instances(
-                (c_visitor *)_sym_p0, ::scenario_structure_bsp_get_render_geometry(scenario_index, cluster.bsp_index),
+                (c_visitor *)collector, ::scenario_structure_bsp_get_render_geometry(scenario_index, cluster.bsp_index),
                 &bsp->materials,
                 (int)((const structure_cluster *)bsp->clusters.address)[cluster.cluster_index].mesh_index);
         }
-        main_render_predict_scenario_tags(((c_visitor *)_sym_p0), scenario_index,
-                                          *((const s_cluster_reference *)&_sym_p2));
-        main_render_predict_cluster_models((c_visitor *)_sym_p0, scenario_index,
-                                           *((const s_cluster_reference *)&_sym_p2));
-        ((c_visitor *)_sym_p0)->leave();
+        main_render_predict_scenario_tags(((c_visitor *)collector), scenario_index,
+                                          *((const s_cluster_reference *)&cluster_reference));
+        main_render_predict_cluster_models((c_visitor *)collector, scenario_index,
+                                           *((const s_cluster_reference *)&cluster_reference));
+        ((c_visitor *)collector)->leave();
     }
 }
 extern "C" void main_render_predict_object_list(s_cinematic_scene *list, long view_index, long unused, void *user_data)
@@ -1161,7 +1161,7 @@ extern "C" void main_render_draw_loading_screen()
     if (g_thread_owning_device.value != g_registered_thread_index ||
         g_main_render_loading_globals.owner_thread != g_registered_thread_index)
         return;
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)17);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_albedo);
     D3DDevice_SetRenderState_ColorWriteEnable(c_rasterizer::get_device(), 15);
     D3DDevice_Clear(c_rasterizer::get_device(), 0, 0, 1, 0, 1.0f, 0, 0);
     struct s_camera_clip
@@ -1339,15 +1339,25 @@ void c_main_render_demand_callback::demand_callback(long demand_type, c_tag_reso
                 main_render_camera_cluster_reference(&iterator, &cluster_reference);
                 if (scenario_cluster_reference_valid(&cluster_reference))
                 {
+                    enum e_main_render_resource_demand_type
+                    {
+                        _main_render_resource_demand_structure = 2,
+                        _main_render_resource_demand_objects = 3,
+                        _main_render_resource_demand_bsp_materials = 4,
+                        _main_render_resource_demand_object_definitions = 5,
+                        _main_render_resource_demand_pvs_structure = 7,
+                        _main_render_resource_demand_pvs_objects = 8,
+                        _main_render_resource_demand_unused = 9,
+                    };
                     switch (demand_type)
                     {
-                    case 2:
+                    case _main_render_resource_demand_structure:
                     {
                         c_simple_tag_resource_predictor predictor(m_print_messages, demand_type, collector);
                         main_render_predict_structure(&predictor, scenario_index, &cluster_reference);
                         break;
                     }
-                    case 3:
+                    case _main_render_resource_demand_objects:
                         if (g_main_render_predict_objects)
                         {
                             c_simple_tag_resource_predictor predictor(m_print_messages, demand_type, collector);
@@ -1365,7 +1375,7 @@ void c_main_render_demand_callback::demand_callback(long demand_type, c_tag_reso
                                                                             objects->object_indices.indices[index]);
                         }
                         break;
-                    case 4:
+                    case _main_render_resource_demand_bsp_materials:
                         if (g_main_render_predict_structure)
                         {
                             c_simple_tag_resource_predictor predictor(m_print_messages, demand_type, collector);
@@ -1377,7 +1387,7 @@ void c_main_render_demand_callback::demand_callback(long demand_type, c_tag_reso
                                                                           seams.stack.m_elements[seams.end_index]);
                         }
                         break;
-                    case 5:
+                    case _main_render_resource_demand_object_definitions:
                         if (g_main_render_predict_objects)
                         {
                             c_simple_tag_resource_predictor predictor(m_print_messages, demand_type, collector);
@@ -1388,7 +1398,7 @@ void c_main_render_demand_callback::demand_callback(long demand_type, c_tag_reso
                                                                   objects->definition_indices.indices[index]);
                         }
                         break;
-                    case 7:
+                    case _main_render_resource_demand_pvs_structure:
                         if (g_main_render_predict_structure && g_main_render_predict_pvs)
                         {
                             c_simple_tag_resource_predictor predictor(m_print_messages, demand_type, collector);
@@ -1420,7 +1430,7 @@ void c_main_render_demand_callback::demand_callback(long demand_type, c_tag_reso
                             }
                         }
                         break;
-                    case 8:
+                    case _main_render_resource_demand_pvs_objects:
                         if (g_main_render_predict_pvs && g_main_render_predict_objects)
                         {
                             c_simple_tag_resource_predictor predictor(m_print_messages, demand_type, collector);
@@ -1440,7 +1450,7 @@ void c_main_render_demand_callback::demand_callback(long demand_type, c_tag_reso
                                                                             objects->object_indices.indices[index]);
                         }
                         break;
-                    case 9:
+                    case _main_render_resource_demand_unused:
                         break;
                     default:
                         __assume(0);
@@ -1479,9 +1489,9 @@ void main_render()
         int render_game = 1;
         if (c_rasterizer::begin_frame())
         {
-            if (!simulation_starting_up() || !tls_game_globals()->active_structure_bsp_mask)
+            if (!game_in_progress() || !tls_game_globals()->active_structure_bsp_mask)
                 render_game = 0;
-            else if (simulation_is_pending_start())
+            else if (simulation_starting_up())
                 render_game = 0;
             if ((unsigned char)render_game)
                 render_game = 1;

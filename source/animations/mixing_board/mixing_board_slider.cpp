@@ -80,21 +80,21 @@ static __forceinline float evaluate_slider_movement_pattern(float fraction, e_sl
     fraction = PIN(fraction, 0.0001f, 1.0f);
     switch (movement_pattern)
     {
-    case 0:
+    case _slider_movement_pattern_none:
         break;
-    case 1:
+    case _slider_movement_pattern_light_ease_in:
         fraction = (1.0f - fraction) * fraction + fraction;
         break;
-    case 2:
+    case _slider_movement_pattern_full_ease_in:
         fraction = (1.0f - fraction) * fraction * fraction + fraction;
         break;
-    case 3:
+    case _slider_movement_pattern_ease_in:
         fraction = fraction * fraction;
         break;
-    case 4:
+    case _slider_movement_pattern_ease_in_cubic:
         fraction = fraction * fraction * fraction;
         break;
-    case 5:
+    case _slider_movement_pattern_light_ease_in_and_out:
         if (fraction < 0.5f)
         {
             float t = fraction * 2.0f;
@@ -106,7 +106,7 @@ static __forceinline float evaluate_slider_movement_pattern(float fraction, e_sl
             fraction = ((1.0f - t) * t + t) * 0.5f + 0.5f;
         }
         break;
-    case 6:
+    case _slider_movement_pattern_full_ease_in_and_out:
         if (fraction < 0.5f)
         {
             float t = fraction * 2.0f;

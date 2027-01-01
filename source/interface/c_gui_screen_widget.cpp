@@ -353,16 +353,16 @@ bool c_gui_screen_widget::handle_controller_input_message(const c_controller_inp
         case _event_type_button_press:
             switch (message->get_component())
             {
-            case 0:
+            case _controller_component_button_a:
                 handled = focused->handle_widget_selected();
                 handled |= screen->handle_focused_widget_selected(message, focused);
                 break;
-            case 1:
+            case _controller_component_button_b:
                 if (focused != screen)
                     handled = focused->handle_widget_back_out();
                 break;
-            case 6:
-            case 7:
+            case _controller_component_button_left_trigger:
+            case _controller_component_button_right_trigger:
             {
                 bool result = false;
                 c_gui_widget *tab = screen->get_focused_widget();
@@ -384,7 +384,7 @@ bool c_gui_screen_widget::handle_controller_input_message(const c_controller_inp
         case _event_type_button_press:
             switch (message->get_component())
             {
-            case 1:
+            case _controller_component_button_b:
                 if (!(screen->get_core_definition()->flags & 8))
                 {
                     screen->transition_out_with_transition_type(1, _screen_transition_normal);
@@ -404,23 +404,23 @@ extern "C" bool gui_screen_widget_spin_models_with_dpad(c_gui_screen_widget *scr
     c_gui_widget *widget = screen->m_suppress_focus ? 0 : (c_gui_widget *)screen->m_focused_widget;
     for (; widget != 0; widget = robust_pointer_get_repaired_value(&widget->m_parent))
     {
-        c_gui_model_widget *model = (c_gui_model_widget *)gui_widget_find_child_by_name(widget, 2);
+        c_gui_model_widget *model = (c_gui_model_widget *)gui_widget_find_child_by_name(widget, _gui_model_widget);
         if (model != 0)
         {
             float x = 0.0f;
             float y = 0.0f;
             switch (message->get_event_type())
             {
-            case 5:
+            case _event_type_alt_stick_up:
                 y = -1.0f;
                 break;
-            case 6:
+            case _event_type_alt_stick_left:
                 x = -1.0f;
                 break;
-            case 7:
+            case _event_type_alt_stick_down:
                 y = 1.0f;
                 break;
-            case 8:
+            case _event_type_alt_stick_right:
                 x = 1.0f;
                 break;
             }
@@ -435,7 +435,7 @@ bool c_gui_screen_widget::handle_dialog_result(const c_dialog_result_message *me
     bool result = false;
     if (message->m_dialog_name == _start_menu_string_device_selection)
     {
-        if (message->m_dialog_result == 0)
+        if (message->m_dialog_result == _gui_dialog_choice_first)
         {
             content_catalogue_display_device_selection_guide_interface(message->m_controller);
         }
@@ -597,7 +597,7 @@ extern "C" void gui_screen_widget_set_text_widget_text(c_gui_screen_widget *scre
 void c_gui_screen_widget::set_text_widget_text_from_datasource(long name, long datasource_name, long element_handle,
                                                                long value_name)
 {
-    c_gui_text_widget *text_widget = get_child_text_widget(0x29e);
+    c_gui_text_widget *text_widget = get_child_text_widget(STRING_ID(global, description));
     c_gui_data *data = find_data(datasource_name, 0);
     if (data != 0 && text_widget != 0)
     {
@@ -987,19 +987,19 @@ bool c_settings_camera_sidebar_items_datasource::get_string_id_value(long index,
                         switch (found)
                         {
                         case _start_menu_string_camera_horizontal_inversion:
-                            expect = profile->camera.unknown_setting_20;
+                            expect = profile->camera.horizontal_inversion;
                             break;
                         case _start_menu_string_camera_panning:
-                            expect = profile->camera.unknown_setting_24;
+                            expect = profile->camera.panning;
                             break;
                         case _start_menu_string_camera_look_sensitivity:
-                            expect = profile->camera.unknown_setting_28;
+                            expect = profile->camera.look_sensitivity;
                             break;
                         case _start_menu_string_camera_speed:
-                            expect = profile->camera.unknown_setting_2c;
+                            expect = profile->camera.speed;
                             break;
                         case _start_menu_string_camera_thrust:
-                            expect = profile->camera.unknown_setting_30;
+                            expect = profile->camera.thrust;
                             break;
                         }
                         k = item->get_first_element_handle();
@@ -1151,7 +1151,7 @@ extern "C" bool gui_screen_widget_get_focused_item_text(void *context, wchar_t *
     {
         if (other == list && data != 0)
         {
-            if (!data->get_string_id_value((list)->get_focused_element_handle(), 0x29e, &value))
+            if (!data->get_string_id_value((list)->get_focused_element_handle(), STRING_ID(global, description), &value))
                 break;
         }
         else
@@ -1172,7 +1172,7 @@ extern "C" bool gui_screen_widget_get_focused_item_text(void *context, wchar_t *
             }
             if (focused_data == 0 || handle == -1)
                 break;
-            if (!focused_data->get_string_id_value(handle, 0x29e, &value))
+            if (!focused_data->get_string_id_value(handle, STRING_ID(global, description), &value))
                 break;
         }
         if (value != -1)
@@ -1263,10 +1263,10 @@ extern "C" void gui_screen_widget_adjust_for_splitscreen(c_gui_screen_widget *sc
     case 3:
         switch (window)
         {
-        case 1:
+        case _window1:
             fx = dx;
             break;
-        case 2:
+        case _window2:
             fx = -dx;
             break;
         }
@@ -1274,12 +1274,12 @@ extern "C" void gui_screen_widget_adjust_for_splitscreen(c_gui_screen_widget *sc
     case 4:
         switch (window)
         {
-        case 0:
-        case 2:
+        case _window0:
+        case _window2:
             fx = dx;
             break;
-        case 1:
-        case 3:
+        case _window1:
+        case _window3:
             fx = -dx;
             break;
         }
@@ -1299,12 +1299,12 @@ extern "C" c_gui_widget *gui_screen_widget_find_list_item_by_value(c_gui_widget 
         c_gui_data *data = (list)->get_data();
         if (data != 0)
         {
-            c_gui_widget *item = gui_widget_find_child_by_name(list, 5);
+            c_gui_widget *item = gui_widget_find_child_by_name(list, _gui_list_item_widget);
             if (item != 0)
             {
                 do
                 {
-                    if (data->get_string_id_value(item->get_element_handle(), 0x29c, &value) &&
+                    if (data->get_string_id_value(item->get_element_handle(), STRING_ID(global, name), &value) &&
                         value == STRING_ID(gui, start_game))
                     {
                         result = item;

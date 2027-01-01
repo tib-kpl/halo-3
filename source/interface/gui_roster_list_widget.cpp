@@ -1,4 +1,5 @@
 #include "interface/gui_widget_types.h"
+#include "tag_files/string_id_defines.h"
 #include "interface/gui_roster_list_externs.h"
 #include "game/game_engine_display.h"
 #include "interface/gui_data.h"
@@ -58,37 +59,37 @@ void c_gui_roster_list_widget::update(unsigned long current_milliseconds)
              list_item = gui_widget_get_next_list_item(list_item, 1))
         {
             c_gui_bitmap_widget *base_color_bitmap =
-                (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 295);
+                (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, base_color));
             c_gui_bitmap_widget *rank_bitmap =
-                (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 952);
+                (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, base_color_hilite));
             c_gui_text_widget *name_text = (c_gui_text_widget *)list_item->get_child_widget(_gui_text_widget, 668);
             c_gui_text_widget *name_text_focused =
-                (c_gui_text_widget *)list_item->get_child_widget(_gui_text_widget, 0x10000 + 949);
+                (c_gui_text_widget *)list_item->get_child_widget(_gui_text_widget, STRING_ID(gui, name_hilite));
             c_gui_bitmap_widget *status_bitmap =
-                (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 11);
+                (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, ring_of_light));
             c_gui_widget *searching_text = list_item->get_child_widget(_gui_text_widget, 280);
             c_gui_widget *searching_bitmap = list_item->get_child_widget(_gui_bitmap_widget, 280);
-            c_gui_widget *joining_text = list_item->get_child_widget(_gui_text_widget, 0x10000 + 962);
-            c_gui_widget *joining_bitmap = list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 962);
-            c_gui_widget *joining_bitmap_1 = list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 963);
-            c_gui_widget *joining_bitmap_2 = list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 964);
-            c_gui_widget *empty_text = list_item->get_child_widget(_gui_text_widget, 0x10000 + 965);
-            c_gui_widget *empty_bitmap = list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 965);
-            c_gui_widget *voice_talking_bitmap = list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 984);
+            c_gui_widget *joining_text = list_item->get_child_widget(_gui_text_widget, STRING_ID(gui, looking_for_player));
+            c_gui_widget *joining_bitmap = list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, looking_for_player));
+            c_gui_widget *joining_bitmap_1 = list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, looking_for_player2));
+            c_gui_widget *joining_bitmap_2 = list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, looking_for_player3));
+            c_gui_widget *empty_text = list_item->get_child_widget(_gui_text_widget, STRING_ID(gui, player_found));
+            c_gui_widget *empty_bitmap = list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, player_found));
+            c_gui_widget *voice_talking_bitmap = list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, party_up));
             c_gui_bitmap_widget *voice_bitmap =
-                (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 985);
-            c_gui_widget *player_bitmap_0 = list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 950);
-            c_gui_widget *player_bitmap_1 = list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 951);
+                (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, check));
+            c_gui_widget *player_bitmap_0 = list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, player_emblem));
+            c_gui_widget *player_bitmap_1 = list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, player_emblem_hilite));
             c_gui_bitmap_widget *skill_bitmap_0 =
-                (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 954);
+                (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, skill_level));
             c_gui_bitmap_widget *skill_bitmap_1 =
-                (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 955);
+                (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, skill_level_hilite));
             c_gui_bitmap_widget *experience_bitmap_0 =
-                (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 956);
+                (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, experience));
             c_gui_bitmap_widget *experience_bitmap_1 =
-                (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 957);
-            c_gui_widget *player_bitmap_2 = list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 966);
-            c_gui_widget *player_bitmap_3 = list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 967);
+                (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, experience_hilite));
+            c_gui_widget *player_bitmap_2 = list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, rank_tray));
+            c_gui_widget *player_bitmap_3 = list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, rank_tray_hilite));
             long element_handle = list_item->get_element_handle();
             long team_index = -1;
             long player_state = 0;
@@ -103,14 +104,14 @@ void c_gui_roster_list_widget::update(unsigned long current_milliseconds)
                 joining_text && joining_bitmap && joining_bitmap_1 && joining_bitmap_2 && player_bitmap_0 &&
                 player_bitmap_1 && skill_bitmap_0 && skill_bitmap_1 && experience_bitmap_0 && experience_bitmap_1 &&
                 player_bitmap_2 && player_bitmap_3 &&
-                data->get_integer_value(element_handle, 0x10000 + 20, &team_index) &&
-                data->get_integer_value(element_handle, 0x10000 + 936, &player_state) &&
-                data->get_integer_value(element_handle, 0x10000 + 22, &status_frame) &&
-                data->get_integer_value(element_handle, 0x10000 + 491, &status_type) &&
-                data->get_integer_value(element_handle, 0x10000 + 983, &voice_state) &&
-                data->get_integer_value(element_handle, 0x10000 + 956, &experience_frame) &&
-                data->get_integer_value(element_handle, 0x10000 + 954, &skill_frame) &&
-                data->get_integer_value(element_handle, 0x10000 + 986, &rank_flags))
+                data->get_integer_value(element_handle, STRING_ID(gui, player_index), &team_index) &&
+                data->get_integer_value(element_handle, STRING_ID(gui, player_row_type), &player_state) &&
+                data->get_integer_value(element_handle, STRING_ID(gui, controller_index), &status_frame) &&
+                data->get_integer_value(element_handle, STRING_ID(gui, voice_output), &status_type) &&
+                data->get_integer_value(element_handle, STRING_ID(gui, special_status), &voice_state) &&
+                data->get_integer_value(element_handle, STRING_ID(gui, experience), &experience_frame) &&
+                data->get_integer_value(element_handle, STRING_ID(gui, skill_level), &skill_frame) &&
+                data->get_integer_value(element_handle, STRING_ID(gui, bungienet_user), &rank_flags))
             {
                 long state = player_state;
                 bool player_present = state == 0;
@@ -140,11 +141,17 @@ void c_gui_roster_list_widget::update(unsigned long current_milliseconds)
                 voice_bitmap->set_visible(voice == 2 || voice == 3 || voice == 4);
                 voice_talking_bitmap->set_visible(voice == 3 || voice == 4);
 
-                if (TEST_BIT(rank_flags, 2))
+                enum
+                {
+                    _bungienet_user_default_bit = 0,
+                    _bungienet_user_pro_bit = 1,
+                    _bungienet_user_bungie_bit = 2,
+                };
+                if (TEST_BIT(rank_flags, _bungienet_user_bungie_bit))
                     rank_frame = 3;
-                else if (TEST_BIT(rank_flags, 1))
+                else if (TEST_BIT(rank_flags, _bungienet_user_pro_bit))
                     rank_frame = 2;
-                else if (TEST_BIT(rank_flags, 0))
+                else if (TEST_BIT(rank_flags, _bungienet_user_default_bit))
                     rank_frame = 1;
                 base_color_bitmap->set_sprite_frame(rank_frame);
                 rank_bitmap->set_sprite_frame(rank_frame);
@@ -257,22 +264,22 @@ void c_gui_roster_list_widget::update_render_state(unsigned long current_millise
     for (c_gui_widget *list_item = gui_widget_find_child_by_name(this, _gui_list_item_widget); list_item;
          list_item = gui_widget_get_next_list_item(list_item, 1))
     {
-        c_gui_widget *base_color_bitmap = list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 295);
-        c_gui_widget *rank_bitmap = list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 952);
+        c_gui_widget *base_color_bitmap = list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, base_color));
+        c_gui_widget *rank_bitmap = list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, base_color_hilite));
         c_gui_bitmap_widget *party_bitmap =
-            (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, 0x10000 + 969);
+            (c_gui_bitmap_widget *)list_item->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, party_bar_player));
         c_gui_widget *name_text = list_item->get_child_widget(_gui_text_widget, 668);
-        c_gui_widget *service_tag_text = list_item->get_child_widget(_gui_text_widget, 0x10000 + 973);
+        c_gui_widget *service_tag_text = list_item->get_child_widget(_gui_text_widget, STRING_ID(gui, service_tag));
         long element_handle = list_item->get_element_handle();
         long team_index = -1;
         long player_missing = 0;
         long party_index = 0;
         long base_color;
         if (base_color_bitmap && rank_bitmap && party_bitmap && name_text && service_tag_text &&
-            data->get_integer_value(element_handle, 0x10000 + 20, &team_index) &&
-            data->get_integer_value(element_handle, 0x10000 + 936, &player_missing) &&
-            data->get_integer_value(element_handle, 0x10000 + 971, &party_index) &&
-            data->get_integer_value(element_handle, 0x10000 + 295, &base_color))
+            data->get_integer_value(element_handle, STRING_ID(gui, player_index), &team_index) &&
+            data->get_integer_value(element_handle, STRING_ID(gui, player_row_type), &player_missing) &&
+            data->get_integer_value(element_handle, STRING_ID(gui, party_bar_length), &party_index) &&
+            data->get_integer_value(element_handle, STRING_ID(gui, base_color), &base_color))
         {
             bool player_present = player_missing == 0;
             bool team_game = m_team_game;

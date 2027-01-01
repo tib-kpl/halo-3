@@ -40,10 +40,10 @@ static __forceinline signed char game_engine_area_set_key_byte(const object_datu
     return multiplayer->spawn_sequence;
 }
 
-int c_area_set_compare_by_order_index(void const *_sym_p0, void const *_sym_p1)
+int c_area_set_compare_by_order_index(void const *lhs, void const *rhs)
 {
-    object_datum *a = (object_datum *)object_get_and_verify_type(*((const long *)_sym_p0), NONE);
-    object_datum *b = (object_datum *)object_get_and_verify_type(*((const long *)_sym_p1), NONE);
+    object_datum *a = (object_datum *)object_get_and_verify_type(*((const long *)lhs), NONE);
+    object_datum *b = (object_datum *)object_get_and_verify_type(*((const long *)rhs), NONE);
     int result = game_engine_area_set_key_byte(a) - game_engine_area_set_key_byte(b);
     if (result != 0)
         return result;

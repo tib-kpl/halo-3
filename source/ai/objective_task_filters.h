@@ -10,6 +10,8 @@ enum e_task_filter
     _task_filter_below_spawn_threshold = 2,
     _task_filter_arbiter = 3,
     _task_filter_player_in_vehicle = 4,
+    _task_filter_enemy_sighted = 5,
+    _task_filter_combat_sighted = 6,
     _task_filter_infantry = 7,
     _task_filter_health_above_threshold = 8,
     _task_filter_health_above_half = 9,

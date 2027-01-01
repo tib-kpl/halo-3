@@ -15,6 +15,7 @@
 #include <time.h>
 #include "memory/static_arrays.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include "cseries/cseries_wrapped.h"
 #include "game/game_time_types.h"
 #include "main/game_tick_time_samples.h"
@@ -173,8 +174,6 @@ extern "C"
 }
 class c_interlocked_long;
 struct scenario;
-
-// The added functions have no surviving dev-build names or paired dev bodies.
 
 #include "game/game_options.h"
 
@@ -563,7 +562,7 @@ extern "C" void main_update_resource_demands(c_tag_resource_cache_new *globals,
     }
     if (controller->m_can_predict_optional)
     {
-        globals->m_flag303 = true;
+        globals->m_can_predict_optional = true;
         controller->m_busy = false;
     }
     else
@@ -623,11 +622,10 @@ extern "C" void main_set_status_value(const char *status_type, const char *forma
     va_end(list);
 }
 
-// the tree has no out-of-line body yet); this is its body.
 static __forceinline void main_setup_targets_simple()
 {
-    c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)3);
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)13);
+    c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_depth_stencil);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_accum_LDR);
     c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
     c_rasterizer::set_render_target(2, c_rasterizer::_surface_none);
     c_rasterizer::set_render_target(3, c_rasterizer::_surface_none);
@@ -635,15 +633,20 @@ static __forceinline void main_setup_targets_simple()
 
 void unlock_resources_and_resume_render_thread(unsigned long flags)
 {
-    if ((flags & 1) != 0)
+    enum
+    {
+        _render_thread_unlock_device_bit = 0,
+        _render_thread_resume_bit = 1,
+    };
+    if (TEST_BIT(flags, _render_thread_unlock_device_bit))
     {
         c_rasterizer::rasterizer_device_release_thread();
         restricted_region_unlock_primary(4);
         restricted_region_unlock_primary(2);
     }
-    if ((flags & 2) != 0)
+    if (TEST_BIT(flags, _render_thread_resume_bit))
         g_render_thread_enabled.set_if_equal(1, 0);
-    if ((flags & 3) != 0)
+    if ((flags & (FLAG(_render_thread_unlock_device_bit) | FLAG(_render_thread_resume_bit))) != 0)
         rasterizer_main_wake_render_thread();
 }
 
@@ -663,7 +666,7 @@ static __forceinline bool main_rasterizer_thread_owns_device()
     return g_thread_owning_device.peek() == get_current_thread_index();
 }
 
-// PC (tmp/probe/extra/high_hz_interpolation.cpp, GAME-CHANGES M2): above 30 frames a second, blends the published
+// PC (port/app/features/high_hz_interpolation.cpp): above 30 frames a second, blends the published
 // mirror's tick-driven poses between the previous tick and this one before it is drawn.
 void render_interpolation_apply();
 // PC (port/sdk/d3d/null_device.cpp): whether frames between ticks are drawn (HALO3_FPS above 30).
@@ -723,7 +726,7 @@ void main_thread_process_pending_messages(void)
 
 struct s_synchronization_globals;
 
-static __forceinline void main_m1_critical_section_leave(int lock)
+static __forceinline void main_critical_section_leave(int lock)
 {
     _InterlockedDecrement(&g_synch_globals.critical_sections[lock].lock_count.value);
     RtlLeaveCriticalSection(&g_synch_globals.critical_sections[lock].critical_section);
@@ -752,7 +755,7 @@ unsigned long _internal_halt_render_thread_and_lock_resources(char const *file, 
                     internal_critical_section_enter(queue->m_critical_section);
                 long count = queue->m_mirror_count;
                 if (queue->m_critical_section != -1)
-                    main_m1_critical_section_leave(queue->m_critical_section);
+                    main_critical_section_leave(queue->m_critical_section);
                 for (long i = count; i != 0; i--)
                 {
                     g_restricted_address[3] = (char *)queue->lock_mirror();
@@ -924,6 +927,31 @@ void main_set_active_zone_set(int actor_index)
     main_globals.active_flag = 1;
     main_globals.active_index = actor_index;
 }
+
+// Suppress sub-tick (> 30 Hz) frame publication immediately after a zone-set / BSP switch or
+// checkpoint revert until at least one simulation tick has executed on the new zone state,
+// matching retail 30 Hz behavior so the render thread never draws a 0-tick transitional frame.
+static bool g_main_zone_set_just_switched = false;
+// On live seamless zone/BSP switches (> 30 Hz single-player), run that first post-switch tick on
+// the very next frame slot instead of sleeping 2-3 idle frames waiting for leftover_ticks to fill.
+static bool g_main_zone_set_prime_tick = false;
+
+static int main_zone_trace_enabled(void)
+{
+    static int s_enabled = -1;
+    if (s_enabled < 0)
+    {
+        const char *env = getenv("HALO3_FRAME_TRACE");
+        s_enabled = (env != 0 && env[0] != '\0' && env[0] != '0') ? 1 : 0;
+    }
+    return s_enabled;
+}
+
+static double main_zone_trace_ms(long long start, long long end, long long freq)
+{
+    return (freq > 0 && end > start) ? ((double)(end - start) * 1000.0 / (double)freq) : 0.0;
+}
+extern "C" void port_write_error(const char *text);
 
 void main_switch_zone_set_private()
 {
@@ -1241,19 +1269,25 @@ extern "C" void main_crash_handle_exception(long exception_code, s_thread_except
         long mode = g_network_configuration.crash_minidump_mode;
         if (mode != 0 || g_main_crash_reporting_enabled)
         {
+            enum
+            {
+                _minidump_flag_minimal_bit = 0,
+                _minidump_flag_full_bit = 1,
+                _minidump_flag_report_progress_bit = 2,
+            };
             unsigned long flags = 0;
             if (mode == 2)
-                flags |= 2;
+                flags |= FLAG(_minidump_flag_full_bit);
             else
-                flags &= ~2;
+                flags &= ~FLAG(_minidump_flag_full_bit);
             if (mode == 1)
-                flags |= 1;
+                flags |= FLAG(_minidump_flag_minimal_bit);
             else
-                flags &= ~1;
+                flags &= ~FLAG(_minidump_flag_minimal_bit);
             if (enabled)
-                flags |= 4;
+                flags |= FLAG(_minidump_flag_report_progress_bit);
             else
-                flags &= ~4;
+                flags &= ~FLAG(_minidump_flag_report_progress_bit);
             crash_report_path.m_path.print("%s%s%s", crash_report_path.m_root.m_string,
                                            crash_report_path.m_folder.m_string, "minidump.sdmp");
             main_write_crash_minidump(flags, crash_report_path.m_path.m_string, exception_code, exception_record);
@@ -2022,7 +2056,7 @@ extern "C" void main_update_profile_rank_grade(void)
                 promoted_rank_grade = -1;
                 if (((unsigned int)global_rank <= 13) && ((unsigned int)global_grade <= 3))
                     promoted_rank_grade = g_experience_rank_icon_element_handles[global_rank][global_grade];
-                if ((promoted_rank_grade > player_profile->last_played.unknown_setting_c4))
+                if ((promoted_rank_grade > player_profile->last_played.last_notified_rank_grade))
                 {
                     message_storage =
                         user_interface_malloc_tracked(sizeof(c_load_campaign_select_difficulty_screen_message), 0, 0);
@@ -2040,7 +2074,7 @@ extern "C" void main_update_profile_rank_grade(void)
                     profile_rank_grade = -1;
                     if (((unsigned int)global_rank <= 13) && ((unsigned int)global_grade <= 3))
                         profile_rank_grade = g_experience_rank_icon_element_handles[global_rank][global_grade];
-                    player_profile->set_unknown_setting_c4(profile_rank_grade, true);
+                    player_profile->set_last_notified_rank_grade(profile_rank_grade, true);
                 }
                 signin_cache->info_key = global_rank;
                 signin_cache->global_grade = global_grade;
@@ -2096,17 +2130,23 @@ extern "C" void main_update_campaign_achievements(void)
                                     _console_window, _string_id_top_most, campaign_difficulty);
                             ::user_interface_messaging_post(message);
                         }
+                        enum e_player_rank_class
+                        {
+                            _player_rank_class_graduate = 2,
+                            _player_rank_class_unsc_spartan = 3,
+                            _player_rank_class_spartan_officer = 4,
+                        };
                         switch (campaign_difficulty)
                         {
-                        case 2:
+                        case _player_rank_class_graduate:
                             game_grant_achievement_to_local_player((e_controller_index)controller_index,
                                                                    _achievement_graduate, true);
                             break;
-                        case 3:
+                        case _player_rank_class_unsc_spartan:
                             game_grant_achievement_to_local_player((e_controller_index)controller_index,
                                                                    _achievement_unsc_spartan, true);
                             break;
-                        case 4:
+                        case _player_rank_class_spartan_officer:
                             game_grant_achievement_to_local_player((e_controller_index)controller_index,
                                                                    _achievement_spartan_officer, true);
                             break;
@@ -2187,7 +2227,7 @@ extern "C" void main_update_profile_messages(void *signin_cache)
     c_gui_screen_widget *node = g_window_manager.get_topmost_screen(_console_window);
     game_globals_storage *globals = tls_game_globals();
     bool active = globals && (globals->initializing || globals->map_active);
-    if (!active || globals->options.game_mode != 3)
+    if (!active || globals->options.game_mode != _game_mode_mainmenu)
     {
         show_second = false;
         show_first = false;
@@ -2226,7 +2266,7 @@ extern "C"
 
 extern "C" void main_reset_saved_film_state(void)
 {
-    if (tls_game_globals()->options.game_mode != 3 && main_game_globals.reset_in_progress == 0)
+    if (tls_game_globals()->options.game_mode != _game_mode_mainmenu && main_game_globals.reset_in_progress == 0)
     {
         saved_film_dispose();
         saved_film_reset_work_globals();
@@ -2629,13 +2669,13 @@ extern "C"
 }
 static __forceinline bool main_save_map_should_write_state()
 {
-    if (tls_game_globals()->options.game_mode != 1 || tls_game_globals()->options.game_playback ||
-        game_is_cooperative() || game_is_predicted() || network_squad_session_get_peer_count() > 1)
+    if (tls_game_globals()->options.game_mode != _game_mode_campaign || tls_game_globals()->options.game_playback ||
+        game_is_playback() || game_is_predicted() || network_squad_session_get_peer_count() > 1)
     {
         return false;
     }
-    if (tls_game_globals()->lost && !game_campaign_is_multiplayer() &&
-        (tls_game_globals()->options.primary_skulls & 1u) != 0)
+    if (tls_game_globals()->lost && !game_is_cooperative() &&
+        (tls_game_globals()->options.primary_skulls & (1u << _campaign_skull_primary_iron)) != 0)
         return false;
     long players = 0;
     for (long i = 0; i < 16; ++i)
@@ -2647,7 +2687,7 @@ static __forceinline bool main_save_map_should_write_state()
 }
 void main_save_map_and_exit_private()
 {
-    if (!game_is_cooperative())
+    if (!game_is_playback())
     {
         saved_film_dispose();
         if (g_main_save_map_enabled != 0 && main_save_map_should_write_state())
@@ -2724,10 +2764,9 @@ static __forceinline void closed_caption_update()
     }
 }
 extern "C" void port_main_game_poll_live_language(void);
+static unsigned long g_main_last_sound_render_ms = 0;
 void main_loop_body()
 {
-    input_update();
-    input_abstraction_update();
     global_preferences_update();
     async_idle();
     if (g_global_preferences_close_state.task != -1)
@@ -2756,6 +2795,7 @@ void main_loop_body()
     main_loop_process_global_state_changes();
     port_main_game_poll_live_language();
     tag_resource_update(g_geometry_globals.manager);
+    bool ran_simulation_tick = true;
     if (!shell_application_is_paused())
     {
         float seconds_elapsed = 0.0f;
@@ -2763,6 +2803,28 @@ void main_loop_body()
         float game_seconds_elapsed = 0.0f;
         long game_ticks_elapsed = 0;
         seconds_elapsed = g_port_film_fast_seek ? (1.0f / 30.0f) : main_time_update();
+        // Sample fresh keyboard/mouse/gamepad right after frame pacing sleep to cut up to 1 full frame of latency.
+        input_update();
+        input_abstraction_update();
+        if (g_main_zone_set_prime_tick)
+        {
+            g_main_zone_set_prime_tick = false;
+            if (port_d3d_frames_between_ticks() && !port_config_visual_deterministic() && !port_config_fast_sim() &&
+                simulation_in_progress() && !main_time_halted() && !game_time_is_paused() && game_globals != 0 &&
+                game_time_globals != 0 && game_time_globals->initialized && game_time_globals->rate_scale > 0.0f &&
+                (unsigned long)(game_globals->options.game_simulation - 2) > 3 && !game_is_playback() &&
+                !game_is_playback_authority())
+            {
+                const float tps = (float)(game_time_globals->ticks_per_second > 0 ? game_time_globals->ticks_per_second : 30);
+                const float tick_sec = 1.0f / (tps * game_time_globals->rate_scale);
+                const float leftover = game_time_globals->leftover_ticks;
+                const float needed = leftover < 1.0f ? ((1.0001f - leftover) * tick_sec) : 0.0f;
+                if (seconds_elapsed > tick_sec)
+                    seconds_elapsed = tick_sec;
+                if (seconds_elapsed < needed)
+                    seconds_elapsed = needed;
+            }
+        }
         overlapped_update();
         c_tag_resources_game_lock lock;
         // the four late TLS address temps aligned so the minimum/maximum/total/tail adds keep the shipped order
@@ -2785,12 +2847,21 @@ void main_loop_body()
         {
             bool time_advanced = game_time_update(world_seconds_elapsed, &game_seconds_elapsed, &game_ticks_elapsed);
             g_main_gamestate_timing_data->flags.set(2, !time_advanced);
-            // tmp/probe (GAME-CHANGES M2): a frame is published (drawn) only when one of these flags is set, and a
+            // PC port: a frame is published (drawn) only when one of these flags is set, and a
             // frame between two ticks sets none (flag 0 is "ticks ran"), so the frame rate never exceeds the tick rate.
             // Above 30 frames a second every frame in which game time advanced is published (flag 4, unused by the
-            // game).
-            if (time_advanced && port_d3d_frames_between_ticks())
+            // game). Right after a zone-set switch or revert, wait for at least one tick to run on the new zone state
+            // before resuming sub-tick publishes (matching retail 30 Hz).
+            if (g_main_zone_set_just_switched)
+            {
+                if (game_ticks_elapsed > 0)
+                    g_main_zone_set_just_switched = false;
+                g_main_zone_set_prime_tick = false;
+            }
+            else if (time_advanced && port_d3d_frames_between_ticks())
+            {
                 g_main_gamestate_timing_data->flags.set(4, true);
+            }
             g_main_gamestate_timing_data->total += game_seconds_elapsed;
             g_main_gamestate_timing_data->last_sample += game_ticks_elapsed;
             g_main_gamestate_timing_data->flags.set(0, g_main_gamestate_timing_data->last_sample != 0);
@@ -2819,11 +2890,20 @@ void main_loop_body()
             if (main_time_halted())
                 sound_idle();
             else
-                sound_render();
+            {
+                const unsigned long now_ms = GetTickCount();
+                if (game_ticks_elapsed > 0 || !port_d3d_frames_between_ticks() ||
+                    (unsigned long)(now_ms - g_main_last_sound_render_ms) >= 16ul)
+                {
+                    g_main_last_sound_render_ms = now_ms;
+                    sound_render();
+                }
+            }
+            ran_simulation_tick = (game_ticks_elapsed > 0);
         }
         else
         {
-            if (g_simulation_globals.initialized && simulation_starting_up() &&
+            if (g_simulation_globals.initialized && game_in_progress() &&
                 g_simulation_globals.watcher->need_to_generate_updates())
             {
                 struct simulation_update update;
@@ -2840,10 +2920,20 @@ void main_loop_body()
             network_send();
             rumble_clear_all_now();
             g_main_gamestate_timing_data->flags.set(5, true);
+            g_main_zone_set_just_switched = false;
+            g_main_zone_set_prime_tick = false;
             if (main_time_halted())
                 sound_idle();
             else
-                sound_render();
+            {
+                const unsigned long now_ms = GetTickCount();
+                if (game_ticks_elapsed > 0 || !port_d3d_frames_between_ticks() ||
+                    (unsigned long)(now_ms - g_main_last_sound_render_ms) >= 16ul)
+                {
+                    g_main_last_sound_render_ms = now_ms;
+                    sound_render();
+                }
+            }
         }
         {
             extern void port_sim_scenario_tick(long game_ticks_elapsed, float world_seconds_elapsed);
@@ -2851,22 +2941,27 @@ void main_loop_body()
         }
     }
     else
+    {
+        input_update();
+        input_abstraction_update();
         g_main_gamestate_timing_data->flags.set(1, true);
+    }
     if (game_time_is_paused())
         g_main_gamestate_timing_data->flags.set(3, true);
     if (game_time_initialized() && fabs(game_time_get_speed() - 1.0f) >= main_loop_rate_scale_epsilon)
         g_main_gamestate_timing_data->flags.set(7, true);
-    if (game_in_progress() && game_is_cooperative() && !game_is_film_playback_active())
+    if (game_in_progress() && game_is_playback() && !game_is_playback_authority())
         g_main_gamestate_timing_data->flags.set(10, true);
     s_game_tick_time_samples *timing = g_main_gamestate_timing_data;
     float elapsed = timing->maximum;
     if (!(elapsed < 0.06666667f))
         timing->flags.set(11, true);
-    else if (!port_d3d_frames_between_ticks() && simulation_starting_up() && game_is_cooperative() && elapsed > 0.0f &&
+    else if (!port_d3d_frames_between_ticks() && game_in_progress() && game_is_playback() && elapsed > 0.0f &&
              elapsed < 0.025f && !timing->flags.test(8) && !timing->flags.test(9) && !timing->flags.test(0))
         timing->flags.clear();
     timing->flags.set(8, !main_time_is_throttled());
-    main_demand_update();
+    if (ran_simulation_tick || g_main_resource_demands_invalidated || !port_d3d_frames_between_ticks())
+        main_demand_update();
     main_exception_handle_crash();
 }
 
@@ -2889,6 +2984,8 @@ static __forceinline __int64 main_loop_rasterizer_frame()
     return rasterizer_globals.vblank_index.peek();
 }
 extern "C" unsigned long port_d3d_vertical_blank_rate(void);
+extern "C" unsigned long port_d3d_frame_interpolation(void);
+extern "C" int port_config_fast_sim(void);
 void main_loop()
 {
     unsigned long lock_token;
@@ -2903,7 +3000,10 @@ void main_loop()
         do
         {
             __int64 frame = main_loop_rasterizer_frame();
-            if (!disable_main_loop_throttle && frame == last_frame && port_d3d_vertical_blank_rate() < 1000)
+            const bool qpc_paced =
+                port_d3d_vertical_blank_rate() >= 1000 ||
+                (port_d3d_frame_interpolation() != 0 && !port_config_fast_sim() && !port_config_visual_deterministic());
+            if (!disable_main_loop_throttle && frame == last_frame && !qpc_paced)
             {
                 void *event = main_loop_event_handle();
                 if (event != 0)
@@ -3084,8 +3184,26 @@ void main_loop_process_global_state_changes()
     if ((unsigned char)main_has_pending_state_changes() == 0)
         return;
 
+    __int64 saved_qpc_last = 0;
+    __int64 saved_qpc_deadline = 0;
+    unsigned long saved_qpc_rate = 0;
+    main_time_save_qpc_anchor(&saved_qpc_last, &saved_qpc_deadline, &saved_qpc_rate);
+    bool seamless_zone_switch = false;
+    bool hard_state_reset = false;
+
+    const int trace_zone = main_zone_trace_enabled();
+    long long t0 = 0, t_halt = 0, t_switch = 0, t_save = 0, t_commit = 0, t_resume = 0, qpc_freq = 0;
+    bool did_save = false;
+    if (trace_zone)
+    {
+        QueryPerformanceFrequency((_LARGE_INTEGER *)&qpc_freq);
+        QueryPerformanceCounter((_LARGE_INTEGER *)&t0);
+    }
+
     unsigned long lock =
         (int)::_internal_halt_render_thread_and_lock_resources((char const *)"..\\main\\main.cpp", 758);
+    if (trace_zone)
+        QueryPerformanceCounter((_LARGE_INTEGER *)&t_halt);
 
     if (main_globals.map_change_requested != 0)
     {
@@ -3106,6 +3224,8 @@ void main_loop_process_global_state_changes()
         main_globals.game_change_requested = 0;
         main_globals.zone_change_requested = 0;
         main_globals.revert_requested = 0;
+        g_main_zone_set_just_switched = true;
+        hard_state_reset = true;
     }
     if (main_globals.save_requested != 0)
         main_reset_map_private();
@@ -3129,6 +3249,8 @@ void main_loop_process_global_state_changes()
     {
         game_state_load_from_compressed_buffer(&game_state_globals.compressed, 1, 1, 0);
         main_globals.play_requested = 0;
+        g_main_zone_set_just_switched = true;
+        hard_state_reset = true;
     }
     if (game_state_globals.compressed.acquire_requested != 0)
         game_state_try_and_get_compressed_buffer(&game_state_globals.compressed);
@@ -3140,13 +3262,26 @@ void main_loop_process_global_state_changes()
             main_game_load_panic();
         main_globals.active_flag = 0;
         main_globals.active_index = -1;
+        g_main_zone_set_just_switched = true;
+        seamless_zone_switch = true;
     }
     if (main_globals.secondary_flag != 0)
+    {
         main_switch_zone_set_private();
+        g_main_zone_set_just_switched = true;
+        seamless_zone_switch = true;
+    }
     if (main_globals.dirty != 0)
+    {
         main_update_scenario_bits();
+        g_main_zone_set_just_switched = true;
+        seamless_zone_switch = true;
+    }
+    if (trace_zone)
+        QueryPerformanceCounter((_LARGE_INTEGER *)&t_switch);
     if (main_globals.reset_requested != 0)
     {
+        did_save = true;
         chud_messaging_special_save(false);
         if (game_in_progress())
         {
@@ -3156,6 +3291,8 @@ void main_loop_process_global_state_changes()
         }
         main_globals.reset_requested = 0;
     }
+    if (trace_zone)
+        QueryPerformanceCounter((_LARGE_INTEGER *)&t_save);
     if (main_globals.shutdown_requested != 0)
         main_save_map_and_exit_private();
     if (main_globals.request5 != 0)
@@ -3191,7 +3328,32 @@ void main_loop_process_global_state_changes()
         manager->get_resource_cache()->m_page_table.m_include_unreferenced = true;
         tag_resource_update_active_map_file(manager);
     }
+    if (trace_zone)
+        QueryPerformanceCounter((_LARGE_INTEGER *)&t_commit);
     unlock_resources_and_resume_render_thread(lock);
+    if (seamless_zone_switch && !hard_state_reset && saved_qpc_last > 0)
+    {
+        main_time_restore_qpc_anchor(saved_qpc_last, saved_qpc_deadline, saved_qpc_rate);
+        g_main_zone_set_prime_tick = true;
+    }
+    else if (hard_state_reset)
+    {
+        // Do not restore the stale pre-revert QPC deadline, but still run the first post-revert
+        // tick immediately instead of sleeping 2-3 idle frames.
+        g_main_zone_set_prime_tick = true;
+    }
+    if (trace_zone && (seamless_zone_switch || hard_state_reset || did_save))
+    {
+        QueryPerformanceCounter((_LARGE_INTEGER *)&t_resume);
+        char buf[224];
+        csnzprintf(buf, sizeof(buf),
+                   "ftrace zone: total %.2f halt %.2f switch %.2f save %.2f commit %.2f resume %.2f flags s%d h%d c%d\n",
+                   main_zone_trace_ms(t0, t_resume, qpc_freq), main_zone_trace_ms(t0, t_halt, qpc_freq),
+                   main_zone_trace_ms(t_halt, t_switch, qpc_freq), main_zone_trace_ms(t_switch, t_save, qpc_freq),
+                   main_zone_trace_ms(t_save, t_commit, qpc_freq), main_zone_trace_ms(t_commit, t_resume, qpc_freq),
+                   seamless_zone_switch ? 1 : 0, hard_state_reset ? 1 : 0, did_save ? 1 : 0);
+        port_write_error(buf);
+    }
 }
 
 static __forceinline bool main_write_minidump_modules(s_main_block_writer *writer)
@@ -3314,14 +3476,20 @@ extern "C" long main_write_crash_minidump(unsigned long flags, const char *path,
     storage.callbacks[2] = xenon_minidump_get_geometry_data;
     storage.callbacks[3] = cache_file_try_and_get_memory_region;
 
+    enum
+    {
+        _minidump_flag_minimal_bit = 0,
+        _minidump_flag_full_bit = 1,
+        _minidump_flag_report_progress_bit = 2,
+    };
     if (g_main_crash_reporting_enabled)
-        flags = 5;
+        flags = FLAG(_minidump_flag_minimal_bit) | FLAG(_minidump_flag_report_progress_bit);
 
-    bool test = ((flags >> 1) & 1) != 0;
+    bool test = TEST_BIT(flags, _minidump_flag_full_bit);
     if (test && cache_files_enable_memory_protection)
         cache_files_enable_memory_protection = false;
 
-    bool report_progress = ((flags >> 2) & 1) != 0;
+    bool report_progress = TEST_BIT(flags, _minidump_flag_report_progress_bit);
     void (*progress)(float) = report_progress ? upload_debug_report_progress : NULL;
 
     context.exception_pointers = &exception_pointers;

@@ -37,7 +37,6 @@ struct game_looping_sound_datum
     short identifier;
     signed char state;
     signed char type;
-    // March: c_flags_no_init<e_game_looping_sound_flag, unsigned short, 11>; the enumerator names are not in any debug map.
     c_flags_no_init<long, unsigned short, 11> flags;
     short location;
     float scale;

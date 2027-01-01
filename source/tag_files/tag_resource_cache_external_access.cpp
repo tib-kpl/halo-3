@@ -542,40 +542,41 @@ static __forceinline int tag_resource_external_access_count(c_tag_resource_cache
 }
 bool c_tag_resource_cache_new::resource_is_locked_externally(long p1)
 {
-    int tr4;
-    tr4 = p1 << 3 & 524280;
-    bool tr3;
-    tr3 = 0;
-    int tr6;
-    tr6 = 0;
-    int tr30;
-    tr30 = tag_resource_external_access_count(this, p1);
-    while (!tr3 && tr6 < tr30)
+    int slot_offset;
+    slot_offset = p1 << 3 & 524280;
+    bool locked;
+    locked = 0;
+    int access_index;
+    access_index = 0;
+    int access_count;
+    access_count = tag_resource_external_access_count(this, p1);
+    while (!locked && access_index < access_count)
     {
-        bool tr11;
-        tr11 = 0;
-        int tr7;
-        tr7 = 0;
-        int tr5;
-        tr5 = this->m_resource_address_cache.m_published_states.count();
-        int tr8;
-        tr8 = 0;
-        int tr10;
+        bool state_locked;
+        state_locked = 0;
+        int state_index;
+        state_index = 0;
+        int state_count;
+        state_count = this->m_resource_address_cache.m_published_states.count();
+        int state_byte_offset;
+        state_byte_offset = 0;
+        int resource_bit_index;
         s_tag_resource_cache_external_access_slot_owner *list = &m_inverse_page_table;
         int first = datum_get<s_tag_resource_cache_external_access_slot>(list->table, p1)->first;
-        tr10 = this->m_inverse_page_table.list.begin()[first + tr6] & 65535;
-        while (!tr11 && tr7 < tr5)
+        resource_bit_index = this->m_inverse_page_table.list.begin()[first + access_index] & 65535;
+        while (!state_locked && state_index < state_count)
         {
             const c_tag_resource_address_cache::s_published_resources_state *element =
-                &this->m_resource_address_cache.m_published_states.begin()[tr7];
-            tr11 = element->published != 0 && tag_resource_external_access_bit_test(element->available.m_flags, tr10);
-            tr7 = tr7 + 1;
-            tr8 = tr8 + 32;
+                &this->m_resource_address_cache.m_published_states.begin()[state_index];
+            state_locked =
+                element->published != 0 && tag_resource_external_access_bit_test(element->available.m_flags, resource_bit_index);
+            state_index = state_index + 1;
+            state_byte_offset = state_byte_offset + 32;
         }
-        tr3 = tr11;
-        tr6 = tr6 + 1;
+        locked = state_locked;
+        access_index = access_index + 1;
     }
-    return tr3;
+    return locked;
 }
 
 void c_tag_resource_cache_published_interface::prepare_for_delete(long delete_handle)
@@ -768,7 +769,7 @@ extern "C" long tag_resource_cache_new_initialize(
                                  allocator);
     cache->m_resources_changed = false;
     cache->m_resources_valid = false;
-    cache->m_flag303 = false;
+    cache->m_can_predict_optional = false;
     cache->m_thread_access_locked = false;
     cache->m_resize_succeeded = true;
     cache->m_full_size = true;
@@ -1754,7 +1755,7 @@ extern "C" void tag_resource_cache_new_update(c_tag_resource_cache_new *cache)
         cache->release_unlocked_resources(false);
         cache->publish_necessary_resources(false, false);
         cache->m_thread_access_locked = false;
-        cache->m_flag303 = false;
+        cache->m_can_predict_optional = false;
     }
     lruv_idle(cache->m_page_table.m_lruv_cache.m_cache);
 }

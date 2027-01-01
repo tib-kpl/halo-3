@@ -48,6 +48,7 @@
 
 namespace
 {
+const long k_infection_kill_spree_milestone = 5;
 const long k_infection_kill_milestone = 10;
 enum e_infection_initial_zombie_count_settings
 {
@@ -75,7 +76,7 @@ long c_infection_engine::get_type() const
 bool c_infection_engine::initialize_for_new_map() const
 {
     game_options *options = &((game_globals_storage *)tls_game_globals())->options;
-    const c_game_variant *variant = options->game_mode == 2 ? &options->game_variant : 0;
+    const c_game_variant *variant = options->game_mode == _game_mode_multiplayer ? &options->game_variant : 0;
     variant->get_active_variant()->can_be_cast_to(_game_engine_infection, (const void **)&g_infection_variant);
 
     game_engine_infection_state *state =
@@ -139,7 +140,7 @@ bool c_infection_engine::test_flag(long flag) const
     bool result = false;
     switch (flag)
     {
-    case 1:
+    case _game_engine_flag_kill_scoring:
         result = true;
         break;
     }
@@ -153,52 +154,62 @@ void c_infection_engine::build_simulation_baseline(long state_data_size, void *s
     build_global_baseline((s_game_engine_state_data *)state);
 }
 
+enum e_infection_simulation_update_flags
+{
+    _infection_update_base_mask = 0x3f,
+    _infection_update_zombies_mask = 1 << 6,
+    _infection_update_starting_zombies_mask = 1 << 7,
+    _infection_update_haven_players_mask = 1 << 8,
+    _infection_update_haven_timer_mask = 1 << 9,
+    _infection_update_zombie_teams_mask = 1 << 10,
+};
+
 void c_infection_engine::build_simulation_update(unsigned long *update_mask, long state_data_size,
                                                  void *state_data) const
 {
     s_infection_engine_state_data *state = (s_infection_engine_state_data *)state_data;
     unsigned long changed = 0;
-    unsigned long base_mask = *update_mask & 63;
+    unsigned long base_mask = *update_mask & _infection_update_base_mask;
     if (base_mask)
         build_global_update(base_mask, &changed, (s_game_engine_state_data *)state);
-    if (*update_mask & 64)
+    if (*update_mask & _infection_update_zombies_mask)
     {
         if (state->zombie_bitvector != infection_globals()->zombies)
         {
             state->zombie_bitvector = infection_globals()->zombies;
-            changed |= 64;
+            changed |= _infection_update_zombies_mask;
         }
     }
-    if (*update_mask & 128)
+    if (*update_mask & _infection_update_starting_zombies_mask)
     {
         if (state->first_zombie_bitvector != infection_globals()->starting_zombies)
         {
             state->first_zombie_bitvector = infection_globals()->starting_zombies;
-            changed |= 128;
+            changed |= _infection_update_starting_zombies_mask;
         }
     }
-    if (*update_mask & 256)
+    if (*update_mask & _infection_update_haven_players_mask)
     {
         if (state->players_in_safe_haven_bitvector != infection_globals()->haven_players)
         {
             state->players_in_safe_haven_bitvector = infection_globals()->haven_players;
-            changed |= 256;
+            changed |= _infection_update_haven_players_mask;
         }
     }
-    if (*update_mask & 512)
+    if (*update_mask & _infection_update_haven_timer_mask)
     {
         if (state->safe_haven_timer != infection_globals()->haven_timer)
         {
             state->safe_haven_timer = infection_globals()->haven_timer;
-            changed |= 512;
+            changed |= _infection_update_haven_timer_mask;
         }
     }
-    if (*update_mask & 1024)
+    if (*update_mask & _infection_update_zombie_teams_mask)
     {
         if (state->zombie_team_bitvector != infection_globals()->zombie_teams)
         {
             state->zombie_team_bitvector = infection_globals()->zombie_teams;
-            changed |= 1024;
+            changed |= _infection_update_zombie_teams_mask;
         }
     }
     *update_mask = changed;
@@ -209,23 +220,25 @@ bool c_infection_engine::apply_simulation_update(unsigned long update_mask, long
 {
     const s_infection_engine_state_data *state = (const s_infection_engine_state_data *)state_data;
     bool success = true;
-    if (update_mask & 63)
-        success = apply_global_update(update_mask & 63, (const s_game_engine_state_data *)state) && success;
-    if (update_mask & 64)
+    if (update_mask & _infection_update_base_mask)
+        success =
+            apply_global_update(update_mask & _infection_update_base_mask, (const s_game_engine_state_data *)state) &&
+            success;
+    if (update_mask & _infection_update_zombies_mask)
     {
         if (infection_globals()->zombies != state->zombie_bitvector)
             infection_globals()->zombies = state->zombie_bitvector;
     }
-    if (update_mask & 128)
+    if (update_mask & _infection_update_starting_zombies_mask)
     {
         if (infection_globals()->starting_zombies != state->first_zombie_bitvector)
             infection_globals()->starting_zombies = state->first_zombie_bitvector;
     }
-    if (update_mask & 256)
+    if (update_mask & _infection_update_haven_players_mask)
         infection_globals()->haven_players = state->players_in_safe_haven_bitvector;
-    if (update_mask & 512)
+    if (update_mask & _infection_update_haven_timer_mask)
         infection_globals()->haven_timer = state->safe_haven_timer;
-    if (update_mask & 1024)
+    if (update_mask & _infection_update_zombie_teams_mask)
         infection_globals()->zombie_teams = state->zombie_team_bitvector;
     return success;
 }
@@ -270,7 +283,7 @@ bool c_infection_engine::is_multiplayer_object_type_allowed(long type) const
 static __forceinline bool infection_is_predicted()
 {
     bool result = false;
-    if (tls_game_globals()->options.game_simulation == 4)
+    if (tls_game_globals()->options.game_simulation == _game_simulation_distributed_client)
         result = true;
     return result;
 }
@@ -397,7 +410,7 @@ struct s_multiplayer_object_boundary_geometry_data;
 static __forceinline c_game_variant *infection_game_engine_get()
 {
     game_options *options = &((game_globals_storage *)tls_game_globals())->options;
-    return (options->game_mode == 2) ? &options->game_variant : 0;
+    return (options->game_mode == _game_mode_multiplayer) ? &options->game_variant : 0;
 }
 
 void c_infection_engine::apply_game_engine_traits_for_player(long player_index, c_player_traits *player_traits) const
@@ -695,9 +708,16 @@ void c_infection_engine::prepare_for_new_state(long new_state) const
     {
         s_game_engine_score_list score_list;
         game_engine_scoring_build_score_list(&score_list, 0, false);
+        enum e_infection_next_zombie
+        {
+            _infection_next_zombie_winner = 0,
+            _infection_next_zombie_chump = 1,
+            _infection_next_zombie_unchanged = 2,
+            _infection_next_zombie_random = 3,
+        };
         switch ((unsigned long)(signed char)((c_game_engine_infection_variant *)g_infection_variant)->m_next_zombie)
         {
-        case 1:
+        case _infection_next_zombie_chump:
         {
             long initial_count = get_initial_zombie_count();
             long first_zombie = score_list.player_count;
@@ -735,7 +755,7 @@ void c_infection_engine::prepare_for_new_state(long new_state) const
             simulation_action_game_engine_globals_update(192);
             break;
         }
-        case 0:
+        case _infection_next_zombie_winner:
         {
             (&((game_engine_infection_engine_globals *)tls_game_engine_globals())->infection)->starting_zombies = 0;
             (&((game_engine_infection_engine_globals *)tls_game_engine_globals())->infection)->zombies = 0;
@@ -748,7 +768,7 @@ void c_infection_engine::prepare_for_new_state(long new_state) const
             simulation_action_game_engine_globals_update(192);
             break;
         }
-        case 2:
+        case _infection_next_zombie_unchanged:
             (&((game_engine_infection_engine_globals *)tls_game_engine_globals())->infection)->zombies =
                 (&((game_engine_infection_engine_globals *)tls_game_engine_globals())->infection)->starting_zombies;
             simulation_action_game_engine_globals_update(64);
@@ -826,13 +846,13 @@ void player_set_zombie_status(long player_index, bool zombie, bool starting)
 
 void infection_handle_player_infection(long p0, bool p1)
 {
-    int tr11;
-    tr11 = 0;
-    if (((game_globals_storage *)tls_game_globals())->options.game_simulation == 4)
+    int is_distributed_client;
+    is_distributed_client = 0;
+    if (((game_globals_storage *)tls_game_globals())->options.game_simulation == _game_simulation_distributed_client)
     {
-        tr11 = 1;
+        is_distributed_client = 1;
     }
-    if ((unsigned int)(tr11 & 255) == 0)
+    if ((unsigned int)(is_distributed_client & 255) == 0)
     {
         s_game_engine_event_data l50;
         l50.type = 11;
@@ -940,7 +960,7 @@ void c_infection_engine::player_killed_player(long killer, long assistant, long 
                 long kills = infection_kill_tracking()->infection_kills[killer_absolute_index];
                 switch (kills)
                 {
-                case 5:
+                case k_infection_kill_spree_milestone:
                 {
                     int event_value = 0;
                     ::game_engine_handle_time_messages(27, killer_absolute_index, killer, victim,
@@ -970,7 +990,7 @@ void c_infection_engine::player_killed_player(long killer, long assistant, long 
                 long kills = infection_kill_tracking()->zombie_kills[killer_absolute_index];
                 switch (kills)
                 {
-                case 5:
+                case k_infection_kill_spree_milestone:
                 {
                     int event_value = 0;
                     ::game_engine_handle_time_messages(29, killer_absolute_index, killer, victim,

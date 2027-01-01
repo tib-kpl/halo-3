@@ -641,15 +641,15 @@ bool s_gui_start_menu_settings_screenshots::handle_controller_input_message(cons
 {
     bool handled = false;
     c_gui_widget *list = get_child_widget(_gui_list_widget, _start_menu_string_screenshots_list);
-    if (message->get_event_type() == 13)
+    if (message->get_event_type() == _event_type_button_press)
     {
         switch (message->get_component())
         {
-        case 1:
+        case _controller_component_button_b:
             close_current_subpane();
             handled = true;
             break;
-        case 2:
+        case _controller_component_button_x:
             if (array != 0 && array->busy != 1)
             {
                 c_gui_list_item_widget *item = (c_gui_list_item_widget *)gui_list_widget_find_item_by_element_handle(
@@ -1071,7 +1071,7 @@ bool c_start_menu_settings::handle_list_item_chosen(const c_controller_input_mes
             }
         }
     }
-    bool mode = active && session->options.game_mode == 3;
+    bool mode = active && session->options.game_mode == _game_mode_mainmenu;
     if (list == _start_menu_string_start_menu_items)
     {
         long choice = -1;
@@ -1207,7 +1207,7 @@ bool c_start_menu_settings_appearance::handle_list_item_chosen(const c_controlle
             }
         }
     }
-    bool mode = active && session->options.game_mode == 3;
+    bool mode = active && session->options.game_mode == _game_mode_mainmenu;
     if (list == _start_menu_string_start_menu_items)
     {
         long choice = -1;

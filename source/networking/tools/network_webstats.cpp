@@ -15,8 +15,6 @@
 
 #include "tag_files/file_reference.h"
 
-// Untagged: 0x828c446c is inside the network_globals.cpp @shared_bss pool;
-// wpl places this by name via data-owners.tsv (a tag conflicts with the pool).
 extern "C"
 {
     bool g_webstats_enabled;

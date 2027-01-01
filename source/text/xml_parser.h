@@ -1,7 +1,6 @@
 #ifndef TEXT_XML_PARSER_H
 #define TEXT_XML_PARSER_H
 
-// March xml_parser.obj: the unadjusted base of c_game_tag_parser. The debug asserts
 // name text/xml_parser.cpp; no header path is attested. The parser engine remains
 // in its owning unit; this leaf defines the shared tag-parser interface.
 template <typename t_character> class c_xml_tag_parser
@@ -16,7 +15,6 @@ public:
     static bool xml_get_hexidecimal_attribute(const t_character *stream, const t_character *name, unsigned long *value);
     static bool xml_get_string_attribute(const t_character *stream, const t_character *name, t_character *value,
                                          long capacity);
-    // Other March-owned helpers stay declarations until their owning unit adopts this header.
     static bool xml_get_boolean_attribute(const t_character *stream, const t_character *name, bool *value);
     static bool xml_get_byte_attribute(const t_character *stream, const t_character *name, unsigned char *value);
     static bool xml_get_word_attribute(const t_character *stream, const t_character *name, unsigned short *value);
@@ -33,8 +31,6 @@ protected:
     const t_character *m_tag_text; // on Xbox 360
 };
 
-// March xml_parser.obj: the parser engine. Its methods are explicit specializations
-// defined in tu/blamlibxbox/xml_parser.cpp; has_overflowed is March's inline accessor
 // (emitted in user_interface_text_parser.obj).
 template <typename t_character> class c_xml_parser
 {
@@ -54,7 +50,7 @@ private:
     unsigned long m_flags;
 };
 
-// Defined in tu/blamlibxbox/xml_parser.cpp for the wide-character parser.
+// Defined in source/text/xml_parser.cpp for the wide-character parser.
 template <>
 bool c_xml_parser<wchar_t>::parse_non_tag(const wchar_t *text, long *consumed, wchar_t *characters, long max,
                                           long *count);

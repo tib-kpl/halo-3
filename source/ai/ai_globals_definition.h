@@ -42,7 +42,7 @@ struct s_ai_globals_definition
             long dialogue_globals;
         };
     };
-    long mission_dialogue_playback_label; // mission_dialogue_play_line default, March 82f9c070 reads +0x7c
+    long mission_dialogue_playback_label;
     char pad80[0x94 - 0x80];
     float jump_velocities[6]; // by hint jump type
     float max_jump_down_heights[6]; // by hint jump type

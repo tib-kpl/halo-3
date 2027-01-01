@@ -1,7 +1,6 @@
 #ifndef NETWORKING_SIMULATION_SIMULATION_ENTITY_DATABASE_H
 #define NETWORKING_SIMULATION_SIMULATION_ENTITY_DATABASE_H
 
-// Bungie: simulation\simulation_entity_database.cpp. Field names from the March 2007 asserts there
 // ("entity->entity_index==NONE", "entity->exists_in_gameworld", "entity->event_reference_count<CHAR_MAX",
 // "entity->creation_data_size==...", "entity->state_data_size==...", "entity->gamestate_index != NONE").
 

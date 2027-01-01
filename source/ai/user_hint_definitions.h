@@ -16,8 +16,6 @@ struct s_flight_points
     TAG_POINTER(real_point3d) data;
     TAG_POINTER(void) def;
 };
-// Element of scenario.ai_user_hint_data. Block offsets follow March ai_render_user_hints and its
-// render_* helpers; nothing in March reads the blocks at 0x24 and 0x48.
 struct s_flight_hints
 {
     s_tag_block line_segment_geometry; // user_hint_render_line_segment

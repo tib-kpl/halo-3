@@ -1,9 +1,9 @@
-// port/sdk/bink (both hosts): the rest of binkread.obj, the Bink library's player (the half the game has decompiled is
-// tu/binkxenon/binkread.cpp: BinkSetSoundSystem, BinkSetSoundTrack, BinkGetFrameBuffersInfo,
+// port/sdk/bink (both hosts): the rest of binkread.obj, the Bink library's player (the engine Bink layer is
+// third_party/bink/binkread.cpp: BinkSetSoundSystem, BinkSetSoundTrack, BinkGetFrameBuffersInfo,
 // bink_register_frame_buffers, BinkPause, bink_set_volume, BinkSetMixBins, the RADCB priority / callback hooks),
 // over the port's own decoders (bink_codec.c). Built like the game, against the game's Bink headers: the BINK is
 // include/bink/binkread.h's bink_read_state, which the game reads as s_bink_info (bink_playback.cpp) and the
-// decompiled functions read by name.
+// engine Bink functions read by name.
 //
 // What the game and those functions rely on (offsets in bink_read_state):
 //   - movie_width / movie_height, frame_count, frame (the 1-based frame BinkDoFrame decodes next), frame_rate /
@@ -59,7 +59,7 @@ static_assert(offsetof(s_bink_info, sound_callback) == offsetof(bink_read_state,
 
 extern "C" void port_write_error(const char *text);
 
-// tu/binkxenon/binkread.cpp, radcb.cpp; bink_radcb.cpp
+// third_party/bink/binkread.cpp, radcb.cpp; bink_radcb.cpp
 extern "C" {
 void bink_set_error_string(const char *text);
 void BinkGetFrameBuffersInfo(bink_read_state *bink, s_bink_frame_buffers *buffers);

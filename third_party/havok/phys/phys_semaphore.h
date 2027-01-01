@@ -1,7 +1,7 @@
 #ifndef INCLUDE_PHYS_SEMAPHORE_H
 #define INCLUDE_PHYS_SEMAPHORE_H
 
-// hkSemaphore, defined in tu/hkbase/hkWin32Semaphore.cpp (the handle is a kernel semaphore).
+// hkSemaphore, defined in third_party/havok/hkbase/hkWin32Semaphore.cpp (the handle is a kernel semaphore).
 
 class phys_semaphore
 {

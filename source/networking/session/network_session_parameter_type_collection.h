@@ -5,7 +5,6 @@
 class c_bitstream;
 
 // Shared 32-byte parameter record; offsets and callbacks confirmed by
-// March network_session_parameter_type_collection.cpp, 825e1d78..825e27f8.
 
 typedef void (*t_encode_network_session_parameter)(c_bitstream *, const void *, long);
 typedef bool (*t_decode_network_session_parameter)(c_bitstream *, void *, long);
@@ -85,7 +84,7 @@ private:
 extern "C"
 {
     extern c_network_session_parameter_type_collection *g_network_session_parameter_types;
-    // Decoder registry slot at 0x828c4488; lifecycle storage uses 0x828c4464.
+    // Decoder registry pointer.
     extern c_network_session_parameter_type_collection *g_network_session_parameter_message_types;
 
     bool synchronous_out_of_sync_decode_function(c_bitstream *, void *, long);

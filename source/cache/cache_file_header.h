@@ -18,8 +18,6 @@ enum
     k_cache_file_version = 11
 };
 
-// One tag interop to tear down when the tags unload (March: s_cache_file_tag_interop_type_fixup, handed to
-// cache_file_tag_interop_teardown(type_index, interop)).
 struct s_cache_file_tag_interop_type_fixup
 {
     TAG_POINTER(void) interop;

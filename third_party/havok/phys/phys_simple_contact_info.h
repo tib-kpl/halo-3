@@ -3,7 +3,7 @@
 
 #include "phys/phys_scalar_types.h"
 
-// Data defined in tu/hkconstraintsolver/hkSimpleContactConstraintInfo.cpp that other units use.
+// Data defined in third_party/havok/hkconstraintsolver/hkSimpleContactConstraintInfo.cpp that other units use.
 
 extern phys_real PHYS_CONTACT_LIN_ERROR_RECOVERY_VEL;
 extern phys_real PHYS_CONTACT_EXP_ERROR_RECOVERY_VEL;

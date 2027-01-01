@@ -8,6 +8,27 @@
 #include "units/action_request.h"
 #include "ai/squad_types.h"
 
+enum e_ai_seat_type
+{
+    _ai_seat_type_default = 0,
+    _ai_seat_type_passenger = 1,
+    _ai_seat_type_gunner = 2,
+    _ai_seat_type_driver = 3,
+    _ai_seat_type_small_cargo = 4,
+    _ai_seat_type_large_cargo = 5,
+    _ai_seat_type_no_driver = 6,
+    _ai_seat_type_no_vehicle = 7
+};
+
+enum e_squad_major_upgrade_type
+{
+    _squad_major_upgrade_normal = 0,
+    _squad_major_upgrade_few = 1,
+    _squad_major_upgrade_many = 2,
+    _squad_major_upgrade_none = 3,
+    _squad_major_upgrade_all = 4
+};
+
 // Styles every squad allows; set in full when ai initializes.
 extern "C" s_style_flags style_all;
 
@@ -32,7 +53,7 @@ struct actor_datum *squad_actor_iterator_next(struct squad_actor_iterator *itera
 void squads_initialize_for_new_map(void);
 void starting_location_new(struct actor_starting_location_definition *starting_location);
 void ai_handle_squad_placement(long squad_index);
-void squad_remove_vehicle(long _sym_p0, long datum_index);
+void squad_remove_vehicle(long squad_index, long datum_index);
 bool squad_update_style(long squad_index, short style_global_index);
 void squad_get_actor_character_definition_index(short zone_index, short squad_index, short location_index, long *out);
 void squad_set_actor_starting_location(long actor_index, short squad_index, short member_index, short start_index);

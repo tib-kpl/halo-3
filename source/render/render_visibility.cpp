@@ -47,7 +47,6 @@ void render_visibility_build_projection(const render_camera *render_camera, cons
     visibility_projection->polygon_count =
         render_visibility_polygon2d_from_bounds(&render_projection->frustum, 4, visibility_projection->polygon);
     visibility_projection->volume_valid = true;
-    // March asserts success here (render_visibility.cpp:176); the release build drops the assert.
     bool success =
         visibility_volume_build(visibility_projection, 0, &render_projection->frustum, &visibility_projection->volume);
 }

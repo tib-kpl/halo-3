@@ -25,14 +25,17 @@ modules:
       - install -Dm644 recomplauncher.json /app/recomplauncher.json
       - install -Dm755 halo3-launcher /app/bin/halo3-launcher
       - install -Dm755 halo3          /app/bin/halo3
+      - install -Dm755 libh3botnav.so /app/bin/libh3botnav.so
       - install -Dm755 xiso           /app/bin/xiso
       - install -Dm755 xex2pe         /app/bin/xex2pe
       - install -Dm755 shaderpack       /app/bin/shaderpack
       - install -Dm755 extract-odst-dlc /app/bin/extract-odst-dlc
-      - install -Dm644 pipeline_keys.bin /app/bin/pipeline_keys.bin
+      - for f in *pipeline_keys.v2.*.bin; do [ -f "$f" ] && install -Dm644 "$f" "/app/bin/$f"; done
+      - if [ -f halo3_shaders_performance.pack ]; then install -Dm644 halo3_shaders_performance.pack /app/bin/halo3_shaders_performance.pack; fi
+      - if [ -d navmeshes ]; then mkdir -p /app/bin/navmeshes && install -m644 navmeshes/*.nav /app/bin/navmeshes/; fi
       - install -Dm644 fonts/halo3.otf /app/bin/fonts/halo3.otf
       - install -Dm644 fonts/halo3_tvnord.otf /app/bin/fonts/halo3_tvnord.otf
-      - if [ -f fonts/D-DIN.ttf ]; then install -m644 fonts/D-DIN.ttf fonts/COPYING.txt /app/bin/fonts/; fi
+      - if [ -d hd_map_icons_webp ]; then mkdir -p /app/share/halo3/hd_map_icons_webp && install -m644 hd_map_icons_webp/*.webp hd_map_icons_webp/hd_map_icons.sha256 /app/share/halo3/hd_map_icons_webp/; fi
       - install -Dm644 VERSION        /app/share/halo3/VERSION
       - install -Dm644 SHADER_ABI     /app/share/halo3/SHADER_ABI
       - install -Dm644 BUILD_MANIFEST /app/share/halo3/BUILD_MANIFEST

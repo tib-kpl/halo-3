@@ -20,9 +20,7 @@
    Jean-loup Gailly        Mark Adler
    jloup@gzip.org          madler@alumni.caltech.edu
 
-   Altered: one function of the library per file for byte-matching the Xbox 360
-   build (functions named by their addresses, headers reduced to what the
-   functions use). */
+   Altered: standalone trees unit with trimmed headers for the game's zlib build. */
 
 #include "zlib/trees.h"
 #include "d3dx9/deflate.h"

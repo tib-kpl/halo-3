@@ -24,7 +24,7 @@ phys_result release_thread_resources();
 phys_result quit_system();
 } // namespace phys_system
 
-// Data defined in tu/hkbase/hkBaseSystem.cpp that other units use.
+// Data defined in third_party/havok/hkbase/hkBaseSystem.cpp that other units use.
 
 extern phys_bool phys_system_init_verbose;
 extern phys_bool phys_system_is_initialized;

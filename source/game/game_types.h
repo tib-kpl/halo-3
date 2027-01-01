@@ -1,6 +1,27 @@
 #ifndef GAME_GAME_TYPES_H
 #define GAME_GAME_TYPES_H
 
+#include "game/game_simulation_types.h"
+
+enum e_game_mode
+{
+    _game_mode_none = 0,
+    _game_mode_campaign = 1,
+    _game_mode_multiplayer = 2,
+    _game_mode_mainmenu = 3,
+    _game_mode_shared = 4,
+    k_game_mode_count = 5
+};
+
+enum e_game_playback_type
+{
+    _game_playback_none = 0,
+    _game_playback_local = 1,
+    _game_playback_network_server = 2,
+    _game_playback_network_client = 3,
+    k_game_playback_count = 4
+};
+
 enum e_game_team
 {
     _game_team_none = -1,
@@ -44,6 +65,32 @@ enum e_campaign_difficulty_level
     k_number_of_campaign_difficulty_levels = 4,
     k_campaign_difficulty_levels_count = 4,
     campaign_difficulty_count = 5
+};
+
+enum e_campaign_skull_primary
+{
+    _campaign_skull_primary_iron = 0,
+    _campaign_skull_primary_black_eye = 1,
+    _campaign_skull_primary_tough_luck = 2,
+    _campaign_skull_primary_catch = 3,
+    _campaign_skull_primary_cloud = 4,
+    _campaign_skull_primary_famine = 5,
+    _campaign_skull_primary_thunderstorm = 6,
+    _campaign_skull_primary_tilt = 7,
+    _campaign_skull_primary_mythic = 8,
+    k_campaign_skull_primary_count = 9
+};
+
+enum e_campaign_skull_secondary
+{
+    _campaign_skull_secondary_assassin = 0,
+    _campaign_skull_secondary_blind = 1,
+    _campaign_skull_secondary_superman = 2,
+    _campaign_skull_secondary_birthday_party = 3,
+    _campaign_skull_secondary_daddy = 4,
+    _campaign_skull_secondary_third_person = 5,
+    _campaign_skull_secondary_directors_cut = 6,
+    k_campaign_skull_secondary_count = 7
 };
 
 enum e_campaign_id

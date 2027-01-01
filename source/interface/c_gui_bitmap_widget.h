@@ -72,7 +72,6 @@ public:
     s_runtime_bitmap_widget_definition m_definition;
     __forceinline long get_value_override_list() { return m_definition.value_override_list; }
     __forceinline long get_value_identifier() { return m_definition.value_identifier; }
-    // March 83661120 stores the frame override at +0xcc (March +0xa4); update_render_state copies it to the frame index.
     __forceinline void set_sprite_frame(long frame) { m_bitmap_override = frame; }
 };
 

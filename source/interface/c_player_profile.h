@@ -78,8 +78,8 @@ struct s_player_profile_campaign
     unsigned __int64 last_campaign_played_time[2];
     long primary_skulls_found;
     long secondary_skulls_found;
-    short unknown_setting_98;
-    short unknown_setting_9a;
+    short terminals_read;
+    short terminals_read_legendary;
     unsigned long campaign_map_unlocked[1];
     unsigned long campaign_map_completion[4];
 };
@@ -91,7 +91,7 @@ struct s_player_profile_last_played
     long last_variant_game_engine;
     long last_variant_played;
     e_campaign_difficulty_level campaign_difficulty;
-    int unknown_setting_c4;
+    int last_notified_rank_grade;
 };
 
 struct s_player_profile_customization
@@ -112,8 +112,8 @@ struct s_player_profile_voice_settings
 {
     e_voice_output_setting voice_output_setting;
     e_voice_mask voice_mask;
-    int unknown_setting_104;
-    int unknown_setting_108;
+    int voice_matchmaking;
+    int voice_channel_setting;
     // Cached XPROFILE_OPTION_VOICE_THRU_SPEAKERS / XPROFILE_OPTION_VOICE_MUTED.
     long xbox_voice_output_setting;
     bool xbox_voice_muted;
@@ -123,24 +123,24 @@ struct s_player_profile_voice_settings
 struct s_player_profile_controls
 {
     s_player_profile_controls() :
-        button_preset(button_preset_default), joystick_preset(joystick_preset_default), unknown_setting_1c(0)
+        button_preset(button_preset_default), joystick_preset(joystick_preset_default), look_sensitivity(0)
     {
     }
 
     e_button_presets button_preset;
     e_joystick_presets joystick_preset;
-    int unknown_setting_1c;
+    int look_sensitivity;
 };
 
 // The start menu camera settings: horizontal inversion, panning, look sensitivity, speed and
 // thrust. initialize_to_default_settings clears them with one memset.
 struct s_player_profile_camera_settings
 {
-    int unknown_setting_20;
-    int unknown_setting_24;
-    int unknown_setting_28;
-    int unknown_setting_2c;
-    int unknown_setting_30;
+    int horizontal_inversion;
+    int panning;
+    int look_sensitivity;
+    int speed;
+    int thrust;
 };
 
 class c_player_profile_interface
@@ -152,16 +152,16 @@ public:
     long profile_read_retry_count;
     long profile_read_retry_time;
     int controller_index;
-    unsigned char unknown_byte_10;
+    unsigned char pad_10;
     s_player_profile_controls controls;
     s_player_profile_camera_settings camera;
     s_player_profile_campaign campaign;
     s_player_profile_last_played last_played;
     s_player_profile_customization customization;
     s_player_profile_voice_settings voice;
-    bool unknown_bool_114;
-    bool unknown_bool_115;
-    bool unknown_bool_116;
+    bool film_autosave_campaign;
+    bool film_autosave_multiplayer;
+    bool film_autosave_editor;
     long gamer_region;
     long gamer_zone;
     s_player_training_profile_data training_data;
@@ -185,7 +185,7 @@ public:
     void update(e_controller_index controller_index);
     long get_total_achievement_value() const;
     bool get_hidden_unlockable_unlocked(long unlockable) const;
-    __forceinline bool get_unknown_level_flag_40_inline(long table, long level,
+    __forceinline bool get_campaign_map_completed_inline(long table, long level,
                                                         e_campaign_difficulty_level difficulty) const
     {
         bool result = false;
@@ -246,7 +246,7 @@ public:
     {
         return campaign.last_campaign_played_time[mode];
     }
-    __forceinline bool get_unknown_flag_9c(short index) const
+    __forceinline bool get_campaign_map_unlocked(short index) const
     {
         bool enabled = false;
         if (index >= 0 && index < 32)
@@ -287,38 +287,50 @@ public:
     }
     const wchar_t *get_desired_service_tag() const { return customization.desired_service_tag; }
     const wchar_t *get_service_tag_validated() const { return customization.service_tag; }
-    short get_unknown_setting_98() const { return campaign.unknown_setting_98; }
-    short get_unknown_setting_9a() const { return campaign.unknown_setting_9a; }
-    bool get_async_io_busy() const { return (flags & 0x100) != 0; }
-    bool get_unsafe_to_save() const { return (flags & 0x400) != 0; }
-    bool get_title_specific_settings_previously_retrieved() const { return (flags & 0x200) != 0; }
-    void mark_for_update_from_storage() { flags |= 0x40; }
+    short get_terminals_read() const { return campaign.terminals_read; }
+    short get_terminals_read_legendary() const { return campaign.terminals_read_legendary; }
+    enum e_player_profile_flags
+    {
+        _player_profile_flag_dirty_to_storage = 0x20,
+        _player_profile_flag_needs_update_from_storage = 0x40,
+        _player_profile_flag_dirty_to_session = 0x80,
+        _player_profile_flag_async_io_busy = 0x100,
+        _player_profile_flag_title_specific_settings_previously_retrieved = 0x200,
+        _player_profile_flag_unsafe_to_save = 0x400
+    };
+    bool get_async_io_busy() const { return (flags & _player_profile_flag_async_io_busy) != 0; }
+    bool get_unsafe_to_save() const { return (flags & _player_profile_flag_unsafe_to_save) != 0; }
+    bool get_title_specific_settings_previously_retrieved() const
+    {
+        return (flags & _player_profile_flag_title_specific_settings_previously_retrieved) != 0;
+    }
+    void mark_for_update_from_storage() { flags |= _player_profile_flag_needs_update_from_storage; }
     __forceinline void synchronization_with_storage_complete()
     {
-        flags &= ~0x20ul;
-        flags &= ~0x40ul;
-        flags &= ~0x100ul;
+        flags &= ~(unsigned long)_player_profile_flag_dirty_to_storage;
+        flags &= ~(unsigned long)_player_profile_flag_needs_update_from_storage;
+        flags &= ~(unsigned long)_player_profile_flag_async_io_busy;
     }
     void set_async_io_busy(bool busy)
     {
         if (busy)
-            flags |= 0x100;
+            flags |= _player_profile_flag_async_io_busy;
         else
-            flags &= ~0x100;
+            flags &= ~_player_profile_flag_async_io_busy;
     }
     void set_unsafe_to_save(bool unsafe)
     {
         if (unsafe)
-            flags |= 0x400;
+            flags |= _player_profile_flag_unsafe_to_save;
         else
-            flags &= ~0x400;
+            flags &= ~_player_profile_flag_unsafe_to_save;
     }
     void set_title_specific_settings_previously_retrieved(bool retrieved)
     {
         if (retrieved)
-            flags |= 0x200;
+            flags |= _player_profile_flag_title_specific_settings_previously_retrieved;
         else
-            flags &= ~0x200;
+            flags &= ~_player_profile_flag_title_specific_settings_previously_retrieved;
     }
     void set_controller_vibration_enabled(bool enabled, bool dirty)
     {
@@ -356,25 +368,25 @@ public:
             last_played.last_custom_multiplayer_map_played = map;
         }
     }
-    void set_unknown_setting_108(int value, bool dirty)
+    void set_voice_channel_setting(int value, bool dirty)
     {
-        dirty_or(dirty && value != voice.unknown_setting_108);
-        voice.unknown_setting_108 = value;
+        dirty_or(dirty && value != voice.voice_channel_setting);
+        voice.voice_channel_setting = value;
     }
-    __forceinline void set_unknown_bool_114(bool value, bool dirty)
+    __forceinline void set_film_autosave_campaign(bool value, bool dirty)
     {
-        dirty_or(dirty && value != unknown_bool_114);
-        unknown_bool_114 = value;
+        dirty_or(dirty && value != film_autosave_campaign);
+        film_autosave_campaign = value;
     }
-    __forceinline void set_unknown_bool_115(bool value, bool dirty)
+    __forceinline void set_film_autosave_multiplayer(bool value, bool dirty)
     {
-        dirty_or(dirty && value != unknown_bool_115);
-        unknown_bool_115 = value;
+        dirty_or(dirty && value != film_autosave_multiplayer);
+        film_autosave_multiplayer = value;
     }
-    __forceinline void set_unknown_bool_116(bool value, bool dirty)
+    __forceinline void set_film_autosave_editor(bool value, bool dirty)
     {
-        dirty_or(dirty && value != unknown_bool_116);
-        unknown_bool_116 = value;
+        dirty_or(dirty && value != film_autosave_editor);
+        film_autosave_editor = value;
     }
     void set_map_completed_at_difficulty_level(short map, short difficulty, bool completed, bool dirty);
     __forceinline void set_button_preset_inline(e_button_presets value, bool dirty)
@@ -393,52 +405,52 @@ public:
             controls.joystick_preset = value;
         }
     }
-    __forceinline void set_unknown_setting_1c_inline(int value, bool dirty)
+    __forceinline void set_controller_look_sensitivity_inline(int value, bool dirty)
     {
         if (value < 10)
         {
-            dirty_or(dirty && value != controls.unknown_setting_1c);
-            controls.unknown_setting_1c = value;
+            dirty_or(dirty && value != controls.look_sensitivity);
+            controls.look_sensitivity = value;
         }
     }
-    __forceinline void set_unknown_setting_20_inline(int value, bool dirty)
+    __forceinline void set_camera_horizontal_inversion_inline(int value, bool dirty)
     {
         if (value < 2)
         {
-            dirty_or(dirty && value != camera.unknown_setting_20);
-            camera.unknown_setting_20 = value;
+            dirty_or(dirty && value != camera.horizontal_inversion);
+            camera.horizontal_inversion = value;
         }
     }
-    __forceinline void set_unknown_setting_24_inline(int value, bool dirty)
+    __forceinline void set_camera_panning_inline(int value, bool dirty)
     {
         if (value < 2)
         {
-            dirty_or(dirty && value != camera.unknown_setting_24);
-            camera.unknown_setting_24 = value;
+            dirty_or(dirty && value != camera.panning);
+            camera.panning = value;
         }
     }
-    __forceinline void set_unknown_setting_28_inline(int value, bool dirty)
+    __forceinline void set_camera_look_sensitivity_inline(int value, bool dirty)
     {
         if (value < 4)
         {
-            dirty_or(dirty && value != camera.unknown_setting_28);
-            camera.unknown_setting_28 = value;
+            dirty_or(dirty && value != camera.look_sensitivity);
+            camera.look_sensitivity = value;
         }
     }
-    __forceinline void set_unknown_setting_2c_inline(int value, bool dirty)
+    __forceinline void set_camera_speed_inline(int value, bool dirty)
     {
         if (value < 4)
         {
-            dirty_or(dirty && value != camera.unknown_setting_2c);
-            camera.unknown_setting_2c = value;
+            dirty_or(dirty && value != camera.speed);
+            camera.speed = value;
         }
     }
-    __forceinline void set_unknown_setting_30_inline(int value, bool dirty)
+    __forceinline void set_camera_thrust_inline(int value, bool dirty)
     {
         if (value < 3)
         {
-            dirty_or(dirty && value != camera.unknown_setting_30);
-            camera.unknown_setting_30 = value;
+            dirty_or(dirty && value != camera.thrust);
+            camera.thrust = value;
         }
     }
     __forceinline void set_look_sensitivity_inline(e_look_sensitivity value, bool dirty)
@@ -489,12 +501,12 @@ public:
             voice.voice_mask = value;
         }
     }
-    __forceinline void set_unknown_setting_104_inline(int value, bool dirty)
+    __forceinline void set_voice_matchmaking_inline(int value, bool dirty)
     {
         if (value < 2)
         {
-            dirty_or(dirty && value != voice.unknown_setting_104);
-            voice.unknown_setting_104 = value;
+            dirty_or(dirty && value != voice.voice_matchmaking);
+            voice.voice_matchmaking = value;
         }
     }
     __forceinline void set_campaign_difficulty_inline(e_campaign_difficulty_level value, bool dirty)
@@ -520,23 +532,23 @@ public:
         customization.player_model_choice = choice;
     }
 
-    void set_unknown_setting_1c(int value, bool dirty);
-    void set_unknown_setting_20(int value, bool dirty);
-    void set_unknown_setting_24(int value, bool dirty);
-    void set_unknown_setting_28(int value, bool dirty);
-    void set_unknown_setting_2c(int value, bool dirty);
-    void set_unknown_setting_30(int value, bool dirty);
+    void set_controller_look_sensitivity(int value, bool dirty);
+    void set_camera_horizontal_inversion(int value, bool dirty);
+    void set_camera_panning(int value, bool dirty);
+    void set_camera_look_sensitivity(int value, bool dirty);
+    void set_camera_speed(int value, bool dirty);
+    void set_camera_thrust(int value, bool dirty);
     bool get_map_completed_at_difficulty_level(short map, short difficulty) const;
-    bool get_unknown_level_flag_40(long table, long level, e_campaign_difficulty_level difficulty) const;
-    void set_unknown_level_flag_40(long table, long level, e_campaign_difficulty_level difficulty, bool value,
+    bool get_campaign_map_completed(long table, long level, e_campaign_difficulty_level difficulty) const;
+    void set_campaign_map_completed(long table, long level, e_campaign_difficulty_level difficulty, bool value,
                                    bool notify);
-    void set_unknown_flag_9c(short index, bool enabled, bool dirty);
-    void set_unknown_setting_98(short value, bool dirty);
-    void set_unknown_setting_9a(short value, bool dirty);
+    void set_campaign_map_unlocked(short index, bool enabled, bool dirty);
+    void set_terminals_read(short value, bool dirty);
+    void set_terminals_read_legendary(short value, bool dirty);
     void set_voice_output_setting(e_voice_output_setting value, bool dirty);
     void set_voice_mask(e_voice_mask value, bool dirty);
-    void set_unknown_setting_c4(int value, bool dirty);
-    void set_unknown_setting_104(int value, bool dirty);
+    void set_last_notified_rank_grade(int value, bool dirty);
+    void set_voice_matchmaking(int value, bool dirty);
     void set_last_campaign_map_played_absolute_index(short index, bool notify);
     void set_player_model_choice(e_player_model_choice choice, bool dirty);
     void set_emblem_info(const s_emblem_info *info, bool dirty);
@@ -581,7 +593,7 @@ static_assert(offsetof(c_player_profile_interface, voice.xbox_voice_output_setti
               "player_profile_xbox_voice_output_offset");
 static_assert(offsetof(c_player_profile_interface, voice.xbox_voice_muted) == 0x110,
               "player_profile_xbox_voice_muted_offset");
-static_assert(offsetof(c_player_profile_interface, unknown_bool_114) == 0x114,
+static_assert(offsetof(c_player_profile_interface, film_autosave_campaign) == 0x114,
               "player_profile_following_settings_offset");
 
 #endif // INTERFACE_C_PLAYER_PROFILE_H

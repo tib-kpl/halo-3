@@ -22,8 +22,8 @@ struct unit_definition : s_object_definition
     union
     {
         unsigned long flags;
-        // TagTool UnitFlagBits is one 32-bit word (cache_swap converts it whole); units.cpp reads flags_high & 1 as
-        // bit 16, NotInstantlyKilledByMelee (retail 0x82327440 lhz r11,248(r11)). Its high half is at +2 on x86.
+        // Unit flags are byte-swapped as one 32-bit word; units.cpp reads flags_high & 1 as
+        // bit 16 (NotInstantlyKilledByMelee), whose high half sits at +2 on little-endian hosts.
         struct
         {
             unsigned short flags_low;

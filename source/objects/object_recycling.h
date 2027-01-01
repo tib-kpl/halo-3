@@ -80,8 +80,6 @@ typedef t_restricted_allocation_manager<1, static_cast<void (*)(void *)>(0), sta
 typedef t_restricted_allocation_manager<1, static_cast<void (*)(void *)>(0), static_cast<void (*)(void *)>(0),
                                         &__tls_set_g_depth_of_field_game_globals_allocator>
     c_recycling_volumes_allocator;
-// Allocators defined in tu/objectslibxbox/object_recycling.cpp (March object_recycling.obj
-// defines both under these C++ spellings; objects.cpp views them through these objects).
 extern c_recycling_groups_allocator g_recycling_groups_allocator;
 extern c_recycling_volumes_allocator g_recycling_volumes_allocator;
 extern "C" void *depth_of_field_new_game_globals(c_recycling_volumes_allocator *allocation, const char *name,

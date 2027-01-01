@@ -35,10 +35,8 @@ enum e_gamepad_button
 };
 enum e_achievement;
 
-// March's controller methods assert in interface\c_controller.cpp; no header
 // assertion survives. This leaf sits beside c_controller.h to avoid pulling the
 // record into callers which still have private controller/profile definitions.
-// The record is 0x9d0 bytes (March: 0x9a0); the display-name offset grew by 0x48.
 struct c_controller_interface
 {
 public:
@@ -46,14 +44,12 @@ public:
     ~c_controller_interface();
 
     void set_user_index(short user_index);
-    // Stores NONE; March 83653340 stored the controller index instead.
     void reset_user_index() { user_index = -1; }
     e_controller_index get_controller_index() const;
     short get_user_index() const { return user_index; }
     const s_player_identifier *get_player_identifier(s_player_identifier *identifier) const;
     const unsigned __int64 get_player_xuid() const;
     const wchar_t *get_display_name() const { return display_name; }
-    // March 826fb7a0 returns the profile at +8.
     c_player_profile_interface *get_player_profile_interface() { return &player_profile; }
     c_content_catalogue *get_content_catalogue();
     long get_button_down_frames(e_gamepad_button button);
@@ -94,14 +90,13 @@ private:
     void generate_random_display_name();
 
 public:
-    // March constructs this member as c_flags<e_controller_state_flags, short, 13>; user_index is signed.
     c_flags<e_controller_state_flags, short, 13> flags;
     short user_index;
     c_player_profile_interface player_profile;
     wchar_t display_name[16];
     unsigned __int64 hash_bits;
     unsigned __int64 hash_key;
-    c_static_flags_no_init<64> achievements; // March: c_static_flags (bit_vector of 64 achievements)
+    c_static_flags_no_init<64> achievements;
     void *m_user; // controller update state
     unsigned long sign_out_time;
 };

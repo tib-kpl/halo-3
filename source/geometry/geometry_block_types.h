@@ -6,7 +6,6 @@ struct s_geometry_entry;
 
 // Render geometry API resource: four serialized tag blocks. The sampler reads
 // vertex buffers at +0x1c; rasterizer_geometry reads index buffers at +0x28.
-// TagTool Tags/Resources/RenderGeometryApiResourceDefinition.cs agrees with both.
 struct s_geometry_block
 {
     s_tag_block textures;

@@ -53,8 +53,7 @@ static_assert(sizeof(void *) != 4 || ((sizeof(c_gui_map_selected_item) == 0x2a8)
 #include "interface/gui_game_variant_datasource_types.h"
 
 // Datasource column ids shared by the map category and subitem datasources
-// (cache string table names; mirrors e_global_string_id in tag_files/string_ids.h,
-// which this lane could not lease, so the shared adoption stays a follow-up).
+// (cache string table names; mirrors e_global_string_id in tag_files/string_ids.h).
 
 // The category list's entries (620 bytes each): kind, id, name, description text, sort value.
 
@@ -180,9 +179,9 @@ c_gui_map_selected_item &c_gui_map_selected_item::operator=(const c_gui_map_sele
     m_type = other.m_type;
     m_special_type = other.m_special_type;
     m_location = other.m_location;
-    m_flag14 = other.m_flag14;
-    m_flag15 = other.m_flag15;
-    m_flag16 = other.m_flag16;
+    m_is_enabled = other.m_is_enabled;
+    m_corrupt = other.m_corrupt;
+    m_is_new = other.m_is_new;
     memcpy(&m_metadata, &other.m_metadata, sizeof(m_metadata));
     controller_index = other.controller_index;
     file = other.file;
@@ -334,7 +333,7 @@ bool c_gui_map_selected_item::get_map_variant(c_map_variant *map_variant) const
     bool result = false;
     switch (get_location())
     {
-    case 1:
+    case _gui_stored_item_location_saved_game_file:
     {
         c_content_catalogue *catalogue = (c_content_catalogue *)&content_catalogues().catalogues[controller_index];
         long content_item_index = content_catalogue_find_item_by_file_reference(catalogue, &file);
@@ -358,7 +357,7 @@ bool c_gui_map_selected_item::get_map_variant(c_map_variant *map_variant) const
         }
         break;
     }
-    case 2:
+    case _gui_stored_item_location_autosave_queue:
     {
         s_blffile_map_variant blf_file;
         c_synchronized_long success(0);
@@ -422,7 +421,6 @@ void c_gui_hopper_subitem_selectable_item_datasource::get_column_names(string_id
     names[(*count)++] = STRING_ID(global, description);
 }
 
-// The level subitem columns (March gui_selected_items_level.obj 0x83727c68: title 710, description 711)
 // fold onto the same bytes as the game-variant and hopper copies above.
 void c_gui_level_subitem_selectable_item_datasource::get_column_names(string_id *const names, long *count)
 {

@@ -547,19 +547,19 @@ extern "C" unsigned long cache_file_get_max_file_size(unsigned long mode)
     unsigned long size = 0;
     switch (mode)
     {
-    case 1:
+    case _scenario_type_multiplayer:
         size = 0x9600000;
         break;
-    case 0:
+    case _scenario_type_campaign:
         size = 0x1f400000;
         break;
-    case 2:
+    case _scenario_type_mainmenu:
         size = 0x4100000;
         break;
-    case 3:
+    case _scenario_type_shared:
         size = 0xbe00000;
         break;
-    case 4:
+    case _scenario_type_single_player_shared:
         size = 0x22600000;
         break;
     }

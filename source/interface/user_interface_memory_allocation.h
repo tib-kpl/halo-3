@@ -3,9 +3,7 @@
 
 #include "memory/data.h"
 
-// The allocator user-interface data arrays are made with (interface\user_interface_memory.cpp in the March 2007
-// build): allocate and deallocate go to user_interface_malloc_tracked and user_interface_free. The single
-// instance holds only its vtable (0x8204e640).
+// UI allocator routing allocate/deallocate to user_interface_malloc_tracked and user_interface_free.
 class c_user_interface_allocation : public c_allocation_base
 {
 public:

@@ -1,7 +1,7 @@
 #ifndef SHELL_SHELL_XENON_H
 #define SHELL_SHELL_XENON_H
 
-// Functions and data of tu/blamlibxbox/shell_xenon.cpp.
+// Functions and data of source/shell/shell_xenon.cpp.
 
 #include <stdlib.h>
 

@@ -3,8 +3,7 @@
 
 struct s_transport_unique_identifier
 {
-    // XNADDR::abEnet, copied from bytes 10..15 of the secure address (March
-    // transport_secure_address_extract_identifier); printed one byte at a time as %02X.
+    // Six-byte unique address printed one byte at a time as %02X.
     unsigned char ethernet_address[6];
 };
 

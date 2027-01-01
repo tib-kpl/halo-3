@@ -1,18 +1,9 @@
 #ifndef INTERFACE_C_GUI_LIST_WIDGET_H
 #define INTERFACE_C_GUI_LIST_WIDGET_H
 
-// The list widget (Bungie's interface\c_gui_list_widget.cpp: the March 2007 debug build asserts there at lines
-// 110-1043). Method list, const qualifiers and access from the March debug map (55 methods); offsets from March's
-// constructor and accessors. The vtable at
-// 0x82055fc8 has 33 slots: c_gui_widget's 32 plus initialize(const s_list_widget_block *).
-//
-// Interface notes:
-// - There is no get_name returning the definition name, so
-//   it is not declared here (c_gui_widget::get_name is used).
-// - update_render_state takes the milliseconds only, as
-//   c_gui_widget's does (see gui_widget.h); March's took (c_font_cache *, unsigned long).
-// - offset_horizontal_list_item_indicators constructs its font cache locally.
-// Field names marked "use:" are named from what the code does with them; March has no names for data members.
+// List widget extending c_gui_widget with initialize(const s_list_widget_block *).
+// Uses c_gui_widget::get_name directly (no override); offset_horizontal_list_item_indicators
+// constructs its font cache locally.
 
 #include "math/real_math_types.h"
 #include "tag_files/tag_types.h"
@@ -28,7 +19,6 @@ struct s_list_widget_block;
 struct s_list_widget_definition;
 enum e_event_type;
 
-// March: inline, c_gui_list_widget.obj 0x8369fba0.
 struct s_runtime_list_widget_definition : s_runtime_core_widget_definition
 {
     long datasource; // use: copied from the tag definition
@@ -73,14 +63,14 @@ public:
 
     void add_definition_fields(const s_list_widget_definition *definition, bool require_nonzero_bounds);
     void create_and_add_additional_items_indicators_bitmaps();
-    long get_scroll_position() { return m_scroll_position; } // March: out of line in c_gui_list_widget.cpp
+    long get_scroll_position() { return m_scroll_position; }
     void set_scroll_position(long scroll_position);
     long get_item_count(bool include_unindexed);
     long get_selectable_item_count();
     bool list_has_more_elements_preceeding();
     bool list_has_more_elements_following();
     c_gui_data *get_data();
-    long get_focused_item_index() { return m_focused_item_index; } // March: out of line in c_gui_list_widget.cpp
+    long get_focused_item_index() { return m_focused_item_index; }
     bool set_focused_item_index(long focused_item_index, bool transfer_focus);
     long get_focused_element_handle();
     bool set_focused_element_handle(long element_handle, bool transfer_focus);
@@ -98,11 +88,21 @@ public:
     c_gui_bitmap_widget *get_more_items_preceeding_indicator() { return m_more_items_preceeding_indicator; }
     c_gui_bitmap_widget *get_more_items_following_indicator() { return m_more_items_following_indicator; }
     void set_selectable_item_cap_count(long count) { m_selectable_item_cap_count = count; }
-    bool list_selection_visible_without_focus() const { return (m_definition.flags & 0x40) != 0; }
-    bool list_wraps() const { return (m_definition.flags & 0x20) != 0; }
-    bool scrolls_horizontally() { return (m_definition.flags & 0x10) != 0; }
+    enum e_list_widget_flags
+    {
+        _list_widget_flag_scrolls_horizontally = 0x10,
+        _list_widget_flag_wraps = 0x20,
+        _list_widget_flag_selection_visible_without_focus = 0x40,
+        _list_widget_flag_non_interactive = 0x80
+    };
+    bool list_selection_visible_without_focus() const
+    {
+        return (m_definition.flags & _list_widget_flag_selection_visible_without_focus) != 0;
+    }
+    bool list_wraps() const { return (m_definition.flags & _list_widget_flag_wraps) != 0; }
+    bool scrolls_horizontally() { return (m_definition.flags & _list_widget_flag_scrolls_horizontally) != 0; }
     bool scrolls_vertically() { return !scrolls_horizontally(); }
-    bool non_interactive() { return (m_definition.flags & 0x80) != 0; }
+    bool non_interactive() { return (m_definition.flags & _list_widget_flag_non_interactive) != 0; }
     bool is_submenu() const { return m_is_submenu; }
     void mark_as_submenu(bool is_submenu) { m_is_submenu = is_submenu; }
     bool is_submenu_that_needs_disposal() const { return m_is_submenu_that_needs_disposal; }

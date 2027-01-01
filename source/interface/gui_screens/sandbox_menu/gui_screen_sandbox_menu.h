@@ -174,8 +174,7 @@ enum e_sandbox_menu_string_id
     _sandbox_menu_string_budget_total_price = STRING_ID(gui, budget_total_price),
 };
 
-// March: gui_screen_sandbox_menu.cpp, constructor c_load_budget_screen_message(e_controller_index, e_window_index, long,
-// long, long, bool). The budget summary screen takes the three values in apply_initial_state.
+// Message carrying budget screen parameters applied in apply_initial_state.
 class c_load_budget_screen_message : public c_load_screen_message
 {
 public:
@@ -183,7 +182,7 @@ public:
                                                long invoked_from, long budget_item_string_id, bool secondary) :
         c_load_screen_message(secondary ? _sandbox_menu_string_sandbox_budget_screen_splitscreen
                                         : _sandbox_menu_string_sandbox_budget_screen,
-                              controller, window, 0x1000c),
+                              controller, window, STRING_ID(gui, top_most)),
         m_budget_index(budget_index), m_invoked_from(invoked_from), m_budget_item_string_id(budget_item_string_id)
     {
     }

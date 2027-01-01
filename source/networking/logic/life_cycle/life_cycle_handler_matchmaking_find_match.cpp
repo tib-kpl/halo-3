@@ -80,7 +80,7 @@ e_life_cycle_state_transition_type c_life_cycle_state_handler_matchmaking_find_m
     {
         switch (squad->get_session_parameters()->m_parameters.session_mode.get())
         {
-        case 6:
+        case _network_session_mode_matchmaking_start:
         {
             long request[3];
 
@@ -91,10 +91,10 @@ e_life_cycle_state_transition_type c_life_cycle_state_handler_matchmaking_find_m
             transition = _life_cycle_state_transition_change;
             break;
         }
-        case 7:
+        case _network_session_mode_matchmaking_searching:
             transition = _life_cycle_state_transition_continue;
             break;
-        case 9:
+        case _network_session_mode_matchmaking_slave:
             manager->request_state_change(_life_cycle_state_matchmaking_assemble_match, 0, 0);
             transition = _life_cycle_state_transition_change;
             break;
@@ -106,7 +106,8 @@ e_life_cycle_state_transition_type c_life_cycle_state_handler_matchmaking_find_m
 void c_life_cycle_state_handler_matchmaking_find_match::update_leaving()
 {
 #ifdef HALO3_BOTS_ENABLED
-    if ((m_update_flags.m_storage & 2) == 0 && online_get_nat_type() != _online_nat_type_strict)
+    if (!m_update_flags.test(_matchmaking_find_match_join_pending_bit) &&
+        online_get_nat_type() != _online_nat_type_strict)
     {
         const c_hopper_configuration *hopper_cfg = *(const c_hopper_configuration **)&g_multiplayer_game_hopper_globals;
         if (bot_matchmaking_should_promote_to_gather(hopper_cfg))
@@ -120,9 +121,10 @@ void c_life_cycle_state_handler_matchmaking_find_match::update_leaving()
         }
     }
 #endif
-    if (m_update_flags.m_storage & 1)
+    if (m_update_flags.test(_matchmaking_find_match_search_started_bit))
     {
-        if (m_seeker.get_session_search_stage() == 3 && (m_update_flags.m_storage & 4) == 0)
+        if (m_seeker.get_session_search_stage() == 3 &&
+            !m_update_flags.test(_matchmaking_find_match_search_complete_bit))
         {
             m_value = network_time_get();
             m_update_flags.set(_matchmaking_find_match_search_complete_bit, true);

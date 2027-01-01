@@ -7,7 +7,6 @@ class c_simulation_world;
 class c_simulation_watcher;
 class c_simulation_type_collection;
 
-// simulation.cpp owns the state transitions; March simulation_update asserts
 // the world and watcher pointers.
 struct s_simulation_globals
 {

@@ -5,7 +5,6 @@
 
 // Plain storage layouts used by restricted-memory registration. The s_* names are data views of
 // c_restricted_memory.
-// Owner evidence: March cache\restricted_memory.cpp:677-715 and
 // cache\restricted_memory_regions.h:146,155,156. This leaf header keeps the layouts independent
 // of the owning classes' inline code while their remaining private definitions are migrated.
 class c_restricted_section;

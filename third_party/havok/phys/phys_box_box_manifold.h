@@ -1,7 +1,7 @@
 #ifndef INCLUDE_PHYS_BOX_BOX_MANIFOLD_H
 #define INCLUDE_PHYS_BOX_BOX_MANIFOLD_H
 
-// hkFeatureContactPoint and hkBoxBoxManifold, defined in tu/hkcollide/hkBoxBoxManifold.cpp.
+// hkFeatureContactPoint and hkBoxBoxManifold, defined in third_party/havok/hkcollide/hkBoxBoxManifold.cpp.
 
 #include "phys/phys_base_types.h"
 #include "phys/phys_thread_memory.h"
@@ -22,9 +22,7 @@ class phys_box_box_manifold
 {
 public:
     PHYS_DECLARE_NONVIRTUAL_ALLOCATOR(PHYS_MEM_MANIFOLD, phys_box_box_manifold);
-    // March 0x8349e970 reads the byte at 0x21.
     __forceinline int get_manifold_point_count() { return m_contact_point_count; }
-    // March 0x835637b8 and 0x8349e988.
     __forceinline phys_bool has_no_points_left() { return m_contact_point_count >= 8; }
     __forceinline void set_complete(phys_bool complete) { m_manifold_complete = complete; }
     __forceinline phys_bool is_complete() { return m_manifold_complete; }

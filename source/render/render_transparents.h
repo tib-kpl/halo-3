@@ -11,8 +11,6 @@
 
 extern "C" long render_transparents_compute_side_votes(unsigned short index_a, unsigned short index_b);
 
-// One element of c_transparency_renderer::transparents (c_static_array<s_transparent_types, 1024> in the March
-// 2007 build).
 struct s_transparent_types
 {
     bool has_plane;
@@ -27,7 +25,6 @@ struct s_transparent_types
     long user_data;
 };
 
-// The sorted element order (March c_sorter<s_transparent_types, 1024>: get_order_entry, set_count, clear), which
 // keeps four spare entries after the order and the element count at +0x808.
 template <class t_element, long k_maximum_count> class c_sorter
 {
@@ -65,16 +62,11 @@ public:
     const void *m_context;
 };
 
-// One saved transparent count per push_marker (March k_max_number_of_transparency_markers is 6).
 struct s_transparency_marker
 {
     unsigned short first_transparent_index;
 };
 
-// c_transparency_renderer (render_transparents.obj in the March 2007 build, which also has add_element and sort;
-// only the methods some unit calls are listed). The data members are private in March, which names each one; the
-// tree's units outside the class reach them through the friends (March's add_element and sort still sit in
-// render_objects_static_lighting.cpp and render_player_view.cpp as free functions).
 class c_transparency_renderer
 {
 public:

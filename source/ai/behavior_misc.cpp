@@ -1,4 +1,5 @@
 #include "ai/behavior_info.h"
+#include "objects/object_type_enums.h"
 #include "ai/pathfinding_collision.h"
 #include "ai/character_behavior_properties.h"
 #include "math/real_math_types.h"
@@ -97,7 +98,7 @@ short behavior_blind_panic_next(long actor_index, c_behavior_state *state, c_beh
             while (child_index != -1)
             {
                 unit_datum *child = OBJECT_GET(child_index, unit_datum, 0xffffffff);
-                if (child->object.object_type == 5)
+                if (child->object.object_type == _object_type_projectile)
                 {
                     has_equipment = true;
                     break;
@@ -175,7 +176,7 @@ bool behavior_plan_grenade_throw(long actor_index, const c_ai_point3d *target, l
             vector_from_points3d(&actor->position.body, &target_position, &direction);
             if (normalize3d(&direction) > 0.0f)
             {
-                long forced = actor->flags & (1 << 22);
+                long forced = actor->flags & (1 << _actor_flag_grenade_ignore_los_bit);
                 if (forced || dot_product3d(&actor->facing_vector, &direction) >= 0.0f)
                 {
                     character_grenade_properties *properties = actor_grenade_properties_get(actor_index);
@@ -262,7 +263,7 @@ static __forceinline c_character_physics_component::e_mode behavior_misc_actor_g
     if (unit_index != -1)
     {
         const s_object_header *header = object_header_get(unit_index);
-        if (header->object_type == 0)
+        if (header->object_type == _object_type_biped)
             mode = ((biped_datum *)header->datum)->biped.physics.get_mode();
     }
     return mode;
@@ -331,7 +332,7 @@ short smash_obstacle_get_impulse(long actor_index, c_behavior_state *state)
     actor_path *path = &actor->path;
     if (path->obstacle_object_index == -1 || (_rotl((unsigned short)path->result_value, 30) & 1) == 0)
         return -1;
-    if (motor_animation_busy(actor->unit_index) || (actor->flags & 1) == 0)
+    if (motor_animation_busy(actor->unit_index) || (actor->flags & _actor_flag_moving) == 0)
         return -1;
 
     unit_datum *obstacle = OBJECT_GET(path->obstacle_object_index, unit_datum, 0xffffffff);
@@ -370,7 +371,7 @@ short smash_obstacle_get_impulse(long actor_index, c_behavior_state *state)
     if (fabs(lateral) >= (hint_radius + obstacle->object.bounding_radius) * 0.6f)
         return -1;
 
-    if (unit->object.object_type == 0)
+    if (unit->object.object_type == _object_type_biped)
         distance -= ((biped_definition *)tag_get('bipd', unit->object.definition_index))->physics.radius;
     distance -= obstacle->object.bounding_radius;
     if (dot_product3d(&direction, &facing) <= 0.95f)
@@ -401,6 +402,12 @@ short smash_obstacle_get_impulse(long actor_index, c_behavior_state *state)
             found = true;
         }
     }
+    enum e_grenade_throw_mode
+    {
+        _grenade_throw_center = 0,
+        _grenade_throw_left = 1,
+        _grenade_throw_right = 2
+    };
     if (!found)
     {
         float max_distance = distance1 > distance2 ? distance1 : distance2;
@@ -409,13 +416,13 @@ short smash_obstacle_get_impulse(long actor_index, c_behavior_state *state)
             distance1 += lateral;
             distance2 -= lateral;
             if (distance1 > distance2)
-                mode = 1;
+                mode = _grenade_throw_left;
             else
-                mode = 2;
+                mode = _grenade_throw_right;
         }
         else
         {
-            mode = 0;
+            mode = _grenade_throw_center;
         }
         found = true;
     }
@@ -424,11 +431,11 @@ short smash_obstacle_get_impulse(long actor_index, c_behavior_state *state)
         long animation;
         switch (mode)
         {
-        case 0:
-        case 1:
+        case _grenade_throw_center:
+        case _grenade_throw_left:
             animation = 275;
             break;
-        case 2:
+        case _grenade_throw_right:
             animation = 276;
             break;
         }

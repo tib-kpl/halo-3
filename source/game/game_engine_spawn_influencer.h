@@ -3,7 +3,6 @@
 
 struct s_dynamic_spawn_influencer_collection;
 
-// Eight-byte goal entry: March CTF assemble_spawn_influencers_for_player
 // Each entry is a pair of words: a type and an object index.
 struct s_netgame_goal_influencer
 {

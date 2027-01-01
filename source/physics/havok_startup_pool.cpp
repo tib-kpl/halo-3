@@ -11,7 +11,6 @@ c_havok_memory_pool::c_havok_memory_pool(char *buffer, long buffer_count, long m
     m_buffer(buffer), m_buffer_count(buffer_count & 0x0ffffffc), m_current_allocation_count(0),
     m_minimum_allocation_size(0), m_critical_section(4000)
 {
-    // March asserts "the buffer we have been passed must be 16 byte aligned." (havok_memory_pool.h:35).
 }
 
 void *c_havok_memory_pool::allocate_chunk(int size, phys_memory_class memory_class)

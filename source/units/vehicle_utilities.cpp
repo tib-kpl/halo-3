@@ -1,4 +1,5 @@
 #include "math/real_math_types.h"
+#include "objects/object_types.h"
 #include "physics/havok_vehicle_physics.h"
 #include "game/game_time_types.h"
 #include "objects/object_datum.h"
@@ -33,7 +34,7 @@
 
 __forceinline long object_local_physics_object_get(long index)
 {
-    vehicle_datum *object = (vehicle_datum *)object_get_and_verify_type(index, ~0u);
+    vehicle_datum *object = (vehicle_datum *)object_get_and_verify_type(index, _object_mask_all);
     long result = -1;
     if (object->object.m_physics_flags.test(_object_physics_flag_1) ||
         object->object.m_physics_flags.test(_object_physics_flag_2))
@@ -49,7 +50,7 @@ extern "C" unsigned char vehicle_update_boost(long object_index, unsigned char f
     unsigned char result;
     unsigned char bit;
     unsigned char rising;
-    if (force || (object->unit.control_flags & 0x800))
+    if (force || TEST_BIT(object->unit.control_flags, _unit_control_boost_bit))
         active = 1;
     else
         active = 0;
@@ -154,7 +155,7 @@ float vehicle_update_control_classic(long vehicle_index, const real_vector3d *fo
 
 void vehicle_try_to_join_local_physics(long vehicle_index, const s_havok_vehicle_physics_instance *instance)
 {
-    vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, 2);
+    vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
     long local_physics_object_index = object_local_physics_object_get(vehicle_index);
     if (local_physics_object_index != -1 &&
         !vehicle->object.m_physics_flags.test(_object_physics_joined_local_physics_bit))
@@ -181,15 +182,15 @@ extern "C" void vehicle_update_engine_scales(vehicle_utilities_engine_input *inp
     float second_scale;
     switch (vehicle_get_type(object_index))
     {
-    case 0:
-    case 1:
-    case 4:
-    case 5:
-    case 6:
-    case 8:
-    case 9:
+    case _vehicle_type_human_tank:
+    case _vehicle_type_human_jeep:
+    case _vehicle_type_alien_fighter:
+    case _vehicle_type_turret:
+    case _vehicle_type_mantis:
+    case _vehicle_type_chopper:
+    case _vehicle_type_guardian:
         return;
-    case 2:
+    case _vehicle_type_human_boat:
     {
         vehicle_datum *vehicle = (vehicle_datum *)object_get(object_index);
         vehicle_definition *definition = (vehicle_definition *)tag_get('vehi', vehicle->object.definition_index);
@@ -207,10 +208,10 @@ extern "C" void vehicle_update_engine_scales(vehicle_utilities_engine_input *inp
                                                 PIN(second_scale, 0.0f, 1.0f));
         return;
     }
-    case 3:
+    case _vehicle_type_alien_scout:
         c_vehicle_type_alien_scout::create_effects(object_index);
         return;
-    case 7:
+    case _vehicle_type_vtol:
     {
         float scales[2];
         ((const c_vehicle_type_vtol *)input)->compute_engine_scales(&scales[0], &scales[1]);
@@ -238,7 +239,7 @@ void vehicle_degrade_variable(float *variable)
 void vehicle_scale_gravity_for_friction_point_vehicle(long vehicle_index, const real_vector3d *normal,
                                                       real_vector3d *gravity, float scale)
 {
-    vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, 2);
+    vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
     vehicle_definition *definition = (vehicle_definition *)tag_get('vehi', vehicle->object.definition_index);
     if (definition->havok_vehicle_physics.friction_points.count > 0 && scale > 0.0f)
     {
@@ -323,7 +324,7 @@ float c_vehicle_stop_counter::calculate_fraction(long vehicle_index)
 
 void c_vehicle_braking_counter::update(long vehicle_index)
 {
-    vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, 2);
+    vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
     bool braking = false;
     if ((vehicle->unit.control_flags & 2) != 0)
     {
@@ -354,7 +355,7 @@ void c_vehicle_braking_counter::update(long vehicle_index)
 
 bool c_vehicle_braking_counter::is_braking(long vehicle_index)
 {
-    vehicle_datum *object = (vehicle_datum *)object_get_and_verify_type(vehicle_index, 2);
+    vehicle_datum *object = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
     return m_ticks != 0 && (game_tick_length() * (float)m_ticks < 0.5f || (object->unit.control_flags & 2) != 0);
 }
 
@@ -427,7 +428,7 @@ extern "C" bool vehicle_has_element_value(long object_index, long element_value)
 void vehicle_calculate_turning_torque(const s_havok_vehicle_physics_instance *physics, const real_vector3d *direction,
                                       real_vector3d *torque, bool airborne, float scale, float throttle, float turning)
 {
-    vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(physics->object_index, 2);
+    vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(physics->object_index, _object_mask_vehicle);
     float dt = game_tick_length();
     if (throttle > 0.0f)
     {

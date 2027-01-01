@@ -3,13 +3,12 @@
 
 #include "objects/object_datum.h"
 
-// Functions and types of tu/objectslibxbox/crates.cpp.
+// Functions and types of source/objects/crates.cpp.
 
 struct object_placement_data;
 struct s_scenario_crate;
 
-// A crate object: the base object, then the crate's own fields (c_object_iterator<crate_datum> and
-// c_flags_no_init<e_crate_flag, unsigned long, 2> at 0x160 in the March 2007 build).
+// A crate object: the base object followed by crate-specific fields.
 struct crate_datum
 {
     object_datum object;

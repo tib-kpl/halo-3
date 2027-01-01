@@ -4,7 +4,6 @@
 #include <stddef.h>
 
 // Shared 40-byte event passed to game_engine_send_event and the
-// simulation/event-response consumers. March's send-event assertion checks
 // the identifier field. The event
 // initializers store a word at +0x20 and a halfword at +0x24.
 struct s_game_engine_event_data

@@ -23,8 +23,7 @@ struct s_unit_animation_storage
     long pad40;
     long custom_animation_object_index;
     long desired_mode;
-    // Model node indices shared with the s_unit_animation view of this block (March unit_animation_reset stores
-    // model_find_node results here as halfwords).
+    // Cached model_find_node results.
     short node_index_1;
     short node_index_2;
     long weapon_class;

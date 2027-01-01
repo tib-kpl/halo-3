@@ -4,7 +4,6 @@
 // The allegiance state game_allegiance.cpp keeps in the "game allegiance globals" restricted-memory member
 // held per thread. game_allegiance_create writes every
 // field of an entry, game_allegiance_broken reads team/other_team and sets broken/changed, and game_save.cpp's
-// game_safe_to_save_internal walks the entries with a 20-byte stride. March names the entry type
 // (game_allegiance_broken takes a game_allegiance *).
 struct game_allegiance
 {

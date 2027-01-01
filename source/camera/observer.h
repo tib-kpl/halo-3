@@ -23,7 +23,6 @@ void observer_validate_camera_command(s_observer_command *command);
 void observer_clear(s_observer *observer);
 void observer_update(float elapsed);
 
-// The field of view cameras use when nothing narrows it (March: observer_suggested_field_of_view() returns it).
 extern float g_observer_default_field_of_view;
 
 union real_vector3d;

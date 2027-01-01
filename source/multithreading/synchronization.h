@@ -1,8 +1,6 @@
 #ifndef MULTITHREADING_SYNCHRONIZATION_H
 #define MULTITHREADING_SYNCHRONIZATION_H
 
-// that other units call. Signatures as the definitions spell them.
-
 void initialize_synchronization_objects();
 void internal_critical_section_enter(long index);
 bool internal_critical_section_try_and_enter(long critical_section_id);
@@ -15,7 +13,7 @@ bool wait_for_single_object_internal(void *handle, unsigned long timeout_in_mill
 
 extern "C" void synchronization_release_thread_locks();
 
-// Data defined in tu/blamlibxbox/synchronization.cpp that other units use.
+// Data defined in source/multithreading/synchronization.cpp that other units use.
 
 struct s_synchronization_globals;
 

@@ -84,7 +84,6 @@ void c_game_state_compressor_listener::dispose(void *)
     }
 }
 
-// The image's three after-unlock procs in slot order (0x74b130..0x74b13c). March 2007's debug table
 // holds only the first two; the third slot is the shared empty body at 0x5bec98, a proc compiled
 // empty in release whose name did not survive.
 static void game_state_unlock_proc_empty(long) {}
@@ -108,7 +107,6 @@ extern "C" void game_state_unlock_and_resume_render_thread(long arg)
     unlock_resources_and_resume_render_thread(g_game_state_shared_lock.render_thread_lock);
 }
 
-// The image's four before-save procs in slot order (0x74b120..0x74b130); March 2007's
 // game_state_procs.obj table holds the same four functions in the same order.
 extern "C"
 {

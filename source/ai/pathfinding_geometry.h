@@ -47,8 +47,7 @@ static_assert(offsetof(sector_link, left_sector) == 0xc, "sector_link_sector_off
 // long read (data[i], flags, (unsigned short)data[i], data[i] >> 16) sees the Xbox value. The halfword and bit-field
 // views below are the Xbox code's reads of those longs: on the console a halfword at +0 of a long is its high half and
 // bit-fields are allocated from the high bit. Little-endian hosts declare each long's halves and bit-fields low to
-// high so every named field keeps the Xbox value (F12 / F33 class; Xbox code: ai_hint_get_jump_destination_rail 0xcdf30
-// reads the sector as lhz 8(jump), build_path_links_for_sector 0x552180 reads index1 as lhz 6 and heights as bits 15..8).
+// high so every named field keeps the big-endian tag value (sector, index1, and packed height bit-fields).
 struct hint_jump_data
 {
     union

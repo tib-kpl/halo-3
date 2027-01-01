@@ -9,7 +9,7 @@ struct s_game_state_globals_storage
 {
     __forceinline s_game_state_globals_storage() { compressed.initialize(); }
     __forceinline ~s_game_state_globals_storage() {}
-    bool shell_initialized; // game_state_globals.initialized in the March asserts
+    bool shell_initialized;
     bool initialized;
     bool active;
     bool pending;
@@ -32,7 +32,7 @@ struct s_game_state_globals_storage
         unsigned long base_address;
     };
 #endif
-    long : 32; // no March 2007 code reads these bytes
+    long : 32;
     long : 32;
     long guard_page_size; // game_state_allocate_buffer's out_guard_page_size
 
@@ -47,7 +47,7 @@ struct s_game_state_globals_storage
         long revert_time; // the game time game_state_set_revert_time stores
     };
     char *current_state;
-    bool loaded_from_persistent_storage; // game_state_is_blocking_due_to_shitty_hard_drive reads it in March
+    bool loaded_from_persistent_storage;
     union
     {
         s_game_state_compressed_buffer compressed;

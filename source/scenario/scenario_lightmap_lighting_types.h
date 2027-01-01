@@ -47,9 +47,8 @@ static_assert(sizeof(s_structure_lighting_cluster) == 8, "structure_lighting_clu
 static_assert(sizeof(s_object_lighting_cluster) == 16, "object_lighting_cluster_size");
 static_assert(offsetof(s_lighting_cluster, sample_index) == 12, "lighting_cluster_samples_offset");
 static_assert(offsetof(s_object_lighting_cluster, sample_index) == 12, "object_lighting_cluster_samples_offset");
-// Serialized Halo 3 original-platform records. Layout corroborated by TagTool's
-// format, where each airprobe stores
-// key/fill colors at +0x14/+0x1c and coefficients at +0x24 in each airprobe.
+// Serialized lightmap lighting records; each airprobe stores key/fill colors at +0x14/+0x1c
+// and coefficients at +0x24.
 struct s_lightmap_half_rgb_probe
 {
     unsigned short dominant_light_direction[3];

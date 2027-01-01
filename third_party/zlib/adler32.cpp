@@ -20,9 +20,7 @@
    Jean-loup Gailly        Mark Adler
    jloup@gzip.org          madler@alumni.caltech.edu
 
-   Altered: one function of the library per file for byte-matching the Xbox 360
-   build (functions and tables named by their addresses, headers reduced to
-   what the function uses). */
+   Altered: standalone adler32 unit with trimmed headers for the game's zlib build. */
 
 // zlib 1.1.4 adler32.c adler32
 #include <string.h>

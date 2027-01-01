@@ -5,12 +5,9 @@
 #if defined(__x86_64__) || defined(__aarch64__)
 
 #include "port_abi.h"
+#include "det_math.h"
 
 #include <ctype.h>
-#if defined(__x86_64__)
-#include <emmintrin.h>
-#endif
-#include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -57,21 +54,10 @@ PORT_MS_ABI int __ms_atexit(port_ms_atexit_fn fn)
     return 0;
 }
 
-// ---- qsort (comparator is ms_abi) ----
-typedef int (PORT_MS_ABI *port_ms_cmp_fn)(const void *, const void *);
-static __thread port_ms_cmp_fn port_ms_qsort_cmp = NULL;
-
-static int port_ms_qsort_trampoline(const void *a, const void *b)
+// ---- qsort (deterministic cross-OS stable mergesort; comparator is ms_abi) ----
+PORT_MS_ABI void __ms_qsort(void *base, size_t nmemb, size_t size, port_det_qsort_cmp_t cmp)
 {
-    return port_ms_qsort_cmp(a, b);
-}
-
-PORT_MS_ABI void __ms_qsort(void *base, size_t nmemb, size_t size, port_ms_cmp_fn cmp)
-{
-    port_ms_cmp_fn prev = port_ms_qsort_cmp;
-    port_ms_qsort_cmp = cmp;
-    qsort(base, nmemb, size, port_ms_qsort_trampoline);
-    port_ms_qsort_cmp = prev;
+    port_det_qsort(base, nmemb, size, cmp);
 }
 
 // ---- memory / string ----
@@ -140,104 +126,40 @@ PORT_MS_ABI int __ms_isspace(int c) { return isspace(c); }
 PORT_MS_ABI int __ms_isalnum(int c) { return isalnum(c); }
 PORT_MS_ABI int __ms_isxdigit(int c) { return isxdigit(c); }
 
-// ---- libm ----
-// In IEEE binary32/binary64 the ordering of the magnitude bits matches the ordering of the values.
-// Clear the fractional bits, with an integer carry for floor of a negative or ceil of a positive.
-static inline uint64_t port_round_integral(uint64_t bits, unsigned int fraction, unsigned int bias,
-                                           uint64_t sign, int upward)
-{
-    unsigned int exponent = (unsigned int)((bits & (sign - 1)) >> fraction);
-    if (exponent >= bias + fraction)
-        return bits;
-    int away_from_zero = ((bits & sign) == 0) == upward;
-    if (exponent < bias)
-        return (bits & sign) | (away_from_zero ? (uint64_t)bias << fraction : 0);
-    uint64_t mask = (UINT64_C(1) << (bias + fraction - exponent)) - 1;
-    return (bits + (away_from_zero ? mask : 0)) & ~mask;
-}
-
-static inline double port_round_double(double x, int upward)
-{
-    uint64_t bits;
-    __builtin_memcpy(&bits, &x, sizeof(bits));
-    uint64_t magnitude = bits & UINT64_C(0x7fffffffffffffff);
-    if (magnitude >= UINT64_C(0x0010000000000000) && magnitude <= UINT64_C(0x7ff0000000000000)) {
-        bits = port_round_integral(bits, 52, 1023, UINT64_C(1) << 63, upward);
-        __builtin_memcpy(&x, &bits, sizeof(x));
-        return x;
-    }
-    // The host handles signaling NaNs and the current treatment of subnormals.
-    return magnitude == 0 ? x : upward ? ceil(x) : floor(x);
-}
-
-static inline float port_round_float(float x, int upward)
-{
-    uint32_t bits;
-    __builtin_memcpy(&bits, &x, sizeof(bits));
-    uint32_t magnitude = bits & 0x7fffffffu;
-    if (magnitude >= 0x00800000u && magnitude <= 0x7f800000u) {
-        bits = (uint32_t)port_round_integral(bits, 23, 127, UINT64_C(1) << 31, upward);
-        __builtin_memcpy(&x, &bits, sizeof(x));
-        return x;
-    }
-    return magnitude == 0 ? x : upward ? ceilf(x) : floorf(x);
-}
-
-PORT_MS_ABI double __ms_acos(double x) { return acos(x); }
-PORT_MS_ABI double __ms_asin(double x) { return asin(x); }
-PORT_MS_ABI double __ms_atan(double x) { return atan(x); }
-PORT_MS_ABI double __ms_atan2(double y, double x) { return atan2(y, x); }
-PORT_MS_ABI double __ms_ceil(double x) { return port_round_double(x, 1); }
-PORT_MS_ABI double __ms_cos(double x) { return cos(x); }
-PORT_MS_ABI double __ms_exp(double x) { return exp(x); }
-PORT_MS_ABI double __ms_fabs(double x) { return __builtin_fabs(x); }
-PORT_MS_ABI double __ms_floor(double x) { return port_round_double(x, 0); }
-PORT_MS_ABI double __ms_fmod(double x, double y) { return fmod(x, y); }
-PORT_MS_ABI double __ms_ldexp(double x, int e) { return ldexp(x, e); }
-PORT_MS_ABI double __ms_log(double x) { return log(x); }
-PORT_MS_ABI double __ms_log10(double x) { return log10(x); }
-PORT_MS_ABI double __ms_pow(double x, double y) { return pow(x, y); }
-PORT_MS_ABI double __ms_sin(double x) { return sin(x); }
-PORT_MS_ABI double __ms_sqrt(double x)
-{
-    uint64_t bits;
-    __builtin_memcpy(&bits, &x, sizeof(bits));
-    if (bits > UINT64_C(0x8000000000000000))
-        return sqrt(x); // preserve the host's domain error handling
-#if defined(__aarch64__)
-    return __builtin_elementwise_sqrt(x);
-#else
-    return _mm_cvtsd_f64(_mm_sqrt_sd(_mm_setzero_pd(), _mm_set_sd(x)));
-#endif
-}
-PORT_MS_ABI double __ms_tan(double x) { return tan(x); }
-PORT_MS_ABI float __ms_acosf(float x) { return acosf(x); }
-PORT_MS_ABI float __ms_asinf(float x) { return asinf(x); }
-PORT_MS_ABI float __ms_atanf(float x) { return atanf(x); }
-PORT_MS_ABI float __ms_atan2f(float y, float x) { return atan2f(y, x); }
-PORT_MS_ABI float __ms_ceilf(float x) { return port_round_float(x, 1); }
-PORT_MS_ABI float __ms_cosf(float x) { return cosf(x); }
-PORT_MS_ABI float __ms_expf(float x) { return expf(x); }
-PORT_MS_ABI float __ms_fabsf(float x) { return __builtin_fabsf(x); }
-PORT_MS_ABI float __ms_floorf(float x) { return port_round_float(x, 0); }
-PORT_MS_ABI float __ms_fmodf(float x, float y) { return fmodf(x, y); }
-PORT_MS_ABI float __ms_logf(float x) { return logf(x); }
-PORT_MS_ABI float __ms_log10f(float x) { return log10f(x); }
-PORT_MS_ABI float __ms_powf(float x, float y) { return powf(x, y); }
-PORT_MS_ABI float __ms_sinf(float x) { return sinf(x); }
-PORT_MS_ABI float __ms_sqrtf(float x)
-{
-    uint32_t bits;
-    __builtin_memcpy(&bits, &x, sizeof(bits));
-    if (bits > 0x80000000u)
-        return sqrtf(x);
-#if defined(__aarch64__)
-    return __builtin_elementwise_sqrt(x);
-#else
-    return _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(x)));
-#endif
-}
-PORT_MS_ABI float __ms_tanf(float x) { return tanf(x); }
+// ---- libm (cross-OS bit-exact deterministic implementations from det_math.c) ----
+PORT_MS_ABI double __ms_acos(double x) { return port_det_acos(x); }
+PORT_MS_ABI double __ms_asin(double x) { return port_det_asin(x); }
+PORT_MS_ABI double __ms_atan(double x) { return port_det_atan(x); }
+PORT_MS_ABI double __ms_atan2(double y, double x) { return port_det_atan2(y, x); }
+PORT_MS_ABI double __ms_ceil(double x) { return port_det_ceil(x); }
+PORT_MS_ABI double __ms_cos(double x) { return port_det_cos(x); }
+PORT_MS_ABI double __ms_exp(double x) { return port_det_exp(x); }
+PORT_MS_ABI double __ms_fabs(double x) { return port_det_fabs(x); }
+PORT_MS_ABI double __ms_floor(double x) { return port_det_floor(x); }
+PORT_MS_ABI double __ms_fmod(double x, double y) { return port_det_fmod(x, y); }
+PORT_MS_ABI double __ms_ldexp(double x, int e) { return port_det_ldexp(x, e); }
+PORT_MS_ABI double __ms_log(double x) { return port_det_log(x); }
+PORT_MS_ABI double __ms_log10(double x) { return port_det_log10(x); }
+PORT_MS_ABI double __ms_pow(double x, double y) { return port_det_pow(x, y); }
+PORT_MS_ABI double __ms_sin(double x) { return port_det_sin(x); }
+PORT_MS_ABI double __ms_sqrt(double x) { return port_det_sqrt(x); }
+PORT_MS_ABI double __ms_tan(double x) { return port_det_tan(x); }
+PORT_MS_ABI float __ms_acosf(float x) { return port_det_acosf(x); }
+PORT_MS_ABI float __ms_asinf(float x) { return port_det_asinf(x); }
+PORT_MS_ABI float __ms_atanf(float x) { return port_det_atanf(x); }
+PORT_MS_ABI float __ms_atan2f(float y, float x) { return port_det_atan2f(y, x); }
+PORT_MS_ABI float __ms_ceilf(float x) { return port_det_ceilf(x); }
+PORT_MS_ABI float __ms_cosf(float x) { return port_det_cosf(x); }
+PORT_MS_ABI float __ms_expf(float x) { return port_det_expf(x); }
+PORT_MS_ABI float __ms_fabsf(float x) { return port_det_fabsf(x); }
+PORT_MS_ABI float __ms_floorf(float x) { return port_det_floorf(x); }
+PORT_MS_ABI float __ms_fmodf(float x, float y) { return port_det_fmodf(x, y); }
+PORT_MS_ABI float __ms_logf(float x) { return port_det_logf(x); }
+PORT_MS_ABI float __ms_log10f(float x) { return port_det_log10f(x); }
+PORT_MS_ABI float __ms_powf(float x, float y) { return port_det_powf(x, y); }
+PORT_MS_ABI float __ms_sinf(float x) { return port_det_sinf(x); }
+PORT_MS_ABI float __ms_sqrtf(float x) { return port_det_sqrtf(x); }
+PORT_MS_ABI float __ms_tanf(float x) { return port_det_tanf(x); }
 
 /* Clang emits libatomic calls when -fmax-type-align=4 makes 8-byte atomic
  * accesses appear potentially under-aligned. Implement them in ms_abi. */

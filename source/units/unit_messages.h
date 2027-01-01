@@ -38,7 +38,7 @@ enum e_unit_messages
     _unit_message_throw_overheated = 27,
     _unit_message_throw_equipment = 28,
     // First-person melee events, each paired with its melee animation name
-    // (unit_action_melee_player_submit in tu/objectslibxbox/actions.cpp).
+    // (unit_action_melee_player_submit in source/motor/actions.cpp).
     _unit_message_melee_1st_hit = 29,
     _unit_message_melee_1st_hit_to_idle = 30,
     _unit_message_melee_2nd_hit = 31,

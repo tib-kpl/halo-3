@@ -5,8 +5,7 @@
 #include "cseries/cseries_types.h"
 #include "game/materials.h"
 
-// One element of the hlmt materials block: the damage section and global material type of a model material.
-// Field sequence corroborated by TagTool Model.Material (Size 0x14; the trailing 2 bytes are compiler padding).
+// One element of the hlmt materials block (0x14 bytes including 2 trailing pad bytes).
 struct s_damage_model_material
 {
     string_id material_name;

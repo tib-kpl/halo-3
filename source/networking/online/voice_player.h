@@ -3,7 +3,7 @@
 
 struct player_datum;
 
-// Player lookup defined in tu/networkinglibxbox/voice_xenon.cpp.
+// Player lookup defined in source/networking/online/voice_xenon.cpp.
 extern "C" player_datum *voice_player_try_and_get_datum(long player_index);
 
 #include "networking/online/voice_interface_types.h"

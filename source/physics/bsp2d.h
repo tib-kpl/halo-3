@@ -1,7 +1,7 @@
 #ifndef PHYSICS_BSP2D_H
 #define PHYSICS_BSP2D_H
 
-// The 2D BSP node, and the functions defined in tu/blamlibxbox/bsp2d.cpp that other units call.
+// The 2D BSP node, and the functions defined in source/physics/bsp2d.cpp that other units call.
 
 #include "math/real_math_types.h"
 

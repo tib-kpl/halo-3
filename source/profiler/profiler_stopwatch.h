@@ -3,8 +3,6 @@
 
 #include <stddef.h>
 
-// March profiler_stopwatch.cpp: accumulated cycles at +0, last start at +8,
-// and the pause state at +0x10. get_current_delta is private and const.
 class c_stop_watch
 {
 public:

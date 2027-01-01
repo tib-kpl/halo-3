@@ -147,14 +147,14 @@ bool game_state_xenon_compare_file_times(const s_cache_file_header *snapshot, un
 
             switch (slot)
             {
-            case 0:
-                file_index = 0;
+            case _map_file_index_mainmenu:
+                file_index = _map_file_index_mainmenu;
                 break;
-            case 1:
-                file_index = 1;
+            case _map_file_index_shared:
+                file_index = _map_file_index_shared;
                 break;
-            case 2:
-                file_index = 2;
+            case _map_file_index_single_player_shared:
+                file_index = _map_file_index_single_player_shared;
                 break;
             }
 

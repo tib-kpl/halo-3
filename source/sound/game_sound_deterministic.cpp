@@ -19,7 +19,7 @@
 #include "cache/cache_files.h"
 #include "sound/sound_class_definitions.h"
 
-// PowerPC slw gives 0 for a shift count of 32..63; x86 shl takes the count mod 32 (GAME-CHANGES F111): permutations
+// PowerPC slw gives 0 for a shift count of 32..63; x86 shl takes the count mod 32: permutations
 // 32..62 of a pitch range have no bit in the 32-bit available mask on the Xbox, and must not alias bits 0..30 here.
 #if defined(__clang__)
 #define GAME_SOUND_PERMUTATION_BIT(n) ((unsigned long)(n) < 32 ? (int)(1UL << (n)) : 0)
@@ -72,11 +72,11 @@ namespace
 {
 static __forceinline bool game_sound_deterministic_is_campaign()
 {
-    return tls_game_globals()->options.game_mode == 1;
+    return tls_game_globals()->options.game_mode == _game_mode_campaign;
 }
 static __forceinline bool game_sound_deterministic_is_multiplayer()
 {
-    return tls_game_globals()->options.game_mode == 2;
+    return tls_game_globals()->options.game_mode == _game_mode_multiplayer;
 }
 static __forceinline void game_sound_deterministic_clear_flags(s_game_sound_deterministic_globals *globals)
 {

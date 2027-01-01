@@ -1,6 +1,45 @@
 #ifndef AI_ACTOR_COMBAT_H
 #define AI_ACTOR_COMBAT_H
 
+enum e_actor_fire_state
+{
+    _actor_fire_state_none = 0,
+    _actor_fire_state_initial_delay = 1,
+    _actor_fire_state_burst = 2,
+    _actor_fire_state_pause = 3,
+    _actor_fire_state_cooldown = 4
+};
+
+enum e_style_attitude
+{
+    _style_attitude_normal = 0,
+    _style_attitude_timid = 1,
+    _style_attitude_aggressive = 2
+};
+
+enum e_character_special_fire_mode
+{
+    _character_special_fire_mode_none = 0,
+    _character_special_fire_mode_overcharge = 1,
+    _character_special_fire_mode_secondary_trigger = 2
+};
+
+enum e_character_special_fire_situation
+{
+    _character_special_fire_situation_never = 0,
+    _character_special_fire_situation_enemy_visible = 1,
+    _character_special_fire_situation_enemy_out_of_sight = 2,
+    _character_special_fire_situation_strafing = 3
+};
+
+enum e_prop_awareness
+{
+    _prop_awareness_none = 0,
+    _prop_awareness_partial = 1,
+    _prop_awareness_clear = 2,
+    _prop_awareness_direct = 3
+};
+
 class c_ai_point3d;
 struct character_weapon_properties;
 union real_point3d;

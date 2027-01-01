@@ -30,6 +30,17 @@ enum e_tag_resource_control_datum_state
 {
     _tag_resource_control_datum_state_active = 4
 };
+enum e_tag_resource_control_datum_flags
+{
+    _tag_resource_control_flag_registration_failed_bit = 0,
+    _tag_resource_control_flag_necessary_bit,
+    _tag_resource_control_flag_deferred_bit,
+    _tag_resource_control_flag_unneeded_bit,
+    _tag_resource_control_flag_skip_fixup_bit,
+    _tag_resource_control_flag_has_pageable_data_bit,
+    _tag_resource_control_flag_page_reserved_bit,
+    k_number_of_tag_resource_control_datum_flags
+};
 struct s_tag_resource_control_datum_data
 {
     s_datum_header header;
@@ -70,10 +81,25 @@ public:
     c_basic_buffer<void> get_cache_data();
     c_basic_buffer<void> try_to_get_optional_data();
     void *get_root_address();
-    __forceinline bool active() const { return ((data->flags >> 1) & 1) != 0 || (data->flags & 4) != 0; }
-    __forceinline bool not_required() const { return ((data->flags >> 1) & 1) == 0 && (data->flags & 8) != 0; }
-    __forceinline bool unneeded() const { return !enabled && ((data->flags >> 1) & 1) == 0 && (data->flags & 8) != 0; }
-    __forceinline bool test_flag_5() const { return (data->flags & 0x20) != 0; }
+    __forceinline bool active() const
+    {
+        return data->test_flag(_tag_resource_control_flag_necessary_bit) ||
+               data->test_flag(_tag_resource_control_flag_deferred_bit);
+    }
+    __forceinline bool not_required() const
+    {
+        return !data->test_flag(_tag_resource_control_flag_necessary_bit) &&
+               data->test_flag(_tag_resource_control_flag_unneeded_bit);
+    }
+    __forceinline bool unneeded() const
+    {
+        return !enabled && !data->test_flag(_tag_resource_control_flag_necessary_bit) &&
+               data->test_flag(_tag_resource_control_flag_unneeded_bit);
+    }
+    __forceinline bool has_pageable_data() const
+    {
+        return data->test_flag(_tag_resource_control_flag_has_pageable_data_bit);
+    }
     __forceinline bool test_flag(long bit) const { return data->test_flag(bit); }
     bool deferred() const;
     __forceinline void set_flag(long bit, bool value) { data->set_flag(bit, value); }

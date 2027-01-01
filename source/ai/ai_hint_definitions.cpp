@@ -1,4 +1,5 @@
 #include "math/matrix_math_types.h"
+#include "objects/object_types.h"
 #include "memory/tls_globals.h"
 #include "objects/object_header.h"
 #include "math/real_math_types.h"
@@ -95,7 +96,7 @@ static __forceinline bool object_name_traversable(long name_index)
             if (object_index != -1)
             {
                 s_machine_datum *object = (s_machine_datum *)object_get_and_verify_type(object_index, NONE);
-                if (((1 << object->object_type) & 0x80) && object->device_position <= 0.5f)
+                if (((1 << object->object_type) & _object_mask_machine) && object->device_position <= 0.5f)
                     result = object->power > k_real_zero_storage && !object->machine_flags.test(_machine_flag_0);
             }
         }
@@ -549,7 +550,7 @@ enum e_action_hoist ai_hint_get_best_hoist_height(long object_index, float heigh
     long result = 0;
     long allowed = 0xffff;
     unit_datum *object = (unit_datum *)object_get_and_verify_type(object_index, NONE);
-    if (((1 << object->object.type) & 0x1003) != 0)
+    if (((1 << object->object.type) & _object_mask_unit) != 0)
     {
         if (object->unit.actor_index != -1)
         {
@@ -582,11 +583,11 @@ enum e_action_hoist ai_hint_get_best_hoist_height(long object_index, float heigh
     }
     switch (best)
     {
-    case 1:
-        result = 1;
+    case _action_hoist_crouch:
+        result = _action_hoist_crouch;
         break;
-    case 2:
-        result = 2;
+    case _action_hoist_stand:
+        result = _action_hoist_stand;
         break;
     }
     return (e_action_hoist)result;
@@ -892,13 +893,17 @@ bool ai_hint_get_maneuver_point(long actor_index, float radius, long hint_index,
     bool result = false;
     switch (hint->type)
     {
-    case 1:
-    case 6:
+    case _pathfinding_hint_jump_link:
+    case _pathfinding_hint_point_jump_link:
         if (ai_hint_get_jump_maneuver_point(data, (pathfinding_hint_data *)hint, point, sector, radius, entry_point,
                                             entry_sector, exit_point, exit_sector))
         {
+            enum
+            {
+                _hint_jump_flag_maneuver_point_bit = 5
+            };
             result = true;
-            if (TEST_BIT(hint->fields.flags, 5))
+            if (TEST_BIT(hint->fields.flags, _hint_jump_flag_maneuver_point_bit))
             {
                 real_point3d start;
                 real_point3d end;
@@ -924,7 +929,7 @@ bool ai_hint_get_maneuver_point(long actor_index, float radius, long hint_index,
             }
         }
         break;
-    case 5:
+    case _pathfinding_hint_hoist_link:
     {
         bool success = false;
         const real_point3d *anchor =
@@ -944,10 +949,10 @@ bool ai_hint_get_maneuver_point(long actor_index, float radius, long hint_index,
                 long root_type = -1;
                 switch (hoist)
                 {
-                case 1:
+                case _action_hoist_crouch:
                     root_type = 0x1cd;
                     break;
-                case 2:
+                case _action_hoist_stand:
                     root_type = 0x1ce;
                     break;
                 }

@@ -1,4 +1,5 @@
 #include "game/player_control_globals.h"
+#include "objects/object_type_enums.h"
 #include "first_person/first_person_weapon_visibility.h"
 #include "text/font_id_types.h"
 #include "text/font_cache_lock.h"
@@ -165,7 +166,7 @@ int director_get_effective_perspective(c_director *object)
         result = ((c_camera *)&object->m_camera)->get_perspective();
         if (result == 0 && object->blend > k_real_zero_storage)
             result = 1;
-        if (game_globals->options.game_mode == 3)
+        if (game_globals->options.game_mode == _game_mode_mainmenu)
             result = 3;
     }
     return result;
@@ -484,7 +485,7 @@ extern "C" long director_get_user_unit(int user_index)
     return unit_index;
 }
 
-static __forceinline s_observer_result *u_director_observer_get_camera(long user_index)
+static __forceinline s_observer_result *observer_get_camera_result(long user_index)
 {
     return &g_observer_globals->blocks[user_index].camera_result;
 }
@@ -515,7 +516,7 @@ __forceinline c_dead_camera::c_dead_camera(long user_index)
 
 __forceinline c_static_camera::c_static_camera(long user_index)
 {
-    s_observer_result *observer = u_director_observer_get_camera(user_index);
+    s_observer_result *observer = observer_get_camera_result(user_index);
     m_position = observer->position;
     m_forward = observer->forward;
     m_up = observer->up;
@@ -685,7 +686,7 @@ void director_script_camera(bool scripted)
             }
             else
             {
-                director_set_mode(user_index, (e_director_mode)(game_is_cooperative() != 0));
+                director_set_mode(user_index, (e_director_mode)(game_is_playback() != 0));
             }
             director_offset += (long)sizeof(s_director_storage);
             user_index++;
@@ -773,7 +774,7 @@ extern "C" void director_set_watched_player(c_director *director, long player_in
     director->watched_player_index = player_index;
     if (player_index != -1)
     {
-        if (game_is_cooperative())
+        if (game_is_playback())
             players_set_local_player(user_index, player_index);
         g_director_watched_players[user_index] = director->watched_player_index;
     }
@@ -826,7 +827,7 @@ long c_director::player_get_next_player_with_a_unit(long reference_player_index,
                 s_object_header_datum *header = (s_object_header_datum *)(headers + ((candidate_unit << 4) & 0xffff0));
 #endif
                 unsigned short object_flags = ((const biped_datum *)header->datum)->biped.flags;
-                if (header->object_type != 0 || (bool)((object_flags >> 4) & 1) == 0)
+                if (header->object_type != _object_type_biped || (bool)((object_flags >> 4) & 1) == 0)
                 {
                     if (player_index == preferred_player_index)
                         accept = true;
@@ -880,7 +881,7 @@ void director_reset(void)
     {
         c_director *director = director_get(user_index);
         if (get_director_mode(director) != _director_mode_debug)
-            director_set_mode(user_index, (e_director_mode)(game_is_cooperative() != 0));
+            director_set_mode(user_index, (e_director_mode)(game_is_playback() != 0));
     }
     g_director_globals->transition = 0.0f;
     g_director_globals->transition_remaining = 0.0f;
@@ -894,7 +895,7 @@ void director_reset(void)
 
 extern "C" void director_set_saved_film_modes(void)
 {
-    if (game_is_cooperative())
+    if (game_is_playback())
     {
         director_script_camera(false);
         director_script_camera(*(bool *)g_director_camera_scripted);
@@ -1109,7 +1110,7 @@ static __forceinline void director_update_observer_set_camera(long user_index, s
     {
         observer->pending = true;
         command->timer = 0.0f;
-        observer->command->flags |= 8;
+        observer->command->flags |= (1 << _observer_command_cut_bit);
         long *values = (long *)observer->command->parameter_timers;
         long count = 6;
         do
@@ -1173,7 +1174,7 @@ void c_director::update(float dt)
                 new_blend = 0.0f;
             blend = new_blend;
         }
-        if (game_is_cooperative())
+        if (game_is_playback())
         {
             director_update_scale_vector3d(&command.velocity, director_update_cooperative_scale(), &command.velocity);
         }
@@ -1208,7 +1209,7 @@ static __forceinline rectangle2d *director_camera_debug_set_rectangle(rectangle2
 }
 extern "C" void director_draw_fade_and_camera_debug(void)
 {
-    if (game_is_cooperative())
+    if (game_is_playback())
     {
         short width;
         short height;

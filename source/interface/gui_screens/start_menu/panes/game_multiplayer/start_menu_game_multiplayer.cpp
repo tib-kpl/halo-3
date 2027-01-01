@@ -470,7 +470,7 @@ bool c_start_menu_game_multiplayer::handle_leave_game_response(c_start_menu_pane
 bool is_change_teams_allowed(e_controller_index controller_index)
 {
     bool allowed = false;
-    if (game_in_progress() && (tls_game_globals()->options.game_mode == 2) && !network_life_cycle_in_matchmaking() &&
+    if (game_in_progress() && (tls_game_globals()->options.game_mode == _game_mode_multiplayer) && !network_life_cycle_in_matchmaking() &&
         (unsigned long)controller_index <= 3 && controller_get((e_controller_index)controller_index)->in_use() &&
         controller_get((e_controller_index)controller_index)->get_user_index() >= 0 &&
         controller_get((e_controller_index)controller_index)->get_user_index() < 4)
@@ -521,13 +521,13 @@ bool c_start_menu_game_multiplayer::handle_dialog_result(const c_dialog_result_m
                         user_interface_networking_get_session_advertisement();
                     switch (message->get_dialog_result())
                     {
-                    case 1:
+                    case _gui_dialog_choice_second:
                         user_interface_networking_set_session_advertisement(1);
                         break;
-                    case 2:
+                    case _gui_dialog_choice_third:
                         user_interface_networking_set_session_advertisement(2);
                         break;
-                    case 0:
+                    case _gui_dialog_choice_first:
                         advertisement = _network_advertise_xbox_live_open;
                         // fall through
                     default:
@@ -539,7 +539,7 @@ bool c_start_menu_game_multiplayer::handle_dialog_result(const c_dialog_result_m
             }
             else
             {
-                if (message->get_dialog_result() == 0)
+                if (message->get_dialog_result() == _gui_dialog_choice_first)
                 {
                     struct s_map_save
                     {

@@ -1,7 +1,6 @@
 #ifndef ANIMATIONS_ANIMATION_CONTROL_DATA_H
 #define ANIMATIONS_ANIMATION_CONTROL_DATA_H
 
-// March set_defaults (82863788) initializes these fields through playback_flags
 // Shared with motor animation playback.
 struct s_animation_control_data
 {

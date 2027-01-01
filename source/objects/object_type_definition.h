@@ -11,9 +11,7 @@ struct real_matrix4x3;
 union real_point3d;
 union real_vector3d;
 
-// The mover data of an object type that moves under a motor (biped, vehicle, creature, giant): March
-// biped_mover_definition_data at 0x8279dbcc is {4, 0xf0, 2}. mover_new sizes the motor task, motor program and
-// action blocks from it.
+// Mover sizing metadata used by mover_new to allocate motor task, program, and action blocks.
 class c_mover_definition_data
 {
 public:
@@ -27,13 +25,8 @@ extern c_mover_definition_data vehicle_mover_definition_data;
 extern c_mover_definition_data creature_mover_definition_data;
 extern c_mover_definition_data giant_mover_definition_data;
 
-// One object type (biped, vehicle, weapon, ...); object_type_definitions[] (object_types.cpp) indexes them by
-// e_object_type and March reaches one through object_type_definition_get(e_object_type).
-// Offsets from tu/objectslibxbox/object_types.cpp's copy (the owner) and object_placement.cpp, checked against
-// the per-type tables: the type name ("biped",
-// "vehicle"), +0x08 the datum size (biped 0x6b4, vehicle 0x784, weapon 0x28c), +0x14 the mixing board definition
-// index (biped 0, vehicle 1, weapon -1; mover_update tests it against -1) and +0x18 the mover data (null for
-// weapons; March mover_new reads it at +24 and asserts it).
+// Per-object-type metadata table (biped, vehicle, weapon, ...), indexed by object type in
+// object_type_definitions[] (source/objects/object_types.cpp).
 struct object_type_definition
 {
     const char *name;

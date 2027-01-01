@@ -70,7 +70,7 @@ struct s_rasterizer_timing_globals
     SLIST_HEADER free_records;
     bool free_records_initialized;
     long free_record_count;
-    __int64 pad; // unreferenced 8 bytes between free_record_count and present_records; March has no field records
+    __int64 pad;
     s_rasterizer_timing_record present_records[k_present_record_count];
     SLIST_HEADER present_pending_records;
     SLIST_HEADER present_pending_overflow_records;

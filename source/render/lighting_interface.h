@@ -1,10 +1,7 @@
 #ifndef RENDER_LIGHTING_INTERFACE_H
 #define RENDER_LIGHTING_INTERFACE_H
 
-// c_lighting_interface: static methods defined in tu/graphicslibxbox/lighting_interface.cpp (lighting_interface.obj
-// in the March 2007 build, which also has get_default_sky_lightprobe, process_prt and the inline
-// get_dominant_light_dir / get_dominant_light_intensity over the static m_dominant_light_dir and
-// m_dominant_light_intensity; only the methods some unit declares are listed).
+// c_lighting_interface: static lighting queries defined in source/render/lighting_interface.cpp.
 
 union real_rgb_color;
 union real_vector3d;

@@ -1,7 +1,7 @@
 #ifndef INCLUDE_PHYS_FLAG_PROXY_PAIR_COLLECTOR_H
 #define INCLUDE_PHYS_FLAG_PROXY_PAIR_COLLECTOR_H
 
-// hkFlagCdBodyPairCollector, defined in tu/hkcollide/hkFlagCdBodyPairCollector.cpp.
+// hkFlagCdBodyPairCollector, defined in third_party/havok/hkcollide/hkFlagCdBodyPairCollector.cpp.
 
 #include "phys/phys_collectors.h"
 

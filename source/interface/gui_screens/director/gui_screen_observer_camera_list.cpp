@@ -39,7 +39,7 @@ void c_observer_camera_list_screen::update(unsigned long current_milliseconds)
     c_gui_screen_widget::update(current_milliseconds);
     if (m_camera_list_datasource)
         m_camera_list_datasource->populate(player_index);
-    if ((!game_is_cooperative() || player_index == -1) &&
+    if ((!game_is_playback() || player_index == -1) &&
         ((m_user_index != -1 && tls_player_mapping_globals()->unit_indices[m_user_index] != -1) || player_index == -1))
         transition_out_with_transition_type(0, _screen_transition_normal);
 }

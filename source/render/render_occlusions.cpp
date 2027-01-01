@@ -43,11 +43,11 @@ extern "C"
 
 void render_occlusions_setup_depth_target(long unused, long x1, long y1)
 {
-    c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)2);
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)0);
-    c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)0);
-    c_rasterizer::set_render_target(2, (c_rasterizer::e_surface)0);
-    c_rasterizer::set_render_target(3, (c_rasterizer::e_surface)0);
+    c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_shadow_1);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_none);
+    c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
+    c_rasterizer::set_render_target(2, c_rasterizer::_surface_none);
+    c_rasterizer::set_render_target(3, c_rasterizer::_surface_none);
     g_render_method_submit_cache = k_default_render_method_submit_cache;
     D3DDevice_SetPixelShader(c_rasterizer::get_device(), 0);
     c_rasterizer::end_high_quality_blend();
@@ -146,7 +146,7 @@ void c_occlusion_view::render(const real_point3d *point)
     render_occlusions_setup_depth_target(1, c_rasterizer::render_globals.shadow_size,
                                          c_rasterizer::render_globals.shadow_size);
     render_occlusions();
-    c_rasterizer::resolve_surface((c_rasterizer::e_surface)2, 4, 0, 0, 0);
+    c_rasterizer::resolve_surface(c_rasterizer::_surface_shadow_1, 4, 0, 0, 0);
     c_view::end();
     c_rasterizer::clear_sampler_textures(0xffff);
     render_occlusions_pop_object_marker();

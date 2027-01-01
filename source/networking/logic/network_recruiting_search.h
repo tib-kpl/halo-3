@@ -3,7 +3,7 @@
 
 void network_recruiting_search_update(void);
 
-// Data defined in tu/networkinglibxbox/network_recruiting_search.cpp that other units use.
+// Data defined in source/networking/logic/network_recruiting_search.cpp that other units use.
 
 struct s_network_recruiting_search_globals;
 

@@ -25,7 +25,7 @@ struct s_network_request_cache_globals
 static_assert(sizeof(s_network_request_cache_entry) == 276, "network_request_cache_entry_size");
 static_assert(sizeof(s_network_request_cache_globals) == 8836, "network_request_cache_globals_size");
 
-// Data defined in tu/networkinglibxbox/network_http_request_cache.cpp that other units use.
+// Data defined in source/networking/logic/storage/network_http_request_cache.cpp that other units use.
 extern s_network_request_cache_globals g_network_request_cache_globals;
 
 #endif // NETWORKING_LOGIC_STORAGE_NETWORK_HTTP_REQUEST_CACHE_H

@@ -23,7 +23,7 @@ static_assert(sizeof(s_mode_entry) == 0x2c, "character_perception_size");
 static_assert(offsetof(s_mode_entry, rate) == 0x24, "character_perception_rate_offset");
 
 // Character perception block selected by the actor's perception mode.
-// Defined in tu/ailibxbox/character_definitions.cpp.
+// Defined in source/ai/character_definitions.cpp.
 extern "C" s_mode_entry *actor_perception_properties_get(int actor_index);
 
 #endif // AI_CHARACTER_PERCEPTION_H

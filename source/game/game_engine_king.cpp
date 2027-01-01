@@ -155,27 +155,34 @@ void c_king_engine::build_simulation_baseline(long state_data_size, void *state_
     build_global_baseline((s_game_engine_state_data *)king_state);
 }
 
+enum e_king_simulation_update_flags
+{
+    _king_update_base_mask = 0x3f,
+    _king_update_players_in_hill_mask = 1 << 6,
+    _king_update_hill_move_ticks_mask = 1 << 7,
+};
+
 void c_king_engine::build_simulation_update(unsigned long *update_mask, long state_data_size, void *state_data) const
 {
     s_king_engine_state_data *king_state = (s_king_engine_state_data *)state_data;
     unsigned long updated_mask = 0;
-    unsigned long global_mask = *update_mask & 63;
+    unsigned long global_mask = *update_mask & _king_update_base_mask;
     if (global_mask)
         build_global_update(global_mask, &updated_mask, (s_game_engine_state_data *)king_state);
-    if (*update_mask & 64)
+    if (*update_mask & _king_update_players_in_hill_mask)
     {
         if (king_state->second != king_globals_get()->players_in_hill)
         {
             king_state->second = king_globals_get()->players_in_hill;
-            updated_mask |= 64;
+            updated_mask |= _king_update_players_in_hill_mask;
         }
     }
-    if (*update_mask & 128)
+    if (*update_mask & _king_update_hill_move_ticks_mask)
     {
         if (king_state->first != king_globals_get()->hill_move_ticks)
         {
             king_state->first = (short)king_globals_get()->hill_move_ticks;
-            updated_mask |= 128;
+            updated_mask |= _king_update_hill_move_ticks_mask;
         }
     }
     *update_mask = updated_mask;
@@ -186,15 +193,15 @@ bool c_king_engine::apply_simulation_update(unsigned long update_mask, long stat
 {
     const s_king_engine_state_data *king_state = (const s_king_engine_state_data *)state_data;
     bool success = true;
-    unsigned long global_mask = update_mask & 63;
+    unsigned long global_mask = update_mask & _king_update_base_mask;
     if (global_mask)
     {
         bool handled = apply_global_update(global_mask, (const s_game_engine_state_data *)king_state);
         success = success && handled;
     }
-    if ((update_mask & 64) && king_globals_get()->players_in_hill != king_state->second)
+    if ((update_mask & _king_update_players_in_hill_mask) && king_globals_get()->players_in_hill != king_state->second)
         king_globals_get()->players_in_hill = king_state->second;
-    if ((update_mask & 128) && king_globals_get()->hill_move_ticks != king_state->first)
+    if ((update_mask & _king_update_hill_move_ticks_mask) && king_globals_get()->hill_move_ticks != king_state->first)
         king_globals_get()->hill_move_ticks = king_state->first;
     return success;
 }
@@ -230,7 +237,7 @@ static __forceinline bool king_game_is_predicted()
 {
     game_globals_storage *globals = tls_game_globals();
     bool result = false;
-    if (globals->options.game_simulation == 4)
+    if (globals->options.game_simulation == _game_simulation_distributed_client)
         result = true;
     return result;
 }
@@ -334,7 +341,7 @@ extern "C" void king_initialize_areas(c_area_set<c_area, 10> *areas, long type_m
     areas->m_area_flags = 0x800;
     areas->update();
     bool predicted = false;
-    if (tls_game_globals()->options.game_simulation == 4)
+    if (tls_game_globals()->options.game_simulation == _game_simulation_distributed_client)
         predicted = true;
     if (!predicted)
     {
@@ -392,7 +399,7 @@ template void c_area_set<c_area, 10>::update_areas();
 void c_king_engine::emit_game_start_event(long player_index) const
 {
     bool predicted = false;
-    if (tls_game_globals()->options.game_simulation == 4)
+    if (tls_game_globals()->options.game_simulation == _game_simulation_distributed_client)
         predicted = true;
     if (!predicted)
     {
@@ -414,7 +421,7 @@ void c_king_engine::emit_game_start_event(long player_index) const
 static __forceinline const c_game_variant *king_current_game_variant()
 {
     game_options *options = &tls_game_globals()->options;
-    return options->game_mode == 2 ? &options->game_variant : 0;
+    return options->game_mode == _game_mode_multiplayer ? &options->game_variant : 0;
 }
 
 bool c_king_engine::initialize_for_new_map() const

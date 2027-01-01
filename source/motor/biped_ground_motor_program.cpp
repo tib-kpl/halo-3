@@ -211,6 +211,23 @@ bool biped_ground_takeoff_interrupted(long object_index, c_motor_task *task)
     return true;
 }
 
+namespace
+{
+enum e_biped_bunker_phase
+{
+    _biped_bunker_phase_left = 1,
+    _biped_bunker_phase_right = 2,
+    _biped_bunker_phase_high = 3
+};
+
+enum e_biped_hoist_height
+{
+    _biped_hoist_height_step = 0,
+    _biped_hoist_height_crouch = 1,
+    _biped_hoist_height_stand = 2
+};
+} // namespace
+
 static e_motor_result biped_bunker_close_submit(long object_index, const c_motor_request *motor_request)
 {
     real_point3d position = motor_request->m_bunker.position;
@@ -220,13 +237,13 @@ static e_motor_result biped_bunker_close_submit(long object_index, const c_motor
     long state = 0;
     switch (motor_request->m_bunker.phase)
     {
-    case 1:
+    case _biped_bunker_phase_left:
         state = 260;
         break;
-    case 2:
+    case _biped_bunker_phase_right:
         state = 261;
         break;
-    case 3:
+    case _biped_bunker_phase_high:
         state = 726;
         break;
     }
@@ -261,13 +278,13 @@ static e_motor_result biped_bunker_open_submit(long object_index, const c_motor_
     long state = 0;
     switch (motor_request->m_bunker.phase)
     {
-    case 1:
+    case _biped_bunker_phase_left:
         state = 272;
         break;
-    case 2:
+    case _biped_bunker_phase_right:
         state = 273;
         break;
-    case 3:
+    case _biped_bunker_phase_high:
         state = 727;
         break;
     }
@@ -421,13 +438,13 @@ e_motor_result hoist_task_submit(long object_index, const c_motor_request *motor
     long posture = -1;
     switch (motor_request->m_hoist.hoist)
     {
-    case 0:
+    case _biped_hoist_height_step:
         posture = 460;
         break;
-    case 1:
+    case _biped_hoist_height_crouch:
         posture = 461;
         break;
-    case 2:
+    case _biped_hoist_height_stand:
         posture = 462;
         break;
     }
@@ -504,7 +521,7 @@ long biped_ground_get_desired_mode(long object_index)
     case _string_id_combat:
     case _string_id_armored:
     case _string_id_protected:
-        if ((unsigned char)((unsigned int)unit->unit.unit_flags >> 22) & 1)
+        if ((unsigned char)((unsigned int)unit->unit.unit_flags >> _unit_flag_crouching) & 1)
             crouch = true;
     case _string_id_berserk:
     case _string_id_flaming:
@@ -630,31 +647,31 @@ static void biped_update_choose_seat_and_state_from_physics_animation_state(
     {
         switch (animation_state)
         {
-        case 1:
+        case s_character_physics_update_output_datum::_animation_state_idle:
             *definition_index = 12;
             break;
-        case 2:
+        case s_character_physics_update_output_datum::_animation_state_move_right:
             *definition_index = 24;
             break;
-        case 3:
+        case s_character_physics_update_output_datum::_animation_state_move_left:
             *definition_index = 23;
             break;
-        case 4:
+        case s_character_physics_update_output_datum::_animation_state_move_front:
             *definition_index = 21;
             break;
-        case 5:
+        case s_character_physics_update_output_datum::_animation_state_move_back:
             *definition_index = 22;
             break;
-        case 6:
+        case s_character_physics_update_output_datum::_animation_state_stunned_right:
             *definition_index = 66;
             break;
-        case 7:
+        case s_character_physics_update_output_datum::_animation_state_stunned_left:
             *definition_index = 65;
             break;
-        case 8:
+        case s_character_physics_update_output_datum::_animation_state_stunned_front:
             *definition_index = 63;
             break;
-        case 9:
+        case s_character_physics_update_output_datum::_animation_state_stunned_back:
             *definition_index = 64;
             break;
         case s_character_physics_update_output_datum::_animation_state_climb_up:
@@ -730,14 +747,14 @@ bool biped_ground_update_moving(long object_index, s_animation_control_data *ani
         bool enter = true;
         switch (biped->biped.physics.m_mode)
         {
-        case 4:
+        case c_character_physics_component::_mode_sentinel:
             state->flags |= 1;
             state->delta.i = input->position.x - input->previous_position.x;
             state->delta.j = input->position.y - input->previous_position.y;
             state->delta.k = input->position.z - input->previous_position.z;
             enter = false;
             break;
-        case 6:
+        case c_character_physics_component::_mode_melee:
         {
             mover_state *animation = (mover_state *)((char *)biped + biped->unit.action_offset);
             if (animation->target != -1 &&
@@ -1550,7 +1567,7 @@ static __forceinline long biped_ground_object_get_root_object(long object_index)
     while (object_index != NONE)
     {
         biped_datum *object = biped_ground_unit_get(object_index);
-        if (!(bool)((object->object.flags >> 26) & 1))
+        if (!(bool)((object->object.flags >> _object_data_flag_26) & 1))
             break;
         object_index = object->object.parent_object_index;
     }
@@ -1686,7 +1703,7 @@ bool biped_ground_update(long object_index, s_animation_control_data *animation_
     return result;
 }
 
-// tmp/probe (GAME-CHANGES F52): external names for the retail motor program tables (tmp/probe/fill/motor.spec `name`
+// PC port: external names for the retail motor program tables (motor program tables
 // lines) that point at this unit's static submit functions (retail 0x3825a0, 0x3826f8, 0x382850).
 e_motor_result probe_ground_bunker_close_submit(long object_index, const c_motor_request *request)
 {

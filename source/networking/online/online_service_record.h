@@ -5,7 +5,6 @@
 
 #include "interface/experience_grade_types.h"
 
-// (March: c_online_service_record::get_identity() returns it; the start menu panes copy it).
 
 #include "game/player_types.h"
 #include "networking/logic/storage/network_http_buffer_downloader.h"

@@ -198,10 +198,10 @@ extern "C" void main_screenshot_render_tile(s_screenshot_options *options, long 
     if (options->depth_of_field)
     {
         c_rasterizer::g_HDR_alpha_blend = false;
-        c_screen_postprocess::copy(51, (c_rasterizer::e_surface)13, (c_rasterizer::e_surface)50,
-                                   (c_rasterizer::e_sampler_filter_mode)2, (c_rasterizer::e_sampler_address_mode)1,
+        c_screen_postprocess::copy(51, c_rasterizer::_surface_accum_LDR, c_rasterizer::_surface_postprocess_half,
+                                   c_rasterizer::_sampler_filter_mode_bilinear, c_rasterizer::_sampler_address_clamp,
                                    1.0f, 1.0f, 1.0f, 1.0f, 0);
-        c_rasterizer::resolve_surface((c_rasterizer::e_surface)50, 0, 0, 0, 0);
+        c_rasterizer::resolve_surface(c_rasterizer::_surface_postprocess_half, 0, 0, 0, 0);
         float sigma = main_screenshot_blur_sigma() * 0.25f;
         float sigma_y;
         float sigma_x = sigma * (float)options->width / (float)c_rasterizer::render_globals.width;
@@ -209,7 +209,8 @@ extern "C" void main_screenshot_render_tile(s_screenshot_options *options, long 
         screen_postprocess_apply_large_blur(sigma_x, sigma_y);
     }
     volatile s_rasterizer_tiling_state *tiling = rasterizer_tiling_get_state();
-    c_rasterizer::e_surface target = (c_rasterizer::e_surface)(tiling->skip_postprocess ? 9 : 12);
+    c_rasterizer::e_surface target =
+        tiling->skip_postprocess ? c_rasterizer::_surface_screenshot_hdr : c_rasterizer::_surface_velocity;
     real_rectangle2d bounds;
     float render_width = (float)c_rasterizer::render_globals.width;
     float render_height = (float)c_rasterizer::render_globals.height;
@@ -241,7 +242,7 @@ extern "C" void main_screenshot_render_tile(s_screenshot_options *options, long 
     long distortion =
         !tiling->skip_postprocess && !tiling->disabled && c_screen_postprocess::x_editable_settings.distortion;
     long shader = options->depth_of_field && !tiling->skip_postprocess ? 41 : 28;
-    screen_postprocess_render_composite(shader, target, (c_rasterizer::e_surface)30, 1.0f, distortion,
+    screen_postprocess_render_composite(shader, target, c_rasterizer::_surface_bloom_4x4, 1.0f, distortion,
                                         !tiling->skip_postprocess, options->depth_of_field,
                                         options->view->get_rasterizer_camera()->near_clip,
                                         options->view->get_rasterizer_camera()->far_clip, 0, &bounds, 0);
@@ -275,10 +276,10 @@ extern "C" void main_screenshot_render_tile(s_screenshot_options *options, long 
     if (!tiling->skip_postprocess)
     {
         c_screen_postprocess::setup_rasterizer_for_postprocess(false);
-        c_screen_postprocess::copy(42, (c_rasterizer::e_surface)target, (c_rasterizer::e_surface)10,
-                                   (c_rasterizer::e_sampler_filter_mode)1, (c_rasterizer::e_sampler_address_mode)1,
+        c_screen_postprocess::copy(42, target, c_rasterizer::_surface_screenshot_display,
+                                   c_rasterizer::_sampler_filter_mode_point, c_rasterizer::_sampler_address_clamp,
                                    0.5128205f, 1.0f, 1.0f, 1.0f, 0);
-        c_rasterizer::resolve_surface((c_rasterizer::e_surface)10, 0, 0, 0, 0);
+        c_rasterizer::resolve_surface(c_rasterizer::_surface_screenshot_display, 0, 0, 0, 0);
     }
     c_screen_postprocess::x_editable_settings.composite_mask = old_composite_mask;
 }

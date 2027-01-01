@@ -1,4 +1,5 @@
 #include "ai/ai_information_data.h"
+#include "objects/object_types.h"
 #include "units/unit_weapon_config_types.h"
 #include "math/real_math_types.h"
 #include <string.h>
@@ -304,7 +305,7 @@ void biped_accelerate(long biped_index, const real_vector3d *acceleration)
         bool apply_angular = false;
         real_vector3d linear_acceleration = *acceleration;
         real_vector3d angular_acceleration = *global_zero_vector3d;
-        if (!(bool)((biped->object.damage_flags >> 2) & 1))
+        if (!(bool)((biped->object.damage_flags >> _object_damage_body_depleted_bit) & 1))
             scale_vector3d(&linear_acceleration, 0.5f, &linear_acceleration);
         if (!relaxing)
         {
@@ -317,7 +318,8 @@ void biped_accelerate(long biped_index, const real_vector3d *acceleration)
             linear_acceleration.k *= magnitude;
         }
         biped->biped.physics.m_flags |= 1;
-        if ((bool)((biped->object.damage_flags >> 2) & 1) || (bool)((definition->physics.flags >> 3) & 1) ||
+        if ((bool)((biped->object.damage_flags >> _object_damage_body_depleted_bit) & 1) ||
+            (bool)((definition->physics.flags >> 3) & 1) ||
             biped->biped.physics.get_mode() == 2)
         {
             unsigned long *seed = tls_random_seed();
@@ -331,7 +333,7 @@ void biped_accelerate(long biped_index, const real_vector3d *acceleration)
             cross_product3d(global_up3d, &linear_acceleration, &axis);
             normalize3d(&axis);
             scale_vector3d(&axis, angular_speed, &angular_acceleration);
-            apply_angular = airborne || !(bool)((biped->object.damage_flags >> 2) & 1);
+            apply_angular = airborne || !(bool)((biped->object.damage_flags >> _object_damage_body_depleted_bit) & 1);
         }
         if (airborne)
         {
@@ -343,7 +345,8 @@ void biped_accelerate(long biped_index, const real_vector3d *acceleration)
         if (apply_linear || apply_angular)
             object_apply_acceleration(biped_index, -1, NULL, apply_linear ? &linear_acceleration : NULL,
                                       apply_angular ? &angular_acceleration : NULL);
-        if ((bool)((biped->object.damage_flags >> 2) & 1) && airborne && biped->object.parent_object_index == -1 &&
+        if ((bool)((biped->object.damage_flags >> _object_damage_body_depleted_bit) & 1) && airborne &&
+            biped->object.parent_object_index == -1 &&
             biped->biped.physics.get_mode() == 3 && motor_system_is_relaxed(biped_index) == 0 &&
             acceleration->i * acceleration->i +
                     (acceleration->j * acceleration->j + acceleration->k * acceleration->k) >
@@ -611,19 +614,26 @@ e_motor_result ping_task_submit(long object_index, const c_motor_request *reques
 
     if (result != _motor_result_failed && align && actual_direction != -1)
     {
+        enum e_ping_facing_direction
+        {
+            _ping_facing_front = 0,
+            _ping_facing_left = 1,
+            _ping_facing_right = 2,
+            _ping_facing_back = 3
+        };
         real_vector3d facing;
         switch (actual_direction)
         {
-        case 3:
+        case _ping_facing_back:
             facing = request->m_ping.facing;
             break;
-        case 0:
+        case _ping_facing_front:
             negate_vector3d(&request->m_ping.facing, &facing);
             break;
-        case 1:
+        case _ping_facing_left:
             cross_product3d(&unit->object.up, &request->m_ping.facing, &facing);
             break;
-        case 2:
+        case _ping_facing_right:
             cross_product3d(&request->m_ping.facing, &unit->object.up, &facing);
             break;
         default:
@@ -794,12 +804,16 @@ e_motor_result biped_force_heavy_submit(long object_index, const c_motor_request
 {
     unit_datum *unit = OBJECT_GET(object_index, unit_datum, _object_mask_unit);
     c_motor_program_state *state = (c_motor_program_state *)object_header_block_get(unit, &unit->unit.motor_program);
-    if (request->m_force_heavy.heavy != TEST_BIT(state->state, 2))
+    enum e_motor_program_state_flags
+    {
+        _motor_program_state_force_heavy_bit = 2
+    };
+    if (request->m_force_heavy.heavy != TEST_BIT(state->state, _motor_program_state_force_heavy_bit))
     {
         if (request->m_force_heavy.heavy)
-            state->state |= FLAG(2);
+            state->state |= FLAG(_motor_program_state_force_heavy_bit);
         else
-            state->state &= ~FLAG(2);
+            state->state &= (unsigned short)~FLAG(_motor_program_state_force_heavy_bit);
         ::havok_object_rebuild(object_index, 0);
     }
     return _motor_result_pending;
@@ -838,7 +852,7 @@ e_motor_result unit_die_submit(long object_index, const c_motor_request *request
             motor_tasks_common_reset_interpolation(object_index);
         }
     }
-    if ((1L << object_type) & 1)
+    if ((1L << object_type) & _object_mask_biped)
     {
         biped_datum *biped = OBJECT_GET(object_index, biped_datum, _object_mask_biped);
         bool airborne = motor_system_in_airborne_state(object_index);
@@ -879,7 +893,7 @@ e_motor_result melee_task_submit(long object_index, const c_motor_request *reque
         {
             s_object_header *header = object_header_get(object_index);
             unit_datum *object = (unit_datum *)header->datum;
-            if (object->object.parent_object_index == -1 && ((1L << header->object_type) & 0x1003))
+            if (object->object.parent_object_index == -1 && ((1L << header->object_type) & _object_mask_unit))
             {
                 if (request->m_melee.use_direction)
                     unit_align_facing2d(object_index, &request->m_melee.direction);
@@ -906,10 +920,14 @@ static __forceinline c_motor_task *motor_tasks_common_motor_task_get(long object
 static __forceinline void motor_tasks_common_ai_creature_handle_action_finished(long creature_index, long mode_name,
                                                                                 long state_name)
 {
+    enum e_creature_link_type
+    {
+        _creature_link_type_swarm = 0
+    };
     creature_datum *creature = motor_tasks_common_creature_get(creature_index);
     switch (creature->creature.link_type)
     {
-    case 0:
+    case _creature_link_type_swarm:
         swarm_creature_handle_action_finished(creature_index, mode_name, state_name);
         break;
     }
@@ -1043,7 +1061,7 @@ e_motor_result posture_ping_task_submit(long object_index, const c_motor_request
     return result;
 }
 
-// tmp/probe (GAME-CHANGES F52): an external name for the retail motor task tables (retail 0x3954f8).
+// PC port: an external name for the retail motor task tables (retail 0x3954f8).
 e_motor_result probe_common_animation_task_submit(long object_index, const c_motor_request *request)
 {
     return animation_task_submit(object_index, request);

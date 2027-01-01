@@ -6,7 +6,6 @@
 #include <stddef.h>
 
 // Collision material entry: render method, global material type, and surface mapping indices.
-// TagTool ScenarioStructureBsp.CollisionMaterial corroborates the remaining fields.
 struct s_collision_material
 {
     s_tag_reference render_method;
@@ -21,7 +20,7 @@ static_assert(offsetof(s_collision_material, global_material) == 0x10, "collisio
 
 union real_point3d;
 
-// Material queries defined in tu/blamlibxbox/collisions.cpp.
+// Material queries defined in source/physics/collisions.cpp.
 extern "C" c_global_material_type collision_get_bsp_surface_material(long structure_bsp_index,
                                                                      const real_point3d *position, long surface_index,
                                                                      long instance_index);

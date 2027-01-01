@@ -10,7 +10,6 @@ public:
     phys_vec4 m_translation;
 
     __forceinline phys_transform() {}
-    // March 2007 (0x82ba71f0): the four columns read into locals, then stored.
     __forceinline phys_transform(const phys_transform &other)
     {
         const phys_vec4 c0 = other.m_rotation.get_column(0);
@@ -28,13 +27,11 @@ public:
     __forceinline const phys_rotation &get_rotation() const { return m_rotation; }
     __forceinline phys_vec4 &get_translation() { return m_translation; }
     __forceinline const phys_vec4 &get_translation() const { return m_translation; }
-    // March 2007 (0x834e0230, 0x834769a0): through the rotation's columns; column 3 is the translation.
     __forceinline phys_vec4 &get_column(int index) { return m_rotation.get_column(index); }
     __forceinline const phys_vec4 &get_column(int index) const { return m_rotation.get_column(index); }
     __forceinline float &operator()(int row, int column) { return get_column(column)(row); }
     __forceinline const float &operator()(int row, int column) const { return get_column(column)(row); }
 
-    // March 2007 (0x83542960).
     __forceinline void set_rows4(const phys_vec4 &r0, const phys_vec4 &r1, const phys_vec4 &r2, const phys_vec4 &r3)
     {
         get_column(0).set(r0(0), r1(0), r2(0), r3(0));
@@ -43,7 +40,6 @@ public:
         get_column(3).set(r0(3), r1(3), r2(3), r3(3));
     }
 
-    // March 2007 (0x83476928, 0x8354fe38, 0x82bf9a10).
     __forceinline void set_rotation(const phys_quat &q) { m_rotation.set(q); }
     __forceinline void set_rotation(const phys_rotation &r) { static_cast<phys_mat3 &>(m_rotation) = r; }
     __forceinline void set_translation(const phys_vec4 &t) { m_translation = t; }
@@ -111,13 +107,11 @@ public:
     __forceinline phys_swept_transform() {}
     __forceinline float get_base_time() const { return m_center_of_mass0(3); }
     __forceinline float get_inv_delta_time() const { return m_center_of_mass1(3); }
-    // March 2007 (0x835083c0): the fraction of the step at time t; its range asserts are debug only.
     __forceinline float get_interp_value(float t) const
     {
         float dt = (t - get_base_time()) * get_inv_delta_time();
         return dt;
     }
-    // March 2007 (0x8378dcc0): the time shifted by an add-on before scaling; its range asserts are debug only.
     __forceinline float get_interp_value_precise(float t, float delta_time_addon) const
     {
         float dt = t - get_base_time();
@@ -126,7 +120,6 @@ public:
         return scaled_dt;
     }
 
-    // March 2007 (0x8378e1f8): rotation and centre of mass interpolated at the time's fraction, then the
     // centre shifted back to the body origin.
     __forceinline void approx_transform_at(float time, phys_transform &xform_out) const
     {
@@ -233,7 +226,6 @@ __forceinline void phys_vec4::set_transformed_inverse_pos(const phys_transform &
     set_rotated_inverse_dir(transform.m_rotation, trans);
 }
 
-// March 2007 (0x82bd8830, 0x83468d18): the vector rotated by a unit quaternion q = (v, w) as
 // 2 * (d * (w * w - 1/2) + v * (v . d) +/- (v x d) * w).
 __forceinline void phys_vec4::vec_set_rotated_dir(const phys_quat &quat, const phys_vec4 &direction)
 {

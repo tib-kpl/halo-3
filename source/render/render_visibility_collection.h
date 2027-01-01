@@ -19,7 +19,7 @@ extern "C" void render_visibility_camera_collection_compute(const render_camera 
                                                             const render_projection *projection, long a, long b,
                                                             bool flag);
 
-// Data defined in tu/graphicslibxbox/render_visibility_collection.cpp that other units use.
+// Data defined in source/render/render_visibility_collection.cpp that other units use.
 
 struct s_render_visibility_collection_globals;
 

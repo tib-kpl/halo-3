@@ -1045,6 +1045,14 @@ static __forceinline void collision_features_plane_set_user(collision_plane *res
     result->user6 = feature->user6;
 }
 
+enum e_collision_feature_type
+{
+    _collision_feature_sphere = 0,
+    _collision_feature_cylinder = 1,
+    _collision_feature_prism = 2,
+    k_collision_feature_type_count = 3
+};
+
 bool collision_features_test_vector(struct collision_feature_list const *list, union real_point3d const *point,
                                     union real_vector3d const *vector, struct collision_plane *result)
 {
@@ -1053,15 +1061,18 @@ bool collision_features_test_vector(struct collision_feature_list const *list, u
     short best_type = -1;
     short best_index = -1;
     real_plane3d best_plane;
-    for (short type = 0; type < 3; type++)
+    for (short type = _collision_feature_sphere; type < k_collision_feature_type_count; type++)
     {
         for (short index = 0; index < list->counts[type]; index++)
         {
             float t;
             real_plane3d plane;
-            if ((type == 0 && collision_sphere_test_vector(&list->spheres[index], point, vector, &t, &plane)) ||
-                (type == 1 && collision_cylinder_test_vector(&list->cylinders[index], point, vector, &t, &plane)) ||
-                (type == 2 && collision_prism_test_vector(&list->prisms[index], point, vector, &t, &plane)))
+            if ((type == _collision_feature_sphere &&
+                 collision_sphere_test_vector(&list->spheres[index], point, vector, &t, &plane)) ||
+                (type == _collision_feature_cylinder &&
+                 collision_cylinder_test_vector(&list->cylinders[index], point, vector, &t, &plane)) ||
+                (type == _collision_feature_prism &&
+                 collision_prism_test_vector(&list->prisms[index], point, vector, &t, &plane)))
             {
                 if (best_t > t && dot_product3d(vector, &plane.normal) < threshold)
                 {
@@ -1080,13 +1091,13 @@ bool collision_features_test_vector(struct collision_feature_list const *list, u
         result->plane = best_plane;
         switch (best_type)
         {
-        case 0:
+        case _collision_feature_sphere:
             collision_features_plane_set_user(result, &list->spheres[best_index]);
             break;
-        case 1:
+        case _collision_feature_cylinder:
             collision_features_plane_set_user(result, &list->cylinders[best_index]);
             break;
-        case 2:
+        case _collision_feature_prism:
             collision_features_plane_set_user(result, &list->prisms[best_index]);
             break;
         }

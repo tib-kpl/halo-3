@@ -54,7 +54,7 @@ c_sound_xaudio_xenon_mix_master::set_global_mixes(const s_sound_surround_mix_def
     cross_mix.cross = sqrtf(blend);
 }
 
-// Defined in tu/blamlibxbox/sound_xaudio_xenon.cpp.
+// Defined in source/sound/sound_xaudio_xenon.cpp.
 extern c_sound_xaudio_xenon_mix_master g_xaudio_mix_master;
 
 #endif // SOUND_SOUND_XAUDIO_XENON_MIX_MASTER_H

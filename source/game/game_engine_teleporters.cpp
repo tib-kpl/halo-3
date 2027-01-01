@@ -199,7 +199,7 @@ static __forceinline s_game_engine_globals *teleporter_sandbox_globals()
     return (s_game_engine_globals *)tls_game_engine_globals();
 }
 
-void teleporter_update(class c_teleporter_area *_sym_p0, long player_index, long mode)
+void teleporter_update(class c_teleporter_area *teleporter_area, long player_index, long mode)
 {
     long absolute_index = datum_index_to_absolute_index(player_index);
     unsigned short flags = teleporter_sandbox_globals()->sandbox.active_player_flags;
@@ -224,7 +224,7 @@ void teleporter_update(class c_teleporter_area *_sym_p0, long player_index, long
                             perspective = ((long)::director_get_perspective(player_index, perspective));
                         if (perspective == -1)
                             break;
-                        ((c_game_engine *)_sym_p0)->player_hump(perspective);
+                        ((c_game_engine *)teleporter_area)->player_hump(perspective);
                     }
                 }
                 c_sandbox_engine::player_unlock_object(player_index, k_teleporter_zero, 0);
@@ -313,7 +313,7 @@ extern "C" bool game_engine_sandbox_exit_edit_mode(long player_index)
         player_set_facing(player_index, &forward);
         simulation_action_game_engine_player_update((short)player_index, 0x10000);
         bool skip_restore = false;
-        if (game_globals->options.game_simulation == 4)
+        if (game_globals->options.game_simulation == _game_simulation_distributed_client)
             skip_restore = true;
         if (!skip_restore)
         {
@@ -358,7 +358,7 @@ extern "C" void teleporter_update_area(c_teleporter_area *area)
         if (area->can_teleport_players())
             teleporter_update_players_in_area(area);
         bool skip_teleporter_updates = false;
-        if (game_globals->options.game_simulation == 4)
+        if (game_globals->options.game_simulation == _game_simulation_distributed_client)
             skip_teleporter_updates = true;
         if (!skip_teleporter_updates)
         {
@@ -418,11 +418,11 @@ extern "C" void teleporter_update_players_in_area(c_teleporter_area *area)
             if (player_in_multiplayer_object_boundary(player_index,
                                                       (const s_multiplayer_object_boundary_geometry_data *)area))
             {
-                player->flags |= 1 << 8;
+                player->flags |= 1 << _player_in_teleporter_bit;
                 if (!game_is_authoritative())
                     continue;
                 area->active = 1;
-                if (((unsigned long)player->flags & (1 << 9)) != 0)
+                if (((unsigned long)player->flags & (1 << _player_teleported_bit)) != 0)
                     continue;
                 c_teleporter_area *receiver =
                     teleporter_try_and_get_random_available_receiver(area, player->unit_index, 0);
@@ -462,7 +462,7 @@ extern "C" void teleporter_update_players_in_area(c_teleporter_area *area)
                 expanded.width += boundary_type == 3 ? one : half;
                 if (!player_in_multiplayer_object_boundary(player_index, &expanded))
                     continue;
-                player->flags |= 1 << 8;
+                player->flags |= 1 << _player_in_teleporter_bit;
             }
         }
     }
@@ -557,7 +557,7 @@ void game_engine_teleporters_update()
     teleporter_get_area_set()->update();
     c_area_set<c_teleporter_area, 32> *areas = teleporter_get_area_set();
     bool skip_teleporters = false;
-    if (game_globals->options.game_simulation == 4)
+    if (game_globals->options.game_simulation == _game_simulation_distributed_client)
         skip_teleporters = true;
     if (!skip_teleporters)
     {
@@ -571,7 +571,7 @@ void game_engine_teleporters_update()
     while (it.next())
     {
         player_datum *player = (player_datum *)it.datum;
-        player->flags &= ~(1 << 8);
+        player->flags &= ~(1 << _player_in_teleporter_bit);
     }
     teleporter_clear_object_area_flags();
     for (c_teleporter_area *area = teleporter_get_area_set()->begin(); area != teleporter_get_area_set()->end(); ++area)
@@ -583,8 +583,8 @@ void game_engine_teleporters_update()
     {
         player_datum *player = (player_datum *)it.datum;
         const volatile player_datum *observed_player = player;
-        if (!(observed_player->flags & (1 << 8)))
-            player->flags &= ~(1 << 9);
+        if (!(observed_player->flags & (1 << _player_in_teleporter_bit)))
+            player->flags &= ~(1 << _player_teleported_bit);
     }
     teleporter_clear_expired_teleport_flags();
 }
@@ -676,13 +676,13 @@ bool teleporter_can_pass_object(c_teleporter_area *area, long object_index)
             {
                 switch (multiplayer->object_type.get())
                 {
-                case 6:
+                case _multiplayer_object_type_light_land_vehicle:
                     result = area->can_teleport_light_land_vehicles();
                     break;
-                case 7:
+                case _multiplayer_object_type_heavy_land_vehicle:
                     result = area->can_teleport_heavy_land_vehicles();
                     break;
-                case 8:
+                case _multiplayer_object_type_flying_vehicle:
                     result = area->can_teleport_flying_vehicles();
                     break;
                 }
@@ -800,8 +800,8 @@ void teleporter_flag_object_as_having_teleported_recursive(long object_index)
         if (unit->unit.player_index != -1)
         {
             player_datum *player = teleporter_get_player_datum(unit->unit.player_index);
-            player->flags |= 1 << 8;
-            player->flags |= 1 << 9;
+            player->flags |= 1 << _player_in_teleporter_bit;
+            player->flags |= 1 << _player_teleported_bit;
         }
     }
     if (object->object.parent == -1 && object->object.next_object_index != -1)
@@ -810,34 +810,13 @@ void teleporter_flag_object_as_having_teleported_recursive(long object_index)
         teleporter_flag_object_as_having_teleported_recursive(object->object.first_child_object_index);
 }
 
-struct s_game_engine_event_data;
 extern "C" void teleporter_send_blocked_event(unsigned int blocked_player_index)
 {
-    struct
-    {
-        unsigned int f_0;
-        unsigned int f_4;
-        unsigned int f_8;
-        unsigned int f_c;
-        unsigned int f_10;
-        unsigned int f_14;
-        unsigned int f_18;
-        unsigned int f_1c;
-        unsigned int f_20;
-        short f_24;
-    } blocked_event_data;
-
-    blocked_event_data.f_0 = 0;
-    blocked_event_data.f_4 = 0x17;
-    blocked_event_data.f_10 = blocked_player_index;
-    blocked_event_data.f_8 = 0xffffffff;
-    blocked_event_data.f_20 = 0;
-    blocked_event_data.f_14 = 0xffffffff;
-    blocked_event_data.f_18 = 0xffffffff;
-    blocked_event_data.f_1c = 0xffffffff;
-    blocked_event_data.f_c = blocked_player_index;
-    blocked_event_data.f_24 = -1;
-    game_engine_send_event((s_game_engine_event_data *)&blocked_event_data);
+    s_game_engine_event_data blocked_event_data;
+    game_engine_initialize_event(0, 0x17, &blocked_event_data);
+    blocked_event_data.audience_player_index = (long)blocked_player_index;
+    blocked_event_data.cause_player_index = (long)blocked_player_index;
+    game_engine_send_event(&blocked_event_data);
 }
 
 static __forceinline s_multiplayer_runtime_globals_definition *teleporter_try_and_get_runtime_globals()
@@ -881,10 +860,10 @@ c_teleporter_area *teleporter_try_and_get_from_object_index(long object_index)
     return (c_teleporter_area *)result;
 }
 
-static __forceinline bool teleporter_game_mode_is_4()
+static __forceinline bool teleporter_game_is_predicted()
 {
     bool result = false;
-    if (game_globals->options.game_simulation == 4)
+    if (game_globals->options.game_simulation == _game_simulation_distributed_client)
         result = true;
     return result;
 }
@@ -909,7 +888,7 @@ void c_area_set<t_area, k_area_count>::initialize(long type_mask, long flags_mas
     table->m_area_type_flags = 0x440;
     table->m_area_flags = 112;
     table->update();
-    if (!teleporter_game_mode_is_4())
+    if (!teleporter_game_is_predicted())
     {
         c_teleporter_area *slot = teleporter_slot_table_find_selected(table);
         if (slot)

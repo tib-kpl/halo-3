@@ -5,7 +5,6 @@
 #include "main/levels_enumeration_task.h"
 
 // Task payloads copied by async_task_add_ex (0x120 bytes).
-// March async_queue_simple_callback also clears exactly 288 bytes.
 #include "cseries/async_types.h"
 #include "cseries/file_handle_types.h"
 #include "cseries/async.h"

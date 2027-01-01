@@ -4,11 +4,11 @@
 // Host-state payloads for handoff and reestablishment.
 struct s_network_session_state_host_handoff
 {
-    bool host_leaving; // March assert
+    bool host_leaving;
     unsigned long peer_consideration_mask;
     long handoff_mode;
     bool stabilized;
-    long unknown; // zeroed with the state; newer than the March 2007 44-byte state; no reader is attested
+    long unknown;
     unsigned long start_time;
     long handoff_peer_index;
     bool option1; // change_local_state_host_handoff arguments
@@ -23,7 +23,7 @@ struct s_network_session_state_host_handoff
 struct s_network_session_state_host_reestablish
 {
     long phase;
-    bool reestablish_host_leaving; // March assert
+    bool reestablish_host_leaving;
     bool use_election;
     long original_host_peer_index;
     unsigned long start_time;

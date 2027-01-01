@@ -181,7 +181,6 @@ bool c_gui_button_key_widget::get_string_by_string_id(long string_identifier, c_
     return result;
 }
 
-// March 0x83715ca8: the base constructor, each block zero-filled, the string list -1, then each block emptied.
 s_runtime_group_widget_definition::s_runtime_group_widget_definition() :
     list_widgets(), text_widgets(), bitmap_widgets(), model_widgets(), string_list_index(-1)
 {

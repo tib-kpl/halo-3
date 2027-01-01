@@ -141,31 +141,43 @@ void c_game_engine_king_variant::encode(c_bitstream *packet) const
 
 extern "C" int king_get_hill_move_in_seconds(void)
 {
+    enum e_king_moving_hill_time
+    {
+        _king_moving_hill_time_off = 0,
+        _king_moving_hill_time_10_seconds = 1,
+        _king_moving_hill_time_15_seconds = 2,
+        _king_moving_hill_time_30_seconds = 3,
+        _king_moving_hill_time_1_minute = 4,
+        _king_moving_hill_time_2_minutes = 5,
+        _king_moving_hill_time_3_minutes = 6,
+        _king_moving_hill_time_4_minutes = 7,
+        _king_moving_hill_time_5_minutes = 8,
+    };
     short seconds;
     switch (g_king_variant->m_moving_hill)
     {
-    case 1:
+    case _king_moving_hill_time_10_seconds:
         seconds = 10;
         break;
-    case 2:
+    case _king_moving_hill_time_15_seconds:
         seconds = 15;
         break;
-    case 3:
+    case _king_moving_hill_time_30_seconds:
         seconds = 30;
         break;
-    case 4:
+    case _king_moving_hill_time_1_minute:
         seconds = 60;
         break;
-    case 5:
+    case _king_moving_hill_time_2_minutes:
         seconds = 120;
         break;
-    case 6:
+    case _king_moving_hill_time_3_minutes:
         seconds = 180;
         break;
-    case 7:
+    case _king_moving_hill_time_4_minutes:
         seconds = 240;
         break;
-    case 8:
+    case _king_moving_hill_time_5_minutes:
         seconds = 300;
         break;
     default:

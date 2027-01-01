@@ -1,4 +1,4 @@
-// port/probe/extra (port/GAME-CHANGES.md, "In-game Xbox Guide", "Game invites and lobby codes"): the Guide (the
+// PC port: the Guide (the
 // console's Xbox Guide) and its toasts (achievements unlocked, game invites) drawn inside the game's frame with
 // Halo 3's own UI renderer. PC-only game code, compiled like a game unit; the console build has no such unit (on the
 // console the system draws the guide and its notifications itself).
@@ -57,6 +57,13 @@
 #include "render/screen_postprocess.h"
 #include "render/views/player_view_types.h"
 #include "interface/c_gui_bitmap_widget.h"
+#include "interface/bitmap_widget_definition.h"
+#include "interface/group_widget_definition.h"
+#include "cache/cache_file_globals.h"
+#include "interface/chud/chud.h"
+#include "interface/chud/chud_globals_definitions.h"
+#include "interface/controller_inline.h"
+#include "online/live.h"
 #include "interface/user_interface_text_render.h"
 #include "text/draw_string.h"
 #include "text/draw_string_types.h"
@@ -1546,6 +1553,119 @@ static void draw_tabs(const s_frame *frame, const guide_view_pane *pane, float x
 }
 
 // The card's header: clean title on the left, concise player/status tag on the right.
+// One reusable texture per controller. Never show a previous player's picture while a download is pending.
+static IDirect3DTexture9 *player_texture(int user)
+{
+    struct s_picture {
+        IDirect3DDevice9 *device;
+        IDirect3DTexture9 *texture;
+        unsigned int revision;
+    };
+    static s_picture pictures[GUIDE_PANES];
+    s_picture &picture = pictures[user];
+    IDirect3DDevice9 *device = c_rasterizer::get_device();
+    if (picture.device != device) {
+        picture.device = device;
+        picture.revision = 0;
+    }
+    const int size = PORT_LIVE_PICTURE_SIZE;
+    static unsigned int pixels[size * size];
+    const unsigned int revision = port_live_gamerpic(user, picture.revision, pixels);
+    if (!revision)
+        return NULL;
+    if (picture.revision == revision)
+        return picture.texture;
+    if (!picture.texture)
+        picture.texture = static_cast<IDirect3DTexture9 *>(D3DDevice_CreateTexture(size,
+            size, 1, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, D3DRTYPE_TEXTURE));
+    if (!picture.texture)
+        return NULL;
+    D3DLOCKED_RECT lock = {};
+    picture.texture->LockRect(0, &lock, NULL, 0);
+    if (lock.pBits && lock.Pitch >= size * (int)sizeof(unsigned int)) {
+        unsigned int *dest = static_cast<unsigned int *>(lock.pBits);
+        const unsigned int pitch = lock.Pitch / sizeof(*dest);
+        for (int y = 0; y < size; ++y)
+            for (int x = 0; x < size; ++x)
+                dest[XGAddress2DTiledOffset(x, y, pitch, sizeof(*dest))] = ui_fill_color(pixels[y * size + x]);
+        picture.revision = revision;
+    }
+    picture.texture->UnlockRect(0);
+    return picture.revision == revision ? picture.texture : NULL;
+}
+
+// The main menu has no gameplay HUD. Its service-record identity strip references
+// the same emblem layers as the roster. Resolve them once per map, never by a hardcoded tag ID.
+static long player_emblem_bitmap()
+{
+    if (chud_globals && chud_globals->emblem_bitmap.index != NONE)
+        return chud_globals->emblem_bitmap.index;
+    if (!g_cache_file_globals.tags_loaded || !g_cache_file_globals.tags_header || !global_tag_instances)
+        return NONE;
+    static const s_cache_file_tags_header *previous;
+    static long checksum, bitmap = NONE;
+    const long current = cache_files_get_header()->checksum;
+    if (previous == g_cache_file_globals.tags_header && checksum == current)
+        return bitmap;
+    checksum = current;
+    previous = g_cache_file_globals.tags_header;
+    bitmap = NONE;
+    tag_iterator groups = {};
+    groups.group_tag = 'grup';
+    for (long id = tag_iterator_next(&groups); id != NONE; id = tag_iterator_next(&groups)) {
+        const auto *group = TAG_GET('grup', s_group_widget_definition, id);
+        if (!group || !group->bitmap_widgets.address)
+            continue;
+        const auto *widgets = (const s_bitmap_widget_block *)group->bitmap_widgets.address;
+        for (long i = 0; i < group->bitmap_widgets.count; ++i) {
+            const auto &widget = widgets[i].definition;
+            if ((widget.core.flags & (1 << 5)) && widget.bitmap.index != NONE &&
+                tag_try_and_get_unsafe('bitm', widget.bitmap.index)) {
+                bitmap = widget.bitmap.index;
+                return bitmap;
+            }
+        }
+    }
+    return bitmap;
+}
+
+static void draw_player_picture(const s_frame *frame, int user, float x, float y, float size)
+{
+    if (user < 0 || user >= GUIDE_PANES)
+        return;
+    const float left = fx(frame, x), top = fy(frame, y);
+    const float right = fx(frame, x + size), bottom = fy(frame, y + size);
+    fill_vertical(frame, x, y, x + size, y + size, k_header_top, k_header_bottom);
+    if (IDirect3DTexture9 *texture = player_texture(user)) {
+        const float xs[] = { left, right, right, left }, ys[] = { top, top, bottom, bottom };
+        const float us[] = { 0, 1, 1, 0 }, vs[] = { 0, 0, 1, 1 };
+        const unsigned long colors[] = { 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff };
+        screen_quad(frame, c_rasterizer_texture_ref(texture), xs, ys, us, vs, colors);
+        c_rasterizer::set_sampler_texture(0, frame->white);
+    } else {
+        const long bitmap = player_emblem_bitmap();
+        if (bitmap == NONE)
+            return;
+        // Use the same foreground, background, toggles and armor colors as the title's roster.
+        s_gui_bitmap_widget_render_data data = {};
+        data.flags = (1 << 3) | (1 << 4); // player emblem and valid appearance
+        data.bitmap_definition_index = bitmap;
+        data.emblem = controller_get((e_controller_index)user)->get_player_profile_interface()->get_emblem_info();
+        for (int i = 0; i < 4; ++i) {
+            data.corners[i].x = i < 2 ? left : right;
+            data.corners[i].y = (i & 1) ? bottom : top;
+        }
+        data.tint = faded(frame, 0xffffffff);
+        data.blend_method = c_rasterizer::_alpha_blend_alpha_blend;
+        data.shader_definition_index = NONE;
+        rectangle2d window = {};
+        window.x1 = (short)frame->width;
+        window.y1 = (short)frame->height;
+        c_gui_bitmap_widget_render(&data, &window);
+    }
+    outline(frame, x - 1, y - 1, x + size + 1, y + size + 1, k_pane_border);
+}
+
 static void draw_header(const s_frame *frame, const guide_view *view, float x0, float y0, float x1, const char *title,
     bool signin_grid)
 {
@@ -1567,7 +1687,7 @@ static void draw_header(const s_frame *frame, const guide_view *view, float x0, 
         right -= sw + 12.0f;
     } else if (view->pane_count == 1) {
         const guide_view_pane *pane = &view->panes[0];
-        const bool show_slot = pane->page == GUIDE_PAGE_SIGNIN;
+        const bool show_slot = pane->page == GUIDE_PAGE_SIGNIN && pane->picture_user < 0;
         const char *tag = show_slot ? pane->heading : pane->status;
         if (tag[0] != 0) {
             wchar_t tag_wide[GUIDE_LABEL * 2];
@@ -1578,6 +1698,11 @@ static void draw_header(const s_frame *frame, const guide_view *view, float x0, 
                 tag_w = max_w;
             text_line(frame, tag, k_font_body, right - tag_w, y0 + (k_header_height - k_line_body) * 0.5f - 1.0f, right,
                       k_line_body + 4.0f, show_slot ? k_ice : k_hilite, _text_justification_right, show_slot);
+            if (pane->picture_user >= 0 && (pane->page == GUIDE_PAGE_SIGNIN || pane->page == GUIDE_PAGE_MENU)) {
+                const float side = 36.0f;
+                right -= side + 10.0f;
+                draw_player_picture(frame, pane->picture_user, right - tag_w, y0 + (k_header_height - side) * 0.5f, side);
+            }
             right -= tag_w + 16.0f;
         }
     }
@@ -1783,8 +1908,12 @@ static void draw_signin_grid(s_frame *frame, const guide_view *view, float x0, f
         }
 
         // Profile name / controller status + subtitle
-        const float tx0 = px0 + 22.0f;
+        const float inset = px0 + 22.0f;
         const float ty0 = py0 + 22.0f;
+        const float side = 56.0f;
+        if (signed_in)
+            draw_player_picture(frame, vp->picture_user, inset, ty0, side);
+        const float tx0 = signed_in ? inset + side + 14.0f : inset;
         const float tx1 = px1 - 18.0f;
         const unsigned long name_color = focused ? k_white
                                                  : signed_in ? k_hilite
@@ -1817,7 +1946,7 @@ static void draw_signin_grid(s_frame *frame, const guide_view *view, float x0, f
         // Notice (if any) sits above the bottom action prompt across the full card width so it never overlaps MANAGE
         const float action_y = py1 - 26.0f;
         if (focused && vp->hint[0] != 0)
-            text_line(frame, vp->hint, k_font_small, tx0, action_y - k_line_small - 14.0f, tx1,
+            text_line(frame, vp->hint, k_font_small, inset, action_y - k_line_small - 14.0f, tx1,
                       k_line_small + 4.0f, k_amber, _text_justification_left, false);
 
         // Action prompt at bottom of the focused card only (avoids repeating button prompts across all 4 cards)
@@ -1825,9 +1954,9 @@ static void draw_signin_grid(s_frame *frame, const guide_view *view, float x0, f
             const char *action = (vp->item_count > 0 && vp->items[0].text[0] != 0)
                 ? vp->items[0].text
                 : port_l10n_get(signed_in ? PORT_L10N_GUIDE_MANAGE : PORT_L10N_GUIDE_SIGN_IN);
-            const float aw = draw_prompt(frame, kbm, _ui_character_a_button, action, tx0, action_y, k_white);
+            const float aw = draw_prompt(frame, kbm, _ui_character_a_button, action, inset, action_y, k_white);
             if (signed_in)
-                draw_prompt(frame, kbm, _ui_character_y_button, port_l10n_get(PORT_L10N_GUIDE_SIGN_OUT), tx0 + aw + 20.0f, action_y, k_hilite);
+                draw_prompt(frame, kbm, _ui_character_y_button, port_l10n_get(PORT_L10N_GUIDE_SIGN_OUT), inset + aw + 20.0f, action_y, k_hilite);
         }
 
         // Whole quadrant is hoverable and clickable
@@ -1838,7 +1967,8 @@ static void draw_signin_grid(s_frame *frame, const guide_view *view, float x0, f
 // The rows a one-pane card needs: its text, field, OSK, list and hint, for its height.
 static float single_content_height(const s_frame *frame, const guide_view_pane *pane, float inner_width, bool tabs)
 {
-    float height = 10.0f;
+    // Include draw_guide's body_top (+12) and body_bottom (-10) margins so every item row fits above the hint.
+    float height = 22.0f;
     if (pane->body[0] != 0) {
         static wchar_t wide[GUIDE_TEXT];
         to_wide(pane->body, wide, GUIDE_TEXT, false);
@@ -1854,9 +1984,20 @@ static float single_content_height(const s_frame *frame, const guide_view_pane *
         height += osk_h + 10.0f;
     const long rows = pane->item_count < k_single_rows ? pane->item_count : k_single_rows;
     height += rows * k_row_height + 12.0f;
-    const bool reserve_hint = tabs || pane->item_count > 0 || pane->hint[0] != 0;
-    if (reserve_hint)
-        height += (tabs ? k_hint_lines : 2) * k_line_small + 14.0f;
+    long hint_lines = 0;
+    if (pane->hint[0] != 0) {
+        static wchar_t wide[GUIDE_TEXT / 4];
+        to_wide(pane->hint, wide, GUIDE_TEXT / 4, false);
+        float width, text_height;
+        measure(frame, wide, k_font_small, inner_width, &width, &text_height);
+        hint_lines = (long)((text_height + k_line_small * 0.5f) / k_line_small);
+        hint_lines = hint_lines < 1 ? 1 : hint_lines > k_hint_lines ? k_hint_lines : hint_lines;
+    }
+    const long min_hint = tabs ? k_hint_lines : (pane->item_count > 0 || pane->hint[0] != 0 ? 2 : 0);
+    if (hint_lines < min_hint)
+        hint_lines = min_hint;
+    if (hint_lines > 0)
+        height += hint_lines * k_line_small + 14.0f;
     return height;
 }
 

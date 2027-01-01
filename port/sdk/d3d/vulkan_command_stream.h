@@ -102,6 +102,8 @@ struct s_vulkan_command_stream {
     size_t used;
     uint64_t epoch;
     s_fast_dispatch dispatch;
+    void (*before_flush)(void *);
+    void *before_flush_ctx;
 
     static uint64_t aligned(uint64_t size) { return (size + 7u) & ~uint64_t(7); }
 
@@ -189,6 +191,7 @@ struct s_vulkan_command_stream {
 
     void flush()
     {
+        if (before_flush) before_flush(before_flush_ctx);
         replay(data, used, primary, dispatch);
         used = 0;
         ++epoch;

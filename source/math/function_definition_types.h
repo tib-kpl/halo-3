@@ -26,11 +26,10 @@ struct s_function_definition_internal
     };
     float excluded_lower;
     float excluded_upper;
-    long compact_data_size; // March get_editor_data adds this to get_data().
+    long compact_data_size;
     char compact_data[1];
 };
 
-// Compact per-type function layouts (March math/function_definitions.cpp).
 // Each function type interprets the tag-data blob after
 // s_function_definition_internal through one of these classes.
 class c_exponent_function_compact
@@ -51,7 +50,6 @@ public:
 
 private:
     // Control-point source data precedes the precomputed evaluation vectors.
-    // March identifies k_max_control_points; its byte-swap table spans 0x50 bytes.
     unsigned char m_control_point_data[36];
     real_vector4d m_keys;
     struct
@@ -78,10 +76,10 @@ private:
         long size;
         switch (type)
         {
-        case 4:
+        case c_function_definition::_function_type_linear:
             size = 16;
             break;
-        case 7:
+        case c_function_definition::_function_type_spline:
             size = 24;
             break;
         default:

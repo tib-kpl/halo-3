@@ -146,9 +146,6 @@ __forceinline void clip_motion_velocities(const phys_motion_state &motion_state,
 }
 } // namespace phys_swept_transform_util
 
-// Preserve the accepted havok_component layout and virtual slots.
-// Byte/float storage keeps vector alignment from shifting the vfptr padding.
-
 float compute_sleep_velocity(const phys_motion &motion, float radius)
 {
     float lin_speed_sq = motion.get_linear_velocity().length_sq_3d();

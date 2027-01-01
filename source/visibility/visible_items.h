@@ -4,7 +4,6 @@
 #include "visibility/visible_items_types.h"
 
 // The marker stack and interface owned by visibility_collection.cpp.
-// March visibility_collection records attest these shared method names.
 class c_visible_items
 {
 public:

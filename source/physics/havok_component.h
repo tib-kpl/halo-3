@@ -6,9 +6,9 @@ struct s_data_array;
 extern s_data_array *g_havok_component_data;
 
 long havok_component_new(long object_index);
-long havok_entity_get_havok_component_index(class phys_world_object const *_sym_p0);
-long havok_entity_get_havok_component_rigid_body_index(class phys_world_object const *_sym_p0);
-long havok_entity_get_structure_bsp_index(class phys_world_object const *_sym_p0);
+long havok_entity_get_havok_component_index(class phys_world_object const *world_object);
+long havok_entity_get_havok_component_rigid_body_index(class phys_world_object const *world_object);
+long havok_entity_get_structure_bsp_index(class phys_world_object const *world_object);
 void havok_entity_set_havok_component_index(phys_world_object *world_object, long havok_component_index);
 void havok_entity_set_structure_bsp_index(phys_world_object *world_object, long structure_bsp_index);
 void havok_component_construct(long havok_component_index);

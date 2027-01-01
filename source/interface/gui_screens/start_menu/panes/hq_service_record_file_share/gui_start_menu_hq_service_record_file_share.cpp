@@ -3,6 +3,7 @@
 #include "saved_games/saved_game_item_metadata.h"
 #include "saved_games/saved_game_files.h"
 #include "interface/gui_screens/start_menu/start_menu_string_ids.h"
+#include "interface/queued_work_item_status_state_types.h"
 #include "interface/c_player_marketplace.h"
 #include "interface/gui_file_share_selection.h"
 #include "interface/gui_widget_tree.h"
@@ -109,16 +110,22 @@ extern "C" void gui_start_menu_hq_service_record_file_share_set_map_image(c_gui_
         data->get_integer_value(index, _start_menu_string_map_id, &map_id) &&
         data->get_integer_value(index, _start_menu_string_type, &kind))
     {
+        enum
+        {
+            _file_share_item_film = 0,
+            _file_share_item_film_clip = 1,
+            _file_share_item_map_variant = 2,
+        };
         e_custom_map_image_type type = _custom_map_image_type_none;
         switch ((unsigned long)kind)
         {
-        case 0:
+        case _file_share_item_film:
             type = _custom_map_image_type_film;
             break;
-        case 1:
+        case _file_share_item_film_clip:
             type = _custom_map_image_type_film_clip;
             break;
-        case 2:
+        case _file_share_item_map_variant:
             type = _custom_map_image_type_variant;
             break;
         }
@@ -329,24 +336,24 @@ bool c_gui_file_share_slots_datasource::get_string_id_value(long element_handle,
                 *value = -1;
                 switch (slot->transfer.state)
                 {
-                case 1:
+                case _queued_work_item_status_state_upload_queued:
                     *value = _start_menu_string_upload_pending;
                     break;
-                case 2:
+                case _queued_work_item_status_state_compressing:
                     *value = _start_menu_string_preparing_before_upload;
                     break;
-                case 3:
-                case 4:
+                case _queued_work_item_status_state_compressed:
+                case _queued_work_item_status_state_uploading:
                     *value = _start_menu_string_uploading;
                     break;
-                case 5:
+                case _queued_work_item_status_state_download_queued:
                     *value = _start_menu_string_download_pending;
                     break;
-                case 6:
+                case _queued_work_item_status_state_downloading:
                     *value = _start_menu_string_downloading;
                     break;
-                case 7:
-                case 8:
+                case _queued_work_item_status_state_downloaded:
+                case _queued_work_item_status_state_decompressing:
                     *value = _start_menu_string_preparing_after_download;
                     break;
                 }
@@ -808,7 +815,6 @@ extern "C" bool parse_xml_file_share_progress(void *context, wchar_t *buffer, un
     return true;
 }
 
-// Post-March parsers (the March 2007 build has no bnet pro or file share user name tags): only initialize()
 // registers them, for the <bnet-pro-button, <bnet-pro-message and <bnet-pro-help tags. Named by
 // this file's parse_xml_<tag> convention.
 

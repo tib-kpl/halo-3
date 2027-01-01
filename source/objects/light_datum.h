@@ -55,7 +55,6 @@ struct light_datum
         s_lights_placement placement;
     };
     float custom_radius;
-    // Always 0.0 here and never read back. The March 2007 build computed a
     // parent-object dim factor into this slot, in code dead there and gone here.
     float reservedc0;
     float scale;

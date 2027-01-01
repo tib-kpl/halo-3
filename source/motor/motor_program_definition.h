@@ -13,21 +13,8 @@ struct real_matrix4x3;
 struct real_orientation;
 template <long k_maximum_count> class c_static_flags;
 
-// One motor program (biped ground, biped dead, vehicle, ...): a table of callbacks plus the program's task
-// definitions; g_program_definition (motor_programs.cpp) indexes them by e_motor_program.
-//
-// Layout: March's constructor (82838bb0) stores its 17 arguments at +0x00..+0x40, and its mangled name gives every
-// callback's type; one slot is a per-object reset callback used by the motor system,
-// and everything March kept at +0x34 and later moves up by four (motor_animation.cpp reads the state-change
-// callback at +0x38; find_task_definition reads the tasks at +0x40 and their count at +0x44).
-// Names: each slot is named after the callback that fills it (biped_ground_activate, biped_ground_update, biped_ground_move,
-// generic_motor_program_submit, biped_dead_in_airborne_state, biped_dead_relaxation_state) and March's mover.obj
-// forwarders (mover_handle_deleted_object, mover_fix_transform_to_physics, mover_fix_transform_from_physics,
-// mover_preprocess_node_orientations, mover_preprocess_root_node_matrix), each of which calls its slot.
-// The slot at +0x34 is named after its one caller, motor_system_reset_program. The last slot (+0x3c) is the
-// per-program render_debug override: March mover_render_debug (mover.obj) calls its +0x38 slot when set and falls
-// back to mover_render_debug_internal, and only ground, airborne and leap pass one (all three fold to the empty
-// ship-build stub at 0x825bec98).
+// Motor program callback table and task definitions; g_program_definition (motor_programs.cpp)
+// indexes these by e_motor_program.
 class c_motor_program_definition
 {
 public:

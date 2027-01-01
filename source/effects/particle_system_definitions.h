@@ -19,7 +19,6 @@ public:
     };
 
 private:
-    // 'prt3' reference; March c_particle_system_definition::get_particle_definition reads its index.
     s_tag_reference particle_definition;
 
 public:
@@ -89,22 +88,22 @@ public:
         unsigned char result = (flags >> 3) & 1;
         return result != 0;
     }
-    __forceinline unsigned char get_bit8() const
+    __forceinline unsigned char get_visible_in_zoom() const
     {
         unsigned char result = (flags >> 8) & 1;
         return result;
     }
-    __forceinline unsigned char get_bit12() const
+    __forceinline unsigned char get_release_on_orphan() const
     {
         unsigned char result = (flags >> 12) & 1;
         return result;
     }
-    __forceinline bool get_bit7() const
+    __forceinline bool get_render_disabled() const
     {
         unsigned char result = (flags >> 7) & 1;
         return result != 0;
     }
-    __forceinline bool get_bit13() const
+    __forceinline bool get_has_camera_info() const
     {
         unsigned char result = (flags >> 13) & 1;
         return result != 0;

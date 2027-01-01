@@ -8,6 +8,11 @@ struct s_datum_header
     short identifier;
 };
 
+enum e_data_array_flags
+{
+    _data_array_poison_on_delete_bit = 3
+};
+
 struct s_data_array
 {
     char name[32];

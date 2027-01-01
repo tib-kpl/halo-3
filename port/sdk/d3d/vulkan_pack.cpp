@@ -64,12 +64,70 @@ static uint32_t *unify_mixed_kill_demote(const uint32_t *code, size_t size, bool
     return out;
 }
 
+// Decorate the vertex shader's BuiltIn Position output variable with SPIR-V Invariant (decoration 18).
+// Halo 3 renders opaque 3D geometry in two separate passes (albedo prepass + static_* lighting pass
+// with GREATER_EQUAL depth test) using different vertex shaders (5 vs 14 outputs). On Arm Mali Valhall
+// (e.g. Mali-G57 MC2) and mobile compilers, independent FMA contraction/scheduling causes 1-ULP Z
+// divergence between passes without Invariant, dropping opaque 3D geometry.
+static uint32_t *add_invariant_position(const uint32_t *code, size_t size, size_t *out_size)
+{
+    enum {
+        OpVariable = 59, OpDecorate = 71,
+        StorageOutput = 3, DecBuiltIn = 11, DecInvariant = 18, BuiltInPosition = 0
+    };
+    const size_t words = size / sizeof(*code);
+    if (words < 5 || (size & 3u) != 0 || code[0] != 0x07230203u)
+        return nullptr;
+    uint32_t pos_id = 0;
+    size_t insert_at = 0;
+    bool already_invariant = false;
+    for (size_t i = 5; i < words;) {
+        const uint32_t n = code[i] >> 16, op = code[i] & 65535u;
+        if (!n || n > words - i)
+            return nullptr;
+        if (op == OpDecorate && n == 4u && code[i + 2] == DecBuiltIn && code[i + 3] == BuiltInPosition) {
+            pos_id = code[i + 1];
+            insert_at = i + n;
+        } else if (op == OpDecorate && n == 3u && code[i + 2] == DecInvariant && pos_id != 0 &&
+                   code[i + 1] == pos_id) {
+            already_invariant = true;
+        }
+        i += n;
+    }
+    if (pos_id == 0 || already_invariant)
+        return nullptr;
+    // Verify pos_id is an Output variable and not already decorated Invariant before its BuiltIn decoration.
+    bool is_output_var = false;
+    for (size_t i = 5; i < words;) {
+        const uint32_t n = code[i] >> 16, op = code[i] & 65535u;
+        if (op == OpDecorate && n == 3u && code[i + 1] == pos_id && code[i + 2] == DecInvariant)
+            return nullptr;
+        if (op == OpVariable && n >= 4u && code[i + 2] == pos_id && code[i + 3] == StorageOutput)
+            is_output_var = true;
+        i += n;
+    }
+    if (!is_output_var)
+        return nullptr;
+    auto *out = static_cast<uint32_t *>(malloc(size + 3u * sizeof(uint32_t)));
+    if (!out)
+        return nullptr;
+    memcpy(out, code, insert_at * sizeof(uint32_t));
+    out[insert_at + 0] = (3u << 16) | OpDecorate;
+    out[insert_at + 1] = pos_id;
+    out[insert_at + 2] = DecInvariant;
+    memcpy(out + insert_at + 3, code + insert_at, (words - insert_at) * sizeof(uint32_t));
+    *out_size = size + 3u * sizeof(uint32_t);
+    return out;
+}
+
 // DXC declares ImageGatherExtended for ordinary samples with a constant offset.
 // Those samples only require Shader. Preserve the declaration on capable devices.
 static VkShaderModule source_module(s_vulkan_backend *backend, const uint32_t *code, size_t size, uint32_t stage)
 {
     const bool need_kill_fix = backend->no_mixed_demote_kill && stage == k_shader_pack_stage_pixel;
-    if (!need_kill_fix && backend->image_gather_extended && (backend->clip_distance || stage > k_shader_pack_stage_pixel))
+    const bool need_invariant_pos = backend->policy.invariant_position && stage == k_shader_pack_stage_vertex;
+    if (!need_kill_fix && !need_invariant_pos && backend->image_gather_extended &&
+        (backend->clip_distance || stage > k_shader_pack_stage_pixel))
         return vulkan_shader_module_create(backend, code, size);
     uint32_t *unified = nullptr;
     if (need_kill_fix) {
@@ -80,6 +138,15 @@ static VkShaderModule source_module(s_vulkan_backend *backend, const uint32_t *c
             size = unified_size;
         }
     }
+    uint32_t *invariant = nullptr;
+    if (need_invariant_pos) {
+        size_t invariant_size = 0;
+        invariant = add_invariant_position(code, size, &invariant_size);
+        if (invariant) {
+            code = invariant;
+            size = invariant_size;
+        }
+    }
     uint32_t *filtered = nullptr;
     if (!backend->image_gather_extended) {
         enum { Capability = 17, ImageGather = 96, ImageDrefGather = 97, SparseGather = 314, SparseDrefGather = 315 };
@@ -88,11 +155,12 @@ static VkShaderModule source_module(s_vulkan_backend *backend, const uint32_t *c
         const size_t words = size / sizeof(*code);
         for (size_t i = 5; i < words;) {
             const uint32_t n = code[i] >> 16, op = code[i] & 65535;
-            if (!n || n > words - i) { free(unified); return VK_NULL_HANDLE; }
+            if (!n || n > words - i) { free(invariant); free(unified); return VK_NULL_HANDLE; }
             if (op == Capability && n == 2 && code[i + 1] == 25) declaration = i;
             // A custom pack may actually gather with an extended offset. Refuse that module.
             if ((op == ImageGather || op == ImageDrefGather || op == SparseGather || op == SparseDrefGather) &&
                 n > 6 && (code[i + 6] & extended_offsets)) {
+                free(invariant);
                 free(unified);
                 return VK_NULL_HANDLE;
             }
@@ -100,7 +168,7 @@ static VkShaderModule source_module(s_vulkan_backend *backend, const uint32_t *c
         }
         if (declaration) {
             filtered = static_cast<uint32_t *>(malloc(size - 8));
-            if (!filtered) { free(unified); return VK_NULL_HANDLE; }
+            if (!filtered) { free(invariant); free(unified); return VK_NULL_HANDLE; }
             memcpy(filtered, code, declaration * 4);
             memcpy(filtered + declaration, code + declaration + 2, (words - declaration - 2) * 4);
             code = filtered;
@@ -112,6 +180,7 @@ static VkShaderModule source_module(s_vulkan_backend *backend, const uint32_t *c
         emulated = vulkan_clip::emulate(code, size, &size);
         if (!emulated) {
             free(filtered);
+            free(invariant);
             free(unified);
             vulkan_log(backend, "vulkan: could not translate user clip planes for this shader");
             return VK_NULL_HANDLE;
@@ -121,6 +190,7 @@ static VkShaderModule source_module(s_vulkan_backend *backend, const uint32_t *c
     VkShaderModule module = vulkan_shader_module_create(backend, code, size);
     free(emulated);
     free(filtered);
+    free(invariant);
     free(unified);
     return module;
 }
@@ -451,9 +521,20 @@ bool gpu_fp_pack_fragment_info(s_gpu_fastpath *fp, s_shader_pack *pack, uint32_t
                   "specialization bit layout matches vulkan_spirv_fragment_info");
     auto *backend = reinterpret_cast<s_vulkan_backend *>(fp);
     s_shader_pack_shader_info info;
-    if (!backend || !pack || !shader_pack_get_shader(pack, shader, &info) ||
-        info.stage != k_shader_pack_stage_pixel)
+    if (!pack || !shader_pack_get_shader(pack, shader, &info) || info.stage != k_shader_pack_stage_pixel)
         return false;
+    if (!backend) {
+        size_t size = 0;
+        const uint32_t *code = shader_pack_module_code(pack, info.module_index, &size);
+        if (!code)
+            return false;
+        uint32_t mask = 0;
+        uint8_t specs = 0;
+        vulkan_spirv_fragment_info(code, size, &mask, &specs);
+        if (out_specializations) *out_specializations = specs;
+        if (out_output_mask) *out_output_mask = mask;
+        return true;
+    }
     s_vulkan_pack_cache *cache = attach_pack(backend, pack);
     if (!cache || info.module_index >= cache->module_count)
         return false;
@@ -685,11 +766,6 @@ uint32_t gpu_fp_compute_linear_stride(s_shader_pack *pack, uint32_t shader_index
     s_shader_pack_shader_info cs;
     if (!shader_pack_get_shader(pack, shader_index, &cs) || cs.stage != k_shader_pack_stage_compute)
         return 0;
-    if (gpu_fp_has_particle_row_layout(shader_pack_table_crc(pack))) {
-        const uint64_t module = shader_pack_module_hash(pack, cs.module_index);
-        if (module == UINT64_C(0x1b7e9b928558b7f2)) return 80;
-        if (module == UINT64_C(0x866fdd49a340f8d2)) return 64;
-    }
     if (cs.kind != k_shader_pack_kind_explicit || !cs.name)
         return 0;
     const bool is_particle = strcmp(cs.name, "rasterizer\\shaders\\particle_update") == 0;

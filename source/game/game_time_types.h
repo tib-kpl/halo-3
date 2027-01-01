@@ -21,7 +21,6 @@ struct game_time_globals_definition
 
 static_assert(sizeof(game_time_globals_definition) == 44, "game_time_globals_size_must_be_44");
 
-// Thread-local game time state (TLS slot 0x831df6bc), owned by game_time.cpp (March 2007 debug name and type).
 extern __declspec(thread) game_time_globals_definition *game_time_globals;
 
 #endif // GAME_GAME_TIME_TYPES_H

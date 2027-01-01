@@ -65,7 +65,7 @@ inline c_gui_level_selected_item::c_gui_level_selected_item(const wchar_t *name,
 {
     m_sort_key = campaign_id;
     m_map_id = map_id;
-    m_flag3 = locked;
+    m_locked = locked != 0;
     m_extra = 0;
 }
 
@@ -74,13 +74,13 @@ inline c_gui_level_selected_item &c_gui_level_selected_item::operator=(const c_g
     m_type = other.m_type;
     m_special_type = other.m_special_type;
     m_location = other.m_location;
-    m_flag14 = other.m_flag14;
-    m_flag15 = other.m_flag15;
-    m_flag16 = other.m_flag16;
+    m_is_enabled = other.m_is_enabled;
+    m_corrupt = other.m_corrupt;
+    m_is_new = other.m_is_new;
     m_metadata = other.m_metadata;
     m_sort_key = other.m_sort_key;
     m_map_id = other.m_map_id;
-    m_flag3 = other.m_flag3;
+    m_locked = other.m_locked;
     m_extra = other.m_extra;
     return *this;
 }
@@ -117,7 +117,7 @@ bool c_gui_level_category_datasource::get_integer_value(long item_index, long st
     *value = -1;
     if (item_index >= 0 && item_index < m_item_count)
     {
-        if (string_id == 254)
+        if (string_id == STRING_ID(global, category))
         {
             *value = m_items[item_index].m_sort_key;
             found = true;

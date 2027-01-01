@@ -60,7 +60,6 @@ public:
     TAG_POINTER(phys_solver_results) m_solver_results;
 };
 
-// March 2007: init2dFriction 0x8352d4a8 and init3dFriction 0x8352d520.
 static_assert(sizeof(phys_double_bilateral_jacobian) == 96, "phys_double_bilateral_jacobian_size");
 static_assert(sizeof(phys_triple_bilateral_ang_jacobian) == 128, "phys_triple_bilateral_ang_jacobian_size");
 static_assert(sizeof(phys_pair_contact_schema) == 112, "phys_pair_contact_schema_size");

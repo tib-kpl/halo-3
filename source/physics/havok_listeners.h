@@ -5,7 +5,6 @@
 #include "memory/static_arrays.h"
 #include <stddef.h>
 
-// March 2007 havok_listeners.cpp: hkError base, disabled ids at 0x08, count at 0x48.
 class c_havok_error : public phys_error
 {
 public:
@@ -24,7 +23,7 @@ static_assert(sizeof(void *) != 4 || ((sizeof(c_havok_error) == 0x4c)), "havok_s
 static_assert(sizeof(void *) != 4 || (offsetof(c_havok_error, disabled) == 8), "havok_offset_c_havok_error_disabled");
 static_assert(sizeof(void *) != 4 || (offsetof(c_havok_error, count) == 0x48), "havok_offset_c_havok_error_count");
 
-// Globals defined in tu/blamlibxbox/havok_listeners.cpp.
+// Globals defined in source/physics/havok_listeners.cpp.
 
 extern "C" c_havok_error g_hk_error;
 

@@ -11,6 +11,20 @@ struct s_sound_effect_track_data
     const void *callback;
 };
 
+enum e_sound_impulse_flags
+{
+    _sound_impulse_datum_flags_valid_bit = 1,
+    _sound_impulse_object_valid_bit = 3,
+    _sound_impulse_controller_valid_bit = 4,
+    _sound_impulse_callbacks_valid_bit = 5,
+    _sound_impulse_hardware_voice_valid_bit = 6,
+    _sound_impulse_gain_valid_bit = 7,
+    _sound_impulse_playback_index_valid_bit = 8,
+    _sound_impulse_voice_state_valid_bit = 9,
+    _sound_impulse_permutation_valid_bit = 10,
+    _sound_impulse_skip_listener_check_bit = 11,
+};
+
 struct s_sound_impulse_definition
 {
     unsigned long flags;

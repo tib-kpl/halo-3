@@ -13,10 +13,8 @@ struct s_webstats_upload_buffer
     char compressed_data[0x9ff4];
 };
 
-// The file/zip upload path fields keep their March 2007 debug build names:
 // submit_file stores the filename/content type here and the zip worker asserts
 // on zip_file, file_in_zip_open, uncompressed_source_file_open and
-// compression_bytes_remaining_to_read. March offsets match the shipped image
 // +0x410 from upload_queue_count through the tail. The two 3-byte runs are
 // never read or written in either build.
 #pragma pack(push, 1)

@@ -1674,7 +1674,8 @@ extern "C" bool breakable_surfaces_is_in_soft_ceiling(long object_index)
     const object_datum *object =
         (object_datum *)((s_object_header *)object_header_data->data)[datum_index_to_absolute_index(object_index)]
             .datum;
-    if ((unsigned char)((object->physics_flags >> 7) & 1) != 0 && object->parent_object_index == -1)
+    if ((unsigned char)((object->physics_flags >> _object_physics_connected_bit) & 1) != 0 &&
+        object->parent_object_index == -1)
     {
         float radius = object->bounding_radius;
         real_point3d center = object->bounding_center;

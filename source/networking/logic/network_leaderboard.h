@@ -25,7 +25,7 @@ extern "C" void build_relative_player_scores_from_game_results(const c_game_resu
 void network_leaderboard_build_leaderboard_game_results_from_game_results(const c_game_results *game,
                                                                           s_network_leaderboard_game_results *out);
 
-// Data defined in tu/networkinglibxbox/network_leaderboard.cpp that other units use.
+// Data defined in source/networking/logic/network_leaderboard.cpp that other units use.
 
 struct s_network_leaderboard_globals;
 

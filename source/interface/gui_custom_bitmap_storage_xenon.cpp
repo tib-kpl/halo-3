@@ -9,7 +9,10 @@
 #include "interface/gui_custom_bitmap_storage_xenon.h"
 #include "rasterizer/rasterizer.h"
 #include "interface/screenshot_capture_storage_types.h"
-#include "interface/gui_screens/director/gui_screen_take_screenshot.h"
+#include "interface/gui_custom_bitmap_storage_manager.h"
+#if defined(HALO3_MACHO)
+#include "main/main_render_resources.h"
+#endif
 #include "bitmaps/bitmaps.h"
 
 #include "rasterizer/xenon/rasterizer_xenon_resource.h"
@@ -57,8 +60,14 @@ struct ID3DXBuffer
 
 #include "rasterizer/xenon/xg_texture.h"
 
-extern "C" void gui_custom_bitmap_storage_capture_screenshot(void)
+extern "C" void gui_custom_bitmap_storage_capture_screenshot(s_screenshot_capture_storage *capture)
 {
+#if defined(HALO3_MACHO)
+    // The export fence signals that the image is ready. Reading it back can
+    // still submit the current Metal frame, so own the device before taking
+    // the bitmap lock and keep it until the surface is released.
+    unsigned long token = _internal_halt_render_thread_and_lock_resources(__FILE__, __LINE__);
+#endif
     s_gui_custom_bitmap_storage_xenon storage;
 
     storage.m_width = 0;
@@ -72,11 +81,11 @@ extern "C" void gui_custom_bitmap_storage_capture_screenshot(void)
     storage.m_bitmap.texture_ref = -1;
     storage.m_hardware_format_bitmap.clear();
 
-    long data_trailing = g_screenshot_capture_storage.texture_size;
-    short width = (short)g_screenshot_capture_storage.width;
-    uintptr_t data_address = (uintptr_t)g_screenshot_capture_storage.buffer;
+    long data_trailing = capture->texture_size;
+    short width = (short)capture->width;
+    uintptr_t data_address = (uintptr_t)capture->buffer;
     long aligned_width = (width + 63) & ~63;
-    long height = (short)g_screenshot_capture_storage.height;
+    long height = (short)capture->height;
 
     internal_critical_section_enter(k_gui_custom_bitmap_storage_xenon_critical_section);
 
@@ -92,21 +101,24 @@ extern "C" void gui_custom_bitmap_storage_capture_screenshot(void)
 
     internal_critical_section_leave(k_gui_custom_bitmap_storage_xenon_critical_section);
 
-    char *destination = g_screenshot_capture_storage.scratch_buffer + 328;
-    long limit = g_screenshot_capture_storage.secondary_size;
-    void *base = g_screenshot_capture_storage.secondary_buffer;
-    unsigned long output_size = g_screenshot_capture_storage.scratch_size;
+    char *destination = capture->scratch_buffer + 328;
+    long limit = capture->secondary_size;
+    void *base = capture->secondary_buffer;
+    unsigned long output_size = capture->scratch_size;
 
     internal_critical_section_enter(k_gui_custom_bitmap_storage_xenon_critical_section);
 
     bool result = gui_custom_bitmap_storage_encode_image(&storage, 1, 0, destination, output_size, base, limit,
-                                                         &g_screenshot_capture_storage.data_size);
+                                                         &capture->data_size);
 
     internal_critical_section_leave(k_gui_custom_bitmap_storage_xenon_critical_section);
 
-    g_screenshot_capture_storage.valid = result;
+    capture->valid = result;
 
     storage.unload_rendered_bitmap();
+#if defined(HALO3_MACHO)
+    unlock_resources_and_resume_render_thread(token);
+#endif
 }
 
 bool c_gui_custom_bitmap_storage_item::initialize(long width, long height, bool use_compressed_format)

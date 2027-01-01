@@ -1,10 +1,9 @@
 #ifndef INCLUDE_PHYS_AABB_UTIL_H
 #define INCLUDE_PHYS_AABB_UTIL_H
 
-// hkAabbUtil: calcAabb over a vertex array is defined in tu/hkcollide/hkAabbUtil.cpp.
-// The two box forms are inline. The box-with-centre form sits in
-// havok_component.obj (0x250438) and is defined in tu/blamlibxbox/havok_component.cpp;
-// the box form is defined in tu/hkcollide/hkBoxShape.cpp.
+// phys_aabb_util: vertex-array bounds are defined in third_party/havok/hkcollide/hkAabbUtil.cpp;
+// the centered-box form is defined in source/physics/havok_component.cpp and the box form in
+// third_party/havok/hkcollide/hkBoxShape.cpp.
 
 class phys_aabb;
 class phys_transform;

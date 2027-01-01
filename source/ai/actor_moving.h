@@ -16,21 +16,58 @@
 struct firing_position_ref;
 class c_path_destination;
 
+enum e_destination_type
+{
+    _destination_none = 0,
+    _destination_point = 1,
+    _destination_air_point = 2,
+    _destination_firing_position = 3,
+    _destination_prop = 4,
+    k_destination_type_count = 5
+};
+
 enum e_destination_flags
 {
-    _destination_flag_0 = 0,
-    _destination_flag_1 = 1,
-    _destination_flag_2 = 2,
-    _destination_flag_3 = 3, // action pending (posture, corner, land set it; equals compares action)
-    _destination_flag_4 = 4,
-    _destination_flag_5 = 5,
-    _destination_flag_6 = 6,
+    _destination_flag_pass_through_facing = 0,
+    _destination_flag_destination_facing = 1,
+    _destination_flag_dont_stop = 2,
+    _destination_flag_has_action = 3, // action pending (posture, corner, land set it; equals compares action)
+    _destination_flag_hover_approach = 4,
+    _destination_flag_perch_firing_position = 5,
+    _destination_flag_air_firing_position = 6,
     k_destination_flags_count = 7
 };
 
-// 0x68-byte movement orders (actor_datum + 0x6bc; March asserts `actor->control.path.destination_orders`).
+enum e_actor_evade_direction
+{
+    _actor_evade_left = 0,
+    _actor_evade_right = 1,
+    _actor_evade_forward = 2,
+    _actor_evade_backward = 3,
+    k_actor_evade_direction_count = 4
+};
+
+enum e_vehicle_driver_type
+{
+    _vehicle_driver_none = 0,
+    _vehicle_driver_passenger = 1,
+    _vehicle_driver_nondirectional_flying = 2,
+    _vehicle_driver_nondirectional_ground = 3,
+    _vehicle_driver_directional_flying = 4,
+    _vehicle_driver_directional_ground = 5
+};
+
+enum e_actor_behavior_mode
+{
+    _actor_behavior_mode_idle = 0,
+    _actor_behavior_mode_alert = 1,
+    _actor_behavior_mode_search = 2,
+    _actor_behavior_mode_cautious = 3,
+    _actor_behavior_mode_combat = 4,
+    _actor_behavior_mode_flee = 5
+};
+
 // Every method kept out
-// of line (all but test and set) lives in actor_moving.cpp. March's constructor builds `flags` (c_flags()).
 // type: 0 none, 1 point, 2 air point, 3 firing position, 4 prop.
 class c_destination_orders
 {
@@ -67,7 +104,7 @@ public:
 
     short type;
     c_flags<e_destination_flags, short, k_destination_flags_count> flags;
-    union // 0x04 per type (March clear() memsets each member)
+    union
     {
         struct
         {
@@ -83,7 +120,7 @@ public:
     float f20;
     float f24;
     float f28;
-    real_vector3d m_destination_facing; // March assert text names it
+    real_vector3d m_destination_facing;
     c_ai_action action;
 };
 

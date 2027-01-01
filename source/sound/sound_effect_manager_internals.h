@@ -159,7 +159,7 @@ static_assert(sizeof(void *) != 4 || offsetof(sound_effect_manager_sound_datum, 
 
 enum e_sound_datum_flag_bits
 {
-    _sound_datum_flag_bit5 = 5
+    _sound_datum_tracker_lost_bit = 5
 };
 
 enum e_sound_impulse_bit

@@ -5,7 +5,6 @@
 #include "animations/animation_codec_types.h"
 #include "animations/codecs/quantized_rotation_codec.h"
 
-// March animations\codecs\uncompressed_static_data_codec.h: one record per node, no frames.
 // Include after the owning unit declares its codec constant anchors (quantized_rotation_codec.h).
 struct c_uncompressed_static_data_codec
 {
@@ -20,13 +19,11 @@ struct c_uncompressed_static_data_codec
                &out->rotation, 0);
     }
 
-    // March get_node_translation_list: the node's constant translation in the list at translation_offset
     static __forceinline const real_point3d *get_node_translation_list(const header_type *header, long node)
     {
         return header->translation_offset.get(header) + node;
     }
 
-    // March get_node_scale_list: the node's constant scale in the list at scale_offset
     static __forceinline const real *get_node_scale_list(const header_type *header, long node)
     {
         return header->scale_offset.get(header) + node;

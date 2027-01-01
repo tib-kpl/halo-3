@@ -93,16 +93,16 @@ bool prop_dialogue_event_play_allowed(long clump_index, long prop_index, e_prop_
         special = prop_dialogue_object_is_special(prop->object_index);
     switch (event)
     {
-    case 5:
+    case _prop_dialogue_event_sighted:
         if (prop)
         {
-            if (!(prop->dialogue_flags & 16))
+            if (!(prop->dialogue_flags & _prop_dialogue_flag_calculated))
                 prop_calculate_dialogue_flags(clump_index, prop_index);
-            if ((prop->dialogue_flags & 1) && !(prop->previous_dialogue_flags & 1))
+            if ((prop->dialogue_flags & _prop_dialogue_flag_visible_pattern) && !(prop->previous_dialogue_flags & _prop_dialogue_flag_visible_pattern))
             {
                 dialogue_index = 3;
             }
-            else if (clump->dialogue_state == 1 || clump->dialogue_state == 2)
+            else if (clump->dialogue_state == _dialogue_state_idle || clump->dialogue_state == _dialogue_state_alert)
             {
                 if (prop->type == 1)
                 {
@@ -112,7 +112,8 @@ bool prop_dialogue_event_play_allowed(long clump_index, long prop_index, e_prop_
                         dialogue_index = 4;
                 }
             }
-            else if (clump->dialogue_state == 4 || clump->dialogue_state == 5)
+            else if (clump->dialogue_state == _dialogue_state_searching ||
+                     clump->dialogue_state == _dialogue_state_abandoned)
             {
                 if (valid && (!flag || !friendly || clump->count < 3))
                 {
@@ -120,7 +121,7 @@ bool prop_dialogue_event_play_allowed(long clump_index, long prop_index, e_prop_
                         dialogue_index = 4;
                     else if (prop->count > 1 && !special)
                     {
-                        if (clump->dialogue_state == 5)
+                        if (clump->dialogue_state == _dialogue_state_abandoned)
                             dialogue_index = 12;
                         else
                             dialogue_index = 11;
@@ -129,25 +130,25 @@ bool prop_dialogue_event_play_allowed(long clump_index, long prop_index, e_prop_
             }
         }
         break;
-    case 2:
+    case _prop_dialogue_event_heard:
         if (prop && valid && clump->count < 3)
         {
             allowed = true;
-            if (clump->dialogue_state == 1)
+            if (clump->dialogue_state == _dialogue_state_idle)
                 dialogue_index = 8;
             else
                 dialogue_index = 9;
         }
         break;
-    case 3:
+    case _prop_dialogue_event_lost:
         if (prop && valid && !special && (flag || (prop->count < 7 && (!friendly || clump->count < 3))))
             dialogue_index = 20;
         break;
-    case 4:
+    case _prop_dialogue_event_abandoned:
         if (prop && valid && !special && (!friendly || clump->count < 3))
             dialogue_index = 27;
         break;
-    case 1:
+    case _prop_dialogue_event_all_clear:
         if (clump->count == 1)
             dialogue_index = 54;
         break;
@@ -162,52 +163,52 @@ bool clump_dialogue_event_allowed(long clump_index, long prop_index, bool flag, 
                                   short *dialogue_index, e_dialogue_state *dialogue_state)
 {
     clump_datum *clump = datum_get<clump_datum>(tls_clump_data(), clump_index);
-    e_dialogue_state next_state = dialogue_state_none;
+    e_dialogue_state next_state = _dialogue_state_none;
     bool allowed = false;
     switch (event)
     {
-    case prop_dialogue_event_5:
-        if (clump->dialogue_state != dialogue_state_3)
-            next_state = dialogue_state_3;
+    case _prop_dialogue_event_sighted:
+        if (clump->dialogue_state != _dialogue_state_combat)
+            next_state = _dialogue_state_combat;
         allowed = true;
         break;
-    case prop_dialogue_event_2:
-        if (clump->dialogue_state == dialogue_state_1)
+    case _prop_dialogue_event_heard:
+        if (clump->dialogue_state == _dialogue_state_idle)
         {
-            next_state = dialogue_state_2;
+            next_state = _dialogue_state_alert;
             allowed = true;
         }
-        else if (clump->dialogue_state == dialogue_state_2 || clump->dialogue_state == dialogue_state_4 ||
-                 clump->dialogue_state == dialogue_state_5)
+        else if (clump->dialogue_state == _dialogue_state_alert || clump->dialogue_state == _dialogue_state_searching ||
+                 clump->dialogue_state == _dialogue_state_abandoned)
         {
-            allowed = true;
-        }
-        break;
-    case prop_dialogue_event_3:
-        if (clump->dialogue_state == dialogue_state_3)
-        {
-            next_state = dialogue_state_4;
             allowed = true;
         }
         break;
-    case prop_dialogue_event_4:
-        if (clump->dialogue_state == dialogue_state_4)
+    case _prop_dialogue_event_lost:
+        if (clump->dialogue_state == _dialogue_state_combat)
         {
-            next_state = dialogue_state_5;
+            next_state = _dialogue_state_searching;
             allowed = true;
         }
         break;
-    case prop_dialogue_event_1:
-        if (clump->dialogue_state != dialogue_state_1 && clump->dialogue_state != dialogue_state_2)
+    case _prop_dialogue_event_abandoned:
+        if (clump->dialogue_state == _dialogue_state_searching)
         {
-            next_state = dialogue_state_1;
+            next_state = _dialogue_state_abandoned;
             allowed = true;
         }
         break;
-    case prop_dialogue_event_6:
-        if (clump->dialogue_state != dialogue_state_6)
+    case _prop_dialogue_event_all_clear:
+        if (clump->dialogue_state != _dialogue_state_idle && clump->dialogue_state != _dialogue_state_alert)
         {
-            next_state = dialogue_state_6;
+            next_state = _dialogue_state_idle;
+            allowed = true;
+        }
+        break;
+    case _prop_dialogue_event_postcombat:
+        if (clump->dialogue_state != _dialogue_state_postcombat)
+        {
+            next_state = _dialogue_state_postcombat;
             allowed = true;
         }
         break;
@@ -260,13 +261,13 @@ bool clump_dialogue_allowed(long clump_index, long prop_index, e_dialogue_state 
             {
                 switch (state)
                 {
-                case 1:
-                case 2:
-                case 4:
-                case 5:
+                case _dialogue_state_idle:
+                case _dialogue_state_alert:
+                case _dialogue_state_searching:
+                case _dialogue_state_abandoned:
                     allowed = clump->count < 3;
                     break;
-                case 3:
+                case _dialogue_state_combat:
                     allowed = clump->count >= 3;
                     break;
                 }
@@ -309,13 +310,13 @@ bool actor_dialogue_event(long actor_index, short event, long target, e_dialogue
     if (actor->unit_index != -1)
     {
         bool allowed;
-        if (state != dialogue_state_none)
+        if (state != _dialogue_state_none)
         {
             allowed = false;
             if (actor->clump_index != -1)
                 allowed = clump_dialogue_allowed(actor->clump_index, -1, state);
         }
-        if (state == dialogue_state_none || allowed)
+        if (state == _dialogue_state_none || allowed)
         {
             c_dialogue_event dialogue_event(event, actor->unit_index, target, -1, -1, 0);
             dialogue_event.clump_index = (int)state;
@@ -363,8 +364,8 @@ void clump_dialogue_update(long clump_index)
     if (!globals)
         return;
     clump_datum *clump = datum_get<clump_datum>(tls_clump_data(), clump_index);
-    e_prop_dialogue_event event = prop_dialogue_event_none;
-    e_dialogue_state next_state = dialogue_state_none;
+    e_prop_dialogue_event event = _prop_dialogue_event_none;
+    e_dialogue_state next_state = _dialogue_state_none;
     clump_actor_iterator actors;
     clump_actor_iterator_new(&actors, datum_get<clump_datum>(tls_clump_data(), clump_index));
     while (actor_datum *actor = prop_dialogue_actor_iterator_next(&actors))
@@ -378,7 +379,7 @@ void clump_dialogue_update(long clump_index)
                 ref->m_flags.set(prop_ref_dialogue_flag, true);
                 if (ref->dialogue_event > event)
                 {
-                    e_dialogue_state state = dialogue_state_none;
+                    e_dialogue_state state = _dialogue_state_none;
                     if (clump_dialogue_event_allowed(clump_index, ref->prop_index, false,
                                                      (e_prop_dialogue_event)ref->dialogue_event, 0, &state))
                     {
@@ -389,7 +390,7 @@ void clump_dialogue_update(long clump_index)
             }
         }
     }
-    if (event > prop_dialogue_event_none)
+    if (event > _prop_dialogue_event_none)
     {
         c_dialogue_option options[100];
         short option_count = 0;
@@ -471,7 +472,7 @@ void clump_dialogue_update(long clump_index)
                 if (ref->dialogue_index == 3)
                 {
                     prop_datum *prop = datum_get<prop_datum>(tls_ai_prop_data(), ref->prop_index);
-                    if (!(prop->previous_dialogue_flags & 1))
+                    if (!(prop->previous_dialogue_flags & _prop_dialogue_flag_visible_pattern))
                     {
                         if (!(_real_random_range(tls_random_seed(), 0.0f, 1.0f) < probability))
                         {
@@ -501,18 +502,18 @@ void clump_dialogue_update(long clump_index)
                 long index = props.index;
                 if (prop->valid)
                 {
-                    if ((prop->dialogue_flags & 2) && !(prop->previous_dialogue_flags & 2) && (prop->flags & 128) &&
+                    if ((prop->dialogue_flags & _prop_dialogue_flag_hostile_pattern) && !(prop->previous_dialogue_flags & _prop_dialogue_flag_hostile_pattern) && (prop->flags & 128) &&
                         prop->count >= 8 && prop->count <= 11)
                     {
                         if (prop->lost_ticks > 0)
                             --prop->lost_ticks;
                         if (prop->lost_ticks == 0)
                         {
-                            if (clump_dialogue_allowed(clump_index, index, dialogue_state_3))
+                            if (clump_dialogue_allowed(clump_index, index, _dialogue_state_combat))
                             {
                                 c_dialogue_event dialogue_event(89, actor->unit_index, prop->object_index, -1, -1, 0);
                                 ai_dialogue_event(&dialogue_event);
-                                prop->previous_dialogue_flags |= 2;
+                                prop->previous_dialogue_flags |= _prop_dialogue_flag_hostile_pattern;
                             }
                             else
                                 prop->lost_ticks = (short)game_seconds_to_ticks_round(3.0f);
@@ -529,7 +530,7 @@ void clump_dialogue_update(long clump_index)
                                 --prop->comment_ticks;
                             if (prop->comment_ticks == 0)
                             {
-                                if (clump_dialogue_allowed(clump_index, index, dialogue_state_3))
+                                if (clump_dialogue_allowed(clump_index, index, _dialogue_state_combat))
                                 {
                                     c_dialogue_event dialogue_event(81, actor->unit_index, prop->object_index, -1, -1,
                                                                     0);
@@ -560,13 +561,13 @@ void prop_calculate_dialogue_flags(long clump_index, long prop_index)
         c_dialogue_event visible_event(3, unit_index, prop->object_index, -1, -1, 0);
         c_dialogue_event hostile_event(89, unit_index, prop->object_index, -1, -1, 0);
         if (ai_dialogue_event_has_valid_pattern(&visible_event))
-            prop->dialogue_flags |= 1;
+            prop->dialogue_flags |= _prop_dialogue_flag_visible_pattern;
         else
-            prop->dialogue_flags &= ~1;
+            prop->dialogue_flags &= ~_prop_dialogue_flag_visible_pattern;
         if (ai_dialogue_event_has_valid_pattern(&hostile_event))
-            prop->dialogue_flags |= 2;
+            prop->dialogue_flags |= _prop_dialogue_flag_hostile_pattern;
         else
-            prop->dialogue_flags &= ~2;
+            prop->dialogue_flags &= ~_prop_dialogue_flag_hostile_pattern;
     }
-    prop->dialogue_flags |= 16;
+    prop->dialogue_flags |= _prop_dialogue_flag_calculated;
 }

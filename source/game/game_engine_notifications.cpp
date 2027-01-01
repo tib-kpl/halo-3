@@ -1,4 +1,5 @@
 #include "game/game_engine_notifications.h"
+#include "objects/object_types.h"
 #include "memory/tls_globals.h"
 #include "game/game_engine_kill_flags_types.h"
 #include "game/player_with_unit_iterator.h"
@@ -63,7 +64,7 @@ struct s_data_array;
 static __forceinline bool notifications_game_is_predicted(void)
 {
     bool result = false;
-    if (tls_game_globals()->options.game_simulation == 4)
+    if (tls_game_globals()->options.game_simulation == _game_simulation_distributed_client)
         result = true;
     return result;
 }
@@ -96,7 +97,7 @@ static __forceinline bool notifications_area_set_contains(c_area_set<c_teleporte
 extern "C" void game_engine_record_vehicle_exit(long object_index, long weapon_index)
 {
     unit_datum *unit = (unit_datum *)datum_get<s_object_header>(tls_object_header_data(), object_index)->datum;
-    if (tls_game_globals()->options.game_mode == 2 && !notifications_game_is_predicted())
+    if (tls_game_globals()->options.game_mode == _game_mode_multiplayer && !notifications_game_is_predicted())
     {
         long player_index = unit->unit.player_index;
         if (player_index != -1 && action_executing(object_index, _action_vehicle_ejection))
@@ -116,7 +117,7 @@ void game_engine_player_nearby_item(long player_index, long object_index)
     if (game_engine_get())
     {
         item_datum *item = (item_datum *)datum_get<s_object_header>(tls_object_header_data(), object_index)->datum;
-        if ((1 << item->object.object_type) & 4)
+        if ((1 << item->object.object_type) & _object_mask_weapon)
         {
             weapon_definition *definition =
                 (weapon_definition *)global_tag_instances[datum_index_to_absolute_index(item->object.definition_index)]
@@ -290,7 +291,7 @@ struct s_player_datum;
 static __forceinline const c_game_variant *notifications_current_game_variant(void)
 {
     const game_options *options = &tls_game_globals()->options;
-    return options->game_mode == 2 ? &options->game_variant : 0;
+    return options->game_mode == _game_mode_multiplayer ? &options->game_variant : 0;
 }
 
 static __forceinline long notifications_inherit_respawn_ticks(long player_index, long ticks, long earliest_ticks)
@@ -434,7 +435,7 @@ void game_engine_player_rejoined(long player_index)
 
 extern "C" void game_engine_mark_user_unit_changed(long player_index, long object_index)
 {
-    if (!game_is_cooperative() &&
+    if (!game_is_playback() &&
         ((1u << ((s_controllers *)g_director_globals)->slots[player_index].perspective) & 3) && object_index != -1)
     {
         ((s_game_engine_globals *)game_engine_globals)->user_fade[player_index] = 1.0f;
@@ -618,7 +619,7 @@ void game_engine_unit_entered_vehicle(long unit_index, long vehicle_index)
 {
     game_globals_storage *globals = tls_game_globals();
     unit_datum *unit = (unit_datum *)datum_get<s_object_header>(tls_object_header_data(), unit_index)->datum;
-    if (globals->options.game_mode == 2 && !notifications_game_is_predicted())
+    if (globals->options.game_mode == _game_mode_multiplayer && !notifications_game_is_predicted())
     {
         if (unit->unit.player_index != -1 && unit->unit.parent_seat_index != -1)
         {
@@ -815,7 +816,7 @@ extern "C" void game_engine_notify_player_killed(long killer, long dead_unit, lo
     kill_flags.clear();
     victim_player->last_death_round_ticks = notifications_kill_elapsed();
     notifications_kill_apply_penalties(killer, victim, victim_player);
-    if (tls_game_globals()->options.game_mode == 2 && !notifications_game_is_predicted() && game_engine_in_round() &&
+    if (tls_game_globals()->options.game_mode == _game_mode_multiplayer && !notifications_game_is_predicted() && game_engine_in_round() &&
         victim_player->lives != -1)
     {
         victim_player->lives = (short)MAX(victim_player->lives - 1, 0);
@@ -829,7 +830,7 @@ extern "C" void game_engine_notify_player_killed(long killer, long dead_unit, lo
     game_engine_setup_player_for_respawn(victim);
     if (damage_type != 58)
     {
-        if (victim_player->flags & 2)
+        if (victim_player->flags & (1 << _player_left_game_bit))
             message = 11;
         else if (killer == -1)
         {
@@ -992,14 +993,14 @@ extern "C" void game_engine_notify_player_killed(long killer, long dead_unit, lo
         {
             s_object_header *headers = ((s_object_header *)tls_object_header_data()->data);
             s_object_header *unit_header = &headers[datum_index_to_absolute_index(victim_player->unit_index)];
-            if (unit_header->object_type == 0)
+            if (unit_header->object_type == _object_type_biped)
             {
                 unit_datum *unit = (unit_datum *)unit_header->datum;
                 long weapon_index = notifications_kill_inventory_weapon(unit, unit->unit.current_weapon_index);
                 if (weapon_index != -1)
                 {
                     s_object_header *weapon_header = &headers[datum_index_to_absolute_index(weapon_index)];
-                    if (weapon_header->object_type == 2)
+                    if (weapon_header->object_type == _object_type_weapon)
                     {
                         weapon_definition *definition =
                             (weapon_definition *)global_tag_instances[datum_index_to_absolute_index(

@@ -1,4 +1,4 @@
-// probe only (port side of tu/networkinglibxbox/online_achievements.cpp): achievements the game has granted but not
+// Port exit hook for source/networking/online/online_achievements.cpp: achievements the game has granted but not
 // written yet are written before the process ends on request.
 //
 // gamer_grant_achievement only sets a bit in g_achievement_globals.controllers[controller]; achievements_update writes

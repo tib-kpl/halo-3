@@ -2,7 +2,7 @@
 #define NETWORKING_MESSAGES_NETWORK_MESSAGES_SIMULATION_H
 
 // The simulation messages' payloads, and their encoders and decoders defined in
-// tu/networkinglibxbox/network_messages_simulation.cpp.
+// source/networking/messages/network_messages_simulation.cpp.
 
 #include "game/player_types.h"
 

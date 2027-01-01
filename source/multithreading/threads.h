@@ -15,7 +15,7 @@ struct s_field_layout;
 
 extern "C" void threads_unlock_restricted_region(s_field_layout *region_layout);
 
-// Data defined in tu/blamlibxbox/threads.cpp that other units use.
+// Data defined in source/multithreading/threads.cpp that other units use.
 
 class c_interlocked_long;
 struct s_thread_system_globals;

@@ -4,7 +4,6 @@
 #include "tag_files/tag_types.h"
 #include <stddef.h>
 
-// Element of s_game_globals::interface_tags. March interface_get_tag_index reads the
 // leading tag references as an array indexed by interface tag.
 struct s_game_globals_interface_tags
 {

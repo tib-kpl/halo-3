@@ -234,13 +234,18 @@ void c_session_tracker::update()
         }
         if (m_flags.test(_session_tracker_allocated_bit))
         {
+            enum e_session_tracker_sort_mode
+            {
+                _session_tracker_sort_mode_none = 0,
+                _session_tracker_sort_mode_desirability = 1
+            };
             bool sorted = false;
             switch (m_state)
             {
-            case 0:
+            case _session_tracker_sort_mode_none:
                 sorted = true;
                 break;
-            case 1:
+            case _session_tracker_sort_mode_desirability:
                 sorted = update_sort_by_desirability();
                 break;
             }

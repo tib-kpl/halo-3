@@ -266,7 +266,9 @@ void *c_tag_resource_control_datum::get_root_address()
 
 bool c_tag_resource_control_datum::deferred() const
 {
-    return enabled ? active() : (((data->flags >> 1) & 1) == 0 && (data->flags & 4) != 0);
+    return enabled ? active()
+                   : (!data->test_flag(_tag_resource_control_flag_necessary_bit) &&
+                      data->test_flag(_tag_resource_control_flag_deferred_bit));
 }
 
 bool c_cache_file_tag_resource_runtime_manager_storage::set_window(c_basic_buffer<void> window,
@@ -333,14 +335,14 @@ void c_tag_resource_cache_controller::begin_tracking_resource(long resource_hand
     long cache_handle = datum_new_at_index(this->m_control_data, resource_handle);
     c_tag_resource_control_datum resource = this->get_resource_control_from_handle(cache_handle);
     tag_cache_ctl_set_state(&resource, 0);
-    resource.set_flag(4, false);
+    resource.set_flag(_tag_resource_control_flag_skip_fixup_bit, false);
     bool available =
         resource.enabled
             ? ((c_tag_resource_cache_file_datum_handler *)resource.handler)->any_optional_data(resource.external_handle)
             : ((c_tag_resource_cache_file_datum_handler *)resource.handler)
                   ->any_pageable_data(resource.external_handle);
-    resource.set_flag(5, available);
-    if (resource.test_flag(5))
+    resource.set_flag(_tag_resource_control_flag_has_pageable_data_bit, available);
+    if (resource.has_pageable_data())
         resource.data->page_handle = resource.enabled
                                          ? ((c_tag_resource_cache_file_datum_handler *)this->m_file_datum_handler)
                                                ->get_optional_page_index(resource.external_handle)
@@ -360,7 +362,7 @@ extern "C" int tag_resource_cache_get_page_reservation(c_tag_resource_cache_cont
     s_tag_resource_control_datum_data *control_datum =
         (s_tag_resource_control_datum_data *)(cache_controller->m_control_data->data +
                                               ((target_resource_handle << 3) & 0x7fff8));
-    if (control_datum->test_flag(5))
+    if (control_datum->test_flag(_tag_resource_control_flag_has_pageable_data_bit))
     {
         unsigned short definition_index = (unsigned short)control_datum->page_handle;
         c_tag_resource_page_table *reservation_table = cache_controller->m_page_table->m_table;
@@ -377,7 +379,7 @@ extern "C" int tag_resource_cache_get_page_reservation(c_tag_resource_cache_cont
 long c_tag_resource_control_datum::get_page_reservation() const
 {
     long reservation = 0;
-    if (test_flag_5())
+    if (has_pageable_data())
     {
         if (unneeded())
             reservation = 2;
@@ -423,9 +425,8 @@ void c_tag_resource_cache_controller::resource_decommit(long resource_handle)
 void c_tag_resource_cache_controller::end_tracking_resource(long resource_handle)
 {
     c_tag_resource_control_datum resource = this->get_resource_control_from_handle(resource_handle);
-    resource.set_flag(1, false);
-    unsigned char *flags = &resource.data->flags;
-    *flags &= ~4;
+    resource.set_flag(_tag_resource_control_flag_necessary_bit, false);
+    resource.set_flag(_tag_resource_control_flag_deferred_bit, false);
     resource_decommit(resource_handle);
     release_page_reservation(resource_handle);
     if (resource.enabled)
@@ -494,7 +495,7 @@ extern "C" c_basic_buffer<void> tag_resource_cache_get_resource_page_buffer(c_ta
     s_tag_resource_control_datum_data *datum =
         (s_tag_resource_control_datum_data *)controller->m_control_data->data + (resource_handle & 0xffff);
     unsigned short definition = (unsigned short)datum->page_handle;
-    c_basic_buffer<void> optional_data = ((datum->flags & 0x20) != 0)
+    c_basic_buffer<void> optional_data = datum->test_flag(_tag_resource_control_flag_has_pageable_data_bit)
                                              ? tag_resource_cache_control_get_optional_page_data(controller, definition)
                                              : c_basic_buffer<void>();
     return optional_data;
@@ -514,9 +515,9 @@ void c_tag_resource_cache_controller::orphan_unnecessary_unlocked_resources(
     {
         long resource_handle = iterator.get_index();
         c_tag_resource_control_datum resource = this->get_resource_control_from_handle(resource_handle);
-        if (!resource.test_flag(1))
+        if (!resource.test_flag(_tag_resource_control_flag_necessary_bit))
         {
-            bool required = !resource.enabled && resource.test_flag(3);
+            bool required = !resource.enabled && resource.test_flag(_tag_resource_control_flag_unneeded_bit);
             if (!required)
             {
                 release_resource_page_references(resource_handle, address_cache_control);
@@ -535,14 +536,15 @@ void c_tag_resource_cache_controller::adopt_necessary_resources()
         long optional = tag_resource_cache_control_is_optional(index);
         s_tag_resource_control_datum_data *datum =
             (s_tag_resource_control_datum_data *)(m_control_data->data + (((unsigned long)index << 3) & 0x7fff8));
-        if ((datum->flags & 2) != 0)
+        if (datum->test_flag(_tag_resource_control_flag_necessary_bit))
         {
             if (datum->state == 0)
                 datum->state = 1;
         }
         else
         {
-            bool should_adopt = ((unsigned char)optional == 0) && ((datum->flags & 8) != 0);
+            bool should_adopt =
+                ((unsigned char)optional == 0) && datum->test_flag(_tag_resource_control_flag_unneeded_bit);
             if (should_adopt && datum->state == 0)
                 datum->state = 1;
         }
@@ -553,12 +555,11 @@ void c_tag_resource_cache_controller::release_page_reservation(long resource_han
     long index = resource_handle & 0xffff;
     s_tag_resource_control_datum_data *datum =
         (s_tag_resource_control_datum_data *)(m_control_data->data + (index << 3));
-    int flags = datum->flags;
-    if ((flags & 0x40) != 0)
+    if (datum->test_flag(_tag_resource_control_flag_page_reserved_bit))
     {
         s_tag_resource_control_datum_data *res =
             (s_tag_resource_control_datum_data *)(m_control_data->data + (index << 3));
-        res->flags &= 0xbf;
+        res->set_flag(_tag_resource_control_flag_page_reserved_bit, false);
         unsigned short definition = (unsigned short)datum->page_handle;
         c_tag_resource_page_table *table = ((c_tag_resource_page_table_control_interface *)m_page_table)->m_table;
         s_tag_resource_page_datum *pages = ((s_tag_resource_page_datum *)table->m_pages->data);
@@ -663,7 +664,7 @@ bool c_tag_resource_cache_controller::all_pages_loaded(long resource_handle)
     s_tag_resource_control_datum_data *datum = resource.data;
     bool optional = resource.is_optional();
     bool result = true;
-    if ((datum->flags & 0x20) != 0)
+    if (datum->test_flag(_tag_resource_control_flag_has_pageable_data_bit))
     {
         if (optional != 0)
         {
@@ -702,7 +703,7 @@ extern "C" void tag_resource_cache_update_resource_reservation(c_tag_resource_ca
                                           (s_tag_resource_control_datum_data *)controller->m_control_data->data +
                                               (handle & 0xffff),
                                           (c_resource_buffer_handler *)controller->m_file_datum_handler);
-    if (resource.test_flag_5())
+    if (resource.has_pageable_data())
     {
         long reservation = resource.get_page_reservation();
         c_tag_resource_page_table_control_interface *pages =
@@ -710,7 +711,7 @@ extern "C" void tag_resource_cache_update_resource_reservation(c_tag_resource_ca
         long page_handle = resource.data->page_handle;
         if (!tag_resource_cache_control_reservation_sufficient(pages, page_handle, reservation))
             pages->set_page_reservation(page_handle, (e_tag_resource_page_reservation)reservation);
-        resource.data->flags |= 0x40;
+        resource.set_flag(_tag_resource_control_flag_page_reserved_bit, true);
     }
     tag_resource_set_wrapped_flag(&controller->m_available, resource.handle & 0xffff, !resource.unneeded());
     tag_resource_set_wrapped_flag(&controller->m_optional, resource.handle & 0xffff, resource.unneeded());
@@ -721,7 +722,7 @@ static __forceinline long tag_resource_cache_control_try_get_page_index(c_tag_re
 {
     s_tag_resource_control_datum_data *datum =
         &((s_tag_resource_control_datum_data *)controller->m_control_data->data)[(unsigned short)resource_handle];
-    if ((datum->flags & 0x20) != 0)
+    if (datum->test_flag(_tag_resource_control_flag_has_pageable_data_bit))
     {
         unsigned short definition = (unsigned short)datum->page_handle;
         c_tag_resource_page_table *table = controller->m_page_table->m_table;
@@ -805,10 +806,9 @@ void c_tag_resource_cache_controller::prepare_for_disposal_from_old_map(
         long cache_index = index & 0xffff;
         s_tag_resource_control_datum_data *datum =
             (s_tag_resource_control_datum_data *)(m_control_data->data + (cache_index << 3));
-        unsigned char *flags = &datum->flags;
-        datum->flags &= ~2;
-        *flags &= ~4;
-        datum->flags &= ~8;
+        datum->set_flag(_tag_resource_control_flag_necessary_bit, false);
+        datum->set_flag(_tag_resource_control_flag_deferred_bit, false);
+        datum->set_flag(_tag_resource_control_flag_unneeded_bit, false);
 
         release_page_reservation(index);
         old_map->mark_unrequired_resource(cache_index);
@@ -840,7 +840,7 @@ void c_tag_resource_cache_controller::resource_prepare_for_unloading(long resour
     if (resource.data->state == 4)
     {
         void *root = ((c_tag_resource_control_datum *)&resource)->get_root_address();
-        if (!resource.test_flag(4))
+        if (!resource.test_flag(_tag_resource_control_flag_skip_fixup_bit))
         {
             c_tag_resource_cache_file_datum_handler *resource_handler =
                 (c_tag_resource_cache_file_datum_handler *)resource.handler;
@@ -890,8 +890,7 @@ static __forceinline void tag_resource_cache_control_unpin_resource_pages(c_tag_
                                                                           long handle)
 {
     c_tag_resource_control_datum resource = tag_resource_cache_control_get_resource(controller, handle);
-    const unsigned long &flags = resource.data->flags;
-    if ((flags & 0x20) != 0)
+    if (resource.has_pageable_data())
     {
         c_tag_resource_page_table_control_interface *pages =
             (c_tag_resource_page_table_control_interface *)controller->m_page_table;
@@ -921,7 +920,7 @@ void c_tag_resource_cache_controller::resource_tear_down_references(long resourc
         bool optional = resource.enabled;
         if (resource.data->state == 3)
         {
-            if ((resource.data->flags & 0x10) == 0)
+            if (!resource.test_flag(_tag_resource_control_flag_skip_fixup_bit))
             {
                 s_tag_resource_interop_fixup_setup interop_setup = {
                     handler->get_control_data(external_handle, optional), tag_resource_cache_fetch_data(&resource),
@@ -1003,9 +1002,9 @@ bool c_tag_resource_cache_controller::resource_rebuild_references(long resource_
                                               (c_resource_buffer_handler *)m_file_datum_handler);
         if (datum_data->state == 2)
         {
-            if (datum_data->flags & 0x20)
+            if (datum_data->test_flag(_tag_resource_control_flag_has_pageable_data_bit))
                 tag_resource_cache_control_pin_resource_pages(this, resource_handle, datum_data);
-            if (!(datum_data->flags & 0x10))
+            if (!datum_data->test_flag(_tag_resource_control_flag_skip_fixup_bit))
             {
                 c_tag_resource_cache_file_datum_handler *handler =
                     (c_tag_resource_cache_file_datum_handler *)resource.handler;
@@ -1049,21 +1048,22 @@ void c_tag_resource_cache_controller::resource_update_state_to_valid(long resour
                                           (s_tag_resource_control_datum_data *)m_control_data->data +
                                               (resource_handle & 0xffff),
                                           (c_resource_buffer_handler *)m_file_datum_handler);
-    if ((resource.data->flags & 1) != 0)
+    if (resource.test_flag(_tag_resource_control_flag_registration_failed_bit))
         return;
     if (resource.data->state == 2)
         resource_rebuild_references(resource_handle);
     if (resource.data->state != 3)
         return;
     void *root = resource.get_root_address();
-    bool valid = (resource.data->flags & 0x10) != 0 || tag_resource_cache_register_resource(this, resource, root);
+    bool valid = resource.test_flag(_tag_resource_control_flag_skip_fixup_bit) ||
+                 tag_resource_cache_register_resource(this, resource, root);
     if (valid)
     {
         resource.set_state(_tag_resource_control_datum_state_active);
         return;
     }
     resource_decommit(resource_handle);
-    resource.data->flags |= 1;
+    resource.set_flag(_tag_resource_control_flag_registration_failed_bit, true);
 }
 
 static __forceinline bool tag_resource_cache_control_valid_state(const c_tag_resource_control_datum *resource)
@@ -1215,21 +1215,20 @@ extern "C" void tag_resource_cache_update_resources_from_active_set(
     {
         long resource_handle = iterator.get_index();
         c_tag_resource_control_datum resource = tag_resource_cache_control_get_resource(controller, resource_handle);
-        bool was_necessary = resource.test_flag(1);
-        bool was_unneeded = resource.test_flag(3);
-        unsigned char *flags = &resource.data->flags;
-        *flags &= ~2;
-        resource.set_flag(2, false);
-        resource.set_flag(3, false);
+        bool was_necessary = resource.test_flag(_tag_resource_control_flag_necessary_bit);
+        bool was_unneeded = resource.test_flag(_tag_resource_control_flag_unneeded_bit);
+        resource.set_flag(_tag_resource_control_flag_necessary_bit, false);
+        resource.set_flag(_tag_resource_control_flag_deferred_bit, false);
+        resource.set_flag(_tag_resource_control_flag_unneeded_bit, false);
         long external_handle = resource.external_handle;
         long owner = resource.handler->get_resource_owner(external_handle);
         bool necessary = active_set->is_resource_required(owner, external_handle);
         bool deferred = active_set->is_resource_deferred(owner, external_handle);
         bool unneeded = active_set->is_resource_unneeded(owner, external_handle);
-        resource.set_flag(1, necessary);
-        resource.set_flag(2, deferred);
-        resource.set_flag(3, resource.test_flag_5() && unneeded);
-        if (resource.test_flag_5() && !was_necessary && !was_unneeded && (necessary || unneeded))
+        resource.set_flag(_tag_resource_control_flag_necessary_bit, necessary);
+        resource.set_flag(_tag_resource_control_flag_deferred_bit, deferred);
+        resource.set_flag(_tag_resource_control_flag_unneeded_bit, resource.has_pageable_data() && unneeded);
+        if (resource.has_pageable_data() && !was_necessary && !was_unneeded && (necessary || unneeded))
             new_resources = true;
         if (resource.unneeded())
         {

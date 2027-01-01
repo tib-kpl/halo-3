@@ -116,8 +116,8 @@ c_gui_saved_film_selected_item::c_gui_saved_film_selected_item(const s_saved_gam
     memcpy(&file_reference, reference, offsetof(s_file_reference, handle));
 }
 
-bool c_gui_saved_film_selected_item::get_variants(void *game_variant, class c_game_variant *_sym_p2,
-                                                  class c_map_variant *_sym_p3) const
+bool c_gui_saved_film_selected_item::get_variants(void *game_options, class c_game_variant *game_variant,
+                                                  class c_map_variant *map_variant) const
 {
     bool result = false;
     s_saved_film_workspace work;
@@ -135,8 +135,8 @@ bool c_gui_saved_film_selected_item::get_variants(void *game_variant, class c_ga
             if (work.builtin_success.peek() == 1)
             {
                 work.invalid = false;
-                if (saved_film_parse_options_from_buffer(&work.film, game_variant, ((void *)_sym_p2), ((void *)_sym_p3),
-                                                         &work.invalid))
+                if (saved_film_parse_options_from_buffer(&work.film, game_options, ((void *)game_variant),
+                                                         ((void *)map_variant), &work.invalid))
                     result = true;
             }
         }
@@ -158,8 +158,8 @@ bool c_gui_saved_film_selected_item::get_variants(void *game_variant, class c_ga
                 if (work.saved_success.peek() == 1)
                 {
                     work.invalid = false;
-                    if (saved_film_parse_options_from_buffer(&work.film, game_variant, ((void *)_sym_p2),
-                                                             ((void *)_sym_p3), &work.invalid))
+                    if (saved_film_parse_options_from_buffer(&work.film, game_options, ((void *)game_variant),
+                                                             ((void *)map_variant), &work.invalid))
                         result = true;
                 }
             }
@@ -523,9 +523,9 @@ c_gui_saved_film_selected_item &c_gui_saved_film_selected_item::operator=(const 
     m_type = other.m_type;
     m_special_type = other.m_special_type;
     m_location = other.m_location;
-    m_flag14 = other.m_flag14;
-    m_flag15_byte = other.m_flag15_byte;
-    m_flag16_byte = other.m_flag16_byte;
+    m_is_enabled = other.m_is_enabled;
+    m_corrupt_byte = other.m_corrupt_byte;
+    m_is_new_byte = other.m_is_new_byte;
     m_metadata = other.m_metadata;
     controller_index = other.controller_index;
     file_reference = other.file_reference;
@@ -546,24 +546,24 @@ extern "C"
     {
         switch (screen->category)
         {
-        case 1:
+        case _saved_film_category_recent_films:
             return true;
-        case 2:
+        case _saved_film_category_film_clip:
             return s_saved_game_item_metadata::get_file_type_from_saved_game_type(
                        (e_saved_game_file_type)entry->file_type) == _saved_game_file_category_clip;
-        case 3:
+        case _saved_film_category_campaign_film:
             return s_saved_game_item_metadata::get_file_type_from_saved_game_type(
                        (e_saved_game_file_type)entry->file_type) == _saved_game_file_category_film &&
                    entry->campaign_id != -1;
-        case 5:
+        case _saved_film_category_editor_film:
             return s_saved_game_item_metadata::get_file_type_from_saved_game_type(
                        (e_saved_game_file_type)entry->file_type) == _saved_game_file_category_film &&
-                   entry->campaign_id == -1 && entry->game_engine_type == 5;
-        case 4:
+                   entry->campaign_id == -1 && entry->game_engine_type == _game_engine_sandbox;
+        case _saved_film_category_multiplayer_film:
         default:
             return s_saved_game_item_metadata::get_file_type_from_saved_game_type(
                        (e_saved_game_file_type)entry->file_type) == _saved_game_file_category_film &&
-                   entry->campaign_id == -1 && entry->game_engine_type != 5;
+                   entry->campaign_id == -1 && entry->game_engine_type != _game_engine_sandbox;
         }
     }
 }

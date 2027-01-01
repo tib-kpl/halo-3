@@ -295,7 +295,6 @@ extern "C" e_alert_display_mode user_interface_error_manager_get_display_mode(e_
 }
 
 // drops the queued errors of controllers no longer in use, and while errors show in the UI, the errors of
-// other controllers that are auto-dismissable (March c_gui_error_manager::clean_out_error_queue)
 extern "C" void user_interface_error_manager_clear_stale_errors(c_gui_error_manager *error_manager)
 {
     e_controller_index controller_index;

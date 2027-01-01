@@ -694,7 +694,7 @@ void c_gui_screen_pregame_selection::initialize_datasource()
     void *datasource = 0;
     switch (this->m_selection_type)
     {
-    case 2:
+    case _gui_selected_item_map:
     {
         c_static_wchar_string<1024> title;
         c_static_wchar_string<1024> description;
@@ -708,16 +708,16 @@ void c_gui_screen_pregame_selection::initialize_datasource()
             title.m_string, description.m_string, default_title.m_string, default_description.m_string);
         break;
     }
-    case 4:
+    case _gui_selected_item_hopper:
         datasource = (void *)new (0, 0, _ui_allocation_marker_dummy) c_gui_hopper_category_datasource();
         break;
-    case 0:
+    case _gui_selected_item_campaign:
         datasource = (void *)new (0, 0, _ui_allocation_marker_dummy) c_gui_level_category_datasource();
         break;
-    case 1:
+    case _gui_selected_item_difficulty:
         datasource = (void *)new (0, 0, _ui_allocation_marker_dummy) c_gui_difficulty_category_datasource();
         break;
-    case 3:
+    case _gui_selected_item_game_variant:
     {
         c_static_wchar_string<1024> title;
         c_static_wchar_string<1024> description;
@@ -731,20 +731,20 @@ void c_gui_screen_pregame_selection::initialize_datasource()
             title.m_string, description.m_string, default_title.m_string, default_description.m_string);
         break;
     }
-    case 5:
+    case _gui_selected_item_film:
         datasource =
             (void *)new (0, 0, _ui_allocation_marker_dummy) c_gui_saved_film_category_datasource(this->m_screen_index);
         break;
-    case 7:
+    case _gui_selected_item_advertisement:
         datasource = (void *)new (0, 0, _ui_allocation_marker_dummy) c_gui_network_mode_category_datasource(this);
         break;
-    case 6:
+    case _gui_selected_item_screenshot:
     default:
         break;
     }
     if (datasource)
     {
-        if (((c_gui_data *)datasource)->initialize(0xfe))
+        if (((c_gui_data *)datasource)->initialize(STRING_ID(global, category)))
             this->m_datasource[this->m_datasource_count++] = (c_gui_data *)datasource;
         else
         {
@@ -784,11 +784,11 @@ void c_gui_screen_pregame_selection::set_current_category(class c_gui_data *data
         return;
 
     long category = -1;
-    if (data->get_integer_value(element_handle, 0xfe, &category))
+    if (data->get_integer_value(element_handle, STRING_ID(global, category), &category))
     {
         switch (this->m_selection_type)
         {
-        case 2:
+        case _gui_selected_item_map:
             if (!get_alpha_is_internal_beta())
             {
                 c_gui_map_subitem_selectable_item_datasource *datasource =
@@ -803,7 +803,7 @@ void c_gui_screen_pregame_selection::set_current_category(class c_gui_data *data
                 }
             }
             break;
-        case 4:
+        case _gui_selected_item_hopper:
         {
             c_gui_hopper_subitem_selectable_item_datasource *datasource =
                 new (0, 0, _ui_allocation_marker_dummy) c_gui_hopper_subitem_selectable_item_datasource();
@@ -816,7 +816,7 @@ void c_gui_screen_pregame_selection::set_current_category(class c_gui_data *data
             }
             break;
         }
-        case 0:
+        case _gui_selected_item_campaign:
         {
             c_gui_level_subitem_selectable_item_datasource *datasource =
                 new (0, 0, _ui_allocation_marker_dummy) c_gui_level_subitem_selectable_item_datasource();
@@ -830,7 +830,7 @@ void c_gui_screen_pregame_selection::set_current_category(class c_gui_data *data
             }
             break;
         }
-        case 3:
+        case _gui_selected_item_game_variant:
         {
             c_gui_game_variant_subitem_selectable_item_datasource *datasource =
                 new (0, 0, _ui_allocation_marker_dummy) c_gui_game_variant_subitem_selectable_item_datasource();
@@ -844,7 +844,7 @@ void c_gui_screen_pregame_selection::set_current_category(class c_gui_data *data
             }
             break;
         }
-        case 5:
+        case _gui_selected_item_film:
         {
             c_gui_data *datasource =
                 (c_gui_data *)user_interface_malloc_tracked(sizeof(c_gui_saved_film_subitem_datasource), 0, 0);
@@ -863,8 +863,8 @@ void c_gui_screen_pregame_selection::set_current_category(class c_gui_data *data
             }
             break;
         }
-        case 7:
-            if (category != 2)
+        case _gui_selected_item_advertisement:
+            if (category != _network_mode_category_offline)
             {
                 c_gui_network_mode_subitem_selectable_item_datasource *datasource =
                     new (0, 0, _ui_allocation_marker_dummy) c_gui_network_mode_subitem_selectable_item_datasource(this);
@@ -995,7 +995,7 @@ bool c_gui_screen_pregame_selection::handle_dialog_result(const c_dialog_result_
         case _gui_dialog_choice_second:
             begin_selected_item_text_edit(dialog_result_message->get_controller(), false, true);
             break;
-        case 2:
+        case _gui_dialog_choice_third:
             if (m_pending_delete_task == -1)
             {
                 void *allocation = user_interface_malloc_tracked(sizeof(c_load_dialog_screen_message), 0, 0);
@@ -1071,36 +1071,36 @@ void c_gui_screen_pregame_selection::update(unsigned long current_milliseconds)
         data = ((c_gui_list_widget *)list)->get_data();
     switch (this->m_selection_type)
     {
-    case 2:
+    case _gui_selected_item_map:
         header = _string_id_select_map;
         help = _string_id_subitem_map;
         break;
-    case 0:
+    case _gui_selected_item_campaign:
         header = _string_id_select_level;
         help = _string_id_subitem_level;
         break;
-    case 1:
+    case _gui_selected_item_difficulty:
         header = _string_id_select_difficulty;
         help = _string_id_subitem_difficulty;
         break;
-    case 3:
+    case _gui_selected_item_game_variant:
         header = _string_id_select_game;
         help = _string_id_subitem_game;
         break;
-    case 4:
+    case _gui_selected_item_hopper:
         header = _string_id_select_hopper;
         help = _string_id_subitem_hopper;
         break;
-    case 5:
+    case _gui_selected_item_film:
         header = _string_id_select_film;
         help = _string_id_subitem_film;
         break;
-    case 7:
+    case _gui_selected_item_advertisement:
         header = _string_id_select_network_mode;
         help = _string_id_subitem_network_mode;
         break;
     }
-    this->set_text_widget_string_id(0x29d, header);
+    this->set_text_widget_string_id(STRING_ID(global, title), header);
     this->set_text_widget_string_id(_string_id_subitem_header, help);
     if (list && other && data)
     {
@@ -1113,8 +1113,8 @@ void c_gui_screen_pregame_selection::update(unsigned long current_milliseconds)
     if (list && other && data)
     {
         {
-            bool list_focused =
-                focused && focused->get_type() == 5 && gui_widget_get_parent_list_widget(focused) == list;
+            bool list_focused = focused && focused->get_type() == _gui_list_item_widget &&
+                                gui_widget_get_parent_list_widget(focused) == list;
             bool focus = list_focused;
             c_gui_data *source = data;
             if (!focus)
@@ -1418,13 +1418,13 @@ bool c_gui_screen_pregame_selection::handle_controller_input_message(const c_con
     c_gui_list_widget *category_list = (c_gui_list_widget *)get_child_widget(_gui_list_widget, _string_id_category);
     c_gui_list_widget *item_list = (c_gui_list_widget *)get_child_widget(_gui_list_widget, _string_id_subitem);
     c_gui_widget *focused = get_focused_widget();
-    bool category_focused = focused && focused->get_type() == 5 &&
+    bool category_focused = focused && focused->get_type() == _gui_list_item_widget &&
                             gui_widget_get_parent_list_widget(focused) == (c_gui_widget *)category_list;
-    if (message->get_event_type() == 13)
+    if (message->get_event_type() == _event_type_button_press)
     {
         switch (message->get_component())
         {
-        case 1:
+        case _controller_component_button_b:
             if (category_focused)
                 transition_out_with_transition_type(1, _screen_transition_normal);
             else if (category_list)
@@ -1432,13 +1432,13 @@ bool c_gui_screen_pregame_selection::handle_controller_input_message(const c_con
                                                true);
             handled = true;
             break;
-        case 2:
+        case _controller_component_button_x:
             if (::user_interface_squad_in_or_after_countdown())
             {
                 ::user_interface_squad_stop_countdown_timer(message->get_controller(), -1, false);
                 handled = true;
             }
-            else if (m_selection_type == 7)
+            else if (m_selection_type == _gui_selected_item_advertisement)
             {
                 c_gui_data *data = (category_list)->get_data();
                 long element_handle = (category_list)->get_focused_element_handle();
@@ -1461,7 +1461,7 @@ bool c_gui_screen_pregame_selection::handle_controller_input_message(const c_con
                         s_saved_game_item_metadata file_compact;
                         switch (item->get_location())
                         {
-                        case 1:
+                        case _gui_stored_item_location_saved_game_file:
                         {
                             long dialog_name = item->get_enabled()
                                                    ? STRING_ID(gui_dialog, pregame_selection_item_options_corrupt)
@@ -1486,7 +1486,7 @@ bool c_gui_screen_pregame_selection::handle_controller_input_message(const c_con
                             handled = true;
                             break;
                         }
-                        case 2:
+                        case _gui_stored_item_location_autosave_queue:
                         {
                             long element_handle = (list)->get_focused_element_handle();
                             c_gui_data *pregame_data = m_current_category_datasource;
@@ -1513,13 +1513,13 @@ bool c_gui_screen_pregame_selection::handle_controller_input_message(const c_con
             break;
         }
     }
-    else if (message->get_event_type() == 2 && !category_focused && category_list)
+    else if (message->get_event_type() == _event_type_tab_left && !category_focused && category_list)
     {
         (this)->transfer_focus_to_list(category_list, (category_list)->get_focused_element_handle(), false, true);
         handled = true;
     }
-    else if (message->get_event_type() == 4 && category_focused && category_list && (category_list)->get_data() &&
-             get_current_category_element_handle() != -1)
+    else if (message->get_event_type() == _event_type_tab_right && category_focused && category_list &&
+             (category_list)->get_data() && get_current_category_element_handle() != -1)
     {
         if (item_list && (item_list)->get_data() && (item_list)->get_data()->get_current_item_count())
             (this)->transfer_focus_to_list(item_list, (item_list)->get_focused_element_handle(), true, false);
@@ -1601,7 +1601,7 @@ bool c_gui_screen_pregame_selection::handle_list_item_chosen(const c_controller_
                     {
                         switch (m_selection_type)
                         {
-                        case 1:
+                        case _gui_selected_item_difficulty:
                         {
                             const c_gui_selected_item *item =
                                 gui_data->get_gui_selected_item(list_item_widget->get_element_handle());
@@ -1615,7 +1615,7 @@ bool c_gui_screen_pregame_selection::handle_list_item_chosen(const c_controller_
                             }
                             break;
                         }
-                        case 2:
+                        case _gui_selected_item_map:
                         {
                             if (get_alpha_is_internal_beta())
                             {
@@ -1632,7 +1632,7 @@ bool c_gui_screen_pregame_selection::handle_list_item_chosen(const c_controller_
                             }
                         }
                         // fall through
-                        case 7:
+                        case _gui_selected_item_advertisement:
                         {
                             const c_gui_selected_item *item =
                                 gui_data->get_gui_selected_item(list_item_widget->get_element_handle());

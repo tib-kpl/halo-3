@@ -11,7 +11,6 @@ class c_player_profile_interface;
 
 // The display settings pane installs this proxy over its start menu items list:
 // a proxy of that list that answers the current-value string ids from the controller's profile and the global
-// preferences. Same shape as March's c_settings_controls_sidebar_items_datasource.
 class c_alternate_controller_datasource : public c_gui_data_proxy
 {
 public:

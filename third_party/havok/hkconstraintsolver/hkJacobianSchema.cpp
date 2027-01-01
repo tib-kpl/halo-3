@@ -4,9 +4,7 @@ void phys_schema::verify_schema_info_arrays()
     // All schema size and temporary-count checks are debug assertions.
 }
 
-// Port link (P5): tables owned by hkconstraintsolver:hkJacobianSchema.obj
-// (data-owners.tsv). Entries are indexed by SchemaType; contents match the
-// reference image exactly (default.pe, file offset = rva).
+// Schema size tables indexed by SchemaType.
 unsigned char phys_schema::s_schemaSize[] = {
     0x10, // END
     0x10, // HEADER

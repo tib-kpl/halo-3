@@ -20,7 +20,8 @@ enum e_network_mode_choice
     _network_mode_choice_xbox_live_advertise_invite_only,
     _network_mode_choice_system_link_advertise,
     _network_mode_choice_system_link_browse,
-    k_network_mode_choice_count
+    _network_mode_choice_offline = 5,
+    k_network_mode_choice_count = 5
 };
 #include "interface/gui_selected_items.h"
 #include "interface/gui_data.h"

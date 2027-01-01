@@ -15,7 +15,7 @@ enum e_online_lsp_service_type;
 bool network_webstats_submit_buffer(e_online_lsp_service_type service_type, const void *buffer, long buffer_size,
                                     const char *content_type, long timeout);
 
-// Data defined in tu/networkinglibxbox/network_webstats.cpp that other units use.
+// Data defined in source/networking/tools/network_webstats.cpp that other units use.
 
 struct s_webstats_globals;
 

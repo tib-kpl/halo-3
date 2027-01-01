@@ -4,7 +4,7 @@
 #include "camera/camera_types.h"
 #include "game/director_perspective_types.h"
 
-// Functions and types defined in tu/blamlibxbox/following_camera.cpp.
+// Functions and types defined in source/camera/following_camera.cpp.
 
 struct s_unit_camera;
 
@@ -19,9 +19,9 @@ public:
     virtual void update(long user_index, float elapsed_time, s_observer_command *command);
     virtual void set_target(long target);
 
-    // tmp/probe (GAME-CHANGES "High-Hz camera"): the lagging offset update() added to the command's position (world
+    // PC port: the lagging offset update() added to the command's position (world
     // space). update() moves it every main-loop pass, while the rest of the command's position moves only on ticks;
-    // the render-side interpolation (tmp/probe/extra/high_hz_interpolation.cpp) takes it out of the observer's focus to
+    // the render-side interpolation (port/app/features/high_hz_interpolation.cpp) takes it out of the observer's focus to
     // blend only the tick-driven part. An accessor only: the layout and update() are unchanged.
     const real_vector3d *get_acceleration_offset() const { return &m_acceleration_offset; }
 

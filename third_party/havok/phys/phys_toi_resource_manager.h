@@ -32,7 +32,6 @@ public:
     virtual phys_result begin_toi_setup_resources(const phys_toi_event &event,
                                                   const phys_array<phys_toi_event> &other_events,
                                                   phys_toi_resources &resources_out) = 0;
-    // March 0x83593348/0x83593358 supply the base defaults.
     virtual phys_toi_resource_response on_toi_unsolvable(phys_array<constraint_violation_info> &)
     {
         return PHYS_TOI_RESOURCE_MANAGER_RESPONSE_CONTINUE;

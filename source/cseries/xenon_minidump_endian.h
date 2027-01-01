@@ -2,7 +2,7 @@
 #define CSERIES_XENON_MINIDUMP_ENDIAN_H
 
 // The minidump stream records (the layout the dump file stores), and the functions defined in
-// tu/blamlibxbox/xenon_minidump_endian.cpp that swap them.
+// source/cseries/xenon_minidump_endian.cpp that swap them.
 
 struct s_minidump_location_descriptor
 {

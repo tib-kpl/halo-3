@@ -9,13 +9,17 @@ struct s_global_tuning
     {
         struct
         {
-            float f0, f4, f8, fc;
+            float biped_modifier;
+            float vehicle_modifier;
+            float weapon_modifier;
+            float equipment_modifier;
             float terminal_modifier;
             float projectile_modifier;
-            float f18, f1c;
+            float scenery_modifier;
+            float machine_modifier;
             float control_modifier;
             float sound_scenery_modifier;
-            float f28;
+            float crate_modifier;
             float creature_modifier;
             float giant_modifier;
             float effect_scenery_modifier;
@@ -26,7 +30,7 @@ struct s_global_tuning
 struct s_player_tuning
 {
     unsigned long flags;
-    float f4;
+    float water_scale;
     union
     {
         float f8;
@@ -91,7 +95,7 @@ static_assert(sizeof(s_global_tuning) == 0x38, "s_global_tuning_size_check");
 static_assert(offsetof(s_global_tuning, terminal_modifier) == 0x10, "s_global_tuning_terminal_check");
 static_assert(offsetof(s_global_tuning, control_modifier) == 0x20, "s_global_tuning_control_check");
 static_assert(offsetof(s_global_tuning, creature_modifier) == 0x2c, "s_global_tuning_creature_check");
-static_assert(offsetof(s_player_tuning, f4) == 4, "s_player_tuning_f4_check");
+static_assert(offsetof(s_player_tuning, water_scale) == 4, "s_player_tuning_water_scale_check");
 static_assert(offsetof(s_player_tuning, delta) == 0xc, "s_player_tuning_delta_check");
 static_assert(offsetof(s_player_tuning, lod_distance_scale) == 0x18, "s_player_tuning_lod_distance_scale_check");
 static_assert(offsetof(s_player_tuning, decal_distance) == 0x1c, "s_player_tuning_decal_distance_check");

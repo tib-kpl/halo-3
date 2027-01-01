@@ -17,7 +17,7 @@ struct s_user_interface_tag_globals
     unsigned long : 32;
     unsigned long : 32;
     unsigned long : 32;
-    c_typed_tag_block<s_tag_reference> screen_widgets; // March 836761d4/836761ec: count at +0x30, references at +0x34.
+    c_typed_tag_block<s_tag_reference> screen_widgets;
 };
 
 static_assert(offsetof(s_user_interface_tag_globals, screen_widgets) == 0x30,
@@ -29,7 +29,7 @@ c_gui_data *interface_get_global_datasource(long identifier);
 bool get_alpha_is_locked_down(void);
 bool get_alpha_is_internal_beta(void);
 
-// Shared by tu/interfacelibxbox/user_interface.cpp and tu/networkinglibxbox/network_session.cpp.
+// Shared by source/interface/user_interface.cpp and source/networking/session/network_session.cpp.
 static __forceinline bool get_alpha_is_internal()
 {
     bool internal = false;

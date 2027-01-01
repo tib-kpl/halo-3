@@ -1,4 +1,6 @@
 #include "sound/game_sound_globals.h"
+#include "objects/object_types.h"
+#include "objects/object_pathfinding_policy_types.h"
 #include "visibility/visibility_portal_activation_types.h"
 #include "memory/tls_globals.h"
 #include "devices/device_animation_control.h"
@@ -119,7 +121,7 @@ static __forceinline void device_machines_set_door_occlusion(long bsp_index, lon
 
 static __forceinline void machine_align_rigid_bodies_to_node_positions(long object_index)
 {
-    s_machine_datum *machine = (s_machine_datum *)object_get_and_verify_type(object_index, 128);
+    s_machine_datum *machine = (s_machine_datum *)object_get_and_verify_type(object_index, _object_mask_machine);
     havok_object_keyframed_rigid_bodies_to_node_transforms(object_index, true);
     machine->machine_flags.set(_machine_flag_6, false);
 }
@@ -127,18 +129,18 @@ static __forceinline void machine_align_rigid_bodies_to_node_positions(long obje
 bool machine_update(long object_index)
 {
     bool result = false;
-    s_machine_datum *machine = (s_machine_datum *)object_get_and_verify_type(object_index, 128);
+    s_machine_datum *machine = (s_machine_datum *)object_get_and_verify_type(object_index, _object_mask_machine);
     const s_machine_definition *definition = (const s_machine_definition *)tag_get('mach', machine->definition_index);
     c_animation_manager *manager = 0;
     if (object_has_animation_manager(object_index))
         manager = (c_animation_manager *)object_header_block_get(machine, &machine->animation);
 
-    machine->device_flags &= ~0x100UL;
+    machine->device_flags &= ~FLAG(_device_moving_bit);
     float zero = 0.0f;
     float one = 1.0f;
-    if ((machine->device_flags & 8) != 0)
+    if (TEST_BIT(machine->device_flags, _device_position_animated_bit))
     {
-        if ((machine->device_flags & 0x20) == 0)
+        if (!TEST_BIT(machine->device_flags, _device_position_animation_finished_bit))
         {
             float previous_position = machine->device_position;
             float playback_ratio;
@@ -148,9 +150,9 @@ bool machine_update(long object_index)
             machine->device_position = playback_ratio;
             machine->position_velocity = (playback_ratio - previous_position) / tls_game_time_globals()->tick_length;
             if (finished)
-                machine->device_flags |= 0x20;
+                machine->device_flags |= FLAG(_device_position_animation_finished_bit);
             else
-                machine->device_flags &= ~0x20UL;
+                machine->device_flags &= ~FLAG(_device_position_animation_finished_bit);
             device_set_animation_changed(object_index);
             result = true;
         }
@@ -159,12 +161,12 @@ bool machine_update(long object_index)
     {
         s_device_group_datum *group = device_machines_group_get(machine->position_group_index);
         if (group->actual_value != machine->device_position || machine->position_velocity != zero ||
-            (machine->device_flags & 0x80) != 0)
+            TEST_BIT(machine->device_flags, _device_force_position_update_bit))
         {
             if (manager != 0 && machine->position_channel.valid())
             {
                 float playback_ratio = machine->device_position;
-                if ((machine->device_flags & 1) != 0)
+                if (TEST_BIT(machine->device_flags, _device_position_reversed_bit))
                     playback_ratio = one - playback_ratio;
                 machine->position_channel.set_frame_position_from_playback_ratio(playback_ratio);
             }
@@ -177,9 +179,9 @@ bool machine_update(long object_index)
                                      definition->position_transition_time * power;
             bool opening = machine->position_velocity > zero;
             if (acceleration > zero && maximum_velocity > zero)
-                machine->device_flags |= 0x100;
+                machine->device_flags |= FLAG(_device_moving_bit);
             else
-                machine->device_flags &= ~0x100UL;
+                machine->device_flags &= ~FLAG(_device_moving_bit);
 
             if ((float)machine->delay_ticks * tls_game_time_globals()->tick_length >= definition->delay_time ||
                 machine->device_position != zero || group->actual_value < machine->device_position)
@@ -201,13 +203,14 @@ bool machine_update(long object_index)
                                                             ? definition->open_up.index
                                                             : definition->close_down.index);
                 }
-                if (previous_position != machine->device_position || (machine->device_flags & 0x80) != 0)
+                if (previous_position != machine->device_position ||
+                    TEST_BIT(machine->device_flags, _device_force_position_update_bit))
                 {
                     device_set_animation_changed(object_index);
                     if (manager != 0 && machine->position_channel.valid())
                     {
                         float playback_ratio;
-                        if ((machine->device_flags & 1) != 0)
+                        if (TEST_BIT(machine->device_flags, _device_position_reversed_bit))
                             playback_ratio = one - machine->device_position;
                         else
                             playback_ratio = machine->device_position;
@@ -230,21 +233,21 @@ bool machine_update(long object_index)
         }
     }
 
-    if ((machine->device_flags & 0x10) != 0)
+    if (TEST_BIT(machine->device_flags, _device_overlay_animated_bit))
     {
-        if ((machine->device_flags & 0x40) == 0)
+        if (!TEST_BIT(machine->device_flags, _device_overlay_animation_finished_bit))
         {
             bool finished = device_update_animation_control(object_index, &machine->power_and_overlay_control, manager,
                                                             &machine->power_and_overlay_track_channel, zero, 0);
             if (finished)
-                machine->device_flags |= 0x40;
+                machine->device_flags |= FLAG(_device_overlay_animation_finished_bit);
             else
-                machine->device_flags &= ~0x40UL;
+                machine->device_flags &= ~FLAG(_device_overlay_animation_finished_bit);
             device_set_animation_changed(object_index);
             result = true;
         }
     }
-    else if ((machine->device_flags & 8) == 0 && machine->power_group_index != -1)
+    else if (!TEST_BIT(machine->device_flags, _device_position_animated_bit) && machine->power_group_index != -1)
     {
         s_device_group_datum *group = device_machines_group_get(machine->power_group_index);
         if (group->actual_value != machine->power || machine->power_velocity != zero)
@@ -267,9 +270,9 @@ bool machine_update(long object_index)
         }
     }
 
-    if ((machine->device_flags & 8) != 0 || machine->position_group_index != -1)
+    if (TEST_BIT(machine->device_flags, _device_position_animated_bit) || machine->position_group_index != -1)
     {
-        if ((machine->device_flags & 0x80) != 0)
+        if (TEST_BIT(machine->device_flags, _device_force_position_update_bit))
         {
             if (((1 << object_get_type(object_index)) & 0x80) != 0)
             {
@@ -277,7 +280,7 @@ bool machine_update(long object_index)
                 machine_align_rigid_bodies_to_node_positions(object_index);
             }
             result = true;
-            machine->device_flags &= ~0x80UL;
+            machine->device_flags &= ~FLAG(_device_force_position_update_bit);
         }
     }
     return result;
@@ -285,7 +288,7 @@ bool machine_update(long object_index)
 
 void machine_place(long object_index, s_scenario_machine *scenario_machine)
 {
-    s_machine_datum *machine = (s_machine_datum *)object_get_and_verify_type(object_index, 128);
+    s_machine_datum *machine = (s_machine_datum *)object_get_and_verify_type(object_index, _object_mask_machine);
     if ((scenario_machine->flags & 1) != 0)
         machine->machine_flags.set(_machine_flag_0, true);
     if ((scenario_machine->flags & 32) != 0)
@@ -303,44 +306,44 @@ void machine_place(long object_index, s_scenario_machine *scenario_machine)
     machine->object_flag_bits().set(_object_data_flag_22, false);
     machine->object_flag_bits().set(_object_data_flag_23, false);
     long definition_index = machine->definition_index;
-    short policy = 3;
+    short policy = _object_pathfinding_policy_none;
     switch (scenario_machine->pathfinding_policy)
     {
-    case 0:
+    case _scenario_machine_pathfinding_policy_tag_default:
         if (definition_index != -1)
         {
             const s_machine_definition *definition = (const s_machine_definition *)tag_get('mach', definition_index);
             switch (definition->pathfinding_policy)
             {
-            case 0:
-                policy = 2;
+            case _machine_pathfinding_policy_discs:
+                policy = _object_pathfinding_policy_dynamic;
                 break;
-            case 1:
-                policy = 1;
+            case _machine_pathfinding_policy_sectors:
+                policy = _object_pathfinding_policy_static;
                 break;
-            case 2:
-                policy = 0;
+            case _machine_pathfinding_policy_cut_out:
+                policy = _object_pathfinding_policy_cut_out;
                 break;
             }
         }
         break;
-    case 1:
-        policy = 2;
+    case _scenario_machine_pathfinding_policy_discs:
+        policy = _object_pathfinding_policy_dynamic;
         break;
-    case 2:
-        policy = 1;
+    case _scenario_machine_pathfinding_policy_sectors:
+        policy = _object_pathfinding_policy_static;
         break;
-    case 3:
-        policy = 0;
+    case _scenario_machine_pathfinding_policy_cut_out:
+        policy = _object_pathfinding_policy_cut_out;
         break;
     }
     switch (policy)
     {
-    case 0:
-    case 3:
+    case _object_pathfinding_policy_cut_out:
+    case _object_pathfinding_policy_none:
         machine->object_flag_bits().set(_object_data_flag_23, true);
         break;
-    case 1:
+    case _object_pathfinding_policy_static:
         machine->object_flag_bits().set(_object_data_flag_22, true);
         object_refresh_reference_frames(object_index);
         machine->object_flag_bits().set(_object_data_flag_23, true);
@@ -351,13 +354,13 @@ void machine_place(long object_index, s_scenario_machine *scenario_machine)
 
 void machine_unplace(long object_index)
 {
-    s_machine_datum *machine = (s_machine_datum *)object_get_and_verify_type(object_index, 128);
+    s_machine_datum *machine = (s_machine_datum *)object_get_and_verify_type(object_index, _object_mask_machine);
     machine->machine_flags.m_storage = 0;
 }
 
 bool machine_new(long object_index, object_placement_data *placement, bool *out_of_memory)
 {
-    s_machine_datum *machine = (s_machine_datum *)object_get_and_verify_type(object_index, 128);
+    s_machine_datum *machine = (s_machine_datum *)object_get_and_verify_type(object_index, _object_mask_machine);
     const s_machine_definition *definition = (const s_machine_definition *)tag_get('mach', machine->definition_index);
     machine->object_flag_bits().set(_object_data_flag_12, machine_definition_flag_test(definition, 2));
     machine->object_flag_bits().set(_object_data_flag_13, machine_definition_flag_test(definition, 2));
@@ -369,7 +372,7 @@ bool machine_new(long object_index, object_placement_data *placement, bool *out_
 
 void machine_delete(long object_index)
 {
-    s_machine_datum *machine = (s_machine_datum *)object_get_and_verify_type(object_index, 128);
+    s_machine_datum *machine = (s_machine_datum *)object_get_and_verify_type(object_index, _object_mask_machine);
     if (machine->pathfinding_count > 0)
     {
         for (long door_index = machine->pathfinding_object_index;
@@ -385,14 +388,14 @@ void machine_delete(long object_index)
 
 bool machine_door_test_object(long machine_index, long *objects, short count)
 {
-    s_machine_datum *machine = (s_machine_datum *)object_get_and_verify_type(machine_index, 128);
+    s_machine_datum *machine = (s_machine_datum *)object_get_and_verify_type(machine_index, _object_mask_machine);
     bool result = false;
     if ((machine->machine_flags.m_storage & 1) == 0)
     {
         for (long i = 0; i < count; i++)
         {
             long index = objects[i];
-            unit_datum *obj = (unit_datum *)object_get_and_verify_type(index, -1);
+            unit_datum *obj = (unit_datum *)object_get_and_verify_type(index, _object_mask_all);
             if (((1 << obj->object.identifier_type) & 4099) != 0)
             {
                 unit_datum *unit = obj;
@@ -435,7 +438,7 @@ bool machine_door_test_object(long machine_index, long *objects, short count)
 bool machine_compute_activation(long object_index, const s_game_cluster_bit_vectors *active, bool *out_active)
 {
     bool result = false;
-    s_machine_datum *machine = (s_machine_datum *)object_get_and_verify_type(object_index, 128);
+    s_machine_datum *machine = (s_machine_datum *)object_get_and_verify_type(object_index, _object_mask_machine);
     if (machine->pathfinding_count > 0)
     {
         long bsp_index = machine->pathfinding_bsp_index;

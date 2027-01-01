@@ -328,7 +328,7 @@ static __forceinline bool window_game_in_progress()
 }
 static __forceinline bool window_game_is_ui_shell()
 {
-    return tls_game_globals()->options.game_mode == 3;
+    return tls_game_globals()->options.game_mode == _game_mode_mainmenu;
 }
 
 c_gui_screen_widget *c_window_manager::get_responding_screen(e_controller_index controller_index,
@@ -521,18 +521,18 @@ static __forceinline void window_manager_critical_section_leave(long index)
 static __forceinline e_controller_index window_manager_controller_next_switch(e_controller_index index)
 {
     e_controller_index next;
-    switch (index + 1)
+    switch (index)
     {
-    case 0:
+    case _controller_index_none:
         next = _controller0;
         break;
-    case 1:
+    case _controller0:
         next = _controller1;
         break;
-    case 2:
+    case _controller1:
         next = _controller2;
         break;
-    case 3:
+    case _controller2:
         next = _controller3;
         break;
     default:
@@ -660,7 +660,7 @@ extern "C" void window_manager_play_input_sound(int override_index, int input_ty
     case _event_type_button_press:
         switch (input_component)
         {
-        case 0:
+        case _controller_component_button_a:
             user_interface_play_sound(_ui_sound_a_button, override_index);
             return;
         case _controller_component_button_b:
@@ -686,16 +686,16 @@ extern "C" void window_manager_play_input_sound(int override_index, int input_ty
         case _controller_component_button_y:
             user_interface_play_sound(_ui_sound_y_button, override_index);
             return;
-        case 5:
+        case _controller_component_button_left_bumper:
             user_interface_play_sound(_ui_sound_left_bumper, override_index);
             return;
-        case 4:
+        case _controller_component_button_right_bumper:
             user_interface_play_sound(_ui_sound_right_bumper, override_index);
             return;
-        case 6:
+        case _controller_component_button_left_trigger:
             user_interface_play_sound(_ui_sound_left_trigger, override_index);
             return;
-        case 7:
+        case _controller_component_button_right_trigger:
             user_interface_play_sound(_ui_sound_right_trigger, override_index);
             return;
         default:
@@ -872,26 +872,26 @@ extern "C" void window_manager_close_screen_animated(c_window_manager *window_ma
             bit = -1;
             switch (animation_mode)
             {
-            case 0:
+            case _screen_transition_none:
                 bit = -1;
                 break;
-            case 1:
-                bit = 6;
+            case _screen_transition_normal:
+                bit = _animation_state_transition_from_screen;
                 break;
-            case 2:
-                bit = 8;
+            case _screen_transition_back:
+                bit = _animation_state_transition_back_from_screen;
                 break;
-            case 4:
-                bit = 13;
+            case _screen_transition_start_menu_next:
+                bit = _animation_state_list_display_group_transition_out;
                 break;
-            case 3:
-                bit = 12;
+            case _screen_transition_start_menu_previous:
+                bit = _animation_state_list_display_group_transition_in;
                 break;
-            case 5:
-                bit = 33;
+            case _screen_transition_custom0:
+                bit = _animation_state_custom_transition_out0;
                 break;
-            case 6:
-                bit = 35;
+            case _screen_transition_start_menu_back:
+                bit = _animation_state_custom_transition_out1;
                 break;
             }
             screen->start_animation_at_time((e_animation_state)bit, -1, true);
@@ -1366,7 +1366,7 @@ __forceinline c_main_menu_screen_widget::c_main_menu_screen_widget(long name) :
 __forceinline c_gui_screen_carnage_report::c_gui_screen_carnage_report(long name) :
     c_gui_screen_widget(name), current_value_name(0), player_index(NONE)
 {
-    if (tls_game_globals()->options.game_mode == 1)
+    if (tls_game_globals()->options.game_mode == _game_mode_campaign)
         report_type = 2;
     else if (user_interface_networking_get_final_game_results())
         report_type = 1;
@@ -1669,7 +1669,7 @@ void c_window_manager::handle_global_controller_event(s_event_record *event)
     long screen_name = screen ? screen->m_name : -1;
     c_controller_interface *controller = &g_controller_globals.controllers[event->controller];
     window_manager_update_last_input_time();
-    if (simulation_starting_up() && window_game_is_ui_shell() && g_user_interface_networking_globals.start_pending)
+    if (game_in_progress() && window_game_is_ui_shell() && g_user_interface_networking_globals.start_pending)
     {
         if (event->type == 13 && event->component == 1)
         {
@@ -1727,26 +1727,26 @@ static __forceinline long window_manager_transition_in_animation_state(long tran
     long animation_state = -1;
     switch (transition_type)
     {
-    case 0:
+    case _screen_transition_none:
         animation_state = -1;
         break;
-    case 1:
-        animation_state = 7;
+    case _screen_transition_normal:
+        animation_state = _animation_state_transition_to_screen;
         break;
-    case 2:
-        animation_state = 9;
+    case _screen_transition_back:
+        animation_state = _animation_state_transition_back_to_screen;
         break;
-    case 4:
-        animation_state = 11;
+    case _screen_transition_start_menu_next:
+        animation_state = _animation_state_cycle_display_panes_next;
         break;
-    case 3:
-        animation_state = 10;
+    case _screen_transition_start_menu_previous:
+        animation_state = _animation_state_cycle_display_panes_previous;
         break;
-    case 5:
-        animation_state = 32;
+    case _screen_transition_custom0:
+        animation_state = _animation_state_custom_transition_in0;
         break;
-    case 6:
-        animation_state = 34;
+    case _screen_transition_start_menu_back:
+        animation_state = _animation_state_custom_transition_in1;
         break;
     }
     return animation_state;
@@ -1776,7 +1776,7 @@ c_gui_screen_widget *c_window_manager::load_screen(e_controller_index controller
             font_state.active = 1;
             g_font_cache_globals = &g_internal_font_cache_globals;
         }
-        success = screen_stacks->m_active_screens && simulation_starting_up();
+        success = screen_stacks->m_active_screens && game_in_progress();
         font_cache_unlock(&font_state);
     }
     if (success)
@@ -1911,7 +1911,7 @@ void c_window_manager::process_unhandled_events(unsigned long current_millisecon
         {
             bool handled = false;
             bool allow = true;
-            if (game_is_scoreboard_blocked(0) != 0 && !(simulation_starting_up() && game_is_cooperative()))
+            if (game_is_scoreboard_blocked(0) != 0 && !(game_in_progress() && game_is_playback()))
                 allow = false;
             if (allow)
             {

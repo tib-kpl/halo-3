@@ -14,6 +14,7 @@
 #include "main/levels.h"
 #include "networking/session/network_session_membership.h"
 #include "networking/session/network_session_types.h"
+#include "networking/session/network_session_map_status_types.h"
 #include "networking/logic/storage/network_http_buffer_downloader.h"
 #include "networking/logic/storage/network_http_buffer_url.h"
 #include "networking/online/online_url.h"
@@ -47,6 +48,16 @@ static_assert(sizeof(void *) != 4 || (offsetof(s_hopper_update_globals, game_var
               "prepare_map_game_variant_offset");
 static_assert(sizeof(void *) != 4 || (offsetof(s_hopper_update_globals, map_variant) == 0x1fc50),
               "prepare_map_map_variant_offset");
+
+enum e_matchmaking_prepare_map_state
+{
+    _matchmaking_prepare_map_state_none = 0,
+    _matchmaking_prepare_map_state_requesting_game_and_map = 1,
+    _matchmaking_prepare_map_state_loading = 2,
+    _matchmaking_prepare_map_state_verifying = 3,
+    _matchmaking_prepare_map_state_loading_countdown = 4,
+    _matchmaking_prepare_map_state_ready_countdown = 5
+};
 
 typedef unsigned short wchar;
 
@@ -322,21 +333,21 @@ void c_life_cycle_state_handler_matchmaking_prepare_map::update_countdown(
     {
         switch (progress->state)
         {
-        case 5:
+        case _matchmaking_prepare_map_state_ready_countdown:
         {
             unsigned long start_time = m_time2;
             progress->countdown_timer =
                 prepare_map_countdown_remaining(start_time, g_network_configuration.matchmaking_ready_countdown);
             break;
         }
-        case 4:
+        case _matchmaking_prepare_map_state_loading_countdown:
         {
             unsigned long start_time = m_time2;
             progress->countdown_timer =
                 prepare_map_countdown_remaining(start_time, g_network_configuration.matchmaking_loading_countdown);
             break;
         }
-        case 3:
+        case _matchmaking_prepare_map_state_verifying:
         {
             unsigned long start_time = m_time2;
             progress->countdown_timer =
@@ -573,14 +584,14 @@ void c_life_cycle_state_handler_matchmaking_prepare_map::update_loading(
                 }
                 switch (peer->properties.map_status)
                 {
-                case 0:
+                case _network_session_map_status_none:
                     percent = 0;
                     loaded = false;
                     break;
-                case 1:
+                case _network_session_map_status_failed:
                     failed_peers |= 1 << peer_index;
                     break;
-                case 2:
+                case _network_session_map_status_precaching:
                     if (percent > peer->properties.map_progress)
                         percent = peer->properties.map_progress;
                     loaded = false;
@@ -761,16 +772,16 @@ void c_life_cycle_state_handler_matchmaking_prepare_map::update()
             }
             switch (progress.state)
             {
-            case 0:
-            case 2:
+            case _matchmaking_prepare_map_state_none:
+            case _matchmaking_prepare_map_state_loading:
                 update_loading(&progress);
                 break;
-            case 1:
+            case _matchmaking_prepare_map_state_requesting_game_and_map:
                 request_next_game_and_map(&progress);
                 break;
-            case 3:
-            case 4:
-            case 5:
+            case _matchmaking_prepare_map_state_verifying:
+            case _matchmaking_prepare_map_state_loading_countdown:
+            case _matchmaking_prepare_map_state_ready_countdown:
                 update_countdown(&progress);
                 break;
             default:

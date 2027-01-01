@@ -7,7 +7,7 @@
 #include "cseries/crt_xdk.h"
 
 // Critical section 24 guards the async profile read/write storage in
-// tu/interfacelibxbox/c_player_profile_storage.cpp.
+// source/interface/c_player_profile_storage.cpp.
 namespace
 {
 class c_player_profile_storage_scope_lock

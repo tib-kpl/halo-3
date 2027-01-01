@@ -28,7 +28,7 @@ public:
 };
 
 // Collects the resources one demand pass asks for. Methods are defined in
-// tu/blamlibxbox/tag_resource_cache_external_access.cpp; the vftable is placed from main.cpp, which builds it.
+// source/tag_files/tag_resource_cache_external_access.cpp; the vftable is placed from main.cpp, which builds it.
 class c_tag_resource_cache_controller_demand_collector : public c_tag_resource_demand_collector
 {
 public:

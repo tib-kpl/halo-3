@@ -73,15 +73,15 @@ bool c_network_storage_item_interface::begin_upload(e_controller_index controlle
     return result;
 }
 
-void c_network_storage_item_interface::notify_task_completed(enum e_network_storage_queue_task_result _sym_p1)
+void c_network_storage_item_interface::notify_task_completed(enum e_network_storage_queue_task_result result)
 {
     bool succeeded = false;
     this->previous_task = this->current_task;
-    this->task_result = (short)((int)_sym_p1);
+    this->task_result = (short)((int)result);
     this->current_task = 0;
     this->m_queue_id = -1;
     int old_flags = this->flags;
-    if (((int)_sym_p1) == 1)
+    if (((int)result) == 1)
     {
         succeeded = true;
         if (this->previous_task == 2)
@@ -99,11 +99,11 @@ void c_network_storage_item_interface::notify_task_completed(enum e_network_stor
     }
     else
     {
-        if (this->previous_task == 1 && ((int)_sym_p1) == 6)
+        if (this->previous_task == 1 && ((int)result) == 6)
         {
             this->flags |= 4;
         }
-        if (((int)_sym_p1) == 7 && (this->flags2 & 1) == 0)
+        if (((int)result) == 7 && (this->flags2 & 1) == 0)
         {
             if (this->previous_task == 1)
             {

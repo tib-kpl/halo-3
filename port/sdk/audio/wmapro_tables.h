@@ -1,6 +1,6 @@
 /*
  * port/sdk/audio: the WMA Pro (XMA) Huffman, run/level and band tables, verbatim from FFmpeg 4.4
- * libavcodec/wmaprodata.h (the copy the rexglue SDK ships, thirdparty/FFmpeg). Only the include guard and these
+ * libavcodec/wmaprodata.h. Only the include guard and these
  * comment lines differ. Used by xma_decoder.c.
  *
  * WMA 9/3/PRO compatible decoder

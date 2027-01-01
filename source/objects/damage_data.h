@@ -11,6 +11,27 @@
 struct damage_proximity_object;
 struct s_projectile_material_response_definition;
 
+enum e_damage_data_flags
+{
+    _damage_data_area_of_effect_bit = 0,
+    _damage_data_headshot_bit = 1,
+    _damage_data_kill_instantly_bit = 2,
+    _damage_data_projectile_attached_bit = 3,
+    _damage_data_silent_bit = 4,
+    _damage_data_ignore_shields_bit = 5,
+    _damage_data_infected_aoe_bit = 6,
+    _damage_data_silent_kill_bit = 7,
+    _damage_data_from_simulation_bit = 8,
+    _damage_data_transferred_bit = 9,
+    _damage_data_no_statistics_bit = 11,
+    _damage_data_direct_to_object_bit = 12,
+    _damage_data_aoe_core_bit = 13,
+    _damage_data_skip_vehicle_transfer_bit = 14,
+    _damage_data_collision_partial_multiplier_bit = 15,
+    _damage_data_aoe_model_targets_bit = 16,
+    _damage_data_kill_force_bit = 17
+};
+
 // Damage event data shared by damage, action and weapon code.
 struct s_damage_data
 {

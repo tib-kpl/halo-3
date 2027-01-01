@@ -16,6 +16,27 @@ struct pursuit_location
     c_ai_point3d point;
 };
 
+enum e_prop_view_flags
+{
+    _prop_view_flag_unassailable_bit = 0,
+    _prop_view_flag_search_initial_bit = 1,
+    _prop_view_flag_search_uncover_bit = 2,
+    _prop_view_flag_search_started_bit = 3,
+    _prop_view_flag_search_abandoned_bit = 4,
+    _prop_view_flag_search_permanently_abandoned_bit = 5,
+    _prop_view_flag_inspected_orphan_bit = 6,
+    _prop_view_flag_orphaned_once_bit = 7,
+
+    _prop_view_flag_unassailable = 1 << _prop_view_flag_unassailable_bit,
+    _prop_view_flag_search_initial = 1 << _prop_view_flag_search_initial_bit,
+    _prop_view_flag_search_uncover = 1 << _prop_view_flag_search_uncover_bit,
+    _prop_view_flag_search_started = 1 << _prop_view_flag_search_started_bit,
+    _prop_view_flag_search_abandoned = 1 << _prop_view_flag_search_abandoned_bit,
+    _prop_view_flag_search_permanently_abandoned = 1 << _prop_view_flag_search_permanently_abandoned_bit,
+    _prop_view_flag_inspected_orphan = 1 << _prop_view_flag_inspected_orphan_bit,
+    _prop_view_flag_orphaned_once = 1 << _prop_view_flag_orphaned_once_bit
+};
+
 // Per-actor perception, pursuit and orphan tracking for a prop.
 struct prop_view
 {

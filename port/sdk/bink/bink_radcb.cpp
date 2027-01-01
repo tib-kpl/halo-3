@@ -1,5 +1,5 @@
-// port/sdk/bink (both hosts): the rest of radcb.obj, RAD's callback threads (the decompiled half is
-// tu/binkxenon/radcb.cpp: the thread loop, registration, suspend / resume and freeing). Built like the game, against
+// port/sdk/bink (both hosts): the rest of radcb.obj, RAD's callback threads (the engine Bink layer is
+// third_party/bink/radcb.cpp: the thread loop, registration, suspend / resume and freeing). Built like the game, against
 // include/bink/radcb.h.
 //
 // A handler is one of eight s_callback_thread slots: a suspended thread running RAD_callback_thread every

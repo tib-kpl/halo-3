@@ -18,7 +18,7 @@
     </filter>
   </defs>
 
-  <!-- Subtle shoulder bumper accents (clean-room Xbox 360 profile) -->
+  <!-- Subtle shoulder bumper accents (Xbox 360 controller profile) -->
   <path d="M 42 29 C 52 17, 68 13, 81 15"
         fill="none" stroke="#9fc2eb" stroke-width="2.6" stroke-linecap="round" stroke-opacity="0.58"/>
   <path d="M 214 29 C 204 17, 188 13, 175 15"

@@ -63,7 +63,7 @@ void creature_control_clear(s_creature_control_data *data)
 void creature_set_actively_controlled(long object_index, bool enable)
 {
     creature_datum *object = (creature_datum *)object_get_and_verify_type(object_index, NONE);
-    bool hidden = TEST_BIT(object->object.damage_flags, 2);
+    bool hidden = TEST_BIT(object->object.damage_flags, _object_damage_body_depleted_bit);
     if (hidden)
     {
         enable = false;
@@ -211,7 +211,11 @@ void creature_damage_aftermath_compute(long creature_index, long damage_flags, c
                                        s_damage_aftermath_result_data *result)
 {
     creature_datum *creature = (creature_datum *)object_get_and_verify_type(creature_index, NONE);
-    if (TEST_BIT(damage_flags, 0))
+    enum e_creature_damage_aftermath_response_flags
+    {
+        _creature_damage_response_body_depleted_bit = 0
+    };
+    if (TEST_BIT(damage_flags, _creature_damage_response_body_depleted_bit))
     {
         const creature_definition *definition = TAG_GET('crea', creature_definition, creature->object.definition_index);
         float lower = definition->destroy_after_death_time_lower;
@@ -225,12 +229,17 @@ void creature_damage_aftermath_compute(long creature_index, long damage_flags, c
                 TAG_GET('jpt!', const s_damage_effect_definition, result->damage_definition_index);
             long damage_owner = result->damage_owner_object_index;
             short damage_type = damage_effect->damage.category;
+            enum e_creature_link_type
+            {
+                _creature_link_type_swarm = 0,
+                _creature_link_type_flock = 1
+            };
             switch (((creature_datum *)object_get_and_verify_type(creature_index, NONE))->creature.link_type)
             {
-            case 0:
+            case _creature_link_type_swarm:
                 swarm_handle_creature_death(creature_index, damage_owner, damage_type);
                 break;
-            case 1:
+            case _creature_link_type_flock:
                 flock_handle_boid_death(creature_index);
                 break;
             }
@@ -267,7 +276,7 @@ bool creature_update(long creature_index)
         {
             creature->object.damage_flags |= 64;
         }
-        if (!(bool)TEST_BIT(creature->object.damage_flags, 2) &&
+        if (!(bool)TEST_BIT(creature->object.damage_flags, _object_damage_body_depleted_bit) &&
             creature->creature.m_flags.test(_creature_flag_airborne) && creature->creature.impact_delay_ticks <= 0 &&
             creature->object.parent_object_index == -1)
         {
@@ -354,10 +363,10 @@ bool creature_try_to_impact(long creature_index)
         {
             long object_index = object_indices[object];
             s_object_header *header = object_header_get(object_index);
-            if ((1 << header->object_type) & 0x1003)
+            if ((1 << header->object_type) & _object_mask_unit)
             {
                 unit_datum *unit = (unit_datum *)header->datum;
-                if (!(bool)TEST_BIT(unit->object.damage_flags, 2) &&
+                if (!(bool)TEST_BIT(unit->object.damage_flags, _object_damage_body_depleted_bit) &&
                     game_team_is_enemy((e_game_team)creature->creature.team, unit->unit.team))
                 {
                     collision_result collision;
@@ -390,9 +399,14 @@ bool creature_try_to_impact(long creature_index)
         creature_datum *unit = (creature_datum *)object_get_and_verify_type(impact_object_index, NONE);
         bool destroy = false;
         bool infectable = false;
+        enum e_creature_definition_impact_flags
+        {
+            _creature_definition_dies_on_shield_impact_bit = 4,
+            _creature_definition_attaches_on_impact_bit = 5
+        };
         if (unit->object.shield_vitality > 0.0f)
         {
-            destroy = TEST_BIT(definition->flags, 4);
+            destroy = TEST_BIT(definition->flags, _creature_definition_dies_on_shield_impact_bit);
             if (definition->attached_shield_damage_effect.index != -1)
                 damage_effect = definition->attached_shield_damage_effect.index;
         }
@@ -410,7 +424,7 @@ bool creature_try_to_impact(long creature_index)
         }
         if (destroy)
             object_destroy_internal(creature_index, -1, -1, 0, 0);
-        else if (attach && (bool)TEST_BIT(definition->flags, 5))
+        else if (attach && (bool)TEST_BIT(definition->flags, _creature_definition_attaches_on_impact_bit))
         {
             if (!ai_swarm_creature_handle_attach(creature_index, impact_object_index))
             {

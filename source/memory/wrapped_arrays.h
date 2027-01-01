@@ -28,7 +28,6 @@ protected:
 
 #include "memory/wrapped_array.h"
 
-// A fixed-capacity array with a current count. March 2007 has end() only non-const, begin() both.
 template <typename t_element, long k_maximum_count>
 class c_static_sized_dynamic_array
     : public c_resizeable_array_operator_interface<c_static_sized_dynamic_array<t_element, k_maximum_count>, t_element>

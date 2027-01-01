@@ -19,7 +19,12 @@ static __forceinline void restricted_memory_critical_section_leave(long index)
 {
     if (index != -1)
     {
+#ifdef HALO3_64BIT
+        g_synch_globals.critical_sections[index].lock_count.value =
+            g_synch_globals.critical_sections[index].lock_count.value - 1;
+#else
         _InterlockedDecrement(&g_synch_globals.critical_sections[index].lock_count.value);
+#endif
         RtlLeaveCriticalSection(&g_synch_globals.critical_sections[index].critical_section);
     }
 }
@@ -215,7 +220,6 @@ long c_restricted_memory::add_member(const char *name, const char *type, unsigne
     return index;
 }
 
-// Updates each registered member's user address. March 8296c938 has one index local.
 void c_restricted_memory::set_user_addresses_internal(unsigned char *address)
 {
     for (unsigned long member_index = 0; member_index < m_registered_member_count; member_index++)

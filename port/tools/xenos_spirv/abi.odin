@@ -133,7 +133,7 @@ VF_MODE_SHIFT :: 4 // the mode at bits 4-5 of unpack.z
 // feeds through the fetch constant's swizzle (degammaed), y = 2^exp_adjust as float bits.
 
 // The binding contract's version: the shader pack (version 3) records it, and the device refuses a pack of another.
-// 1: tmp/ucode_spirv's first contract (XeSystem 176 bytes); 2: XeSystem.tessellation and .clip_planes (288 bytes),
+// 1: initial contract (XeSystem 176 bytes); 2: XeSystem.tessellation and .clip_planes (288 bytes),
 // declaration swizzles in XeVertexFetch element flags, adaptive tessellation helpers; 3: memexport ranges; 4: GPUSIGN_GAMMA
 // fetches degammaed in the shader (the device keeps the raw codes in the image); 5: the device derives the degamma
 // component mask and exp_adjust scale of each fetch constant (XeFetch.derived) and the layout of each vertex element

@@ -511,21 +511,28 @@ void c_gui_screen_matchmaking_searching::update_status()
                                   _matchmaking_searching_string_roster_status_need_more);
         set_text_widget_string_id(_matchmaking_searching_string_title,
                                   _matchmaking_searching_string_title_searching_for_match);
+        enum
+        {
+            _search_stage_ideal = 0,
+            _search_stage_close_skill = 1,
+            _search_stage_for_any = 2,
+            _search_stage_desperation = 3,
+        };
         switch ((unsigned int)m_matchmaking_progress.give_up_time)
         {
-        case 0:
+        case _search_stage_ideal:
             set_text_widget_string_id(_matchmaking_searching_string_status_search_stage,
                                       _matchmaking_searching_string_status_search_stage_ideal);
             break;
-        case 1:
+        case _search_stage_close_skill:
             set_text_widget_string_id(_matchmaking_searching_string_status_search_stage,
                                       _matchmaking_searching_string_status_search_stage_close_skill);
             break;
-        case 2:
+        case _search_stage_for_any:
             set_text_widget_string_id(_matchmaking_searching_string_status_search_stage,
                                       _matchmaking_searching_string_status_search_stage_for_any);
             break;
-        case 3:
+        case _search_stage_desperation:
             set_text_widget_string_id(_matchmaking_searching_string_status_search_stage,
                                       _matchmaking_searching_string_status_search_stage_desperation);
             break;
@@ -1191,11 +1198,11 @@ bool c_gui_screen_matchmaking_searching::handle_controller_input_message(const c
     s_life_cycle_matchmaking_progress progress;
     network_life_cycle_get_matchmaking_progress(&progress);
     g_user_interface_matchmaking_progress = progress;
-    if (message->get_event_type() == 13)
+    if (message->get_event_type() == _event_type_button_press)
     {
         switch (message->get_component())
         {
-        case 1:
+        case _controller_component_button_b:
             if (progress.type == 1 || progress.type == 2)
             {
                 long dialog = ::network_life_cycle_squad_local_peer_is_leader()
@@ -1218,7 +1225,7 @@ bool c_gui_screen_matchmaking_searching::handle_controller_input_message(const c
                 handled = true;
             }
             break;
-        case 3:
+        case _controller_component_button_y:
             if ((progress.type == 1 || progress.type == 2) && online_local_xuid_is_online_enabled())
                 online_guide_show_friends_ui(message->get_controller());
             break;

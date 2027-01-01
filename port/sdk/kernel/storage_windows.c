@@ -53,10 +53,17 @@ int port_host_executable_directory(char *path, unsigned long size)
         n--;
     if (n == 0)
         return 0;
+#ifdef HALO3_WINDOWS_PACKAGE
+    // Packaged shaders, pipeline seeds, and fonts live under bin beside Halo3.exe.
+    if (n + 4 > size)
+        return 0;
+    __builtin_memcpy(path + n, "bin", 4);
+#else
     if (n == 3 && path[1] == ':')
         path[n] = 0;
     else
         path[n - 1] = 0;
+#endif
     return 1;
 }
 

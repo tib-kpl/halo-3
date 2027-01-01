@@ -3,7 +3,6 @@
 
 #include <stddef.h>
 
-// The camera settings of the globals tag (March: g_camera_globals, camera_globals.obj).
 // camera_globals_initialize_from_tags (director.cpp) copies the tag's camera block over the defaults; the
 // cameras read it every update. Names follow what each reader does with the value.
 struct s_camera_globals
@@ -56,7 +55,6 @@ static_assert(offsetof(s_camera_globals, orbiting_camera_minimum_distance) == 0x
 static_assert(offsetof(s_camera_globals, saved_film_maximum_playback_speed) == 0x7c,
               "camera_globals_saved_film_speed_offset");
 
-// March: g_camera_globals (camera_globals.obj).
 extern s_camera_globals g_camera_globals;
 
 #endif // CAMERA_CAMERA_GLOBALS_H

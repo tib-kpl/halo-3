@@ -104,7 +104,6 @@ struct s_network_session_matchmaking_hopper
 };
 static_assert(sizeof(s_network_session_matchmaking_hopper) == 76, "network_session_matchmaking_hopper_size_check");
 
-// matchmaking progress: one progress type, then the state's own data. Names and offsets from March's encoders
 // (network_session_parameters_matchmaking.cpp: matchmaking_progress_encode_function and the four per-type encoders
 // it switches to on progress-type 1 searching, 2 assembling, 4 configuring, 5 post match; their bitstream strings)
 struct s_replicated_life_cycle_matchmaking_progress_searching_for_match
@@ -137,13 +136,13 @@ struct s_replicated_life_cycle_matchmaking_progress_configuring_match
 
 struct s_replicated_life_cycle_progress_post_match
 {
-    bool countdown_running; // March encode "countdown-running"
-    long countdown; // March encode "countdown"
+    bool countdown_running;
+    long countdown;
 };
 
 struct s_replicated_life_cycle_matchmaking_progress
 {
-    long type; // March "progress-type"
+    long type;
     union
     {
         s_replicated_life_cycle_matchmaking_progress_searching_for_match searching_for_match;
@@ -155,7 +154,6 @@ struct s_replicated_life_cycle_matchmaking_progress
 static_assert(sizeof(s_replicated_life_cycle_matchmaking_progress) == 32,
               "replicated_life_cycle_matchmaking_progress_size_check");
 
-// search criteria: names and offsets from March's matchmaking_progress_search_criteria_encode_function
 struct s_replicated_life_cycle_matchmaking_progress_search_criteria
 {
     long party_skill_range_min;

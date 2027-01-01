@@ -1,4 +1,4 @@
-// port/sdk/online (both hosts): clean Xbox Live client for halo-3-server (slopboxlive.com / zboxlive.com).
+// port/sdk/online (both hosts): clean Xbox Live client for SlopBox Live (slopboxlive.com).
 // HTTP/1.1 JSON over host TCP or hostname-verified TLS (live_host.h).
 #include "lan.h"
 #include "live.h"
@@ -27,7 +27,7 @@ extern double strtod(const char *, char **);
 #define LIVE_MAX_USER_PROPS 32
 #define LIVE_MAX_USER_CTXS 32
 #define LIVE_MAX_HOSTED_SESSIONS 8
-#ifndef LIVE_HTTP_TIMEOUT_MS // port/tests/unit/test_live_http.c sets a shorter one
+#ifndef LIVE_HTTP_TIMEOUT_MS
 #define LIVE_HTTP_TIMEOUT_MS 5000u
 #endif
 #define LIVE_HEARTBEAT_MS 15000u
@@ -49,6 +49,7 @@ extern double strtod(const char *, char **);
 #define LIVE_RELAY_TICKET_CAPACITY 129
 #define LIVE_RELAY_RETRY_SECONDS 60u
 #define LIVE_TOKEN_CAPACITY sizeof(((port_live_account *)0)->token)
+#define LIVE_CLOUD_MAX_BYTES 65536u
 
 // ---- small string / formatting helpers (no libc malloc or printf) ----
 
@@ -403,8 +404,12 @@ static int json_read_string(const char *val, char *out, unsigned int cap)
     unsigned int n = 0;
     while (*val && *val != '"') {
         char c = *val++;
-        if (c == '\\' && *val)
+        if (c == '\\' && *val) {
             c = *val++;
+            if (c == 'n') c = '\n';
+            else if (c == 'r') c = '\r';
+            else if (c == 't') c = '\t';
+        }
         if (n + 1 < cap)
             out[n++] = c;
     }
@@ -505,6 +510,14 @@ typedef struct {
     char startup_name[32];
     int auto_signin;
     int connecting;
+    int needs_claim;
+    int account_checked;
+    port_live_profile online_profile;
+    u32 picture_revision;
+    u32 picture[PORT_LIVE_PICTURE_SIZE * PORT_LIVE_PICTURE_SIZE];
+    int cloud_dirty;
+    unsigned int cloud_failures;
+    u64 cloud_retry_us;
     u32 generation;
     port_live_auth_result auth;
 } live_user;
@@ -530,6 +543,7 @@ static struct {
     char data_path[LIVE_ACCOUNT_PATH_MAX];
     int data_path_fits;
     live_user users[4];
+    u32 picture_serial;
 
     port_live_property user_props[4][LIVE_MAX_USER_PROPS];
     u32 user_prop_count[4];
@@ -577,6 +591,10 @@ static struct {
     int signin_running; // a sign-in is under way (port_live_startup)
     int signin_queued;  // a retry is queued on the worker (signin_job)
     int heartbeat_started;
+
+    port_cloud_hook cloud_sync_hook;
+    unsigned int cloud_next;
+    int cloud_running;
 } g_live;
 
 static void live_log(const char *msg)
@@ -910,6 +928,56 @@ const char *port_live_user_gamertag(unsigned int user_index)
     return user_index < 4 ? g_live.users[user_index].gamertag : "";
 }
 
+int port_live_user_needs_claim(unsigned int user_index)
+{
+    return user_index < 4 && port_live_enabled() &&
+           __atomic_load_n(&g_live.users[user_index].signed_in, __ATOMIC_ACQUIRE) &&
+           __atomic_load_n(&g_live.users[user_index].needs_claim, __ATOMIC_ACQUIRE);
+}
+
+int port_live_user_account_snapshot(unsigned int user_index, port_live_account *out)
+{
+    if (out)
+        __builtin_memset(out, 0, sizeof(*out));
+    if (user_index >= 4 || !out || !port_live_enabled())
+        return 0;
+    live_host_lock();
+    const live_user *user = &g_live.users[user_index];
+    const int ok = user->signed_in && user->xuid != 0 && user->token[0] != 0;
+    if (ok) {
+        out->xuid = user->xuid;
+        __builtin_memcpy(out->gamertag, user->gamertag, sizeof(out->gamertag));
+        __builtin_memcpy(out->token, user->token, sizeof(out->token));
+    }
+    live_host_unlock();
+    return ok;
+}
+
+int port_live_user_profile_snapshot(unsigned int user_index, port_live_profile *out)
+{
+    if (!out)
+        return 0;
+    __builtin_memset(out, 0, sizeof(*out));
+    if (user_index >= 4)
+        return 0;
+    live_host_lock();
+    const live_user *user = &g_live.users[user_index];
+    const int ok = user->signed_in && user->online_profile.xuid != 0;
+    if (ok) {
+        *out = user->online_profile;
+        out->has_password = !user->needs_claim;
+    }
+    live_host_unlock();
+    return ok;
+}
+
+void port_live_set_cloud_sync_hook(port_cloud_hook hook)
+{
+    live_host_lock();
+    g_live.cloud_sync_hook = hook;
+    live_host_unlock();
+}
+
 int port_live_profile_identity(unsigned int user_index, const char *profile, u64 *xuid, char *gamertag,
     unsigned int capacity)
 {
@@ -960,7 +1028,7 @@ int port_live_user_auth_result(unsigned int user_index, u32 generation, port_liv
 // a new one: over the Internet a new connection costs a round trip (the TCP handshake) before the request's own. A
 // connection is kept when its response was read whole by its length (Content-Length or chunked), the response is
 // HTTP/1.1 and neither side said "Connection: close"; it is reused while it is younger than LIVE_HTTP_IDLE_REUSE_MS (well
-// inside the servers' keep-alive timeouts: nginx's on slopboxlive.com is 20 s) and the server has not closed it (its FIN
+// inside typical server keep-alive timeouts) and the server has not closed it (its FIN
 // reads as readable). The request is the same bytes either way but for the "Connection: close" header it no longer sends.
 //
 // A request that a reused connection carried but that got no response byte back is sent once more on a new connection
@@ -1409,6 +1477,125 @@ static int live_http_request(const char *method, const char *path, const char *b
     return live_http_request_auth(method, path, body, token, resp_body, resp_cap);
 }
 
+// Decodes the raw binary body of a whole response into resp_body. Returns 1 if the full body fit, 0 if truncated.
+static int response_body_bytes(const char *raw, const live_http_response *r, u8 *resp_body, unsigned int resp_cap,
+    unsigned int *size_out)
+{
+    if (size_out)
+        *size_out = 0;
+    const char *p = raw + r->header;
+    const char *end = raw + r->received;
+    unsigned int out = 0;
+    if (!r->chunked) {
+        const unsigned int avail = (unsigned int)(end - p);
+        if (resp_body != 0) {
+            if (avail > resp_cap)
+                return 0;
+            if (avail > 0)
+                __builtin_memcpy(resp_body, p, avail);
+        }
+        out = avail;
+    } else {
+        while (p < end) {
+            u32 length = 0;
+            int any = 0;
+            while (p < end && hex_nibble(*p) >= 0) {
+                length = (length << 4) | (u32)hex_nibble(*p++);
+                any = 1;
+            }
+            while (p < end && *p != '\n')
+                p++;
+            if (p < end)
+                p++;
+            if (!any || length == 0)
+                break;
+            if (length > (u32)(end - p))
+                return 0;
+            if (resp_body != 0) {
+                if (out + length > resp_cap)
+                    return 0;
+                __builtin_memcpy(resp_body + out, p, length);
+            }
+            out += length;
+            p += length;
+            if (p < end && *p == '\r')
+                p++;
+            if (p < end && *p == '\n')
+                p++;
+        }
+    }
+    if (size_out)
+        *size_out = out;
+    return 1;
+}
+
+// Binary HTTP/1.1 request (GET/PUT application/octet-stream) against g_live.server_host:server_port.
+// Returns HTTP status (>0), -1 on connection/network error, or -2 if the response exceeded resp_cap.
+static int live_http_request_binary(const char *method, const char *path, const u8 *body, unsigned int body_len,
+    const char *token, u8 *resp_body, unsigned int resp_cap, unsigned int *resp_size_out)
+{
+    if (resp_size_out)
+        *resp_size_out = 0;
+    if (resolve_server_ip() != 0)
+        return -1;
+
+    char head[1024];
+    sbuf h;
+    sb_init(&h, head, sizeof(head));
+    sb_str(&h, method);
+    sb_char(&h, ' ');
+    sb_str(&h, path);
+    sb_str(&h, " HTTP/1.1\r\nHost: ");
+    sb_str(&h, g_live.server_host);
+    if (g_live.server_port != (g_live.use_tls ? 443 : 80)) {
+        sb_char(&h, ':');
+        sb_u64(&h, g_live.server_port);
+    }
+    sb_str(&h, "\r\nX-Halo3-Protocol-Version: ");
+    sb_u64(&h, PORT_LIVE_PROTOCOL_VERSION);
+    sb_str(&h, "\r\nAccept: application/octet-stream\r\n");
+    if (token != 0 && token[0] != 0) {
+        sb_str(&h, "Authorization: Bearer ");
+        sb_str(&h, token);
+        sb_str(&h, "\r\n");
+    }
+    if (body != 0) {
+        sb_str(&h, "Content-Type: application/octet-stream\r\nContent-Length: ");
+        sb_u64(&h, body_len);
+        sb_str(&h, "\r\n");
+    }
+    sb_str(&h, "\r\n");
+
+    char *raw = (char *)lan_host_pages_alloc(LIVE_RESP_BUF_SIZE);
+    if (raw == 0)
+        return -1;
+    const int replayable = method[0] == 'G' || (method[0] == 'P' && method[1] == 'U'); // GET, PUT
+    live_http_response r = { -1, 0, 0, 0, 0, 0, 0 };
+    for (int attempt = 0; attempt < 2; attempt++) {
+        live_connection conn = attempt == 0 ? idle_take() : (live_connection){ LIVE_HOST_NO_SOCKET, 0 };
+        const int reused = conn.fd != LIVE_HOST_NO_SOCKET;
+        if (!reused && !http_connect(&conn))
+            break;
+        int sent_any = 0;
+        http_exchange(conn, method, head, h.len, (const char *)body, body_len, raw, LIVE_RESP_BUF_SIZE, &r, &sent_any);
+        if (r.status > 0 && r.reusable)
+            idle_put(conn);
+        else
+            connection_close(conn);
+        if (r.status > 0 || !reused || r.received != 0 || (sent_any && !replayable && !r.unanswered))
+            break;
+    }
+    int status = r.status;
+    if (status > 0 && resp_body != 0) {
+        if (r.received + 1 >= LIVE_RESP_BUF_SIZE ||
+            !response_body_bytes(raw, &r, resp_body, resp_cap, resp_size_out)) {
+            status = -2;
+        }
+    }
+    lan_host_pages_free(raw, LIVE_RESP_BUF_SIZE);
+    return status;
+}
+
 // ---- the Live worker ----
 //
 // The calls to the Live server that the title makes from its main loop (the XSession calls, its users' contexts and
@@ -1665,8 +1852,8 @@ static int valid_account_token(const char *token)
     return 1;
 }
 
-static void sign_in_account(const char *path, const char *profile, const char *requested, int scoped,
-    live_account *account, port_live_auth_result *result)
+static void sign_in_account(const char *path, const char *profile, const char *name, int scoped,
+    int resume_only, live_account *account, port_live_auth_result *result)
 {
     live_host_lock();
     const int ready = live_host_startup() == 0;
@@ -1679,7 +1866,6 @@ static void sign_in_account(const char *path, const char *profile, const char *r
         auth_detail(result, PORT_LIVE_AUTH_STORAGE_ERROR, "The Live account file path is invalid.");
         return;
     }
-    const char *name = requested;
     int resumed = read_account(path, account);
     if (!resumed && scoped && same_text_ci(g_live.server_origin, LIVE_SECURE_ORIGIN)) {
         // Per-profile filenames also included the old HTTP origin in their hash.
@@ -1688,7 +1874,7 @@ static void sign_in_account(const char *path, const char *profile, const char *r
         resumed = read_account(old_path, account);
     }
     if (resumed) {
-        if (!same_text_ci(requested, account->gamertag) && (!scoped || !same_text_ci(requested, profile))) {
+        if (!same_text_ci(name, account->gamertag) && (!scoped || !same_text_ci(name, profile))) {
             auth_detail(result, PORT_LIVE_AUTH_PROFILE_HAS_ACCOUNT,
                 "This profile already has a saved Live account. Use its gamertag or choose another profile.");
             return;
@@ -1698,7 +1884,7 @@ static void sign_in_account(const char *path, const char *profile, const char *r
     } else {
         for (unsigned int u = 0; u < 4; u++) {
             live_account saved;
-            if (read_account(g_live.users[u].legacy_path, &saved) && same_text_ci(saved.gamertag, requested)) {
+            if (read_account(g_live.users[u].legacy_path, &saved) && same_text_ci(saved.gamertag, name)) {
                 *account = saved;
                 name = account->gamertag;
                 break;
@@ -1707,13 +1893,17 @@ static void sign_in_account(const char *path, const char *profile, const char *r
         // Older direct launches could leave their default account in the working directory.
         if (!account->token[0] && g_live.data_path[0] && legacy_service()) {
             live_account saved;
-            if (read_account("live_account.json", &saved) && same_text_ci(saved.gamertag, requested)) {
+            if (read_account("live_account.json", &saved) && same_text_ci(saved.gamertag, name)) {
                 *account = saved;
                 name = account->gamertag;
             }
         }
     }
 
+    if (resume_only && !account->token[0]) {
+        auth_detail(result, PORT_LIVE_AUTH_NO_SAVED_ACCOUNT, "");
+        return;
+    }
     if (account->token[0] && !valid_account_token(account->token)) {
         auth_detail(result, PORT_LIVE_AUTH_TOKEN_REJECTED, "The saved Live token is invalid.");
         return;
@@ -1869,6 +2059,7 @@ static int register_player_for(u64 xuid, const char *gamertag, const char *token
     sb_ipv4(&b, ip);
     sb_str(&b, "\",\"port\":");
     sb_u64(&b, port);
+    sb_str(&b, ",\"titleId\":\"" LIVE_TITLE_ID "\"");
     if (new_instance)
         sb_str(&b, ",\"newInstance\":true");
     sb_str(&b, "}");
@@ -1920,6 +2111,8 @@ static void qos_listen_retry(void);
 // The heartbeat thread: the player's heartbeat (register_player) every LIVE_HEARTBEAT_MS, and the game invites poll
 // every LIVE_INVITE_POLL_MS (twice as long after each failure to reach the server, up to LIVE_INVITE_POLL_MAX_MS; never
 // again once the server has said it keeps no invites).
+static void cloud_pump(void);
+
 static void heartbeat_thread(void *arg)
 {
     (void)arg;
@@ -1944,6 +2137,7 @@ static void heartbeat_thread(void *arg)
         if (stopping)
             continue;
         const u64 now = lan_host_microseconds();
+        cloud_pump();
         const int u0 = port_live_signed_in();
         if (u0)
             refresh_relay_if_due();
@@ -2049,6 +2243,10 @@ static PORT_MS_ABI void title_servers_refresh_job(const void *data);
 static void publish_account_locked(unsigned int user_index, const char *profile, const live_account *account)
 {
     live_user *user = &g_live.users[user_index];
+    user->account_checked = 0;
+    __atomic_store_n(&user->needs_claim, 0, __ATOMIC_RELEASE);
+    __builtin_memset(&user->online_profile, 0, sizeof(user->online_profile));
+    __atomic_store_n(&user->picture_revision, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&user->xuid, account->xuid, __ATOMIC_RELEASE);
     {
         unsigned int n = str_len(profile);
@@ -2064,6 +2262,9 @@ static void publish_account_locked(unsigned int user_index, const char *profile,
         g_live.started = 1;
         g_live.signin_failures = 0;
     }
+    user->cloud_dirty = 1;
+    user->cloud_retry_us = 0;
+    user->cloud_failures = 0;
     __atomic_store_n(&user->signed_in, 1, __ATOMIC_RELEASE);
     g_live.register_pending |= (1u << user_index) | LIVE_REGISTER_GUESTS;
     g_live.register_failures = 0;
@@ -2078,19 +2279,735 @@ static void save_authenticated_account(const char *path, const live_account *acc
         auth_detail(result, PORT_LIVE_AUTH_STORAGE_ERROR, "Could not save the Live account in the data directory.");
 }
 
+static void secure_wipe(void *ptr, unsigned int len)
+{
+    volatile unsigned char *p = (volatile unsigned char *)ptr;
+    for (unsigned int i = 0; i < len; i++)
+        p[i] = 0;
+}
+
+static int is_loopback_host(const char *host)
+{
+    return same_text_ci(host, "127.0.0.1") || same_text_ci(host, "localhost") || same_text_ci(host, "::1");
+}
+
+static void password_login_error(int status, const char *response, port_live_auth_result *result)
+{
+    char detail[sizeof(result->detail)] = { 0 }, error[sizeof(result->detail)] = { 0 };
+    account_json_string(response, "error", error, sizeof(error));
+    if (!account_json_string(response, "detail", detail, sizeof(detail))) {
+        const char *errors = json_find_key(response, "errors");
+        if (errors)
+            account_json_string(errors, "detail", detail, sizeof(detail));
+    }
+    port_live_auth_status code = PORT_LIVE_AUTH_SERVER_ERROR;
+    const char *fallback = "The Live server could not sign you in.";
+    if (status == 400 || status == 401) {
+        code = PORT_LIVE_AUTH_INVALID_CREDENTIALS;
+        fallback = "Invalid gamertag/email or password.";
+    } else if (status == 403) {
+        code = PORT_LIVE_AUTH_HTTPS_REQUIRED;
+        fallback = "Use HTTPS to sign in with a SlopBox Live password.";
+    } else if (status == 404) {
+        code = PORT_LIVE_AUTH_PASSWORD_UNAVAILABLE;
+        fallback = "SlopBox Live account sign-in is not available on this server yet.";
+    } else if (status == 426) {
+        code = PORT_LIVE_AUTH_UPGRADE_REQUIRED;
+        fallback = "An update is required to play online. Restart the launcher to update.";
+    } else if (status == 429) {
+        code = PORT_LIVE_AUTH_RATE_LIMITED;
+        fallback = "Rate limited. Wait a moment and try again.";
+    } else if (status < 0) {
+        code = PORT_LIVE_AUTH_UNREACHABLE;
+        fallback = "Could not reach the SlopBox Live server.";
+    }
+    auth_detail(result, code, detail[0] ? detail : error[0] ? error : fallback);
+}
+
+static int valid_email_address(const char *email)
+{
+    if (!email || !email[0])
+        return 0;
+    const char *at = 0;
+    const char *last_dot = 0;
+    unsigned int len = 0;
+    for (const char *p = email; *p; p++) {
+        const u8 c = (u8)*p;
+        if (c <= 0x20 || c > 0x7e)
+            return 0;
+        if (c == '@') {
+            if (at || len == 0)
+                return 0;
+            at = p;
+        } else if (c == '.' && at) {
+            last_dot = p;
+        }
+        len++;
+        if (len > 160)
+            return 0;
+    }
+    return at != 0 && last_dot != 0 && last_dot > at + 1 && last_dot[1] != 0;
+}
+
+static void register_account_error(int status, const char *response, port_live_auth_result *result)
+{
+    char detail[sizeof(result->detail)] = { 0 }, error[sizeof(result->detail)] = { 0 };
+    account_json_string(response, "error", error, sizeof(error));
+    if (!account_json_string(response, "detail", detail, sizeof(detail))) {
+        const char *errors = json_find_key(response, "errors");
+        if (errors)
+            account_json_string(errors, "detail", detail, sizeof(detail));
+    }
+    const char *msg = detail[0] ? detail : error;
+    port_live_auth_status code = PORT_LIVE_AUTH_SERVER_ERROR;
+    const char *fallback = "The Live server could not create the account.";
+    if (status == 400 || status == 409) {
+        if (contains_ci(msg, "email") && (contains_ci(msg, "exists") || contains_ci(msg, "taken"))) {
+            code = PORT_LIVE_AUTH_EMAIL_TAKEN;
+            fallback = "An account with that email already exists.";
+        } else if (contains_ci(msg, "email")) {
+            code = PORT_LIVE_AUTH_EMAIL_INVALID;
+            fallback = "Enter a valid email address.";
+        } else if (contains_ci(msg, "password")) {
+            code = PORT_LIVE_AUTH_PASSWORD_INVALID;
+            fallback = "Password must be at least 15 characters.";
+        } else if (status == 409 || contains_ci(msg, "taken") || contains_ci(msg, "already in use")) {
+            code = PORT_LIVE_AUTH_GAMERTAG_TAKEN;
+            fallback = "That gamertag is already taken on SlopBox Live. Choose another name.";
+        } else if (contains_ci(msg, "gamertag") || contains_ci(msg, "1-15")) {
+            code = PORT_LIVE_AUTH_INVALID_GAMERTAG;
+            fallback = "Enter a valid SlopBox Live gamertag.";
+        }
+    } else if (status == 403) {
+        code = PORT_LIVE_AUTH_HTTPS_REQUIRED;
+        fallback = "Use HTTPS to sign in with a SlopBox Live password.";
+    } else if (status == 404) {
+        code = PORT_LIVE_AUTH_PASSWORD_UNAVAILABLE;
+        fallback = "SlopBox Live account sign-in is not available on this server yet.";
+    } else if (status == 426) {
+        code = PORT_LIVE_AUTH_UPGRADE_REQUIRED;
+        fallback = "An update is required to play online. Restart the launcher to update.";
+    } else if (status == 429) {
+        code = PORT_LIVE_AUTH_RATE_LIMITED;
+        fallback = "Rate limited. Wait a moment and try again.";
+    } else if (status < 0) {
+        code = PORT_LIVE_AUTH_UNREACHABLE;
+        fallback = "Could not reach the SlopBox Live server.";
+    }
+    auth_detail(result, code, msg[0] ? msg : fallback);
+}
+
+int port_live_register_account(const char *gamertag, const char *email, const char *password,
+    port_live_account *account, port_live_auth_result *result)
+{
+    if (account)
+        __builtin_memset(account, 0, sizeof(*account));
+    if (result)
+        __builtin_memset(result, 0, sizeof(*result));
+    if (!account || !result)
+        return 0;
+    if (!port_live_enabled()) {
+        auth_detail(result, PORT_LIVE_AUTH_UNREACHABLE, "SlopBox Live is not enabled.");
+        return 0;
+    }
+
+    const unsigned int glen = str_len(gamertag);
+    if (!gamertag || glen == 0 || glen >= sizeof(account->gamertag)) {
+        auth_detail(result, PORT_LIVE_AUTH_INVALID_GAMERTAG, "Gamertags use 1 to 15 letters, digits or spaces.");
+        return 0;
+    }
+
+    char trimmed_email[161];
+    if (email) {
+        const char *start = email;
+        while (*start == ' ' || *start == '\t' || *start == '\r' || *start == '\n')
+            start++;
+        const char *end = start + str_len(start);
+        while (end > start && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' || end[-1] == '\n'))
+            end--;
+        const unsigned int elen = (unsigned int)(end - start);
+        if (elen == 0 || elen >= sizeof(trimmed_email)) {
+            auth_detail(result, PORT_LIVE_AUTH_EMAIL_INVALID, "Enter a valid email address.");
+            return 0;
+        }
+        __builtin_memcpy(trimmed_email, start, elen);
+        trimmed_email[elen] = 0;
+        if (!valid_email_address(trimmed_email)) {
+            auth_detail(result, PORT_LIVE_AUTH_EMAIL_INVALID, "Enter a valid email address.");
+            return 0;
+        }
+    } else {
+        auth_detail(result, PORT_LIVE_AUTH_EMAIL_INVALID, "Enter a valid email address.");
+        return 0;
+    }
+
+    const unsigned int plen = str_len(password);
+    if (!password || plen < 15 || plen > 128) {
+        auth_detail(result, PORT_LIVE_AUTH_PASSWORD_INVALID, "Password must be at least 15 characters.");
+        return 0;
+    }
+    for (unsigned int i = 0; i < plen; i++) {
+        const u8 c = (u8)password[i];
+        if (c < 0x20 || c > 0x7e) {
+            auth_detail(result, PORT_LIVE_AUTH_PASSWORD_INVALID, "Password must use standard printable characters.");
+            return 0;
+        }
+    }
+
+    if (!g_live.use_tls && !is_loopback_host(g_live.server_host)) {
+        auth_detail(result, PORT_LIVE_AUTH_HTTPS_REQUIRED, "Use HTTPS to sign in with a SlopBox Live password.");
+        return 0;
+    }
+
+    live_host_lock();
+    const int ready = live_host_startup() == 0;
+    live_host_unlock();
+    if (!ready) {
+        auth_detail(result, PORT_LIVE_AUTH_UNREACHABLE, "Could not initialize the Live network connection.");
+        return 0;
+    }
+
+    char body[1024];
+    sbuf b;
+    sb_init(&b, body, sizeof(body));
+    sb_str(&b, "{\"gamertag\":");
+    sb_json_str(&b, gamertag);
+    sb_str(&b, ",\"email\":");
+    sb_json_str(&b, trimmed_email);
+    sb_str(&b, ",\"password\":");
+    sb_json_str(&b, password);
+    sb_str(&b, "}");
+    if (b.len >= b.cap - 1) {
+        secure_wipe(body, sizeof(body));
+        auth_detail(result, PORT_LIVE_AUTH_PASSWORD_INVALID, "Password or email is too long.");
+        return 0;
+    }
+
+    char resp[1024];
+    const int status = live_http_request_auth("POST", "/xlive/v1/auth/register", body, "", resp, sizeof(resp));
+    secure_wipe(body, sizeof(body));
+    if (status != 200 && status != 201) {
+        register_account_error(status, resp, result);
+        secure_wipe(resp, sizeof(resp));
+        return 0;
+    }
+
+    live_account reply = { 0 };
+    char xuid[32];
+    const int valid =
+        account_json_string(resp, "xuid", xuid, sizeof(xuid)) && str_len(xuid) == 16 &&
+        parse_hex_u64(xuid, &reply.xuid) && reply.xuid != 0 &&
+        account_json_string(resp, "gamertag", reply.gamertag, sizeof(reply.gamertag)) && reply.gamertag[0] &&
+        account_json_string(resp, "token", reply.token, sizeof(reply.token)) && valid_account_token(reply.token);
+    secure_wipe(resp, sizeof(resp));
+    if (!valid) {
+        secure_wipe(&reply, sizeof(reply));
+        auth_detail(result, PORT_LIVE_AUTH_SERVER_ERROR, "The Live server returned an invalid account.");
+        return 0;
+    }
+
+    result->status = PORT_LIVE_AUTH_OK;
+    sbuf detail;
+    sb_init(&detail, result->detail, sizeof(result->detail));
+    sb_str(&detail, "Connected to SlopBox Live as ");
+    sb_str(&detail, reply.gamertag);
+    sb_char(&detail, '.');
+    *account = reply;
+    secure_wipe(&reply, sizeof(reply));
+    return 1;
+}
+int port_live_login_password(const char *login, const char *password, port_live_account *account,
+    port_live_auth_result *result)
+{
+    if (account)
+        __builtin_memset(account, 0, sizeof(*account));
+    if (result)
+        __builtin_memset(result, 0, sizeof(*result));
+    if (!account || !result)
+        return 0;
+    if (!port_live_enabled()) {
+        auth_detail(result, PORT_LIVE_AUTH_UNREACHABLE, "SlopBox Live is not enabled.");
+        return 0;
+    }
+
+    // Trim leading/trailing whitespace from the gamertag or email.
+    char trimmed[161];
+    unsigned int tlen = 0;
+    if (login) {
+        const char *start = login;
+        while (*start == ' ' || *start == '\t' || *start == '\r' || *start == '\n')
+            start++;
+        const char *end = start + str_len(start);
+        while (end > start && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' || end[-1] == '\n'))
+            end--;
+        tlen = (unsigned int)(end - start);
+        if (tlen == 0 || tlen >= sizeof(trimmed)) {
+            auth_detail(result, PORT_LIVE_AUTH_INVALID_CREDENTIALS,
+                "Enter your SlopBox Live gamertag or email and password.");
+            return 0;
+        }
+        for (unsigned int i = 0; i < tlen; i++) {
+            const u8 c = (u8)start[i];
+            if (c < 0x20 || c > 0x7e) {
+                auth_detail(result, PORT_LIVE_AUTH_INVALID_CREDENTIALS,
+                    "Enter your SlopBox Live gamertag or email and password.");
+                return 0;
+            }
+            trimmed[i] = (char)c;
+        }
+        trimmed[tlen] = 0;
+    } else {
+        auth_detail(result, PORT_LIVE_AUTH_INVALID_CREDENTIALS,
+            "Enter your SlopBox Live gamertag or email and password.");
+        return 0;
+    }
+
+    const unsigned int plen = str_len(password);
+    if (plen == 0 || plen > 128) {
+        auth_detail(result, PORT_LIVE_AUTH_INVALID_CREDENTIALS,
+            "Enter your SlopBox Live gamertag or email and password.");
+        return 0;
+    }
+    for (unsigned int i = 0; i < plen; i++) {
+        const u8 c = (u8)password[i];
+        if (c < 0x20 || c > 0x7e) {
+            auth_detail(result, PORT_LIVE_AUTH_INVALID_CREDENTIALS,
+                "Enter your SlopBox Live gamertag or email and password.");
+            return 0;
+        }
+    }
+
+    if (!g_live.use_tls && !is_loopback_host(g_live.server_host)) {
+        auth_detail(result, PORT_LIVE_AUTH_HTTPS_REQUIRED, "Use HTTPS to sign in with a SlopBox Live password.");
+        return 0;
+    }
+
+    live_host_lock();
+    const int ready = live_host_startup() == 0;
+    live_host_unlock();
+    if (!ready) {
+        auth_detail(result, PORT_LIVE_AUTH_UNREACHABLE, "Could not initialize the Live network connection.");
+        return 0;
+    }
+
+    char body[1024];
+    sbuf b;
+    sb_init(&b, body, sizeof(body));
+    sb_str(&b, "{\"login\":");
+    sb_json_str(&b, trimmed);
+    sb_str(&b, ",\"password\":");
+    sb_json_str(&b, password);
+    sb_str(&b, ",\"label\":\"Halo 3 PC\"}");
+    if (b.len >= b.cap - 1) {
+        secure_wipe(body, sizeof(body));
+        auth_detail(result, PORT_LIVE_AUTH_INVALID_CREDENTIALS,
+            "Enter your SlopBox Live gamertag or email and password.");
+        return 0;
+    }
+
+    char resp[1024];
+    const int status = live_http_request_auth("POST", "/xlive/v1/auth/login", body, "", resp, sizeof(resp));
+    secure_wipe(body, sizeof(body));
+    if (status != 200 && status != 201) {
+        password_login_error(status, resp, result);
+        secure_wipe(resp, sizeof(resp));
+        return 0;
+    }
+
+    live_account reply = { 0 };
+    char xuid[32];
+    const int valid =
+        account_json_string(resp, "xuid", xuid, sizeof(xuid)) && str_len(xuid) == 16 &&
+        parse_hex_u64(xuid, &reply.xuid) && reply.xuid != 0 &&
+        account_json_string(resp, "gamertag", reply.gamertag, sizeof(reply.gamertag)) && reply.gamertag[0] &&
+        account_json_string(resp, "token", reply.token, sizeof(reply.token)) && valid_account_token(reply.token);
+    secure_wipe(resp, sizeof(resp));
+    if (!valid) {
+        secure_wipe(&reply, sizeof(reply));
+        auth_detail(result, PORT_LIVE_AUTH_SERVER_ERROR, "The Live server returned an invalid account.");
+        return 0;
+    }
+
+    result->status = PORT_LIVE_AUTH_OK;
+    sbuf detail;
+    sb_init(&detail, result->detail, sizeof(result->detail));
+    sb_str(&detail, "Connected to SlopBox Live as ");
+    sb_str(&detail, reply.gamertag);
+    sb_char(&detail, '.');
+    *account = reply;
+    secure_wipe(&reply, sizeof(reply));
+    return 1;
+}
+
+static void claim_account_error(int status, const char *response, port_live_auth_result *result)
+{
+    char detail[sizeof(result->detail)] = { 0 }, error[sizeof(result->detail)] = { 0 };
+    account_json_string(response, "error", error, sizeof(error));
+    if (!account_json_string(response, "detail", detail, sizeof(detail))) {
+        const char *errors = json_find_key(response, "errors");
+        if (errors)
+            account_json_string(errors, "detail", detail, sizeof(detail));
+    }
+    const char *msg = detail[0] ? detail : error;
+    port_live_auth_status code = PORT_LIVE_AUTH_SERVER_ERROR;
+    const char *fallback = "The Live server could not save your email and password.";
+    if (status == 409) {
+        if (contains_ci(msg, "email") && (contains_ci(msg, "exists") || contains_ci(msg, "taken"))) {
+            code = PORT_LIVE_AUTH_EMAIL_TAKEN;
+            fallback = "An account with that email already exists.";
+        } else {
+            code = PORT_LIVE_AUTH_PROFILE_HAS_ACCOUNT;
+            fallback = "This account already has an email and password.";
+        }
+    } else if (status == 400) {
+        if (contains_ci(msg, "email") && (contains_ci(msg, "exists") || contains_ci(msg, "taken"))) {
+            code = PORT_LIVE_AUTH_EMAIL_TAKEN;
+            fallback = "An account with that email already exists.";
+        } else if (contains_ci(msg, "email")) {
+            code = PORT_LIVE_AUTH_EMAIL_INVALID;
+            fallback = "Enter a valid email address.";
+        } else if (contains_ci(msg, "password")) {
+            code = PORT_LIVE_AUTH_PASSWORD_INVALID;
+            fallback = "Password must be at least 15 characters.";
+        }
+    } else if (status == 401) {
+        code = PORT_LIVE_AUTH_TOKEN_REJECTED;
+        fallback = "Your SlopBox Live session expired. Sign in again.";
+    } else if (status == 403) {
+        code = PORT_LIVE_AUTH_HTTPS_REQUIRED;
+        fallback = "Use HTTPS to set a SlopBox Live password.";
+    } else if (status == 404) {
+        code = PORT_LIVE_AUTH_PASSWORD_UNAVAILABLE;
+        fallback = "SlopBox Live account sign-in is not available on this server yet.";
+    } else if (status == 426) {
+        code = PORT_LIVE_AUTH_UPGRADE_REQUIRED;
+        fallback = "An update is required to play online. Restart the launcher to update.";
+    } else if (status == 429) {
+        code = PORT_LIVE_AUTH_RATE_LIMITED;
+        fallback = "Rate limited. Wait a moment and try again.";
+    } else if (status < 0) {
+        code = PORT_LIVE_AUTH_UNREACHABLE;
+        fallback = "Could not reach the SlopBox Live server.";
+    }
+    auth_detail(result, code, msg[0] ? msg : fallback);
+}
+
+int port_live_claim_account(unsigned int user_index, const char *email, const char *password,
+    port_live_auth_result *result)
+{
+    if (result)
+        __builtin_memset(result, 0, sizeof(*result));
+    if (!result || user_index >= 4)
+        return 0;
+    if (!port_live_enabled()) {
+        auth_detail(result, PORT_LIVE_AUTH_UNREACHABLE, "SlopBox Live is not enabled.");
+        return 0;
+    }
+
+    char trimmed_email[161] = { 0 };
+    if (email) {
+        const char *start = email;
+        while (*start == ' ' || *start == '\t' || *start == '\r' || *start == '\n')
+            start++;
+        const char *end = start + str_len(start);
+        while (end > start && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' || end[-1] == '\n'))
+            end--;
+        const unsigned int elen = (unsigned int)(end - start);
+        if (elen == 0 || elen >= sizeof(trimmed_email)) {
+            auth_detail(result, PORT_LIVE_AUTH_EMAIL_INVALID, "Enter a valid email address.");
+            return 0;
+        }
+        __builtin_memcpy(trimmed_email, start, elen);
+        trimmed_email[elen] = 0;
+    }
+    if (!valid_email_address(trimmed_email)) {
+        auth_detail(result, PORT_LIVE_AUTH_EMAIL_INVALID, "Enter a valid email address.");
+        return 0;
+    }
+
+    const unsigned int plen = str_len(password);
+    if (plen < 15 || plen > 128) {
+        auth_detail(result, PORT_LIVE_AUTH_PASSWORD_INVALID, "Password must be at least 15 characters.");
+        return 0;
+    }
+    for (unsigned int i = 0; i < plen; i++) {
+        const u8 c = (u8)password[i];
+        if (c < 0x20 || c > 0x7e) {
+            auth_detail(result, PORT_LIVE_AUTH_PASSWORD_INVALID, "Password contains unsupported characters.");
+            return 0;
+        }
+    }
+
+    if (!g_live.use_tls && !is_loopback_host(g_live.server_host)) {
+        auth_detail(result, PORT_LIVE_AUTH_HTTPS_REQUIRED, "Use HTTPS to set a SlopBox Live password.");
+        return 0;
+    }
+
+    char token[LIVE_TOKEN_CAPACITY] = { 0 };
+    char gamertag[32] = { 0 };
+    u32 generation = 0;
+    live_host_lock();
+    const live_user *user = &g_live.users[user_index];
+    const int signed_in = user->signed_in && user->token[0] != 0;
+    if (signed_in) {
+        generation = user->generation;
+        __builtin_memcpy(token, user->token, sizeof(token));
+        __builtin_memcpy(gamertag, user->gamertag, sizeof(gamertag));
+    }
+    const int ready = signed_in && live_host_startup() == 0;
+    live_host_unlock();
+    if (!signed_in) {
+        auth_detail(result, PORT_LIVE_AUTH_TOKEN_REJECTED, "Sign in to SlopBox Live first.");
+        return 0;
+    }
+    if (!ready) {
+        secure_wipe(token, sizeof(token));
+        auth_detail(result, PORT_LIVE_AUTH_UNREACHABLE, "Could not initialize the Live network connection.");
+        return 0;
+    }
+
+    char body[1024];
+    sbuf b;
+    sb_init(&b, body, sizeof(body));
+    sb_str(&b, "{\"email\":");
+    sb_json_str(&b, trimmed_email);
+    sb_str(&b, ",\"password\":");
+    sb_json_str(&b, password);
+    sb_char(&b, '}');
+    if (b.len >= b.cap - 1) {
+        secure_wipe(body, sizeof(body));
+        secure_wipe(token, sizeof(token));
+        auth_detail(result, PORT_LIVE_AUTH_EMAIL_INVALID, "Enter a valid email address.");
+        return 0;
+    }
+
+    char resp[1024];
+    const int status = live_http_request_auth("POST", "/xlive/v1/auth/claim", body, token, resp, sizeof(resp));
+    secure_wipe(body, sizeof(body));
+    secure_wipe(token, sizeof(token));
+    if (status != 200 && status != 201) {
+        claim_account_error(status, resp, result);
+        if (status == 409 && result->status == PORT_LIVE_AUTH_PROFILE_HAS_ACCOUNT) {
+            live_host_lock();
+            if (g_live.users[user_index].generation == generation)
+                __atomic_store_n(&g_live.users[user_index].needs_claim, 0, __ATOMIC_RELEASE);
+            live_host_unlock();
+        }
+        secure_wipe(resp, sizeof(resp));
+        return 0;
+    }
+    secure_wipe(resp, sizeof(resp));
+
+    live_host_lock();
+    if (g_live.users[user_index].generation == generation) {
+        __atomic_store_n(&g_live.users[user_index].needs_claim, 0, __ATOMIC_RELEASE);
+        __builtin_memcpy(g_live.users[user_index].online_profile.email, trimmed_email, str_len(trimmed_email) + 1);
+    }
+    live_host_unlock();
+
+    result->status = PORT_LIVE_AUTH_OK;
+    sbuf detail;
+    sb_init(&detail, result->detail, sizeof(result->detail));
+    sb_str(&detail, "Email and password saved for ");
+    sb_str(&detail, gamertag[0] ? gamertag : "your account");
+    sb_char(&detail, '.');
+    return 1;
+}
+
+static int cloud_storage_path(u64 xuid, const char *leaf, char *out, unsigned int cap)
+{
+    if (!xuid || !leaf || !out || cap < 64 ||
+        (!same_text_ci(leaf, "achievements.bin") && !same_text_ci(leaf, "profile_settings.bin")) ||
+        (!g_live.use_tls && !is_loopback_host(g_live.server_host)))
+        return 0;
+    sbuf s;
+    sb_init(&s, out, cap);
+    sb_str(&s, "/xlive/v1/cloud/" LIVE_TITLE_ID "/");
+    sb_str(&s, leaf);
+    return s.len < cap - 1;
+}
+
+int port_live_cloud_get(const port_live_account *account, const char *leaf, void *out,
+    unsigned int capacity, unsigned int *size_out)
+{
+    if (size_out)
+        *size_out = 0;
+    if (!port_live_enabled() || !account || !account->xuid || !account->token[0] || !out || capacity == 0)
+        return -1;
+    char path[128];
+    if (!cloud_storage_path(account->xuid, leaf, path, sizeof(path)))
+        return -1;
+    live_host_lock();
+    const int ready = live_host_startup() == 0;
+    live_host_unlock();
+    if (!ready)
+        return -1;
+    unsigned int got = 0;
+    const int status = live_http_request_binary("GET", path, 0, 0, account->token, (u8 *)out, capacity, &got);
+    if (status == 200) {
+        if (size_out)
+            *size_out = got;
+        return 0;
+    }
+    if (status == 404)
+        return 1;
+    return -1;
+}
+
+int port_live_cloud_put(const port_live_account *account, const char *leaf, const void *data, unsigned int size)
+{
+    if (!port_live_enabled() || !account || !account->xuid || !account->token[0] || !data ||
+        size == 0 || size > LIVE_CLOUD_MAX_BYTES)
+        return -1;
+    char path[128];
+    if (!cloud_storage_path(account->xuid, leaf, path, sizeof(path)))
+        return -1;
+    live_host_lock();
+    const int ready = live_host_startup() == 0;
+    live_host_unlock();
+    if (!ready)
+        return -1;
+    const int status = live_http_request_binary("PUT", path, (const u8 *)data, size, account->token, 0, 0, 0);
+    return (status == 200 || status == 201 || status == 204) ? 0 : -1;
+}
+
+// Never retain tokens in a work queue. A completed local save is durable and every
+// sign-in reconciles both files, including changes made while offline or during exit.
+PORT_MS_ABI void port_live_cloud_dirty(unsigned int user_index)
+{
+    if (user_index >= 4)
+        return;
+    live_host_lock();
+    if (g_live.users[user_index].signed_in)
+        g_live.users[user_index].cloud_dirty = 1;
+    live_host_unlock();
+}
+
+// One independent I/O worker for the four local profiles. Slow cloud requests
+// cannot hold the Live session queue, the heartbeat, or the game's save lock.
+static void cloud_worker(void *unused)
+{
+    (void)unused;
+    for (;;) {
+        live_host_lock();
+        unsigned int index = 4;
+        const u64 now = lan_host_microseconds();
+        port_cloud_hook hook = g_live.cloud_sync_hook;
+        if (hook && !g_live.stop_heartbeat) {
+            for (unsigned int i = 0; i < 4; ++i) {
+                const unsigned int u = (g_live.cloud_next + i) % 4;
+                const live_user *user = &g_live.users[u];
+                if (user->signed_in && user->cloud_dirty && user->cloud_retry_us <= now) {
+                    index = u;
+                    break;
+                }
+            }
+        }
+        if (index == 4) {
+            g_live.cloud_running = 0;
+            live_host_wake_all();
+            live_host_unlock();
+            return;
+        }
+        g_live.cloud_next = (index + 1) % 4;
+        live_user *user = &g_live.users[index];
+        user->cloud_dirty = 0; // saves during the transfer set this again
+        const u32 generation = user->generation;
+        port_live_account account = { 0 };
+        account.xuid = user->xuid;
+        __builtin_memcpy(account.gamertag, user->gamertag, sizeof(account.gamertag));
+        __builtin_memcpy(account.token, user->token, sizeof(account.token));
+        live_host_unlock();
+
+        const int ok = hook(index, &account, generation);
+        live_host_lock();
+        if (user->signed_in && user->generation == generation && user->xuid == account.xuid) {
+            if (ok) {
+                user->cloud_failures = 0;
+                user->cloud_retry_us = 0;
+            } else {
+                user->cloud_dirty = 1;
+                if (user->cloud_failures < 6)
+                    user->cloud_failures++;
+                user->cloud_retry_us = lan_host_microseconds() + (1000000ull << user->cloud_failures);
+            }
+        }
+        live_host_unlock();
+        secure_wipe(&account, sizeof(account));
+    }
+}
+
+static void cloud_pump(void)
+{
+    live_host_lock();
+    if (!g_live.cloud_running && g_live.cloud_sync_hook && !g_live.stop_heartbeat) {
+        const u64 now = lan_host_microseconds();
+        for (unsigned int i = 0; i < 4; ++i) {
+            const live_user *user = &g_live.users[i];
+            if (user->signed_in && user->cloud_dirty && user->cloud_retry_us <= now) {
+                g_live.cloud_running = live_host_thread_start(cloud_worker, 0) == 0;
+                break;
+            }
+        }
+    }
+    live_host_unlock();
+}
+
+// 1 = known owner, 0 = no saved link, -1 = conflicting or unreadable link.
+int port_live_profile_binding(const char *profile, u64 xuid)
+{
+    char path[LIVE_ACCOUNT_PATH_MAX];
+    profile_account_path(profile, path);
+    live_account prior = { 0 };
+    int result = 0;
+    if (read_account(path, &prior))
+        result = prior.xuid == xuid && xuid ? 1 : -1;
+    else {
+        char saved[1024];
+        if (live_host_read_file(path, saved, sizeof(saved)) > 0)
+            result = -1;
+        secure_wipe(saved, sizeof(saved));
+    }
+    secure_wipe(&prior, sizeof(prior));
+    return result;
+}
+
+int port_live_save_profile_account(const char *profile, const port_live_account *account, port_live_auth_result *result)
+{
+    if (!port_live_enabled() || !profile || !profile[0] || !account || !account->gamertag[0] ||
+        !valid_account_token(account->token)) {
+        if (result)
+            auth_detail(result, PORT_LIVE_AUTH_STORAGE_ERROR, "Could not save the Live account in the data directory.");
+        return 0;
+    }
+    char path[LIVE_ACCOUNT_PATH_MAX];
+    if (port_live_profile_binding(profile, account->xuid) < 0) {
+        if (result)
+            auth_detail(result, PORT_LIVE_AUTH_PROFILE_HAS_ACCOUNT, "This profile belongs to another Live account.");
+        return 0;
+    }
+    profile_account_path(profile, path);
+    if (!path[0] || save_account_file(path, account) < 0) {
+        if (result)
+            auth_detail(result, PORT_LIVE_AUTH_STORAGE_ERROR, "Could not save the Live account in the data directory.");
+        return 0;
+    }
+    return 1;
+}
+
 int port_live_prepare_profile(const char *profile, port_live_account *account, port_live_auth_result *result)
 {
     char path[LIVE_ACCOUNT_PATH_MAX];
     profile_account_path(profile, path);
     __builtin_memset(account, 0, sizeof(*account));
-    sign_in_account(path, profile, profile, 1, account, result);
+    sign_in_account(path, profile, profile, 1, 0, account, result);
     save_authenticated_account(path, account, result);
     return account_auth_ok(result->status);
 }
 
 // Commits credentials and publishes the identity only while this is still the active attempt.
 static int authenticate_user(unsigned int user_index, u32 generation, const char *profile, const char *requested,
-    const char *account_path)
+    const char *account_path, int resume_only)
 {
     live_user *user = &g_live.users[user_index];
     live_host_lock();
@@ -2112,7 +3029,7 @@ static int authenticate_user(unsigned int user_index, u32 generation, const char
     }
     live_account account = { 0 };
     port_live_auth_result result = { 0 };
-    sign_in_account(path, profile, requested, !account_path, &account, &result);
+    sign_in_account(path, profile, requested, !account_path, resume_only, &account, &result);
 
     live_host_lock();
     if (user->generation != generation) {
@@ -2140,9 +3057,127 @@ static int authenticate_user(unsigned int user_index, u32 generation, const char
     return ok ? 0 : -1;
 }
 
+typedef struct {
+    unsigned int user_index;
+    u32 generation;
+} live_post_signin_job;
+
+PORT_MS_ABI u32 port_live_gamerpic(unsigned int user_index, u32 revision,
+    u32 pixels[PORT_LIVE_PICTURE_SIZE * PORT_LIVE_PICTURE_SIZE])
+{
+    if (user_index >= 4 || !pixels)
+        return 0;
+    live_user *user = &g_live.users[user_index];
+    u32 current = __atomic_load_n(&user->picture_revision, __ATOMIC_ACQUIRE);
+    if (current && current != revision) {
+        live_host_lock();
+        current = user->picture_revision;
+        if (current)
+            __builtin_memcpy(pixels, user->picture, sizeof(user->picture));
+        live_host_unlock();
+    }
+    return current;
+}
+
+// The 64x64 BGRA texture is exactly 16384 bytes, so canonical Base64 ends in "==".
+// Validate before using the general decoder, which skips bad characters and clips its output.
+static int decode_gamerpic(const char *value, u32 *pixels)
+{
+    enum { bytes = PORT_LIVE_PICTURE_SIZE * PORT_LIVE_PICTURE_SIZE * sizeof(u32),
+           encoded = ((bytes + 2) / 3) * 4 };
+    if (!value || *value++ != '"')
+        return 0;
+    for (unsigned int i = 0; i < encoded - 2; ++i)
+        if (b64_val(value[i]) < 0)
+            return 0;
+    if ((b64_val(value[encoded - 3]) & 15) || value[encoded - 2] != '=' ||
+        value[encoded - 1] != '=' || value[encoded] != '"')
+        return 0;
+    return base64_decode(value, (u8 *)pixels, bytes) == bytes;
+}
+
+// Keep the JSON and decoded texture off the worker stack.
+typedef struct {
+    char json[32 * 1024];
+    u32 pixels[PORT_LIVE_PICTURE_SIZE * PORT_LIVE_PICTURE_SIZE];
+} live_profile_response;
+
+static void publish_profile(const live_post_signin_job *job, const live_account *account, live_profile_response *resp)
+{
+    const char *json = resp->json;
+    port_live_profile profile = { 0 };
+    profile.xuid = account->xuid;
+    __builtin_memcpy(profile.gamertag, account->gamertag, sizeof(profile.gamertag));
+    account_json_string(json, "email", profile.email, sizeof(profile.email));
+    account_json_string(json, "motto", profile.motto, sizeof(profile.motto));
+    account_json_string(json, "zone", profile.zone, sizeof(profile.zone));
+    account_json_string(json, "bio", profile.bio, sizeof(profile.bio));
+    account_json_string(json, "location", profile.location, sizeof(profile.location));
+    const char *value = json_find_key(json, "gamerpicId");
+    if (value)
+        json_read_uint(value, &profile.gamerpic_id);
+    value = json_find_key(json, "gamerscore");
+    if (value)
+        json_read_uint(value, &profile.gamerscore);
+    value = json_find_key(json, "reputation");
+    if (value)
+        json_read_uint(value, &profile.reputation);
+    const char *hp = json_find_key(json, "hasPassword");
+    const int needs_claim = hp && json_skip_value(hp) - hp == 5 && str_eq_ci_n(hp, "false", 5);
+    const int picture = decode_gamerpic(json_find_key(json, "gamerpic"), resp->pixels);
+
+    // A slow response cannot overwrite a new sign-in on the same controller.
+    live_host_lock();
+    live_user *user = &g_live.users[job->user_index];
+    if (user->signed_in && user->generation == job->generation && user->xuid == account->xuid) {
+        user->online_profile = profile;
+        __atomic_store_n(&user->needs_claim, needs_claim, __ATOMIC_RELEASE);
+        if (picture) {
+            __builtin_memcpy(user->picture, resp->pixels, sizeof(user->picture));
+            if (++g_live.picture_serial == 0)
+                ++g_live.picture_serial;
+            __atomic_store_n(&user->picture_revision, g_live.picture_serial, __ATOMIC_RELEASE);
+        }
+    }
+    live_host_unlock();
+    secure_wipe(&profile, sizeof(profile));
+}
+
+static PORT_MS_ABI void post_signin_check_job(const void *data)
+{
+    const live_post_signin_job *job = (const live_post_signin_job *)data;
+    if (job->user_index >= 4)
+        return;
+    live_account account = { 0 };
+    live_host_lock();
+    live_user *user = &g_live.users[job->user_index];
+    const int fetch = user->generation == job->generation && !user->account_checked &&
+        user->xuid != 0 && user->token[0] && snapshot_account_locked(job->user_index, &account);
+    if (fetch)
+        user->account_checked = 1;
+    live_host_unlock();
+    if (!fetch)
+        return;
+
+    live_profile_response *resp = (live_profile_response *)lan_host_pages_alloc(sizeof(*resp));
+    if (resp) {
+        const int status = live_http_request_auth("GET", "/xlive/v1/auth/me?profile=full", 0, account.token,
+            resp->json, sizeof(resp->json));
+        if (status == 200)
+            publish_profile(job, &account, resp);
+        secure_wipe(resp, sizeof(*resp));
+        lan_host_pages_free(resp, sizeof(*resp));
+    }
+    secure_wipe(&account, sizeof(account));
+}
+
 void port_live_finish_signin(unsigned int user_index)
 {
     register_soon();
+    if (user_index < 4) {
+        live_post_signin_job job = { user_index, port_live_user_generation(user_index) };
+        port_live_post(post_signin_check_job, &job, (unsigned int)sizeof(job));
+    }
     if (user_index == 0) {
         refresh_relay_if_due();
         live_host_lock();
@@ -2215,7 +3250,8 @@ PORT_MS_ABI int port_live_startup(void)
         generation[u] = g_live.users[u].generation;
     live_host_unlock();
 
-    int primary_ok = 0, any_ok = 0;
+    int primary_ok = 0;
+    unsigned int connected = 0;
     for (unsigned int u = 0; u < 4; u++) {
         port_profile_user_info profile;
         if (!port_profile_user(u, &profile) || profile.kind != PORT_SIGNIN_PROFILE)
@@ -2240,8 +3276,10 @@ PORT_MS_ABI int port_live_startup(void)
                 continue;
             }
         }
-        const int ok = authenticate_user(u, generation[u], profile.name, name, 0) == 0;
-        any_ok |= ok;
+        // Launching a local profile must never register its name on Live.
+        const int ok = authenticate_user(u, generation[u], profile.name, name, 0, 1) == 0;
+        if (ok)
+            connected |= 1u << u;
         if (u == 0) {
             primary_ok = ok;
             if (!ok)
@@ -2261,8 +3299,9 @@ PORT_MS_ABI int port_live_startup(void)
     g_live.signin_running = 0;
     live_host_wake_all();
     live_host_unlock();
-    if (any_ok)
-        port_live_finish_signin(0);
+    for (unsigned int u = 0; u < 4; u++)
+        if (connected & (1u << u))
+            port_live_finish_signin(u);
     return primary_ok ? 0 : -1;
 }
 
@@ -2276,6 +3315,12 @@ static void clear_live_user(live_user *user)
     __atomic_store_n(&user->signed_in, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&user->enabled, user->auto_signin != LIVE_AUTO_DISABLED, __ATOMIC_RELEASE);
     __atomic_store_n(&user->connecting, 0, __ATOMIC_RELEASE);
+    __atomic_store_n(&user->needs_claim, 0, __ATOMIC_RELEASE);
+    __builtin_memset(&user->online_profile, 0, sizeof(user->online_profile));
+    __atomic_store_n(&user->picture_revision, 0, __ATOMIC_RELEASE);
+    user->cloud_dirty = 0;
+    user->cloud_retry_us = 0;
+    user->cloud_failures = 0;
     __atomic_store_n(&user->xuid, 0, __ATOMIC_RELEASE);
     __builtin_memset(user->token, 0, sizeof(user->token));
     __builtin_memset(user->profile, 0, sizeof(user->profile));
@@ -2330,7 +3375,7 @@ int port_live_connect_user(unsigned int user_index, const char *gamertag, const 
         return -1;
     const char *name = gamertag && *gamertag ? gamertag : profile.name;
     const int result = authenticate_user(user_index, generation, profile.name, name,
-        account_path && *account_path ? account_path : 0);
+        account_path && *account_path ? account_path : 0, 0);
     if (result == 0)
         port_live_finish_signin(user_index);
     return result;
@@ -2348,7 +3393,8 @@ typedef struct {
 static PORT_MS_ABI void live_connect_job_run(const void *data)
 {
     const live_connect_job *job = (const live_connect_job *)data;
-    const int ok = authenticate_user(job->user_index, job->generation, job->profile, job->gamertag, 0) == 0;
+    const int ok = authenticate_user(job->user_index, job->generation, job->profile,
+        job->gamertag[0] ? job->gamertag : job->profile, 0, !job->gamertag[0]) == 0;
     if (job->done != 0 && job->generation == port_live_user_generation(job->user_index))
         job->done(job->user_index, job->generation, job->context);
     if (ok)
@@ -2368,7 +3414,8 @@ int port_live_connect_user_async(unsigned int user_index, const char *profile, c
     sb_init(&s, job.profile, sizeof(job.profile));
     sb_str(&s, profile);
     sb_init(&s, job.gamertag, sizeof(job.gamertag));
-    sb_str(&s, gamertag && *gamertag ? gamertag : profile);
+    if (gamertag)
+        sb_str(&s, *gamertag ? gamertag : profile);
     job.done = done;
     job.context = context;
     port_live_post(live_connect_job_run, &job, (unsigned int)sizeof(job));
@@ -3878,7 +4925,7 @@ PORT_MS_ABI int port_live_session_search_by_id(const u8 xnkid[8], port_live_sear
 
 // ---- friends & game invites (invite.h's Live channel) ----
 //
-// Routes (halo-3-server's /xlive/v1, with the account's bearer token; the contract is in this lane's report):
+// Routes (/xlive/v1, authenticated with the account's bearer token):
 //   GET  /xlive/v1/friends        -> {"friends":[{"xuid":"<16 hex>","gamertag":"...","online":true}, ...]}
 //   POST /xlive/v1/invites/send   {"to":["<16 hex>"],"titleId":"4D5307E6","sessionClass":1|2,
 //                                  "session":{"sessionId":"<16 hex>","xnaddr":"<base64>","xnkey":"<base64>"}}

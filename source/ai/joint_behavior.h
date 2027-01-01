@@ -20,7 +20,6 @@ static_assert((offsetof(c_joint_behavior_data, joint_index)) == 0x24, "joint_beh
 static_assert((offsetof(c_joint_behavior_data, initiator)) == 0x2c, "joint_behavior_data_offset_initiator");
 
 // Formation joint-behavior state, written by the formation atom (ai_atoms.cpp) and read by the
-// formation behavior callbacks (behavior.cpp). March behavior_formation_setup (82ee8ce0) takes a
 // c_formation_data * and fills formation at +0x32, ai_index at +0x34, formation_requested at
 // +0x38, point_ref at +0x3c and seat at +0x40.
 class c_formation_data : public c_joint_behavior_data
@@ -52,6 +51,14 @@ enum e_joint_type
 {
     _joint_type_invitation = 1,
     _joint_type_blackboard = 2
+};
+
+enum e_joint_status
+{
+    _joint_status_inviting = 0,
+    _joint_status_active = 1,
+    _joint_status_succeeded = 2,
+    _joint_status_failed = 3
 };
 
 bool joint_primitive_behavior_activate(long actor_index, c_behavior_state *state);

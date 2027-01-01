@@ -50,7 +50,7 @@ unsigned long PORT_MS_ABI __loadwordbytereverse(int offset, const void *base)
 }
 
 // stwu: note that ppcintrinsics.h declares void __storewordupdate(unsigned long, int, void*) by value; only
-// tu/d3d9/query.cpp (unused XDK GPU ring writer) calls it.
+// third_party/xdk/d3d9/query.cpp (unused XDK GPU ring writer) calls it.
 void PORT_MS_ABI __storewordupdate(unsigned long value, int offset, void *base)
 {
     if (base != 0)

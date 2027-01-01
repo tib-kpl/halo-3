@@ -8,7 +8,6 @@ struct real_decibel
 {
     float value;
 
-    // March 2007 sound_manager.obj, 0x8289d1c8/0x8289d220; to_real at 0x82a353f0.
     float to_real() const { return value; }
     real_decibel &operator+=(const real_decibel &other)
     {
@@ -22,7 +21,6 @@ struct real_decibel
     }
     bool operator<(const real_decibel &other) const { return value < other.value; }
     bool operator<=(const real_decibel &other) const { return value <= other.value; }
-    // March 2007 sound_manager.obj, 0x8289d270.
     bool operator>(const real_decibel &other) const { return value > other.value; }
 };
 

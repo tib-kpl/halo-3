@@ -28,7 +28,6 @@ struct s_nondeterministic_light_data
     s_nondeterministic_light_player_state players[4];
 };
 
-// March 2007 TLS: ?lights_game_globals@@3PAUlights_game_globals_definition@@A,
 // ?light_data@@3PAUs_data_array@@A, ?light_cluster_partition@@3Ucluster_partition@@A,
 // ?g_nondeterministic_light_data@@3PAUs_nondeterministic_light_data@@A (all C++ linkage).
 extern __declspec(thread) lights_game_globals_definition *lights_game_globals;

@@ -1,4 +1,5 @@
 #include "physics/character_physics_input.h"
+#include "objects/object_type_enums.h"
 #include "animations/animation_control_data.h"
 #include "math/matrix_math_types.h"
 #include "math/real_math.h"
@@ -128,7 +129,7 @@ e_motor_result unit_custom_animation_play_animation_submit(long object_index, co
                     object_detach(object_index);
                 if (((1 << unit_custom_animation_object_type_get(object_index)) & 1) != 0)
                     biped_enter_default_physics(object_index);
-                bool disconnect = ((datum->object.physics_flags >> 7) & 1) != 0;
+                bool disconnect = ((datum->object.physics_flags >> _object_physics_connected_bit) & 1) != 0;
                 if (disconnect)
                     object_disconnect_from_physics(object_index);
                 object_set_position_direct(object_index, global_origin3d, global_forward3d, global_up3d, 0, false);
@@ -198,7 +199,7 @@ extern "C" bool unit_custom_animation_play_animation_finished(long object_index,
             if (object_index != -1)
             {
                 unit_datum *object = OBJECT_GET(object_index, unit_datum, _object_mask_all);
-                object->object.damage_flags |= 0x80;
+                object->object.damage_flags |= (1UL << _object_die_act_of_god_silent_bit);
                 object_wake(object_index);
             }
             unit_datum *object = OBJECT_GET(object_index, unit_datum, _object_mask_all);
@@ -288,7 +289,7 @@ e_motor_program unit_custom_animation_move(long object_index, c_motor_request *r
     unit_datum *datum = OBJECT_GET(object_index, unit_datum, _object_mask_unit);
     unit_custom_animation_state *state =
         (unit_custom_animation_state *)object_header_block_get(object_get(object_index), &datum->unit.motor_program);
-    if (datum->object.object_type == 0)
+    if (datum->object.object_type == _object_type_biped)
     {
         s_character_physics_move_output_datum output;
         motor_system_biped_move(object_index, false, false, false, false, &output);
@@ -437,10 +438,11 @@ void unit_custom_animation_deactivate(long object_index)
     if (custom_animation->test_flag(4))
     {
         long saved_land_index = custom_animation->custom_animation_object_index;
-        custom_animation->flags &= 0xfbef;
+        static const unsigned short k_custom_animation_exit_clear_mask = 0x0410;
+        custom_animation->flags &= (unsigned short)~k_custom_animation_exit_clear_mask;
         custom_animation->custom_animation_object_index = -1;
         object_set_always_active(object_index, false);
-        bool frozen = datum->object.object_type == 0 && motor->blend_in != 0;
+        bool frozen = datum->object.object_type == _object_type_biped && motor->blend_in != 0;
         if (frozen)
             object_freeze_node_orientations(object_index, true);
         unit_custom_animation_restore_graph(object_index);
@@ -471,8 +473,8 @@ void unit_custom_animation_deactivate(long object_index)
             state = 12;
             mode = motor_animation_test_mode_and_impulse(object_index, 137, weapon_class, weapon_type, 12) ? 137 : 138;
         }
-        animation->m_flags &= 0xfffe;
-        if (datum->object.object_type == 0 && ((biped_datum *)datum)->biped.physics.m_mode == 4)
+        animation->m_flags &= (unsigned short)~FLAG(_animation_manager_paused_bit);
+        if (datum->object.object_type == _object_type_biped && ((biped_datum *)datum)->biped.physics.m_mode == 4)
         {
             motor_animation_posture_exit_end(object_index, mode, weapon_class, weapon_type, state);
         }
@@ -559,7 +561,7 @@ void unit_custom_animation_deactivate(long object_index)
                     object_reconnect_to_physics(object_index);
                 }
             }
-            if (datum->object.object_type == 12)
+            if (datum->object.object_type == _object_type_giant)
                 giant_handle_motor_update(object_index, false);
         }
         if (datum->unit.current_weapon_indices[1] != -1)

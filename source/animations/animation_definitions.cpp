@@ -602,14 +602,19 @@ bool c_model_animation_graph::find_next_mode_ik_point(ik_point_iterator *iterato
     while (!done)
     {
         const c_animation_mode *mode = 0;
+        enum e_mode_ik_search_pass
+        {
+            _mode_ik_search_exact = 0,
+            _mode_ik_search_any = 1
+        };
         while (iterator->mode < 2 && !mode)
         {
             switch (iterator->mode)
             {
-            case 0:
+            case _mode_ik_search_exact:
                 mode = find_mode(iterator->mode_name);
                 break;
-            case 1:
+            case _mode_ik_search_any:
                 mode = find_mode(200);
                 break;
             }
@@ -649,11 +654,18 @@ bool c_model_animation_graph::find_next_weapon_ik_point(ik_point_iterator *itera
     while (!done)
     {
         const c_weapon_class *weapon_class = 0;
+        enum e_weapon_ik_search_pass
+        {
+            _weapon_ik_search_exact_mode_exact_class = 0,
+            _weapon_ik_search_exact_mode_any_class = 1,
+            _weapon_ik_search_any_mode_exact_class = 2,
+            _weapon_ik_search_any_mode_any_class = 3
+        };
         while (iterator->mode < 4 && !weapon_class)
         {
             switch (iterator->mode)
             {
-            case 0:
+            case _weapon_ik_search_exact_mode_exact_class:
             {
                 const c_weapon_class *found_class = 0;
                 const c_animation_mode *mode = find_mode(iterator->mode_name);
@@ -662,7 +674,7 @@ bool c_model_animation_graph::find_next_weapon_ik_point(ik_point_iterator *itera
                 weapon_class = found_class;
                 break;
             }
-            case 1:
+            case _weapon_ik_search_exact_mode_any_class:
             {
                 const c_weapon_class *found_class = 0;
                 const c_animation_mode *mode = find_mode(iterator->mode_name);
@@ -671,7 +683,7 @@ bool c_model_animation_graph::find_next_weapon_ik_point(ik_point_iterator *itera
                 weapon_class = found_class;
                 break;
             }
-            case 2:
+            case _weapon_ik_search_any_mode_exact_class:
             {
                 const c_weapon_class *found_class = 0;
                 const c_animation_mode *mode = find_mode(200);
@@ -680,7 +692,7 @@ bool c_model_animation_graph::find_next_weapon_ik_point(ik_point_iterator *itera
                 weapon_class = found_class;
                 break;
             }
-            case 3:
+            case _weapon_ik_search_any_mode_any_class:
                 weapon_class = find_weapon_class(200, 200);
                 break;
             }
@@ -971,20 +983,26 @@ extern "C" void animation_definitions_compute_movement_totals(const c_model_anim
         const float *movement =
             (const float *)(data.m_data + sizes->m_default_data_size + sizes->m_animated_node_flags_data_size +
                             sizes->m_compressed_data_size + sizes->m_static_node_flags_data_size);
+        enum e_animation_movement_data_type
+        {
+            _animation_movement_data_dx_dy = 1,
+            _animation_movement_data_dx_dy_dyaw = 2,
+            _animation_movement_data_dx_dy_dz_dyaw = 3
+        };
         long key_frame = animation_definitions_get_key_frame(animation);
         switch ((signed char)animation->movement_type)
         {
-        case 1:
+        case _animation_movement_data_dx_dy:
             if (component < 2)
                 animation_definitions_accumulate_movement<2>(movement, component, animation->frame_count, key_frame,
                                                              total_movement, key_movement);
             break;
-        case 2:
+        case _animation_movement_data_dx_dy_dyaw:
             if (component < 2)
                 animation_definitions_accumulate_movement<3>(movement, component, animation->frame_count, key_frame,
                                                              total_movement, key_movement);
             break;
-        case 3:
+        case _animation_movement_data_dx_dy_dz_dyaw:
             animation_definitions_accumulate_movement<4>(movement, component, animation->frame_count, key_frame,
                                                          total_movement, key_movement);
             break;

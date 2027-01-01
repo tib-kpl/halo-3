@@ -182,16 +182,16 @@ void c_contrail_states::update_states(unsigned long update_mask)
     flags = previous_flags | pending_update;
 }
 
-void c_contrail_states::set_contrail_system(class c_contrail_system const *_sym_p1)
+void c_contrail_states::set_contrail_system(class c_contrail_system const *new_system)
 {
-    if (_sym_p1 != system)
+    if (new_system != system)
     {
         unsigned long old_flags = object_element_flags(system);
-        system = _sym_p1;
+        system = new_system;
         used_flags &= ~old_flags;
         flags &= ~0x80;
         flags &= ~0x7000;
-        used_flags |= object_element_flags(_sym_p1);
+        used_flags |= object_element_flags(new_system);
         update_states(0xf0c0);
     }
 }

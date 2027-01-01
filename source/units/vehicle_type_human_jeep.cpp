@@ -65,7 +65,7 @@ void c_vehicle_type_human_jeep::update_control(long index)
     ::vehicle_update_control_classic(index, &v->object.forward, &v->object.up, control.i, control.j,
                                      &definition->steering_control, &definition->turning_control, 0, 0,
                                      engine.gear == 0, false, &turning_value, (float *)(0), (float *)(0));
-    e_braking = (human_jeep_datum_get(index, 2)->unit.control_flags & 0x800) != 0;
+    e_braking = TEST_BIT(human_jeep_datum_get(index, 2)->unit.control_flags, _unit_control_boost_bit);
 }
 static __forceinline float human_jeep_safe_divide(float numerator, float denominator)
 {
@@ -130,8 +130,8 @@ void c_vehicle_type_human_jeep::update_physics(long vehicle_index, s_havok_vehic
         const s_havok_vehicle_friction_point_definition *point_definition =
             &((const s_havok_vehicle_friction_point_definition *)
                   instance->definition->friction_points.address)[point_index];
-        bool positive_rotation = (point_definition->flags >> 2) & 1;
-        bool negative_rotation = (point_definition->flags >> 3) & 1;
+        bool positive_rotation = TEST_BIT(point_definition->flags, _friction_point_definition_front_turning_bit);
+        bool negative_rotation = TEST_BIT(point_definition->flags, _friction_point_definition_rear_turning_bit);
         instance->friction_points[point_index].forward_velocity = wheel_speed;
         if (braking)
             instance->friction_points[point_index].braking = true;

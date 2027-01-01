@@ -15,7 +15,6 @@ struct actor_prop_ref_iterator
 
 static_assert(sizeof(actor_prop_ref_iterator) == 8, "actor_prop_ref_iterator_size");
 
-// March clump.obj 82f84540/82f84598: new sets next_index; next updates index only on success.
 static __forceinline actor_datum *actor_prop_ref_iterator_actor_get(s_data_array *data, long actor_index)
 {
     return datum_get<actor_datum>(data, actor_index);

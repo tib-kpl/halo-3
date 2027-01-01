@@ -4,7 +4,7 @@
 #include "cache/restricted_memory_regions.h"
 #include "game/game_allegiance.h"
 
-// The allegiance globals allocator's members, specialized in tu/blamlibxbox/game_allegiance.cpp.
+// The allegiance globals allocator's members, specialized in source/game/game_allegiance.cpp.
 template <>
 void *
 t_restricted_allocation_manager<3, static_cast<void (*)(void *)>(0), static_cast<void (*)(void *)>(0),

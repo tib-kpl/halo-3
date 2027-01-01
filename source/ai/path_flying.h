@@ -1,8 +1,7 @@
 #ifndef AI_PATH_FLYING_H
 #define AI_PATH_FLYING_H
 
-// The flying-path areas already evaluated for one firing-position search (ai\path_flying.cpp: March 2007 debug
-// flight_evaluation_cache_new and flight_evaluation_cache_add_area; add_area compares the count at +240 with 30).
+// Cached flight path evaluation entries (up to 30 entries per cache).
 struct s_flight_evaluation_entry
 {
     unsigned short bsp;

@@ -44,7 +44,6 @@ struct s_runtime_model_widget_element
     long pad38;
 };
 
-// March 8371b460 constructs this runtime definition as one subobject.
 // It holds the two resolved camera elements.
 struct s_runtime_model_widget_definition : s_runtime_core_widget_definition
 {

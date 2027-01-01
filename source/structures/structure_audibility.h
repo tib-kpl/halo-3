@@ -6,9 +6,7 @@
 #include "tag_files/tag_types.h"
 #include "scenario/scenario_zone_set_audibility.h"
 
-// Element of structure_bsp::audibility, read up to the cluster distance table. The block order follows
-// scenario_zone_set_audibility (March names its readers structure_get_door_portal_pas,
-// structure_get_cluster_ai_deafening and structure_get_cluster_distance).
+// Element of structure_bsp::audibility through the cluster distance table.
 struct structure_audibility
 {
     long door_portal_count;

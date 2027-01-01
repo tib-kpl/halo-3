@@ -3,7 +3,7 @@
 //
 // Two parts:
 //   * xma_decoder: one XMA stream (1 or 2 channels). It decodes one XMA frame at a time (512 samples per channel),
-//     the frame-at-a-time model of FFmpeg's XMAFRAMES decoder that xenia / rexglue feed from the hardware context.
+//     the frame-at-a-time model of FFmpeg's XMAFRAMES decoder.
 //     The bitstream decode is a C port of FFmpeg 4.4 libavcodec/wmaprodec.c (LGPL 2.1+, see xma_decoder.c).
 //   * xma_cursor: walks the frames of one stream through a buffer of 2 KB XMA packets (the XAudio packet / source
 //     buffer data), following each packet's header: the 15-bit offset of the first frame that starts in it, and the
@@ -11,7 +11,7 @@
 //     the cursor hands it over as one contiguous bit run.
 //
 // Sample timeline: an XMA stream's sample t is decoder output sample t + XMA_DECODER_DELAY (the decoder's output
-// runs XMA_DECODER_DELAY samples ahead of the bitstream's sample numbering; rexglue's kDecoderStartPadding, measured
+// runs XMA_DECODER_DELAY samples ahead of the bitstream's sample numbering, measured
 // on Halo 3's own data). Frame n's 512 output samples are decoder samples [512 n, 512 n + 512).
 //
 // Interface types are ints and pointers only: the engine calling it (xaudio_engine.cpp) is built with the game's

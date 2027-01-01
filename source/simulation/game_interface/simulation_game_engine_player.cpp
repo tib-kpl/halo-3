@@ -1,4 +1,16 @@
 #include "simulation/simulation_queue_event_types.h"
+
+enum e_player_editor_request_event_type
+{
+    _player_editor_request_event_toggle_edit_mode = 0,
+    _player_editor_request_event_start_editing_object = 1,
+    _player_editor_request_event_stop_editing_object = 2,
+    _player_editor_request_event_delete_object = 3,
+    _player_editor_request_event_end_round = 4,
+    _player_editor_request_event_spawn_object = 5,
+    _player_editor_request_event_set_object_properties = 6,
+    _player_editor_request_event_update_budget_quotas = 7
+};
 #include "networking/simulation/simulation_entity_definition.h"
 #include "memory/tls_globals.h"
 #include <string.h>
@@ -637,22 +649,22 @@ long c_simulation_player_editor_request_event_definition::minimum_required_bits(
 
     switch (event_type)
     {
-    case 0:
+    case _player_editor_request_event_toggle_edit_mode:
         result = 12;
         if (payload->flags == 0)
             result = 184;
         break;
-    case 2:
+    case _player_editor_request_event_stop_editing_object:
         result = 105;
         break;
-    case 1:
-    case 3:
+    case _player_editor_request_event_start_editing_object:
+    case _player_editor_request_event_delete_object:
         result = 43;
         break;
-    case 6:
+    case _player_editor_request_event_set_object_properties:
         result = 219;
         break;
-    case 7:
+    case _player_editor_request_event_update_budget_quotas:
         result = 59;
         break;
     }
@@ -711,7 +723,7 @@ void c_simulation_player_editor_request_event_definition::event_payload_encode(l
     packet->write_integer("editor-request-type", data->event_type, 5);
     switch (data->event_type)
     {
-    case 0:
+    case _player_editor_request_event_toggle_edit_mode:
         packet->write_bool("editor-desired-mode", data->flags);
         if (!data->flags)
         {
@@ -721,22 +733,22 @@ void c_simulation_player_editor_request_event_definition::event_payload_encode(l
             simulation_game_engine_player_write_optional_axes(packet, &data->forward, &data->up);
         }
         break;
-    case 2:
+    case _player_editor_request_event_stop_editing_object:
         simulation_write_quantized_position(packet, &data->position, 16, true, 0);
         packet->write_axes("placement-axes", &data->forward, &data->up);
         packet->write_quantized_real("distance", data->distance, k_player_editor_minimum_distance, 1.0f, 8, false,
                                      false);
         break;
-    case 4:
+    case _player_editor_request_event_end_round:
         packet->write_integer("edited-object-id", data->edited_object_id, 32);
         break;
-    case 5:
+    case _player_editor_request_event_spawn_object:
         simulation_write_quantized_position(packet, &data->position, 16, true, 0);
-    case 1:
-    case 3:
+    case _player_editor_request_event_start_editing_object:
+    case _player_editor_request_event_delete_object:
         packet->write_integer("variant-index", data->variant_index, 32);
         break;
-    case 6:
+    case _player_editor_request_event_set_object_properties:
     {
         packet->write_integer("variant-index", data->variant_index, 32);
         s_variant_object_datum object;
@@ -794,7 +806,7 @@ void c_simulation_player_editor_request_event_definition::event_payload_encode(l
             packet->write_bool("team-affiliation-exists", false);
     }
     break;
-    case 7:
+    case _player_editor_request_event_update_budget_quotas:
         packet->write_integer("variant-index", data->variant_index, 32);
         packet->write_integer("minimum-count", data->minimum_count, 8);
         packet->write_integer("maximum-count", data->maximum_count, 8);
@@ -811,7 +823,7 @@ bool c_simulation_player_editor_request_event_definition::event_payload_decode(l
     data->event_type = packet->read_integer("editor-request-type", 5);
     switch (data->event_type)
     {
-    case 0:
+    case _player_editor_request_event_toggle_edit_mode:
         data->flags = packet->read_bool("editor-desired-mode");
         if (!data->flags)
         {
@@ -827,21 +839,21 @@ bool c_simulation_player_editor_request_event_definition::event_payload_decode(l
             }
         }
         break;
-    case 2:
+    case _player_editor_request_event_stop_editing_object:
         ::simulation_read_quantized_position(packet, &data->position, 16, 0);
         packet->read_axes("placement-axes", &data->forward, &data->up);
         data->distance = packet->read_quantized_real("distance", k_player_editor_minimum_distance, 1.0f, 8, false);
         break;
-    case 4:
+    case _player_editor_request_event_end_round:
         data->edited_object_id = packet->read_integer("edited-object-id", 32);
         break;
-    case 5:
+    case _player_editor_request_event_spawn_object:
         ::simulation_read_quantized_position(packet, &data->position, 16, 0);
-    case 1:
-    case 3:
+    case _player_editor_request_event_start_editing_object:
+    case _player_editor_request_event_delete_object:
         data->variant_index = packet->read_integer("variant-index", 32);
         break;
-    case 6:
+    case _player_editor_request_event_set_object_properties:
     {
         data->variant_index = packet->read_integer("variant-index", 32);
         s_variant_object_datum object;
@@ -873,7 +885,7 @@ bool c_simulation_player_editor_request_event_definition::event_payload_decode(l
             data->properties.team_designator = (e_variant_team_designator)packet->read_integer("team-affiliation", 8);
     }
     break;
-    case 7:
+    case _player_editor_request_event_update_budget_quotas:
         data->variant_index = packet->read_integer("variant-index", 32);
         data->minimum_count = (unsigned char)packet->read_integer("minimum-count", 8);
         data->maximum_count = (unsigned char)packet->read_integer("maximum-count", 8);

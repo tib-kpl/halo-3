@@ -6,7 +6,7 @@ package xenos
 //   container (virtual part), at object + 0x28 / + 0x368:
 //     +0x00 flags 0x102a11xx (xx: 0 pixel, 1 vertex)
 //     +0x04 virtual size        +0x08 physical size
-//     +0x0c offset of the .updb debug path record (u32 length + "\\bungiecache01\shader_symbols\...updb")
+//     +0x0c offset of the .updb debug path record (u32 length + path string)
 //     +0x10 constant table offset (0 in tags: stripped)
 //     +0x14 definition table offset (0: none)
 //     +0x18 shader record offset
@@ -25,8 +25,7 @@ package xenos
 //         then interpolators {usage index:4, usage:4, r register:4, mask:4}
 //   physical part: literal float pool (float defs point into it), then the microcode.
 //
-// Layout recovered from the retail corpus (tmp/ucode_spirv/reports/01_halo3_microcode_census.md): every one of
-// the 8,327 retail Halo 3 shaders parses with these rules.
+// Layout verified across all 8,327 retail Halo 3 shaders.
 
 Stage :: enum u8 {
 	Vertex = 0,

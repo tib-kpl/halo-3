@@ -77,7 +77,8 @@ void c_gui_start_menu_hq_transfers_item_selected::update(unsigned long current_m
 
 {
     gui_screen_widget_update(this, current_milliseconds);
-    c_gui_text_widget *child_text_widget = static_cast<c_gui_text_widget *>(get_child_widget(_gui_text_widget, 0x29d));
+    c_gui_text_widget *child_text_widget =
+        static_cast<c_gui_text_widget *>(get_child_widget(_gui_text_widget, STRING_ID(global, title)));
     if (child_text_widget != 0)
         child_text_widget->set_text(status.description.metadata.name);
 }

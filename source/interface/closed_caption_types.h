@@ -3,7 +3,6 @@
 
 #include <stddef.h>
 
-// March closed_caption_add_caption stores the caption name and creation time at
 // the start of each entry. Five 12-byte entries follow the font and justification.
 struct s_closed_caption_entry
 {

@@ -1,19 +1,17 @@
 #ifndef MEMORY_STATIC_ARRAYS_H
 #define MEMORY_STATIC_ARRAYS_H
 
-// source\memory\static_arrays.h (March 2007 debug asserts name this file).
 // Fixed-capacity arrays, narrow/wide strings and bit vectors. Classes are in the file's order:
 // c_static_array (asserts at lines 25-28), c_static_stack (61-73),
 // c_static_string (713-885), c_static_wchar_string (1079-1193), [c_flags, 1263-1385: in cseries/cseries_wrapped.h
 // for now], c_static_flags_no_init (1486-1785: in memory/static_arrays_flags.h for now), c_static_flags.
 // Debug asserts are omitted.
-// The C runtime string functions come from <string.h>: including it moves no function (lane P1 measurement).
+// The C runtime string functions come from <string.h>.
 
 #include <string.h>
 #include "memory/static_arrays_flags.h"
 
 // No user-declared constructor: an array of class elements gets the compiler's
-// ??0?$c_static_array@...@@QAA@XZ (a vector constructor iterator), as in March.
 template <typename t_type, long k_count> class c_static_array
 {
 public:
@@ -37,13 +35,11 @@ public:
         for (long index = 0; index < k_count; ++index)
             m_storage[index] = value;
     }
-    // March: qsort(m_storage, count, sizeof(t_type), compare).
     void sort(long count, int(__cdecl *compare)(const void *, const void *));
 
     t_type m_storage[k_count];
 };
 
-// March: m_count at 0, then a raw array (the destructor runs the vector destructor iterator on this+4).
 // valid(), valid(index), empty, full, resize, push, pop, top, operator[] and get assert at lines 61-73.
 template <typename t_type, long k_count> class c_static_stack
 {
@@ -63,7 +59,6 @@ public:
     __forceinline const t_type *get(long index) const { return &m_storage[index]; }
     __forceinline t_type *get(long index) { return &m_storage[index]; }
     __forceinline t_type *get_top() { return get(top()); }
-    // March's /Od body spills get()'s result to a stack slot (t_type *element = get(push()); *element = value);
     // Push and store in one expression.
     __forceinline void push_back(const t_type &value) { *get(push()) = value; }
     __forceinline long count() const { return m_count; }
@@ -76,7 +71,6 @@ public:
     t_type m_storage[k_count];
 };
 
-// cseries.h function (March); defined here because cseries.h includes this file and units include this file alone.
 static __forceinline char *csstrnzcpy(char *destination, const char *source, unsigned int size)
 {
     strncpy(destination, source, size);
@@ -95,7 +89,6 @@ public:
 
     __forceinline void clear() { m_string[0] = 0; }
     __forceinline void set(const char *source) { csstrnzcpy(m_string, source, k_maximum_count); }
-    // March: csstrnzcpy(m_string, source, MIN(length + 1, NUMBEROF(m_string))), an unsigned compare.
     __forceinline void set_bounded(const char *source, long length)
     {
         long size = static_cast<unsigned long>(length + 1) < k_maximum_count ? length + 1 : k_maximum_count;
@@ -116,7 +109,6 @@ public:
         return k_maximum_count;
     }
     __forceinline bool is_empty() const { return m_string[0] == 0; }
-    // March: csstrncmp (strncmp_debug in the debug build).
     __forceinline bool is_equal(const char *source) const { return strncmp(m_string, source, k_maximum_count) == 0; }
 
     __forceinline void replace(char original, char replacement)
@@ -129,7 +121,6 @@ public:
     }
 
     // Declared here; defined in the owning source file.
-    // March bodies (static_arrays.h line of the assert in brackets):
     //   print [713]: ASSERT(format); va_start; cvsnzprintf(m_string, k_maximum_count, format, list); va_end; return m_string
     //   append_print [740, 741]: long current_length = length(); ASSERT(format);
     //     ASSERT(current_length>=0 && current_length<NUMBEROF(m_string));
@@ -157,7 +148,6 @@ public:
     }
     void set_wchar(const wchar_t *source);
     void trim_end();
-    // Not used by any unit yet; March bodies:
     //   print_va: cvsnzprintf(m_string, k_maximum_count, format, list)
     //   ends_with [885]: ASSERT(string); long length = csstrnlen(string, k_maximum_count);
     //     return csmemcmp(string, get_string() + this->length() - length, length) == 0
@@ -205,8 +195,8 @@ public:
     __forceinline void clear() { m_string[0] = 0; }
     __forceinline const wchar_t *get_string() const { return m_string; }
     __forceinline operator const wchar_t *() const { return m_string; }
-    __forceinline wchar_t *get_buffer() { return m_string; } // not in March
-    __forceinline bool is_empty() const { return m_string[0] == 0; } // March [1175]: ASSERT(k_maximum_count >= 2)
+    __forceinline wchar_t *get_buffer() { return m_string; }
+    __forceinline bool is_empty() const { return m_string[0] == 0; }
     __forceinline const wchar_t *append(const wchar_t *source)
     {
         wchar_t *ustrnzcat(wchar_t * destination, const wchar_t *source, long size);
@@ -235,13 +225,10 @@ public:
     void set_char(const char *source);
     long length() const;
     void trim();
-    // Not used by any unit yet; March bodies:
     //   set_utf8: utf8_string_to_wchar_string(source, m_string, k_maximum_count, NULL)
     //   is_equal: return ustrncmp(m_string, string, k_maximum_count) == 0
-    //   (index_of, next_index_of [1193]: defined below; March calls wcsstr)
     void set_utf8(const struct utf8 *source);
     __forceinline bool is_equal(const wchar_t *string) const { return wcsncmp(m_string, string, k_maximum_count) == 0; }
-    // March: the clamp is a ?: whose value goes through a temp (MIN).
     __forceinline wchar_t *copy_to(wchar_t *buffer, unsigned int size) const
     {
         wchar_t *ustrnzcpy(wchar_t * destination, const wchar_t *source, long size);
@@ -264,13 +251,12 @@ public:
     wchar_t m_string[k_maximum_count];
 };
 
-// Defined in tu/blamlibxbox/saved_game_files.cpp.
+// Defined in source/saved_games/saved_game_files.cpp.
 template <> void c_static_wchar_string<1024>::set_char(const char *source);
 
 // c_static_flags_no_init (1486-1785) is in memory/static_arrays_flags.h for now: object_datum.h holds one
 // and cannot include this file while units keep private copies of c_static_array (game_engine_king.cpp).
 
-// March: the base is at offset 0 (fill() is called with this unadjusted); the default
 // constructor is empty, the other one is fill(count, value).
 template <long k_maximum_count> class c_static_flags : public c_static_flags_no_init<k_maximum_count>
 {

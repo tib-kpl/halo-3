@@ -7,7 +7,6 @@
 #include "simulation/simulation_queue.h"
 #include "simulation/simulation_view.h"
 
-// March assertions locate the class in simulation\simulation_world.h. This
 // sibling holds its definition until users of the declaration header adopt it.
 // Playback worlds use types 5 and 6; distributed worlds use 7 and 8.
 class c_simulation_watcher;
@@ -71,11 +70,22 @@ public:
     bool exists() const { return m_world_type != _simulation_world_type_none; }
     bool is_local() const
     {
-        bool is_local = m_world_type == 1 || m_world_type == 2;
+        bool is_local = m_world_type == _simulation_world_type_local ||
+                        m_world_type == _simulation_world_type_local_playback;
         return is_local;
     }
-    bool is_authority() const { return m_world_type != 4 && m_world_type != 6 && m_world_type != 8; }
-    bool is_playback() const { return m_world_type == 2 || m_world_type == 5 || m_world_type == 6; }
+    bool is_authority() const
+    {
+        return m_world_type != _simulation_world_type_synchronous_client &&
+               m_world_type != _simulation_world_type_synchronous_playback_client &&
+               m_world_type != _simulation_world_type_distributed_client;
+    }
+    bool is_playback() const
+    {
+        return m_world_type == _simulation_world_type_local_playback ||
+               m_world_type == _simulation_world_type_synchronous_playback_authority ||
+               m_world_type == _simulation_world_type_synchronous_playback_client;
+    }
     bool is_connected() const
     {
         bool result = false;
@@ -103,9 +113,12 @@ public:
         return result;
     }
     e_simulation_world_type get_world_type() const { return (e_simulation_world_type)m_world_type; }
-    bool is_distributed() const { return m_world_type == 7 || m_world_type == 8; }
+    bool is_distributed() const
+    {
+        return m_world_type == _simulation_world_type_distributed_authority ||
+               m_world_type == _simulation_world_type_distributed_client;
+    }
     long get_next_update_number() const { return next_update_number; }
-    // March 824a9a48 calls game_time_get(); its shared inline helper is not available yet.
     long get_time() const;
     e_simulation_world_state get_state() const { return (e_simulation_world_state)m_world_state; }
     bool attached_to_map() const { return m_attached_to_map; }
@@ -122,14 +135,12 @@ public:
     c_simulation_entity_database *get_entity_database();
     c_simulation_event_handler *get_event_handler();
 
-    // March 824ffc50: only the two stores remain after assertions are stripped.
     void iterator_begin(s_simulation_world_view_iterator *iterator, unsigned long mask) const
     {
         iterator->type_mask = mask;
         iterator->index = 0;
     }
     bool iterator_next(s_simulation_world_view_iterator *, c_simulation_view **) const;
-    // March 8250a4a8: view, then iterator; assertion-only traversal is stripped.
     c_simulation_view *get_authority_view() const
     {
         c_simulation_view *view = 0;
@@ -173,7 +184,6 @@ public:
     void time_start(long, bool);
     void time_set_immediate_update(bool);
     unsigned long get_player_active_mask() const;
-    // March 82507280; defined below where c_simulation_view is complete.
     bool view_has_acknowledged_active_players(const c_simulation_view *) const;
     void delete_all_players();
     void send_player_acknowledgements(bool);
@@ -327,7 +337,6 @@ static_assert(sizeof(void *) != 4 || ((offsetof(c_simulation_world, bookkeeping)
 static_assert(sizeof(void *) != 4 || ((offsetof(c_simulation_world, simulation) == 0x13d0)),
               "simulation_world_simulation_queue_offset");
 
-// March 82507280; defined here where both classes are complete.
 inline bool c_simulation_world::view_has_acknowledged_active_players(const c_simulation_view *view) const
 {
     unsigned long acknowledged_player_mask = view->m_acknowledged_player_mask;

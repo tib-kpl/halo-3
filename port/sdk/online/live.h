@@ -1,4 +1,4 @@
-// port/sdk/online: clean Xbox Live client for halo-3-server (slopboxlive.com / zboxlive.com).
+// port/sdk/online: clean Xbox Live client for SlopBox Live (slopboxlive.com).
 // Plain C types only: included by both host C code (xam.c, xnet.c, lan.c) and game-ABI C++ code
 // (xlive_offline.cpp, winsock_offline.cpp).
 //
@@ -111,6 +111,13 @@ typedef enum port_live_auth_status {
     PORT_LIVE_AUTH_SERVER_ERROR,
     PORT_LIVE_AUTH_STORAGE_ERROR,
     PORT_LIVE_AUTH_UPGRADE_REQUIRED,
+    PORT_LIVE_AUTH_INVALID_CREDENTIALS,
+    PORT_LIVE_AUTH_HTTPS_REQUIRED,
+    PORT_LIVE_AUTH_PASSWORD_UNAVAILABLE,
+    PORT_LIVE_AUTH_EMAIL_INVALID,
+    PORT_LIVE_AUTH_EMAIL_TAKEN,
+    PORT_LIVE_AUTH_PASSWORD_INVALID,
+    PORT_LIVE_AUTH_NO_SAVED_ACCOUNT,
 } port_live_auth_status;
 
 typedef struct port_live_auth_result {
@@ -126,6 +133,55 @@ typedef struct {
 } port_live_account;
 
 int port_live_prepare_profile(const char *profile, port_live_account *account, port_live_auth_result *result);
+// Register a new SlopBox Live account with gamertag, email and password (POST /xlive/v1/auth/register).
+int port_live_register_account(const char *gamertag, const char *email, const char *password,
+    port_live_account *account, port_live_auth_result *result);
+// Authenticate against SlopBox Live with a gamertag or email and password (POST /xlive/v1/auth/login).
+int port_live_login_password(const char *login, const char *password, port_live_account *account,
+    port_live_auth_result *result);
+// Persist an authenticated Live account token to the profile's scoped account file.
+int port_live_save_profile_account(const char *profile, const port_live_account *account,
+    port_live_auth_result *result);
+// Whether user `user_index`'s signed-in SlopBox Live account has no email/password yet (legacy token).
+int port_live_user_needs_claim(unsigned int user_index);
+
+// Session data from /auth/me. Kept separate from the saved token file.
+typedef struct {
+    unsigned long long xuid;
+    char gamertag[32];
+    char email[161], motto[161], zone[32], bio[2001], location[257];
+    unsigned int gamerpic_id, gamerscore, reputation;
+    int has_password;
+} port_live_profile;
+
+// Returns 0 until the signed-in user's profile arrives or after sign-out.
+int port_live_user_profile_snapshot(unsigned int user_index, port_live_profile *out);
+
+// One 64x64 little-endian A8R8G8B8 picture per slot. Returns 0 for the local emblem.
+// A new revision copies the pixels. An unchanged revision never locks or copies.
+#define PORT_LIVE_PICTURE_SIZE 64
+PORT_MS_ABI unsigned int port_live_gamerpic(unsigned int user, unsigned int revision,
+    unsigned int pixels[PORT_LIVE_PICTURE_SIZE * PORT_LIVE_PICTURE_SIZE]);
+// Attach an email and password to user `user_index`'s signed-in legacy token account (POST /xlive/v1/auth/claim).
+int port_live_claim_account(unsigned int user_index, const char *email, const char *password,
+    port_live_auth_result *result);
+// Snapshot a signed-in user's Live account credentials. Returns 1 if signed in.
+int port_live_user_account_snapshot(unsigned int user_index, port_live_account *out);
+// Private files. The server determines the account from the bearer token.
+int port_live_cloud_get(const port_live_account *account, const char *leaf, void *out,
+    unsigned int capacity, unsigned int *size_out);
+int port_live_cloud_put(const port_live_account *account, const char *leaf, const void *data,
+    unsigned int size);
+// The durable queue is the profile on disk. Only wakeups are coalesced.
+PORT_MS_ABI void port_live_cloud_dirty(unsigned int user_index);
+typedef int (*port_cloud_hook)(unsigned int user, const port_live_account *account, unsigned int generation);
+void port_live_set_cloud_sync_hook(port_cloud_hook hook);
+int port_live_profile_binding(const char *profile, unsigned long long xuid);
+int port_cloud_sync_profile(unsigned int user, const port_live_account *account, unsigned int generation);
+// Synchronize a short read/merge/write with XUser operations. Never held over HTTP.
+PORT_MS_ABI void port_cloud_store_lock(void);
+PORT_MS_ABI void port_cloud_store_unlock(void);
+PORT_MS_ABI int port_cloud_settings_valid(const unsigned char *bytes, unsigned int size, unsigned int count);
 // Attach an authenticated account to the freshly selected profile. A stale slot generation rejects it.
 int port_live_activate_profile(unsigned int user_index, unsigned int generation, const char *profile,
     const port_live_account *account, const port_live_auth_result *result);
@@ -140,6 +196,7 @@ int port_live_user_auth_result(unsigned int user_index, unsigned int generation,
 // Returns 0 on success, -1 on failure. A null account path uses the profile's account file.
 int port_live_connect_user(unsigned int user_index, const char *gamertag, const char *account_path);
 // Binds the result to `profile` (the local name), which can differ from the requested Live gamertag.
+// A NULL gamertag requests a saved account only. This never creates a passwordless account.
 // The caller supplies the slot's generation when the profile was selected. A stale request is rejected.
 int port_live_connect_user_async(unsigned int user_index, const char *profile, const char *gamertag,
     unsigned int generation, void (*done)(unsigned int user_index, unsigned int generation, void *context), void *context);

@@ -2,7 +2,6 @@
 #define NETWORKING_SESSION_NETWORK_SESSION_PARAMETERS_CHUNKED_H
 
 // c_network_session_parameter_chunked<t_type>: a parameter too large for one update, sent in 128-byte chunks
-// (game variant, map variant, saved film game options). The header March 2007's asserts name
 // (networking\session\network_session_parameters_chunked.h:164..800). Vtable: the 16 base slots, then
 // encode_update, decode_update, encode_change_request, decode_change_request.
 //

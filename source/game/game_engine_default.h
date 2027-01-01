@@ -19,15 +19,21 @@ struct s_game_engine_event_data;
 struct s_file_reference;
 union real_vector3d;
 
+enum e_game_engine_flag
+{
+    _game_engine_flag_objective_capture = 0,
+    _game_engine_flag_kill_scoring = 1,
+    k_game_engine_flag_count
+};
+
 // Default game engine; game_engine_default.cpp owns the out-of-line methods.
-// Virtual order follows c_slayer_engine's table at 0x82041a68.
 class c_game_engine
 {
 public:
     virtual long get_type() const; // 0
     virtual long get_score_to_win_round() const; // 1
     virtual void recompute_team_score(e_game_team team, long score_delta,
-                                      e_team_scoring_method scoring_method) const; // 2, added after March
+                                      e_team_scoring_method scoring_method) const;
     virtual void get_score_string(long score, c_static_wchar_string<256> *string) const; // 3
     virtual void get_hud_interface_state(long player_index, game_engine_interface_state *state) const; // 4
     virtual bool initialize_for_new_map() const; // 5
@@ -41,7 +47,6 @@ public:
     virtual void player_rejoined(long player_index) const; // 13
     virtual void player_changed_indices(long old_player_index, long new_player_index) const; // 14
     virtual void player_changed_teams(long player_index) const; // 15
-    // March release: f i; the debug body at 82d67d28 is empty.
     virtual void player_about_to_spawn(long player_index) const {} // 16
     virtual void player_just_spawned(long player_index) const; // 17
     virtual void game_ending() const; // 18
@@ -112,7 +117,6 @@ public:
                                                 const s_game_engine_event_data *event, wchar_t *buffer,
                                                 long buffer_size) const; // 71
     virtual bool handle_incoming_simulation_event(e_simulation_event_type event_type, const void *payload) const; // 72
-    // The leader-scoring calls establish the return type of both; neither is in March's class.
     virtual bool leader_event_enabled() const; // 73
     virtual bool leader_event_lead_enabled() const; // 74
     // Every engine keeps this base stub, which returns NONE; nothing calls it.
@@ -120,7 +124,7 @@ public:
     virtual long get_message_chud_reference() const; // 76
     // player_update calls this when the crouch state changes.
     virtual void player_changed_crouch_state(long player_index) const; // 77
-    virtual void emit_game_start_event(long player_index) const; // 78, added after March
+    virtual void emit_game_start_event(long player_index) const;
 
     void dump_player_trait_settings(const char *name, const c_player_traits *traits, s_file_reference *file) const;
 };

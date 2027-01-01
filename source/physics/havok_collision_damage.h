@@ -11,7 +11,7 @@ extern "C" bool havok_collision_damage_can_damage_objects(long object_index1, lo
 extern "C" bool havok_collision_damage_test_biped_state(long object_index);
 
 // Datum-based spelling of vehicle_get_type (the index-based one lives in
-// tu/objectslibxbox/vehicles.cpp) for callers that already hold the datum.
+// source/units/vehicles.cpp) for callers that already hold the datum.
 static __forceinline e_vehicle_type vehicle_get_type(const object_datum *vehicle)
 {
     const vehicle_definition *definition = (const vehicle_definition *)tag_get(0, vehicle->definition_index);

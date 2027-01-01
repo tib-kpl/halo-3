@@ -1408,16 +1408,24 @@ extern "C" void network_configuration_update(void)
     if (g_network_configuration_state.last_processed_retry_count ==
         g_network_configuration_state.download.m_downloader.m_retry_count)
         return;
+    enum e_network_configuration_download_status
+    {
+        _network_configuration_download_status_none = 0,
+        _network_configuration_download_status_downloading = 1,
+        _network_configuration_download_status_succeeded = 2,
+        _network_configuration_download_status_failed = 3,
+        _network_configuration_download_status_failed_backoff = 4
+    };
     void *out_data;
     unsigned long out_data_size;
     switch (network_configuration_try_and_get_data(&g_network_configuration_state.download, &out_data, &out_data_size))
     {
-    case 0:
-    case 3:
-    case 4:
+    case _network_configuration_download_status_none:
+    case _network_configuration_download_status_failed:
+    case _network_configuration_download_status_failed_backoff:
         g_network_configuration_state.download_failed = true;
         break;
-    case 2:
+    case _network_configuration_download_status_succeeded:
         if (out_data != 0 && out_data_size == sizeof(g_network_configuration))
         {
             memcpy(&g_network_configuration, out_data, sizeof(g_network_configuration));
@@ -1429,7 +1437,7 @@ extern "C" void network_configuration_update(void)
         }
         g_network_configuration_state.download_failed = true;
         break;
-    case 1:
+    case _network_configuration_download_status_downloading:
     default:
         return;
     }

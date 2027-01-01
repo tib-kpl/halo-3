@@ -49,7 +49,6 @@ static_assert(offsetof(s_cinematic_globals_definition, skip) == 0x30, "cinematic
 static_assert(offsetof(s_cinematic_globals_definition, start_time) == 0x34, "cinematic_globals_start_time_offset");
 static_assert(sizeof(s_cinematic_globals_definition) == 0x3c, "cinematic_globals_size");
 
-// March 2007 TLS slot 0x831df6b8.
 extern __declspec(thread) s_cinematic_globals_definition *cinematic_globals;
 
 #endif // CUTSCENE_CINEMATIC_GLOBALS_TYPES_H

@@ -1,5 +1,5 @@
-#ifndef PORT_PROBE_HD_TEXT_ATLAS_H
-#define PORT_PROBE_HD_TEXT_ATLAS_H
+#ifndef PORT_APP_HD_TEXT_ATLAS_H
+#define PORT_APP_HD_TEXT_ATLAS_H
 
 #include "port_hd_font_family.h"
 

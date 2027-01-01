@@ -4,13 +4,12 @@
 #include "cache/cache_file_header.h"
 #include "cache/cache_files.h"
 
-// The loaded cache file (cache\cache_files.cpp): g_cache_file_globals, and the accessors the March 2007 build
 // defines there.
 struct s_cache_file_globals
 {
     bool tags_loaded;
     void *tag_cache_base_address;
-    void *tag_cache_interop_buffer; // March: the "tag cache interop" allocation; no unit in this tree reads it
+    void *tag_cache_interop_buffer;
     s_cache_file_header header;
     s_cache_file_tags_header *tags_header;
 };

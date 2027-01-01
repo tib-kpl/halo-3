@@ -44,19 +44,19 @@ bool c_gui_simple_selected_item::is_valid() const
     return m_type != _gui_selected_item_none;
 }
 
-bool c_gui_simple_selected_item::get_flag14() const
+bool c_gui_simple_selected_item::get_is_enabled() const
 {
-    return m_flag14;
+    return m_is_enabled;
 }
 
 bool c_gui_simple_selected_item::get_enabled() const
 {
-    return m_flag15;
+    return m_corrupt;
 }
 
 bool c_gui_simple_selected_item::get_corrupt() const
 {
-    return m_flag16;
+    return m_is_new;
 }
 
 extern "C" void gui_selected_item_get_file_info(void *item, long type, s_gui_selected_item_file_info *info)

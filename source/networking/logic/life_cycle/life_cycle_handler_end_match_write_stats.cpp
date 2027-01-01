@@ -38,6 +38,7 @@
 #include "game/game_results_finalized.h"
 #include "networking/session/network_session_parameter_observer.h"
 #include "networking/logic/life_cycle/life_cycle_handler_end_match_write_stats.h"
+#include "networking/online/online_stats_query_status_types.h"
 #include "networking/network_time_types.h"
 #include "cseries/crt_xdk.h"
 #include "networking/logic/network_join_types.h"
@@ -125,7 +126,7 @@ void c_life_cycle_state_handler_end_match_write_stats::update_write_stats()
     if (!m_flags.test(_write_started_bit))
     {
         int status = network_leaderboard_get_write_status();
-        if (status == 1)
+        if (status == _online_stats_query_status_pending)
         {
             if (!m_flags.test(_write_blocked_bit))
                 m_flags.set(_write_blocked_bit, true);
@@ -144,9 +145,9 @@ void c_life_cycle_state_handler_end_match_write_stats::update_write_stats()
         int status = network_leaderboard_get_write_status();
         switch (status)
         {
-        case 1:
+        case _online_stats_query_status_pending:
             break;
-        case 2:
+        case _online_stats_query_status_success:
             m_flags.set(_write_completed_bit, true);
             break;
         default:

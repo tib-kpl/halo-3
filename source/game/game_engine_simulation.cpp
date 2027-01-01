@@ -120,7 +120,7 @@ bool game_engine_globals_apply_simulation_update(unsigned long update_mask, long
     c_game_engine *engine = active_engine_for_gamestate();
     bool result = engine->apply_simulation_update(update_mask, state_size, state_data);
     if (result)
-        tls_game_engine_globals()->flags |= 4;
+        tls_game_engine_globals()->flags |= (1 << _game_engine_globals_initialized_bit);
     return result;
 }
 
@@ -165,7 +165,8 @@ static __forceinline c_game_statborg *game_engine_simulation_get_statborg(void)
 }
 static __forceinline bool game_engine_simulation_has_teams(void)
 {
-    return active_engine_for_gamestate() && (tls_game_engine_globals()->flags & 8) != 0;
+    return active_engine_for_gamestate() &&
+           (tls_game_engine_globals()->flags & (1 << _game_engine_globals_teams_enabled_bit)) != 0;
 }
 
 static __forceinline bool game_engine_simulation_queued_event_test(unsigned char flags, long bit)
@@ -191,7 +192,7 @@ static __forceinline long game_engine_simulation_time_get(void)
 static __forceinline bool game_engine_simulation_is_predicted(void)
 {
     bool result = false;
-    if (tls_game_globals()->options.game_simulation == 4)
+    if (tls_game_globals()->options.game_simulation == _game_simulation_distributed_client)
         result = true;
     return result;
 }
@@ -224,7 +225,7 @@ void game_engine_promote_to_simulation_authority(void)
         game_engine_build_teams();
     }
 
-    if (!TEST_BIT(tls_game_engine_globals()->flags, 2))
+    if (!TEST_BIT(tls_game_engine_globals()->flags, _game_engine_globals_initialized_bit))
     {
         if (!tls_game_globals()->game_finished)
         {
@@ -234,7 +235,7 @@ void game_engine_promote_to_simulation_authority(void)
             simulation_action_game_engine_globals_update(16);
         }
         active_engine_for_gamestate()->recover_state_before_promotion();
-        tls_game_engine_globals()->flags |= 4;
+        tls_game_engine_globals()->flags |= (1 << _game_engine_globals_initialized_bit);
     }
 
     c_area_set<c_teleporter_area, 32> *slot_table =
@@ -389,12 +390,12 @@ void game_engine_events_update(void)
 }
 
 void notify_audience_member_of_event(struct s_game_engine_event_data const *event, long *list, long max_count,
-                                     struct s_game_engine_event_data const *_sym_p3)
+                                     struct s_game_engine_event_data const *out_count)
 {
     long count = 0;
     memset(list, -1, 16 * sizeof(long));
     long audience = event->audience_player_index;
-    *((long *)_sym_p3) = 0;
+    *((long *)out_count) = 0;
     if (audience == -1)
     {
         c_player_in_game_iterator players;
@@ -414,7 +415,7 @@ void notify_audience_member_of_event(struct s_game_engine_event_data const *even
         if (audience_member_find_response(audience, event))
             list[count++] = audience;
     }
-    *((long *)_sym_p3) = count;
+    *((long *)out_count) = count;
 }
 
 s_multiplayer_event_response_definition *audience_member_find_response(long player_index,
@@ -502,36 +503,44 @@ s_multiplayer_event_response_definition *find_event_response(long player_index,
             game_engine_simulation_response_get(responses, response_index);
         if (response->event == event_data->event && response->audience == audience)
         {
+            enum e_game_engine_event_field
+            {
+                _game_engine_event_field_none = 0,
+                _game_engine_event_field_cause_player = 1,
+                _game_engine_event_field_cause_team = 2,
+                _game_engine_event_field_effect_player = 3,
+                _game_engine_event_field_effect_team = 4,
+            };
             bool valid = true;
             switch (response->required_field)
             {
-            case 1:
+            case _game_engine_event_field_cause_player:
                 valid = valid && event_data->cause_player_index != -1;
                 break;
-            case 2:
+            case _game_engine_event_field_cause_team:
                 valid = valid && event_data->cause_team_index != -1;
                 break;
-            case 3:
+            case _game_engine_event_field_effect_player:
                 valid = valid && event_data->effect_player_index != -1;
                 break;
-            case 4:
+            case _game_engine_event_field_effect_team:
                 valid = valid && event_data->effect_team_index != -1;
                 break;
             }
             switch (response->excluded_audience)
             {
-            case 1:
+            case _game_engine_event_field_cause_player:
                 valid = valid && event_data->cause_player_index != player_index;
                 break;
-            case 2:
+            case _game_engine_event_field_cause_team:
                 valid = valid &&
                         event_data->cause_team_index !=
                             datum_get<player_datum>(tls_player_data(), player_index)->configuration.host.team_index;
                 break;
-            case 3:
+            case _game_engine_event_field_effect_player:
                 valid = valid && event_data->effect_player_index != player_index;
                 break;
-            case 4:
+            case _game_engine_event_field_effect_team:
                 valid = valid &&
                         event_data->effect_team_index !=
                             datum_get<player_datum>(tls_player_data(), player_index)->configuration.host.team_index;

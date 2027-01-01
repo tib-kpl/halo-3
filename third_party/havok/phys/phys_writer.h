@@ -1,7 +1,7 @@
 #ifndef INCLUDE_PHYS_WRITER_H
 #define INCLUDE_PHYS_WRITER_H
 
-// hkStreamWriter, defined in tu/hkbase/hkStreamWriter.cpp.
+// hkStreamWriter, defined in third_party/havok/hkbase/hkStreamWriter.cpp.
 
 #include "phys/phys_base.h"
 

@@ -1,7 +1,7 @@
 #ifndef ZLIB_INFUTIL_H
 #define ZLIB_INFUTIL_H
 
-// zlib 1.1.4 infutil.h: the inflate blocks state, shared by tu/zlibxbox/infblock.cpp and tu/zlibxbox/infutil.cpp.
+// zlib 1.1.4 infutil.h: the inflate blocks state, shared by third_party/zlib/infblock.cpp and third_party/zlib/infutil.cpp.
 
 #include "zlib/zlib.h"
 

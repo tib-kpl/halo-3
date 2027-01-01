@@ -20,7 +20,7 @@ struct s_backend_entry {
 
 const s_backend_entry k_backends[] = {
 #if defined(__APPLE__)
-    { k_gpu_backend_metal, "metal", "metal3-pipelines.bin", metal_gpu_backend_create },
+    { k_gpu_backend_metal, "metal", nullptr, metal_gpu_backend_create },
 #endif
     { k_gpu_backend_vulkan, "vulkan", "pipeline_cache.bin", vulkan_gpu_backend_create },
 };
@@ -98,14 +98,41 @@ size_t format_decimal(char *out, uint32_t value)
 
 extern "C" {
 
-#ifdef HALO3_64BIT
-uint32_t vulkan_gpu_gather_depth(s_gpu_backend *gpu, s_gpu_image *source, s_gpu_image *destination,
-                                 s_gpu_buffer *parameters, uint32_t offset, uint32_t width, uint32_t height);
+#ifdef HALO3_DEV_MODE
+void vulkan_gpu_dev_postfx(s_gpu_backend *gpu, s_gpu_render_target *target,
+                           int prepare_glass, float tilt_shift_strength,
+                           const uint8_t *outline_mask, uint32_t outline_w, uint32_t outline_h,
+                           uint32_t outline_rgba);
+void vulkan_gpu_draw_overlay(s_gpu_backend *gpu, s_gpu_render_target *target,
+                             const uint8_t *atlas_rgba, uint32_t atlas_w, uint32_t atlas_h,
+                             uint32_t atlas_generation,
+                             const uint8_t *thumb_rgba, uint32_t thumb_w, uint32_t thumb_h,
+                             uint32_t thumb_generation,
+                             const s_gpu_overlay_vertex *verts, uint32_t vertex_count,
+                             const uint16_t *indices, uint32_t index_count,
+                             const s_gpu_overlay_cmd *cmds, uint32_t cmd_count);
 
-uint32_t gpu_cmd_gather_depth(s_gpu_backend *gpu, s_gpu_image *source, s_gpu_image *destination,
-                              s_gpu_buffer *parameters, uint32_t offset, uint32_t width, uint32_t height)
+void gpu_cmd_dev_postfx(s_gpu_backend *gpu, s_gpu_render_target *target,
+                        int prepare_glass, float tilt_shift_strength,
+                        const uint8_t *outline_mask, uint32_t outline_w, uint32_t outline_h,
+                        uint32_t outline_rgba)
 {
-    return vulkan_gpu_gather_depth(gpu, source, destination, parameters, offset, width, height);
+    vulkan_gpu_dev_postfx(gpu, target, prepare_glass, tilt_shift_strength,
+                          outline_mask, outline_w, outline_h, outline_rgba);
+}
+
+void gpu_cmd_draw_overlay(s_gpu_backend *gpu, s_gpu_render_target *target,
+                          const uint8_t *atlas_rgba, uint32_t atlas_w, uint32_t atlas_h,
+                          uint32_t atlas_generation,
+                          const uint8_t *thumb_rgba, uint32_t thumb_w, uint32_t thumb_h,
+                          uint32_t thumb_generation,
+                          const s_gpu_overlay_vertex *verts, uint32_t vertex_count,
+                          const uint16_t *indices, uint32_t index_count,
+                          const s_gpu_overlay_cmd *cmds, uint32_t cmd_count)
+{
+    vulkan_gpu_draw_overlay(gpu, target, atlas_rgba, atlas_w, atlas_h, atlas_generation,
+                            thumb_rgba, thumb_w, thumb_h, thumb_generation,
+                            verts, vertex_count, indices, index_count, cmds, cmd_count);
 }
 #endif
 

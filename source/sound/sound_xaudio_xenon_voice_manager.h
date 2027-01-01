@@ -1,7 +1,7 @@
 #ifndef SOUND_SOUND_XAUDIO_XENON_VOICE_MANAGER_H
 #define SOUND_SOUND_XAUDIO_XENON_VOICE_MANAGER_H
 
-// The XAudio voice manager (tu/blamlibxbox/sound_xaudio_xenon_voice_manager.cpp): the four listeners and the 3D
+// The XAudio voice manager (source/sound/sound_xaudio_xenon_voice_manager.cpp): the four listeners and the 3D
 // state of every voice's speakers, and the X3DAudio instance.
 
 #include <xtl.h>

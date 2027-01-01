@@ -19,6 +19,7 @@
 #include "math/matrix_math_types.h"
 #include "cseries/cseries_wrapped.h"
 #include "units/unit_types.h"
+#include "units/motor_enums.h"
 #include "game/game.h"
 #include "game/players.h"
 #include "motor/action_system.h"
@@ -246,34 +247,38 @@ extern "C" unsigned char equipment_activate(long equipment_index, long unit_inde
             if (type != _equipment_type_none)
             {
                 float one = 1.0f;
-                long action_kind = 57;
+                long action_kind = _action_equipment;
                 const real_vector3d *zero_vector = global_zero_vector3d;
                 do
                 {
                     which = which + 1;
                     switch (type)
                     {
-                    case 0:
+                    case _equipment_type_super_shield:
                         if (unit_index == -1)
                             break;
                         {
                             s_equipment_definition *shield_definition =
                                 (s_equipment_definition *)tag_get(0, equipment->item.object.definition_index);
                             ((unit_datum *)object_get_and_verify_type(unit_index, NONE))->object.shield_vitality =
-                                ((s_equipment_super_shield_definition *)shield_definition->equipment_types[0].address)
+                                ((s_equipment_super_shield_definition *)
+                                     shield_definition->equipment_types[_equipment_type_super_shield]
+                                         .address)
                                     ->shield_ceiling_scale;
                         }
                         result = true;
                         break;
-                    case 1:
+                    case _equipment_type_multiplayer_powerup:
                         break;
-                    case 2:
+                    case _equipment_type_spawner:
                         if (unit_index == -1)
                             break;
                         {
                             s_equipment_definition *action_definition =
                                 (s_equipment_definition *)tag_get(0, equipment->item.object.definition_index);
-                            if (((s_equipment_spawner_definition *)action_definition->equipment_types[2].address)
+                            if (((s_equipment_spawner_definition *)
+                                     action_definition->equipment_types[_equipment_type_spawner]
+                                         .address)
                                     ->spawned_object.index == -1)
                                 break;
                             action_request request;
@@ -289,16 +294,18 @@ extern "C" unsigned char equipment_activate(long equipment_index, long unit_inde
                             use_effects = (result == 0);
                         }
                         break;
-                    case 3:
-                    case 4:
+                    case _equipment_type_proximity_mine:
+                    case _equipment_type_motion_tracker_noise:
                         result = true;
                         break;
-                    case 6:
+                    case _equipment_type_invisibility_mode:
                     {
                         s_equipment_definition *transition_definition =
                             (s_equipment_definition *)tag_get(0, equipment->item.object.definition_index);
                         s_equipment_transition_data *transition =
-                            (s_equipment_transition_data *)transition_definition->equipment_types[6].address;
+                            (s_equipment_transition_data *)
+                                transition_definition->equipment_types[_equipment_type_invisibility_mode]
+                                    .address;
                         if (unit_index == -1)
                             break;
                         long player_index =
@@ -322,8 +329,8 @@ extern "C" unsigned char equipment_activate(long equipment_index, long unit_inde
                             result = true;
                     }
                     break;
-                    case 7:
-                    case 8:
+                    case _equipment_type_invincibility_mode:
+                    case _equipment_type_regenerator:
                         result = true;
                         break;
                     default:
@@ -374,26 +381,26 @@ void equipment_update(long equipment_index, long unit_index)
                 which++;
                 switch (type)
                 {
-                case 0:
+                case _equipment_type_super_shield:
                     break;
-                case 1:
+                case _equipment_type_multiplayer_powerup:
                     break;
-                case 2:
+                case _equipment_type_spawner:
                     break;
-                case 3:
+                case _equipment_type_proximity_mine:
                     break;
-                case 4:
+                case _equipment_type_motion_tracker_noise:
                     break;
-                case 5:
+                case _equipment_type_showme:
                     break;
-                case 6:
+                case _equipment_type_invisibility_mode:
                     break;
-                case 7:
+                case _equipment_type_invincibility_mode:
                 {
                     s_equipment_definition *definition =
                         (s_equipment_definition *)tag_get(0, equipment->item.object.definition_index);
                     s_equipment_type_invincibility *invincibility =
-                        (s_equipment_type_invincibility *)definition->equipment_types[7].address;
+                        (s_equipment_type_invincibility *)definition->equipment_types[_equipment_type_invincibility_mode].address;
                     if (equipment->activation_time != -1)
                     {
                         long elapsed = game_time_get() - equipment->activation_time;
@@ -443,7 +450,7 @@ void equipment_update(long equipment_index, long unit_index)
                     }
                     break;
                 }
-                case 8:
+                case _equipment_type_regenerator:
                     break;
                 default:
                     __assume(0);
@@ -574,14 +581,14 @@ bool equipment_update(long equipment_index)
         {
             switch (type)
             {
-            case 0:
-            case 1:
-            case 2:
-            case 5:
-            case 6:
-            case 7:
+            case _equipment_type_super_shield:
+            case _equipment_type_multiplayer_powerup:
+            case _equipment_type_spawner:
+            case _equipment_type_showme:
+            case _equipment_type_invisibility_mode:
+            case _equipment_type_invincibility_mode:
                 break;
-            case 3:
+            case _equipment_type_proximity_mine:
             {
                 if (equipment->activation_time == -1 || game_is_predicted())
                     break;
@@ -664,7 +671,7 @@ bool equipment_update(long equipment_index)
                 }
                 break;
             }
-            case 4:
+            case _equipment_type_motion_tracker_noise:
             {
                 const s_equipment_orbit_definition *orbit =
                     equipment_get_orbit_definition(equipment->item.object.definition_index);
@@ -694,7 +701,7 @@ bool equipment_update(long equipment_index)
                 ai_break_squad_tasks_around_object(equipment_index);
                 break;
             }
-            case 8:
+            case _equipment_type_regenerator:
             {
                 if (game_is_predicted() || equipment->item.object.havok_component_index == -1)
                     break;
@@ -705,7 +712,7 @@ bool equipment_update(long equipment_index)
                     if (object_index != -1 && object_index != equipment_index)
                     {
                         s_object_header *header = object_header_get(object_index);
-                        if (header->object_type == 0)
+                        if (header->object_type == _object_type_biped)
                         {
                             object_datum *biped = (object_datum *)header->datum;
                             biped->shield_stun_ticks = 0;
@@ -749,7 +756,11 @@ extern "C" void terminal_activate_camera(long object_index)
     director_script_camera(true);
     object->final_screen_state = false;
     players_globals->suppressed = true;
-    player_control_globals->input_flags &= ~0x4000000;
+    enum e_player_control_input_flags
+    {
+        _player_control_input_equipment_pressed_bit = 26
+    };
+    player_control_globals->input_flags &= ~FLAG(_player_control_input_equipment_pressed_bit);
     s_camera_fx_globals *fx = camera_fx_globals;
     float exposure_scale = fx->current_b;
     float exposure = definition->exposure;
@@ -759,7 +770,7 @@ extern "C" void terminal_activate_camera(long object_index)
         scripted_sound_new_internal(definition->activation_sound.index, object_index, 1.0f, k_equipment_zero_gain,
                                     k_equipment_zero_gain, -1, NULL);
 
-    if (tls_game_globals()->options.game_mode == 1 && players_get_active_and_in_game_count(true) > 1 &&
+    if (tls_game_globals()->options.game_mode == _game_mode_campaign && players_get_active_and_in_game_count(true) > 1 &&
         object->hidden_object_index != -1)
     {
         real_point3d position;

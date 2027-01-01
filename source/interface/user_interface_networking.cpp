@@ -307,10 +307,14 @@ e_controller_index user_interface_networking_get_saved_game_controller(void)
 bool user_interface_networking_build_is_compatible(long type, long version, long build)
 {
     long minimum_version = k_network_compatible_version;
+    enum
+    {
+        _network_build_type_retail = 5,
+    };
     bool type_matches;
     switch (type)
     {
-    case 5:
+    case _network_build_type_retail:
         type_matches = true;
         break;
     default:
@@ -596,19 +600,27 @@ extern "C" long user_interface_networking_get_current_location(void)
             s_life_cycle_matchmaking_progress progress;
             network_life_cycle_get_matchmaking_progress(&progress);
             g_user_interface_matchmaking_progress = progress;
+            enum
+            {
+                _matchmaking_progress_none = 0,
+                _matchmaking_progress_searching = 1,
+                _matchmaking_progress_gathering = 2,
+                _matchmaking_progress_merging = 3,
+                _matchmaking_progress_failed = 5,
+            };
             switch (progress.type)
             {
-            case 0:
+            case _matchmaking_progress_none:
                 break;
-            case 1:
-            case 2:
-            case 3:
+            case _matchmaking_progress_searching:
+            case _matchmaking_progress_gathering:
+            case _matchmaking_progress_merging:
                 result = 2;
                 break;
             case _life_cycle_matchmaking_progress_preparing_map:
                 result = 3;
                 break;
-            case 5:
+            case _matchmaking_progress_failed:
                 result = 5;
                 break;
             default:
@@ -1124,17 +1136,14 @@ bool user_interface_networking_handle_join_dialog_result(const c_dialog_result_m
     s_user_interface_networking_globals &uinl_join_globals = g_user_interface_networking_globals;
     bool result = false;
     const c_dialog_result_message *join_data = message;
-    long join_kind = join_data->m_dialog_name - _user_interface_networking_string_join_party_from_party_leader;
-    switch (join_kind)
+    switch (join_data->m_dialog_name)
     {
-    case 0:
-    case _user_interface_networking_string_join_party_from_party_leader_in_campaign -
-        _user_interface_networking_string_join_party_from_party_leader:
-    case _user_interface_networking_string_join_party_from_party_leader_in_theater -
-        _user_interface_networking_string_join_party_from_party_leader:
-        if (!((unsigned long)join_data->m_dialog_result < 1))
+    case _user_interface_networking_string_join_party_from_party_leader:
+    case _user_interface_networking_string_join_party_from_party_leader_in_campaign:
+    case _user_interface_networking_string_join_party_from_party_leader_in_theater:
+        if (!((unsigned long)join_data->m_dialog_result < _gui_dialog_choice_second))
         {
-            if ((unsigned long)join_data->m_dialog_result == 1)
+            if ((unsigned long)join_data->m_dialog_result == _gui_dialog_choice_second)
             {
                 ((network_join_to_remote_squad_raw_fn)network_join_to_remote_squad)(
                     true, uinl_join_globals.join_as_friend, true,
@@ -1151,34 +1160,21 @@ bool user_interface_networking_handle_join_dialog_result(const c_dialog_result_m
         }
         result = true;
         break;
-    case 1:
-    case _user_interface_networking_string_join_party_from_party_member_in_campaign -
-        _user_interface_networking_string_join_party_from_party_leader:
-    case _user_interface_networking_string_join_party_from_party_leader_in_match -
-        _user_interface_networking_string_join_party_from_party_leader:
-    case _user_interface_networking_string_join_party_from_party_member_in_match -
-        _user_interface_networking_string_join_party_from_party_leader:
-    case _user_interface_networking_string_join_party_from_party_leader_in_match_lose_skill -
-        _user_interface_networking_string_join_party_from_party_leader:
-    case _user_interface_networking_string_join_party_from_party_member_in_match_lose_skill -
-        _user_interface_networking_string_join_party_from_party_leader:
-    case _user_interface_networking_string_join_party_from_party_leader_in_match_lose_skill_and_xp -
-        _user_interface_networking_string_join_party_from_party_leader:
-    case _user_interface_networking_string_join_party_from_party_member_in_match_lose_skill_and_xp -
-        _user_interface_networking_string_join_party_from_party_leader:
-    case _user_interface_networking_string_join_party_from_party_leader_in_match_lose_xp -
-        _user_interface_networking_string_join_party_from_party_leader:
-    case _user_interface_networking_string_join_party_from_party_member_in_match_lose_xp -
-        _user_interface_networking_string_join_party_from_party_leader:
-    case _user_interface_networking_string_join_party_from_party_member_in_theater -
-        _user_interface_networking_string_join_party_from_party_leader:
-    case _user_interface_networking_string_join_party_while_in_local_game -
-        _user_interface_networking_string_join_party_from_party_leader:
-    case _user_interface_networking_string_join_party_while_in_local_campaign -
-        _user_interface_networking_string_join_party_from_party_leader:
-    case _user_interface_networking_string_join_party_while_in_local_theater -
-        _user_interface_networking_string_join_party_from_party_leader:
-        if (join_data->m_dialog_result == 0)
+    case _user_interface_networking_string_join_party_from_party_member:
+    case _user_interface_networking_string_join_party_from_party_member_in_campaign:
+    case _user_interface_networking_string_join_party_from_party_leader_in_match:
+    case _user_interface_networking_string_join_party_from_party_member_in_match:
+    case _user_interface_networking_string_join_party_from_party_leader_in_match_lose_skill:
+    case _user_interface_networking_string_join_party_from_party_member_in_match_lose_skill:
+    case _user_interface_networking_string_join_party_from_party_leader_in_match_lose_skill_and_xp:
+    case _user_interface_networking_string_join_party_from_party_member_in_match_lose_skill_and_xp:
+    case _user_interface_networking_string_join_party_from_party_leader_in_match_lose_xp:
+    case _user_interface_networking_string_join_party_from_party_member_in_match_lose_xp:
+    case _user_interface_networking_string_join_party_from_party_member_in_theater:
+    case _user_interface_networking_string_join_party_while_in_local_game:
+    case _user_interface_networking_string_join_party_while_in_local_campaign:
+    case _user_interface_networking_string_join_party_while_in_local_theater:
+        if (join_data->m_dialog_result == _gui_dialog_choice_first)
         {
             if (user_interface_get_session_game_mode() == _session_game_mode_matchmaking)
                 network_life_cycle_abort_matchmaking();
@@ -1255,7 +1251,7 @@ void user_interface_networking_start_game_when_ready_update(void)
     }
     game_globals_storage *globals = (game_globals_storage *)tls_game_globals();
     bool in_progress = uinl_game_globals_game_in_progress(globals);
-    if (!in_progress || globals->options.game_mode != 3)
+    if (!in_progress || globals->options.game_mode != _game_mode_mainmenu)
     {
         bool cancelled = uinl_start_globals.start_cancelled;
         if (!cancelled)
@@ -1264,10 +1260,10 @@ void user_interface_networking_start_game_when_ready_update(void)
     long start_state = uinl_start_globals.start_state;
     if (start_state == 1)
     {
-        if (simulation_starting_up() && globals->options.game_mode != 3)
+        if (game_in_progress() && globals->options.game_mode != _game_mode_mainmenu)
             uinl_start_globals.start_state = 2;
     }
-    else if (start_state == 2 && simulation_starting_up() && globals->options.game_mode == 3)
+    else if (start_state == 2 && game_in_progress() && globals->options.game_mode == _game_mode_mainmenu)
     {
         uinl_start_globals.start_state = 0;
         user_interface_leave_squad(1);
@@ -1415,7 +1411,7 @@ void user_interface_network_dialogs_update()
          globals.error == _user_interface_networking_string_no_profile_sent_to_main_menu) &&
         user_interface_networking_dialog_game_in_progress())
     {
-        if (tls_game_globals()->options.game_mode == 3)
+        if (tls_game_globals()->options.game_mode == _game_mode_mainmenu)
             state = _network_session_interface_user_state_error_everybody_signed_out;
         else
             user_interface_leave_squad(0);

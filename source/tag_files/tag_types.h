@@ -51,8 +51,7 @@ struct s_tag_block
     TAG_POINTER(void) definition;
 };
 
-// March 2007: tag_groups.cpp:7299, out of line there with a range assert; the release build has no tag_groups.obj,
-// so it is inline here. It sits beside s_tag_block because c_typed_tag_block::begin() needs it.
+// Inline range accessor placed beside s_tag_block for c_typed_tag_block::begin().
 static __forceinline void *tag_block_get_range_with_size(const s_tag_block *block, long index, long count,
                                                          long element_size)
 {
@@ -62,7 +61,6 @@ static __forceinline void *tag_block_get_range_with_size(const s_tag_block *bloc
 
 // Bungie's typed tag block: the 12 bytes of s_tag_block with the element type known. The class itself has count()
 // and begin(); everything else (operator[], valid_index, get_element, ...) comes from the interface.
-// March 2007 emits only the const count() and begin(): its eight instantiations are all used through const blocks,
 // blocks are also written through in place, so the non-const begin() is
 // the const one without the const.
 template <typename t_element>

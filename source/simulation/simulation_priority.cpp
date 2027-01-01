@@ -1,4 +1,5 @@
 #include "cseries/crt_xdk.h"
+#include "objects/object_types.h"
 #include "networking/simulation/simulation_entity_database.h"
 #include "memory/tls_globals.h"
 #include "networking/simulation/simulation_view_telemetry.h"
@@ -34,8 +35,6 @@ enum
     k_simulation_entity_type_count = 19,
 };
 
-// the priority of creating the entity for a view (no dev counterpart: simulation_priority.obj is not in
-// the March build); a projectile whose damage owner is one of the view's players gets the maximum, raised a little
 enum
 {
     _simulation_entity_type_projectile = 19,
@@ -127,7 +126,7 @@ float simulation_calculate_entity_update_priority(const s_simulation_entity *ent
                                              (long *)(0)))
         return configuration->maximum_priority;
 
-    if (entity_type == _simulation_entity_type_player && simulation_starting_up() &&
+    if (entity_type == _simulation_entity_type_player && game_in_progress() &&
         tls_game_globals()->game_finished != 0)
         return configuration->maximum_priority + 0.05f;
 
@@ -162,7 +161,7 @@ float simulation_calculate_entity_update_priority(const s_simulation_entity *ent
             long object_index = simulation_gamestate_entity_get_object_index(entity->gamestate_index);
             if (object_index != -1)
             {
-                unit_datum *vehicle = (unit_datum *)object_get_and_verify_type(object_index, 0x2003);
+                unit_datum *vehicle = (unit_datum *)object_get_and_verify_type(object_index, _object_mask_unit);
                 if (vehicle->unit.driver_object_index != -1)
                     priority += configuration->occupied_vehicle_bonus;
             }

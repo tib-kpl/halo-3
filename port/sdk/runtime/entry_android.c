@@ -10,10 +10,14 @@
 #include <android/asset_manager_jni.h>
 #include <stdbool.h>
 #include <android/log.h>
-#include <android/window.h>
 #include <android_native_app_glue.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
 #include <sys/system_properties.h>
 #include <unistd.h>
 
@@ -140,9 +144,70 @@ JNIEXPORT jint JNICALL Java_io_github_summers_1aaron_halo3_PipelinePrewarm_compi
     return result;
 }
 
+#define PORT_ANDROID_LOG_MAX_BYTES (16u * 1024u * 1024u)
+
+static int g_log_fd = -1;
+static size_t g_log_bytes;
+
+static void write_log_fd(int fd, const char *text, size_t len)
+{
+    size_t done = 0;
+    while (done < len) {
+        ssize_t n = write(fd, text + done, len - done);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        if (n == 0) break;
+        done += (size_t)n;
+    }
+}
+
+static void open_log_file(void)
+{
+    const char *dir = getenv("HALO3_DATA");
+    if (!dir || !*dir) dir = g_files_directory;
+    if (!dir || !*dir) return;
+    char path[1024], prev[1024];
+    int n1 = snprintf(path, sizeof(path), "%s/halo3.log", dir);
+    int n2 = snprintf(prev, sizeof(prev), "%s/halo3.prev.log", dir);
+    if (n1 <= 0 || (size_t)n1 >= sizeof(path) || n2 <= 0 || (size_t)n2 >= sizeof(prev))
+        return;
+    struct stat st;
+    if (stat(path, &st) == 0 && st.st_size > 0)
+        (void)rename(path, prev);
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND | O_CLOEXEC, 0644);
+    if (fd < 0) return;
+    __atomic_store_n(&g_log_bytes, 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_log_fd, fd, __ATOMIC_RELEASE);
+    char model[PROP_VALUE_MAX] = {0};
+    char release[PROP_VALUE_MAX] = {0};
+    char sdk[PROP_VALUE_MAX] = {0};
+    __system_property_get("ro.product.model", model);
+    __system_property_get("ro.build.version.release", release);
+    __system_property_get("ro.build.version.sdk", sdk);
+    char header[256];
+    int hn = snprintf(header, sizeof(header), "port: Android session start (device=%s, Android=%s, API=%s)\n",
+                      model[0] ? model : "unknown", release[0] ? release : "?", sdk[0] ? sdk : "?");
+    if (hn > 0 && (size_t)hn < sizeof(header)) {
+        write_log_fd(fd, header, (size_t)hn);
+        __atomic_fetch_add(&g_log_bytes, (size_t)hn, __ATOMIC_RELAXED);
+    }
+}
+
 void PORT_MS_ABI port_write_error(const char *text)
 {
+    if (!text || !*text) return;
     __android_log_write(ANDROID_LOG_INFO, "Halo3", text);
+    // Async-signal-safe tee into halo3.log so crash dumps (crash_linux.c) are captured too.
+    int fd = __atomic_load_n(&g_log_fd, __ATOMIC_ACQUIRE);
+    if (fd >= 0) {
+        size_t len = 0;
+        while (text[len]) len++;
+        size_t prev = __atomic_fetch_add(&g_log_bytes, len, __ATOMIC_RELAXED);
+        if (prev < PORT_ANDROID_LOG_MAX_BYTES)
+            write_log_fd(fd, text, len);
+    }
 }
 
 void PORT_MS_ABI port_exit(int code)
@@ -168,7 +233,15 @@ static void *run_game(void *unused)
     import_debug_property("debug.halo3.gpu_pass_trace", "HALO3_GPU_PASS_TRACE");
     import_debug_property("debug.halo3.no_bc", "HALO3_VULKAN_NO_BC");
     import_debug_property("debug.halo3.live_log", "HALO3_LIVE_LOG");
+#ifdef HALO3_ANDROID_SIM
+    import_debug_property("debug.halo3.scenario", "HALO3_SCENARIO");
+    import_debug_property("debug.halo3.campaign_bot", "HALO3_CAMPAIGN_BOT");
+    import_debug_property("debug.halo3.probe_map", "HALO3_PROBE_MAP");
+    import_debug_property("debug.halo3.probe_insertion", "HALO3_PROBE_INSERTION");
+    import_debug_property("debug.halo3.skip_intro", "HALO3_SKIP_INTRO");
+#endif
     port_config_init();
+    port_android_adpf_register_thread();
     port_write_error("port: entering Android game main\n");
     const int result = main();
     port_android_window_end();
@@ -197,8 +270,15 @@ static void app_command(struct android_app *app, int32_t command)
         read_display_mode(app->activity);
         port_android_window_set(app->window);
         if (!g_started) {
+            // Bionic defaults secondary pthreads to a 1 MiB stack, while the game's BSP/visibility/lighting
+            // call chains have 120-272 KiB frames on ARM64. Match Linux/macOS with an 8 MiB stack.
             pthread_t thread;
-            if (pthread_create(&thread, 0, run_game, 0) != 0) {
+            pthread_attr_t attr;
+            pthread_attr_init(&attr);
+            pthread_attr_setstacksize(&attr, 8u * 1024u * 1024u);
+            const int failed = pthread_create(&thread, &attr, run_game, 0);
+            pthread_attr_destroy(&attr);
+            if (failed != 0) {
                 port_write_error("port: cannot start Android game thread\n");
                 port_window_close();
                 ANativeActivity_finish(app->activity);
@@ -234,12 +314,48 @@ static void app_command(struct android_app *app, int32_t command)
     case APP_CMD_DESTROY:
         port_android_window_end();
         break;
+    case APP_CMD_LOW_MEMORY: {
+        extern void port_vk_request_trim_memory(void);
+        port_vk_request_trim_memory();
+        break;
+    }
     default:
         break;
     }
 }
 
 static uint64_t g_physical_mode;
+static pthread_mutex_t g_activity_lock = PTHREAD_MUTEX_INITIALIZER;
+static ANativeActivity *g_native_activity;
+
+void port_android_update_display_fps(unsigned long fps_cap)
+{
+    pthread_mutex_lock(&g_activity_lock);
+    ANativeActivity *activity = g_native_activity;
+    if (!activity || !activity->vm || !activity->clazz) {
+        pthread_mutex_unlock(&g_activity_lock);
+        return;
+    }
+    JNIEnv *env = NULL;
+    jint status = (*activity->vm)->GetEnv(activity->vm, (void **)&env, JNI_VERSION_1_6);
+    if (status == JNI_EDETACHED) {
+        if ((*activity->vm)->AttachCurrentThread(activity->vm, &env, NULL) != JNI_OK) {
+            pthread_mutex_unlock(&g_activity_lock);
+            return;
+        }
+    } else if (status != JNI_OK) {
+        pthread_mutex_unlock(&g_activity_lock);
+        return;
+    }
+    jclass cls = (*env)->GetObjectClass(env, activity->clazz);
+    jmethodID method = cls ? (*env)->GetMethodID(env, cls, "updateTargetFpsCap", "(I)V") : NULL;
+    if (method)
+        (*env)->CallVoidMethod(env, activity->clazz, method, (jint)fps_cap);
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+    if (cls) (*env)->DeleteLocalRef(env, cls);
+    if (status == JNI_EDETACHED) (*activity->vm)->DetachCurrentThread(activity->vm);
+    pthread_mutex_unlock(&g_activity_lock);
+}
 
 static void read_display_mode(ANativeActivity *activity)
 {
@@ -268,12 +384,15 @@ void port_config_host_display_mode(port_display_mode *mode)
 
 void android_main(struct android_app *app)
 {
-    port_install_crash_handler();
-    port_protect_poisoned_data();
-    ANativeActivity_setWindowFlags(app->activity, AWINDOW_FLAG_KEEP_SCREEN_ON, 0);
     g_files_directory = app->activity->internalDataPath;
     g_content_directory = app->activity->externalDataPath;
     g_assets = app->activity->assetManager;
+    open_log_file();
+    port_install_crash_handler();
+    port_protect_poisoned_data();
+    pthread_mutex_lock(&g_activity_lock);
+    g_native_activity = app->activity;
+    pthread_mutex_unlock(&g_activity_lock);
     live_android_init(app->activity);
     app->onAppCmd = app_command;
     app->onInputEvent = input_event;
@@ -285,6 +404,9 @@ void android_main(struct android_app *app)
         if (result == ALOOPER_POLL_ERROR)
             break;
     }
+    pthread_mutex_lock(&g_activity_lock);
+    g_native_activity = NULL;
+    pthread_mutex_unlock(&g_activity_lock);
     if (!app->destroyRequested) port_android_window_end();
     if (g_started) {
         // The frame pump flushes game state and shuts the device down on quit.

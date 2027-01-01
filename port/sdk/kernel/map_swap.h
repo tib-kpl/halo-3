@@ -1,8 +1,8 @@
 // port/sdk/kernel (both hosts): cache-file byte order at the SDK boundary.
 //
-// Retail .map files are big-endian; the game reads them raw (port/GAME-CHANGES.md D1-D3 are the proper hooks in the
-// game code, still to land in tu/). Until then this layer converts them where the bytes cross the SDK, without the
-// game knowing:
+// Retail .map files are big-endian; game-side byte-swap hooks handle conversion in source/.
+// When opt-in SDK-boundary conversion is enabled (HALO3_AUTO_MAP_SWAP=1), this layer converts them where the bytes
+// cross the SDK, without the game knowing:
 //
 //   header reads   A ReadFile of exactly 0x3000 bytes at file offset 0 that yields a big-endian s_cache_file_header
 //                  ('head' / 'foot' in disk order) is converted to host order in the caller's buffer
@@ -21,7 +21,7 @@
 //                  converted in place (port_cache_swap_tags) before the verification returns: scenario_tags_load
 //                  checks tags_header->signature == 'tags' right after.
 //
-// Everything is idempotent with D1-D3: host-order headers are never converted again, disk-order headers are never
+// Everything is idempotent with the game-side swap hooks: host-order headers are never converted again, disk-order headers are never
 // "restored", a tag section whose signature already reads host order is left alone. HALO3_NO_AUTO_MAP_SWAP=1 turns
 // the layer off. Asynchronous Windows overlapped I/O that completes later (ERROR_IO_PENDING) is not seen; the game
 // reads and writes headers synchronously (async_helpers.cpp: ReadFile / WriteFile with no OVERLAPPED).

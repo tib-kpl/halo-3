@@ -49,9 +49,7 @@ void datum_initialize(s_data_array *data, s_datum_header *datum);
 void *datum_try_and_get(const s_data_array *data, long datum_index);
 void datum_delete(s_data_array *data, long index);
 
-// Local inline body for inlined call sites of the out-of-line datum_try_and_get
-// (data.obj): this build emits bl for cross-unit calls, so inlined sites need
-// this copy. Mirrors tu/blamlibxbox/data.cpp datum_try_and_get exactly.
+// Inline copy of datum_try_and_get mirroring source/memory/data.cpp.
 static __forceinline void *inl_datum_try_and_get(const s_data_array *data, long datum_index)
 {
     void *result = 0;
@@ -101,7 +99,6 @@ template <typename t_datum> static __forceinline const t_datum *datum_get(const 
 
 static __forceinline void data_iterator_begin(s_data_iterator *iterator, s_data_array *data)
 {
-    // March data.cpp:1345 data_iterator_begin: data, absolute_index, index (then a debug-only cookie).
     iterator->data = data;
     iterator->absolute_index = NONE;
     iterator->index = NONE;

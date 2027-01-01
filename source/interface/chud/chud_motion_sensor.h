@@ -18,7 +18,10 @@ class c_chud_motion_sensor
         _blip_self,
         _blip_friendly,
         _blip_enemy,
-        _blip_empty
+        _blip_empty,
+        _blip_objective_friendly,
+        _blip_objective_enemy,
+        _blip_objective_neutral,
     };
     e_blip_type object_get_blip_type(long object_index);
     struct s_tracked_entity

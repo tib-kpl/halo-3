@@ -109,7 +109,6 @@ public:
         static bool locked_block_proc(void *block, long size) { return true; }
         static unsigned char usage_block_proc(void *block, long size);
     };
-    // March decals.cpp: each allocator's create_buffer makes the D3D buffer its mesh allocator manages.
     class c_vertex_allocator : public c_mesh_allocator<c_rasterizer_vertex_buffer, rasterizer_vertex_world>
     {
     public:
@@ -130,7 +129,7 @@ public:
     };
 };
 
-// Defined in tu/blamlibxbox/decals.cpp, once for each buffer the decal meshes use.
+// Defined in source/effects/decals.cpp, once for each buffer the decal meshes use.
 template <> void c_decal::c_mesh_allocator<c_rasterizer_vertex_buffer, rasterizer_vertex_world>::initialize_for_game();
 template <> void c_decal::c_mesh_allocator<c_rasterizer_index_buffer, unsigned short>::initialize_for_game();
 

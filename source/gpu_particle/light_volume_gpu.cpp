@@ -1,4 +1,5 @@
 #include "gpu_particle/shared_gpu_storage.h"
+#include "tag_files/string_id_defines.h"
 #include "effects/effect_runtime_storage.h"
 __declspec(thread) s_data_array *g_light_volume_gpu_data;
 __declspec(thread) s_data_array *g_light_volume_gpu_row_data;
@@ -84,12 +85,12 @@ const bool c_light_volume_gpu::s_update_vertex_shader_constant_list::x_in_place[
 const bool c_light_volume_gpu::s_render_vertex_shader_constant_list::x_in_place[slot_count] = {false, false};
 const int c_light_volume_gpu::s_update_vertex_shader_constant_list::x_keys[slot_count] = {
     0x80000, 0x8000b, 0x80001, 0x80002, 0x80003, 0x80004, 0x8000c};
-const int c_light_volume_gpu::s_render_vertex_shader_constant_list::x_keys[slot_count] = {0x8000b, 0x80001};
+const int c_light_volume_gpu::s_render_vertex_shader_constant_list::x_keys[slot_count] = {STRING_ID(gpu, g_strip), STRING_ID(gpu, g_all_state)};
 
 extern "C"
 {
     const bool k_light_volume_render_required[2] = {false, false};
-    const int k_light_volume_render_keys[2] = {0x8000b, 0x80001};
+    const int k_light_volume_render_keys[2] = {STRING_ID(gpu, g_strip), STRING_ID(gpu, g_all_state)};
 }
 
 struct s_gpu_effect_definition
@@ -622,10 +623,10 @@ void c_light_volume_gpu::frame_advance_all(float elapsed_time)
 {
     if (((s_data_array *)g_light_volume_gpu_data)->first_unallocated > 0)
     {
-        c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)0);
+        c_rasterizer::set_render_target(0, c_rasterizer::_surface_none);
         D3DDevice_SetRenderState_ColorWriteEnable(c_rasterizer::get_device(), 0);
-        c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)0);
-        c_rasterizer::set_render_target(2, (c_rasterizer::e_surface)0);
+        c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
+        c_rasterizer::set_render_target(2, c_rasterizer::_surface_none);
         ::c_rasterizer::set_vertex_stream(&g_light_volume_gpu_buffer);
         ((s_gpu_constant_table_base *)&g_light_volume_gpu_update_shader.vertex_shader.constants)->own_constants();
         c_rasterizer::set_vertex_shader(TAG_GET('vtsh', const c_rasterizer_vertex_shader,

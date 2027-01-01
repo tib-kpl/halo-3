@@ -1,4 +1,5 @@
 #include "tag_files/string_ids.h"
+#include "tag_files/string_id_defines.h"
 #include "game/player_control_globals.h"
 
 #include "shell/shell.h"
@@ -36,9 +37,9 @@ void c_saved_film_director::update(float elapsed_time)
     if (controller != -1 && !camera_responding_gate((e_controller_index)controller))
     {
         s_game_input_state *input = &input_abstraction_globals.input_states[controller];
-        bool menu_open = g_window_manager.get_screen_by_name(_console_window, 0x100c2) != 0 ||
-                         g_window_manager.get_screen_by_name(_console_window, 0x1056e) != 0;
-        if (game_is_film_playback_active())
+        bool menu_open = g_window_manager.get_screen_by_name(_console_window, STRING_ID(gui, saved_film_control_pad)) != 0 ||
+                         g_window_manager.get_screen_by_name(_console_window, STRING_ID(gui, saved_film_snippet)) != 0;
+        if (game_is_playback_authority())
         {
             float amount = input->buttons[1].down_amount();
             if (!player_control_is_old_controls_active() && !(amount <= 0.0f))
@@ -61,12 +62,12 @@ void c_saved_film_director::update(float elapsed_time)
             bool film_finished = false;
             if (input->buttons[12].down_frames() == 1)
             {
-                if (game_is_film_playback_active())
+                if (game_is_playback_authority())
                     show_menu = true;
                 else
                     user_interface_play_sound(_ui_sound_error, -1);
             }
-            if (game_is_film_playback_active() && g_saved_film_timer_globals.film.get_current_tick() == 0 &&
+            if (game_is_playback_authority() && g_saved_film_timer_globals.film.get_current_tick() == 0 &&
                 saved_film_get_save_state() == 0)
             {
                 show_menu = true;
@@ -87,17 +88,17 @@ void c_saved_film_director::update(float elapsed_time)
                         long mode = saved_film_get_save_state();
                         long item;
                         if (mode == 5 || mode == 6)
-                            item = 0x1056d;
+                            item = STRING_ID(gui, end_preview);
                         else if (mode == 3 || mode == 1)
-                            item = 0x10568;
+                            item = STRING_ID(gui, stop_recording);
                         else if (film_finished)
-                            item = 0x10569;
+                            item = STRING_ID(gui, eject);
                         else if (!(g_saved_film_timer_globals.playback_speed <= 0.0f))
-                            item = 0x10567;
+                            item = STRING_ID(gui, pause_film);
                         else
-                            item = 0x10566;
+                            item = STRING_ID(gui, play_film);
                         user_interface_play_sound(_ui_sound_dialog, -1);
-                        message->set_focus_on_load_by_name(0x1055f, 0x10010, item);
+                        message->set_focus_on_load_by_name(STRING_ID(gui, button_list), STRING_ID(gui, item), item);
                         user_interface_messaging_post(message);
                         menu_open = true;
                     }
@@ -108,7 +109,7 @@ void c_saved_film_director::update(float elapsed_time)
         {
             if (input->buttons[10].down_frames() == 1)
             {
-                if (game_is_film_playback_active())
+                if (game_is_playback_authority())
                 {
                     if (g_saved_film_timer_globals.playback_speed == 0.0f)
                     {
@@ -126,14 +127,14 @@ void c_saved_film_director::update(float elapsed_time)
             {
                 if (input->buttons[4].down_frames() == 1)
                 {
-                    if (game_is_film_playback_active() && saved_film_can_skip(1))
+                    if (game_is_playback_authority() && saved_film_can_skip(1))
                         saved_film_set_pending_seek(1);
                     else
                         user_interface_play_sound(_ui_sound_error, -1);
                 }
                 else if (input->buttons[5].down_frames() == 1)
                 {
-                    if (game_is_film_playback_active() && saved_film_can_skip(2))
+                    if (game_is_playback_authority() && saved_film_can_skip(2))
                         saved_film_set_pending_seek(2);
                     else
                         user_interface_play_sound(_ui_sound_error, -1);

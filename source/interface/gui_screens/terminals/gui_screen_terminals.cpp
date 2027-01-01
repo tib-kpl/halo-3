@@ -13,7 +13,6 @@
 #include <stdlib.h>
 #include <ppcintrinsics.h>
 #include "interface/user_interface_messages.h"
-// Bungie's bit-vector macros (March: BIT_VECTOR_SET_FLAG / BIT_VECTOR_TEST_FLAG inside c_static_flags_no_init).
 // Declaration debt: they belong in cseries/cseries.h beside FLAG/TEST_BIT; unit-local until that header takes them.
 #define BIT_VECTOR_SIZE_IN_LONGS(count) (((count) + 31) >> 5)
 #define BIT_VECTOR_SIZE_IN_BYTES(count) (BIT_VECTOR_SIZE_IN_LONGS(count) * sizeof(unsigned long))
@@ -76,6 +75,7 @@ enum e_terminal_screen_state
     _terminal_screen_state_none,
     _terminal_screen_state_reading,
     _terminal_screen_state_exiting,
+    _terminal_screen_state_secondary,
     k_terminal_screen_state_count = 6
 };
 
@@ -201,7 +201,7 @@ void gui_screen_terminal_update_paged_text(c_gui_screen_terminal *terminal, long
     s_terminal_definition *definition =
         (s_terminal_definition *)tag_get('term', object_get(terminal->m_terminal_index)->definition_index);
     long campaign_difficulty;
-    if (game_globals->options.game_mode == 1)
+    if (game_globals->options.game_mode == _game_mode_campaign)
         campaign_difficulty = game_globals->options.campaign_difficulty;
     else
         campaign_difficulty = 1;
@@ -504,7 +504,7 @@ extern "C" bool gui_screen_terminal_has_string(c_gui_screen_terminal *terminal, 
             s_terminal_definition *definition =
                 (s_terminal_definition *)tag_get('term', object_get(terminal->m_terminal_index)->definition_index);
             long campaign_difficulty;
-            if (game_globals->options.game_mode == 1)
+            if (game_globals->options.game_mode == _game_mode_campaign)
             {
                 campaign_difficulty = game_globals->options.campaign_difficulty;
             }
@@ -519,10 +519,10 @@ extern "C" bool gui_screen_terminal_has_string(c_gui_screen_terminal *terminal, 
                 long string_list;
                 switch (state)
                 {
-                case 1:
+                case _terminal_screen_state_reading:
                     string_list = entry->string_list_a.index;
                     break;
-                case 3:
+                case _terminal_screen_state_secondary:
                     string_list = entry->string_list_b.index;
                     break;
                 default:
@@ -569,7 +569,7 @@ extern "C" int gui_screen_terminal_set_selected_string(c_gui_screen_terminal *te
             break;
         game_globals = tls_game_globals();
         definition = (s_terminal_definition *)tag_get('term', object_get(terminal->m_terminal_index)->definition_index);
-        if (game_globals->options.game_mode == 1)
+        if (game_globals->options.game_mode == _game_mode_campaign)
         {
             campaign_difficulty = game_globals->options.campaign_difficulty;
         }
@@ -583,13 +583,13 @@ extern "C" int gui_screen_terminal_set_selected_string(c_gui_screen_terminal *te
         entry = &definition->displays[difficulty];
         switch (terminal->m_state)
         {
-        case 1:
+        case _terminal_screen_state_reading:
             string_list = entry->string_list_a.index;
             break;
-        case 2:
+        case _terminal_screen_state_exiting:
             string_list = entry->string_list_c.index;
             break;
-        case 3:
+        case _terminal_screen_state_secondary:
             string_list = entry->string_list_b.index;
             break;
         default:
@@ -695,7 +695,7 @@ void gui_screen_terminal_set_state(c_gui_screen_terminal *terminal, long state)
                                                    ->data)[DATUM_INDEX_TO_ABSOLUTE_INDEX(terminal->m_terminal_index)]
                                                   .datum->definition_index)]
                          .definition;
-    if (game_globals->options.game_mode == 1)
+    if (game_globals->options.game_mode == _game_mode_campaign)
         campaign_difficulty = game_globals->options.campaign_difficulty;
     else
         campaign_difficulty = 1;
@@ -711,20 +711,20 @@ void gui_screen_terminal_set_state(c_gui_screen_terminal *terminal, long state)
     show_icons = false;
     switch (state)
     {
-    case 2:
+    case _terminal_screen_state_exiting:
         terminal->m_page_complete = 0;
         show_progress = true;
         terminal->m_page_index = 0;
         terminal->m_elapsed_pending = 1;
         terminal->m_page_reset_sentinel = -1;
         break;
-    case 1:
-    case 3:
+    case _terminal_screen_state_reading:
+    case _terminal_screen_state_secondary:
         show_icons = true;
         terminal->m_countdown =
             (short)(long)((float)tls_game_time_globals()->ticks_per_second + k_gui_screen_terminals_rounding_bias);
         // fall through
-    case 0:
+    case _terminal_screen_state_none:
         show_text = false;
         break;
     default:
@@ -819,11 +819,11 @@ void gui_screen_terminal_set_state(c_gui_screen_terminal *terminal, long state)
 bool c_gui_screen_terminal::handle_controller_input_message(const c_controller_input_message *message)
 {
     bool handled = false;
-    if (m_state != 2 && message->get_event_type() == 13)
+    if (m_state != _terminal_screen_state_exiting && message->get_event_type() == _event_type_button_press)
     {
-        if (message->get_component() != 0)
+        if (message->get_component() != _controller_component_button_a)
         {
-            if (message->get_component() == 2)
+            if (message->get_component() == _controller_component_button_x)
             {
                 gui_screen_terminal_set_selected_string(this, m_selected_index - 1);
                 handled = true;
@@ -869,8 +869,8 @@ void c_gui_screen_terminal::update(unsigned long current_milliseconds)
 
     switch (m_state)
     {
-    case 1:
-    case 3:
+    case _terminal_screen_state_reading:
+    case _terminal_screen_state_secondary:
     {
         short countdown = m_countdown;
         if (countdown > 0)
@@ -891,7 +891,7 @@ void c_gui_screen_terminal::update(unsigned long current_milliseconds)
         }
         break;
     }
-    case 2:
+    case _terminal_screen_state_exiting:
         if (m_elapsed_pending)
         {
             m_text_start_time = current_milliseconds;

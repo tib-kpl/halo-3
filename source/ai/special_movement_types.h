@@ -7,9 +7,9 @@ class c_recent_obstacle;
 // character's movement block and style, and read by the obstacle and path code.
 struct special_movement
 {
-    unsigned long hint_types; // allowed hint-type bits (March: "k_hint_type_count < 32")
+    unsigned long hint_types;
     unsigned long movement_hints; // character movement block movement hints
-    long jump_heights; // (1 << jump height) - 1 (March: k_jump_height_count)
+    long jump_heights;
     bool infinite_jump;
     short obstacle_ignore_size;
     short obstacle_smashable_size;

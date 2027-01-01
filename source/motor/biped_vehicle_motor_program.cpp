@@ -1,4 +1,5 @@
 #include "cseries/cseries.h"
+#include "objects/object_types.h"
 #include "game/game_globals_storage.h"
 #include "objects/object_datum.h"
 #include "units/motor_enums.h"
@@ -47,11 +48,12 @@ extern "C" bool biped_vehicle_ejection_end(long object_index, c_motor_task *task
     motor_animation_exit_seat_reset_velocity(object_index, 0, 1, true, 0, 0);
     if (ejected && object_index != -1)
     {
-        OBJECT_GET(object_index, unit_datum, _object_mask_unit)->object.damage_flags |= 0x40;
+        OBJECT_GET(object_index, unit_datum, _object_mask_unit)->object.damage_flags |=
+            (1UL << _object_die_act_of_god_bit);
         object_wake(object_index);
     }
     s_object_header *header = object_header_get(object_index);
-    if ((1 << header->object_type) & 1)
+    if ((1 << header->object_type) & _object_mask_biped)
         ((biped_datum *)header->datum)->biped.flags |= 2;
     return true;
 }
@@ -171,7 +173,7 @@ bool biped_vehicle_update(long object_index, s_animation_control_data *control_d
         s_object_header *parent_header = &headers[datum_index_to_absolute_index(parent_object_index)];
         control.mode = 226;
         control.state = 12;
-        if (((1 << parent_header->object_type) & 0x1003) != 0)
+        if (((1 << parent_header->object_type) & _object_mask_unit) != 0)
         {
             unit_datum *parent = (unit_datum *)headers[datum_index_to_absolute_index(parent_object_index)].datum;
             unit_definition *definition = (unit_definition *)tag_get('unit', parent->object.definition_index);

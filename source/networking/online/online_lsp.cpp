@@ -277,7 +277,7 @@ template <long k_maximum_count> long c_static_string<k_maximum_count>::length() 
 }
 template long c_static_string<200>::length() const;
 
-static __forceinline bool online_lsp2_translate_server(XTITLE_SERVER_INFO *server, long *ip_address)
+static __forceinline bool online_lsp_translate_server(XTITLE_SERVER_INFO *server, long *ip_address)
 {
     bool result = false;
     if (online_local_xuid_is_online_enabled())
@@ -291,7 +291,7 @@ static __forceinline bool online_lsp2_translate_server(XTITLE_SERVER_INFO *serve
     }
     return result;
 }
-static __forceinline bool online_lsp2_activate_and_retrieve_server(long server_index, long *ip_address)
+static __forceinline bool online_lsp_activate_and_retrieve_server(long server_index, long *ip_address)
 {
     bool result = false;
     XTITLE_SERVER_INFO *server = g_online_lsp_globals.search_task->get_found_server(server_index);
@@ -300,7 +300,7 @@ static __forceinline bool online_lsp2_activate_and_retrieve_server(long server_i
         *ip_address = g_online_lsp_globals.registered_servers[server_index].ip_address;
         result = true;
     }
-    else if (online_lsp2_translate_server(server, ip_address))
+    else if (online_lsp_translate_server(server, ip_address))
     {
         g_online_lsp_globals.registered_servers[server_index].registered = true;
         g_online_lsp_globals.registered_servers[server_index].ip_address = *ip_address;
@@ -332,7 +332,7 @@ bool c_online_lsp_manager::register_best_server(e_online_lsp_service_type servic
             }
             else if (best_server_index < m_state)
             {
-                if (online_lsp2_activate_and_retrieve_server(best_server_index, ip_address))
+                if (online_lsp_activate_and_retrieve_server(best_server_index, ip_address))
                 {
                     *out_port = (unsigned short)port;
                     result = true;
@@ -356,14 +356,14 @@ bool c_online_lsp_manager::register_best_server(e_online_lsp_service_type servic
     return result;
 }
 
-static __forceinline unsigned short online_lsp3_random_port()
+static __forceinline unsigned short online_lsp_random_port()
 {
     s_online_lsp_configuration *configuration = &g_network_configuration.online_lsp;
     short lower = (short)configuration->port;
     long upper = configuration->port + configuration->port_count;
     return (unsigned short)random_range(get_local_random_seed_address(), (short)lower, (short)upper);
 }
-static __forceinline void online_lsp3_initialize_configuration()
+static __forceinline void online_lsp_initialize_configuration()
 {
     s_online_lsp_configuration empty;
     memset(&empty, 0, sizeof(empty));
@@ -391,9 +391,9 @@ e_online_lsp_server_acquire_result c_online_lsp_manager::acquire_server(e_online
             break;
         }
     }
-    long random_port = online_lsp3_random_port();
+    long random_port = online_lsp_random_port();
     c_online_lsp_update_scope lock(28);
-    online_lsp3_initialize_configuration();
+    online_lsp_initialize_configuration();
     if (slot_index != -1)
     {
         if (!m_allow_raw_connections && anyone_connecting(service_type))
@@ -426,25 +426,32 @@ e_online_lsp_server_acquire_result c_online_lsp_manager::acquire_server(e_online
                         state = 0;
                     }
                 }
+                enum e_online_lsp_search_state
+                {
+                    _online_lsp_search_state_none = 0,
+                    _online_lsp_search_state_searching = 1,
+                    _online_lsp_search_state_found = 2,
+                    _online_lsp_search_state_failed = 3
+                };
                 switch (state)
                 {
-                case 0:
-                    g_online_lsp_globals.desired_state = 1;
+                case _online_lsp_search_state_none:
+                    g_online_lsp_globals.desired_state = _online_lsp_search_state_searching;
                     memset(m_counts, 0, sizeof(m_counts));
                     m_activated_server_count = GetTickCount();
                     result = acquire_pending;
                     break;
-                case 1:
+                case _online_lsp_search_state_searching:
                     result = acquire_pending;
                     break;
-                case 3:
+                case _online_lsp_search_state_failed:
                     online_lsp_deactivate();
                     clear_activated_servers();
                     m_state = 0;
                     if (m_substate > 0 && register_best_server(service_type, random_port, ip_address, port))
                         result = acquire_success;
                     break;
-                case 2:
+                case _online_lsp_search_state_found:
                     m_state = g_online_lsp_globals.search_task->get_found_server_count();
                     m_substate = 0;
                     if (register_best_server(service_type, random_port, ip_address, port))

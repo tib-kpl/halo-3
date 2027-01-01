@@ -1386,12 +1386,12 @@ void cs_apply_persistent_state(long actor_index)
                 bool found = false;
                 switch ((short)script->look_target.type)
                 {
-                case 1:
+                case _cs_target_object:
                     actor->aim_mode = 2;
                     actor->aim_direction.to_object(script->look_target.index);
                     found = true;
                     break;
-                case 2:
+                case _cs_target_point:
                     if (valid_point_ref(script->look_target.index))
                     {
                         cs_point *point =
@@ -1421,7 +1421,7 @@ void cs_apply_persistent_state(long actor_index)
                     bool found = false;
                     switch ((short)script->aim_target.type)
                     {
-                    case 1:
+                    case _cs_target_object:
                         if (object_try_and_get_and_verify_type(script->aim_target.index, (unsigned long)-1))
                         {
                             actor->look_mode = 3;
@@ -1429,7 +1429,7 @@ void cs_apply_persistent_state(long actor_index)
                             found = true;
                         }
                         break;
-                    case 2:
+                    case _cs_target_point:
                         if (valid_point_ref(script->aim_target.index))
                         {
                             cs_point *point = TAG_BLOCK_GET_ELEMENT(
@@ -1468,7 +1468,7 @@ void cs_apply_persistent_state(long actor_index)
                 c_ai_point3d destination;
                 switch ((short)script->aim_target.type)
                 {
-                case 1:
+                case _cs_target_object:
                     if (object_try_and_get_and_verify_type(script->aim_target.index, (unsigned long)-1))
                     {
                         actor->look_mode = 4;
@@ -1479,7 +1479,7 @@ void cs_apply_persistent_state(long actor_index)
                         found = true;
                     }
                     break;
-                case 2:
+                case _cs_target_point:
                     if (valid_point_ref(script->aim_target.index))
                     {
                         cs_point *point =

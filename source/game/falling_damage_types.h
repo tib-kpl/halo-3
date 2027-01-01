@@ -5,7 +5,6 @@
 #include "math/real_math_types.h"
 #include "tag_files/tag_types.h"
 
-// Halo 3's 0x78-byte falling-damage tag block. March hs_damage_object reads
 // the script_damage and distance_damage tag references.
 struct s_falling_damage_definition
 {

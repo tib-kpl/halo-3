@@ -2,7 +2,6 @@
 #define NETWORKING_SESSION_NETWORK_SESSION_PARAMETERS_GENERIC_H
 
 // The parameter templates: a parameter holding one value of t_type (c_generic_network_session_parameter_data)
-// and its plain get/set form (c_generic_network_session_parameter). The header March 2007's asserts name
 // (networking\session\network_session_parameters_generic.h:68..235).
 //
 // c_generic_network_session_parameter_data<t_type>: the base (0x2c bytes), then the value and the requested

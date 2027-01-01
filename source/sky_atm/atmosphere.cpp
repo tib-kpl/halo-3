@@ -184,7 +184,11 @@ extern "C" void atmosphere_get_sun_parameters(s_atmosphere_sky_index sky_index, 
                                               real_linear_rgb_color *__restrict color,
                                               real_vector3d *__restrict direction)
 {
-    if (TEST_BIT(setting->flags, 1))
+    enum
+    {
+        _atmosphere_setting_flag_override_sun_color_bit = 1
+    };
+    if (TEST_BIT(setting->flags, _atmosphere_setting_flag_override_sun_color_bit))
     {
         c_color_RGB rgb;
         rgb.red = setting->color.red;
@@ -340,7 +344,6 @@ void c_atmosphere_fog_interface::disable_atmosphere()
     }
 }
 
-// The March release map folds these empty game-system callbacks into the shared blr at 0x5bec98.
 void c_atmosphere_fog_interface::initialize() {}
 
 void c_atmosphere_fog_interface::dispose() {}

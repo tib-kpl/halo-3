@@ -1,7 +1,7 @@
 #ifndef BINK_RADMEM_H
 #define BINK_RADMEM_H
 
-// The RAD (Bink) allocator, defined in tu/binkxenon/radmem.cpp.
+// The RAD (Bink) allocator, defined in third_party/bink/radmem.cpp.
 
 struct s_rad_memory_hooks
 {

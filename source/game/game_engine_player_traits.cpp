@@ -532,7 +532,7 @@ void c_player_traits::decode(c_bitstream *packet)
 static __forceinline c_game_variant *game_engine_player_traits_current_game_variant_deref()
 {
     game_options *options = &tls_game_globals()->options;
-    return options->game_mode == 2 ? &options->game_variant : 0;
+    return options->game_mode == _game_mode_multiplayer ? &options->game_variant : 0;
 }
 static __forceinline long game_engine_player_traits_get_recently_spawned_grace_period_seconds()
 {
@@ -557,7 +557,7 @@ static __forceinline float game_engine_player_traits_ticks_to_seconds(float tick
 }
 static __forceinline bool game_engine_player_traits_is_multiplayer()
 {
-    return tls_game_globals()->options.game_mode == 2;
+    return tls_game_globals()->options.game_mode == _game_mode_multiplayer;
 }
 static __forceinline float game_engine_player_traits_get_powerup_duration_seconds(e_multiplayer_powerup_flavor flavor)
 {
@@ -620,7 +620,7 @@ extern "C" void game_engine_apply_respawn_player_traits(long player_index, const
         return;
     if (player->b2ae)
         return;
-    if (player->flags & 8)
+    if (player->flags & (1 << _player_initial_spawn_bit))
         return;
     if (!current_game_variant())
         return;
@@ -778,10 +778,10 @@ struct s_chud_navpoint;
 void game_engine_assemble_player_traits(long player_index)
 {
     game_options *options = &tls_game_globals()->options;
-    if (options->game_mode == 2)
+    if (options->game_mode == _game_mode_multiplayer)
     {
         bool predicted = false;
-        if (tls_game_globals()->options.game_simulation == 4)
+        if (tls_game_globals()->options.game_simulation == _game_simulation_distributed_client)
             predicted = true;
         if (!predicted && current_game_engine() && current_game_variant())
         {
@@ -800,7 +800,7 @@ const float k_player_traits_good_camo_maximum = 0.66667f;
 static __forceinline bool game_engine_player_traits_is_predicted()
 {
     bool predicted = false;
-    if (tls_game_globals()->options.game_simulation == 4)
+    if (tls_game_globals()->options.game_simulation == _game_simulation_distributed_client)
         predicted = true;
     return predicted != 0;
 }

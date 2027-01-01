@@ -77,12 +77,6 @@
 #include "ai/perception_mode_types.h"
 #include "ai/prop_stimulus_types.h"
 #include "math/real_math_functions.h"
-
-enum e_actor_flags
-{
-    _actor_flag_threatening_target = 0,
-    _actor_flag_2 = 2
-};
 #include "ai/prop_ref_flags.h"
 
 #include "ai/prop_view.h"
@@ -181,7 +175,7 @@ void actor_perception_find_target_data(long object_index, struct actor_position_
     object_get_origin(object_index, &position->body);
     object_get_velocities(root_index, &position->velocity, 0);
     position->location = root->location;
-    if ((1 << object->object_identifier.get_type()) & 0x1003)
+    if ((1 << object->object_identifier.get_type()) & _object_mask_unit)
     {
         unit_get_head_position(object_index, &position->head);
     }
@@ -258,7 +252,7 @@ short actor_visibility_at_point(long actor_index, actor_position_data *position,
                                                                                sources[source_index].seat_index);
                                 if (occupant_index != -1)
                                 {
-                                    unit_datum *unit = (unit_datum *)object_get_and_verify_type(occupant_index, 0x2003);
+                                    unit_datum *unit = (unit_datum *)object_get_and_verify_type(occupant_index, _object_mask_unit);
                                     if (unit->unit.player_index != -1)
                                     {
                                         real_vector3d left;
@@ -354,17 +348,17 @@ static __forceinline bool actor_perception_ai_index_matches_actor(actor_datum *a
     bool matches = false;
     switch ((unsigned long)ai_index >> 29)
     {
-    case 1:
-    case 2:
-    case 5:
+    case _ai_index_type_squad:
+    case _ai_index_type_squad_group:
+    case _ai_index_type_objective:
     {
         actor_datum *actor = &actors[datum_index_to_absolute_index(actor_index)];
         if (actor->squad_index != -1)
             matches = ai_index_test_squad(actor->squad_index, ai_index);
         break;
     }
-    case 3:
-    case 4:
+    case _ai_index_type_actor:
+    case _ai_index_type_starting_location:
         matches = !(ai_index_get_actor(ai_index) - actor_index);
         break;
     }
@@ -418,11 +412,16 @@ void actor_compute_prop_salience(long actor_index, long prop_ref_index, e_prop_s
             if (unit_index != -1)
                 self = object_accepted_local_physics_object_get(object_index) == unit_index;
         }
-        salient = prop->active && !self && TEST_BIT(66, prop_ref->type) &&
+        enum
+        {
+            _prop_salient_type_mask = 66,
+            _object_source_static_mask = 3
+        };
+        salient = prop->active && !self && TEST_BIT(_prop_salient_type_mask, prop_ref->type) &&
                   (!state->inactive ||
                    (state->inactive_time != -1 &&
                     game_time_get() - state->inactive_time < actor_perception_salience_seconds_to_ticks_round())) &&
-                  !(state->inactive && TEST_BIT(3, object->object_identifier.m_source));
+                  !(state->inactive && TEST_BIT(_object_source_static_mask, object->object_identifier.m_source));
         if (salient && state->posture != 0 && k_behavior_posture_info[state->posture].unaware)
             salient = false;
         if (salient && !actor->friendly_player_in_vehicle)
@@ -486,7 +485,7 @@ void actor_compute_prop_salience(long actor_index, long prop_ref_index, e_prop_s
                     range_weight = zero;
                 else if (prop_ref->distance < charge_distance &&
                          ((prop_ref->awareness_class >= 1 && prop_ref->awareness_class <= 2) || !view ||
-                          !TEST_BIT(view->flags, 6)))
+                          !TEST_BIT(view->flags, _prop_view_flag_inspected_orphan_bit)))
                     range_weight = one;
             }
             range_weight *= four;
@@ -532,7 +531,7 @@ void actor_compute_prop_salience(long actor_index, long prop_ref_index, e_prop_s
                     }
                     else if (prop_ref->awareness_class >= 3)
                     {
-                        if (view && !TEST_BIT(view->flags, 6))
+                        if (view && !TEST_BIT(view->flags, _prop_view_flag_inspected_orphan_bit))
                             status_weight = 0.3f;
                         else
                             status_weight = 0.15f;
@@ -938,8 +937,8 @@ void actor_perception_assess_danger_zone_danger(long actor_index, long prop_ref_
         if (object->damage_owner.object_index != -1)
         {
             unit_datum *parent =
-                (unit_datum *)object_try_and_get_and_verify_type(object->damage_owner.object_index, -1);
-            if (parent != 0 && ((1 << parent->object.object_type) & 0x1003) != 0)
+                (unit_datum *)object_try_and_get_and_verify_type(object->damage_owner.object_index, _object_mask_all);
+            if (parent != 0 && ((1 << parent->object.object_type) & _object_mask_unit) != 0)
             {
                 parent_index = object->damage_owner.object_index;
                 if (actor->unit_index != -1 && parent_index == actor->unit_index)
@@ -1212,9 +1211,9 @@ short calculate_prop_class(long actor_index, e_ai_posture posture, prop_ref_datu
     {
         if (view)
         {
-            if ((view->flags & 16) != 0)
+            if ((view->flags & _prop_view_flag_search_abandoned) != 0)
                 prop_class = 3;
-            else if ((view->flags & 64) != 0)
+            else if ((view->flags & _prop_view_flag_inspected_orphan) != 0)
                 prop_class = 4;
             else if ((float)(TLS_GAME_TIME_GLOBALS->time - view->tracking_index) * TLS_GAME_TIME_GLOBALS->tick_length <
                          1.0f &&
@@ -1299,14 +1298,14 @@ float get_awareness_delta(long actor_index, long prop_ref_index, short perceptio
     if (properties)
     {
         prop_ref_datum *prop_ref = datum_get_typed<prop_ref_datum>(prop_ref_data, prop_ref_index);
-        switch (prop_ref->type - 1)
+        switch (prop_ref->type)
         {
-        case 2:
+        case _prop_type_dangerous:
         {
             delta = 1.0f;
             object_header_datum *header =
                 datum_get_typed<object_header_datum>(object_header_data, prop_ref->object_index);
-            if (header->object_type == 3)
+            if (header->object_type == _object_type_equipment)
             {
                 object_datum *object = (object_datum *)header->datum;
                 s_equipment_definition *definition =
@@ -1318,20 +1317,20 @@ float get_awareness_delta(long actor_index, long prop_ref_index, short perceptio
             }
             break;
         }
-        case 1:
-        case 3:
-        case 7:
+        case _prop_type_friend:
+        case _prop_type_vehicle:
+        case _prop_type_orphan:
             delta = 1.0f;
             break;
-        case 0:
+        case _prop_type_enemy:
             if (prop_state_get(prop_ref)->parent != -1)
             {
                 delta = 1.0f;
                 break;
             }
-        case 4:
-        case 5:
-        case 6:
+        case _prop_type_scenery:
+        case _prop_type_enemy_body:
+        case _prop_type_friend_body:
         {
             e_perception_mode mode = actor_get_perception_mode(actor_index);
             long table[4][4] = {{0, 1, 2, 3}, {0, 1, 2, 3}, {0, 2, 4, 4}, {0, 0, 2, 4}};
@@ -1342,19 +1341,19 @@ float get_awareness_delta(long actor_index, long prop_ref_index, short perceptio
             short level = (short)table[mode][perception];
             switch (level)
             {
-            case 0:
+            case _awareness_delta_rate_none:
                 delta = 0.0f;
                 break;
-            case 1:
+            case _awareness_delta_rate_half:
                 delta = delta * 0.5f;
                 break;
-            case 3:
+            case _awareness_delta_rate_double:
                 delta = delta * 2.0f;
                 break;
-            case 4:
+            case _awareness_delta_rate_instant:
                 delta = 1.0f;
                 break;
-            case 2:
+            case _awareness_delta_rate_normal:
             default:
                 break;
             }
@@ -1433,7 +1432,7 @@ static __forceinline bool actor_perception_blockage_object_valid(long index)
     if (index != -1)
     {
         object_header_datum *header = datum_get_typed<object_header_datum>(object_header_data, index);
-        if (((1 << header->object_type) & 1) != 0)
+        if (((1 << header->object_type) & _object_mask_biped) != 0)
         {
             biped_datum *object = (biped_datum *)header->datum;
             if (actor_perception_blockage_test_flag(object->object.physics_flags, 7) &&
@@ -1592,7 +1591,7 @@ float actor_get_inherent_scariness(long unit_index)
         if (game_globals->ai_globals.count() > 0)
             ai_globals = (s_ai_globals_definition *)game_globals->ai_globals.address;
         if ((_rotl(unit->object.damage_flags, 30) & 1) == 0 &&
-            ((1 << unit->object.identifier.get_type()) & 0x1003) != 0)
+            ((1 << unit->object.identifier.get_type()) & _object_mask_unit) != 0)
         {
             long actor_index = unit->unit.actor_index;
             actor_datum *actor = 0;
@@ -1850,7 +1849,7 @@ extern "C" void actor_perception_update_best_target(long actor_index)
         stimulus_register(actor_index, _behavior_stimulus_changed_target, 1, 3);
     }
     actor_perception_refresh_awareness_count(actor);
-    actor->target_flags &= ~FLAG(1);
+    actor->target_flags &= ~FLAG(_actor_target_flag_marker_chosen_bit);
     actor_combat_status_update(actor_index);
 }
 
@@ -1919,13 +1918,13 @@ void actor_combat_status_update(long actor_index)
             status = current_status;
             switch (current_status)
             {
-            case 3:
+            case _combat_status_active:
                 if (TLS_GAME_TIME_GLOBALS->tick_length * (float)ticks < 0.0f)
                     break;
-                status = 2;
-            case 2:
+                status = _combat_status_alert;
+            case _combat_status_alert:
                 if (TLS_GAME_TIME_GLOBALS->tick_length * (float)ticks >= 15.0f)
-                    status = 1;
+                    status = _combat_status_idle;
                 break;
             }
         }
@@ -2036,7 +2035,7 @@ void prop_status_refresh(long actor_index, long prop_ref_index, actor_position_d
     bool same_target = actor->target_prop_index == prop_ref_index;
     object_header_datum *headers = (object_header_datum *)object_header_data->data;
     unit_datum *object = prop_status_object_get(headers, prop_ref->object_index);
-    if (object->object.object_type == 0)
+    if (object->object.object_type == _object_type_biped)
         track_object = object;
     if (actor->type == 15 && actor->unit_index != -1)
     {
@@ -2148,10 +2147,14 @@ void prop_status_refresh(long actor_index, long prop_ref_index, actor_position_d
         }
         if (view)
             view->search_state = los;
+        enum
+        {
+            _prop_ref_flag_transparent_los_bit = 2
+        };
         if (transparent_hit)
-            prop_ref->m_flags.m_storage |= (unsigned char)FLAG(2);
+            prop_ref->m_flags.m_storage |= (unsigned char)FLAG(_prop_ref_flag_transparent_los_bit);
         else
-            prop_ref->m_flags.m_storage &= (unsigned char)~FLAG(2);
+            prop_ref->m_flags.m_storage &= (unsigned char)~FLAG(_prop_ref_flag_transparent_los_bit);
         if (!prop->dead_2e && !blind)
         {
             bool visible_out = false;
@@ -2160,7 +2163,7 @@ void prop_status_refresh(long actor_index, long prop_ref_index, actor_position_d
             if (view && prop_ref->awareness_class >= 3)
             {
                 prop_state *state = prop_state_get(prop_ref);
-                if (!(view->flags & 0x40))
+                if (!(view->flags & _prop_view_flag_inspected_orphan))
                 {
                     long *hit_object2 = same_target ? &actor->target_object_index : 0;
                     long ignore_b2 = actor->unit_index;
@@ -2376,7 +2379,7 @@ void actor_prop_state_refresh(long actor_index, long prop_ref_index, actor_posit
     prop_view *view = 0;
     long time = game_time_get();
     bool refresh = false;
-    if (TEST_BIT(0x1003, object->object_identifier.get_type()))
+    if (TEST_BIT(_object_mask_unit, object->object_identifier.get_type()))
         unit = (unit_datum *)object;
     if (actor_perception_prop_should_refresh_state(prop_ref) || new_track)
         refresh = true;
@@ -2446,7 +2449,7 @@ void actor_prop_state_refresh(long actor_index, long prop_ref_index, actor_posit
         object_get_velocities(prop_ref->object_index, &velocity, 0);
         if (-dot_product3d(&velocity, &view->direction) < k_actor_prop_state_half)
         {
-            view->flags &= ~FLAG(0);
+            view->flags &= ~FLAG(_prop_view_flag_unassailable_bit);
             view->approach_ticks = 0;
         }
         else
@@ -2455,7 +2458,7 @@ void actor_prop_state_refresh(long actor_index, long prop_ref_index, actor_posit
             if (view->approach_ticks >= actor_prop_state_game_seconds_to_ticks_round(0.2f))
             {
                 view->approach_ticks = (short)game_seconds_integer_to_ticks(1);
-                view->flags |= FLAG(0);
+                view->flags |= FLAG(_prop_view_flag_unassailable_bit);
             }
         }
         real_vector3d aiming_vector;
@@ -2541,26 +2544,26 @@ void actor_perception_refresh_danger_zone(long actor_index)
             bool attached = false;
             switch (actor->danger_zone.danger_type)
             {
-            case 2:
+            case _danger_zone_projectile:
             {
                 projectile_datum *projectile = (projectile_datum *)object;
                 attached = projectile->projectile.flags.test(_projectile_perception_attached_bit);
                 break;
             }
-            case 3:
+            case _danger_zone_explosive:
             {
                 short ticks = NONE;
                 if (actor->unit_index != NONE && object->parent_object_index == actor->unit_index)
                     attached = true;
                 switch (actor_danger_zone_object_get_type(actor->danger_zone.object_index))
                 {
-                case 1:
+                case _object_type_vehicle:
                     if (!destroyed_vehicle_is_dangerous(actor->danger_zone.object_index, &ticks))
-                        actor->danger_zone.danger_type = 0;
+                        actor->danger_zone.danger_type = _danger_zone_none;
                     break;
-                case 3:
+                case _object_type_equipment:
                     break;
-                case 5:
+                case _object_type_projectile:
                 {
                     projectile_datum *projectile = (projectile_datum *)object;
                     if (projectile->projectile.detonation_timer > 0.0f &&
@@ -2576,7 +2579,7 @@ void actor_perception_refresh_danger_zone(long actor_index)
                 actor->danger_zone.ticks = ticks;
                 break;
             }
-            case 4:
+            case _danger_zone_vehicle:
             {
                 unit_datum *vehicle = (unit_datum *)object;
                 vehicle_definition *definition =
@@ -2588,7 +2591,7 @@ void actor_perception_refresh_danger_zone(long actor_index)
                 if (actor_perception_vehicle_magnitude_squared(&velocity) < 0.2f * 0.2f ||
                     actor->danger_zone.distance > definition->bounding_radius + 10.0f)
                 {
-                    actor->danger_zone.danger_type = 0;
+                    actor->danger_zone.danger_type = _danger_zone_none;
                 }
                 else if (!acknowledged)
                 {
@@ -2609,7 +2612,7 @@ void actor_perception_refresh_danger_zone(long actor_index)
                 }
                 break;
             }
-            case 1:
+            case _danger_zone_melee:
                 if (motor_animation_get_state(actor->danger_zone.object_index) == 80 ||
                     unit_animation_get_action_name(actor->danger_zone.object_index) == 10)
                 {
@@ -2619,7 +2622,7 @@ void actor_perception_refresh_danger_zone(long actor_index)
                 }
                 else
                 {
-                    actor->danger_zone.danger_type = 0;
+                    actor->danger_zone.danger_type = _danger_zone_none;
                 }
                 break;
             default:
@@ -2660,7 +2663,7 @@ static __forceinline bool actor_perception_prop_acknowledged_once(const prop_ref
 // a prop that is not the actor's current target drains one more (the decay is even, so the extra tick is or-ed in)
 static __forceinline long actor_perception_search_decay(const prop_view *view)
 {
-    return TEST_BIT(view->flags, 4) ? 2 : 0;
+    return TEST_BIT(view->flags, _prop_view_flag_search_abandoned_bit) ? 2 : 0;
 }
 
 void actor_perception_update(long actor_index)
@@ -2765,7 +2768,7 @@ void actor_perception_update(long actor_index)
 
         switch (prop_ref->awareness_class)
         {
-        case 0:
+        case _prop_status_unacknowledged:
             if (actor_perception_prop_acknowledged_once(prop_ref))
             {
                 prop_acknowledge(actor_index, iterator.index, true);
@@ -2788,7 +2791,7 @@ void actor_perception_update(long actor_index)
                 prop_ref->accumulated_awareness = 0.0f;
             }
             break;
-        case 4:
+        case _prop_status_reacquiring:
             if (prop_ref->awareness == 0)
             {
                 actor_stimulus_prop_sighted(actor_index, iterator.index, false);
@@ -2802,7 +2805,7 @@ void actor_perception_update(long actor_index)
                     prop_acknowledge(actor_index, iterator.index, true);
             }
             break;
-        case 2:
+        case _prop_status_orphan_pending:
             if (allow_orphanhood(prop_ref))
             {
                 if (prop_ref->awareness > 0)
@@ -2825,13 +2828,13 @@ void actor_perception_update(long actor_index)
                 prop_unacknowledge(actor_index, iterator.index);
             }
             break;
-        case 1:
+        case _prop_status_visible:
             if (prop_ref->awareness == 0 && prop_should_refresh_status(prop_ref))
             {
                 if (allow_orphanhood(prop_ref))
                 {
                     prop_view *orphan_view = prop_view_get(prop_ref);
-                    prop_ref->awareness_class = 2;
+                    prop_ref->awareness_class = _prop_status_orphan_pending;
                     if (orphan_view)
                         orphan_view->orphan_ticks = (short)game_seconds_to_ticks_round(0.33f);
                 }
@@ -2841,11 +2844,11 @@ void actor_perception_update(long actor_index)
                 }
             }
             break;
-        case 3:
+        case _prop_status_orphaned:
             if (allow_orphanhood(prop_ref))
             {
                 prop_view *search_view = prop_view_get(iterator.index);
-                if (search_view && !TEST_BIT(search_view->flags, 6))
+                if (search_view && !TEST_BIT(search_view->flags, _prop_view_flag_inspected_orphan_bit))
                 {
                     float search_time = 1.5f;
                     character_weapon_properties *weapon = actor_weapon_properties_get(actor_index);
@@ -2855,7 +2858,7 @@ void actor_perception_update(long actor_index)
                     {
                         search_view->sighting_count++;
                         if (game_ticks_to_seconds((float)search_view->sighting_count) >= search_time)
-                            search_view->flags |= FLAG(6);
+                            search_view->flags |= FLAG(_prop_view_flag_inspected_orphan_bit);
                     }
                 }
                 if (prop_ref->awareness > 0)
@@ -2895,7 +2898,7 @@ void actor_perception_update(long actor_index)
     }
 
     if (inl_target_get_prop_class(actor) >= 6)
-        actor->target_flags |= FLAG(_actor_flag_threatening_target);
+        actor->target_flags |= FLAG(_actor_target_flag_threatening_bit);
     actor->highest_status_refresh_ticks = highest_status_refresh_ticks;
     actor->highest_state_refresh_ticks = highest_state_refresh_ticks;
 }

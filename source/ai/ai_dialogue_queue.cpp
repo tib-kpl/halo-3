@@ -1,4 +1,5 @@
 #include "ai/ai_dialogue_queue_data.h"
+#include "objects/object_types.h"
 #include "ai/unit_dialogue_types.h"
 #include "ai/ai_dialogue_globals.h"
 #include "memory/tls_globals.h"
@@ -304,7 +305,7 @@ extern "C" bool dialogue_still_desirable(ai_dialogue_definitions *defs, long ind
                 case _dialogue_event_forgive:
                 case _dialogue_event_reanimate:
                     unit_datum *object =
-                        (unit_datum *)object_try_and_get_and_verify_type(record->information.listener_object_index, -1);
+                        (unit_datum *)object_try_and_get_and_verify_type(record->information.listener_object_index, _object_mask_all);
                     if (!object || (unsigned char)((object->object.damage_flags >> 2) & 1))
                         result = false;
                     break;

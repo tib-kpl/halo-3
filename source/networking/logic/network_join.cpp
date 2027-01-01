@@ -364,13 +364,31 @@ void network_join_update()
         }
     }
 
-    if (data->join_status != 0)
+    enum e_network_local_join_status
+    {
+        _network_local_join_status_none = 0,
+        _network_local_join_status_starting = 1,
+        _network_local_join_status_joining = 2,
+        _network_local_join_status_leaving_previous = 3,
+        _network_local_join_status_processing_queue = 4
+    };
+    enum e_network_remote_join_state
+    {
+        _network_remote_join_state_none = 0,
+        _network_remote_join_state_starting = 1,
+        _network_remote_join_state_host_joining = 2,
+        _network_remote_join_state_peers_joining = 3,
+        _network_remote_join_state_leaving_source = 4,
+        _network_remote_join_state_finishing = 5,
+        _network_remote_join_state_swapping = 6
+    };
+    if (data->join_status != _network_local_join_status_none)
     {
         switch (data->join_status)
         {
-        case 1:
+        case _network_local_join_status_starting:
         {
-            bool online = data->remote_join_data.session_class == 2;
+            bool online = data->remote_join_data.session_class == _network_session_class_xbox_live;
             c_flags<e_session_creation_flags, unsigned char, 4> flags;
             network_join_session_disconnect(target_session);
             target_session->m_session_type = _network_session_type_squad;
@@ -381,18 +399,18 @@ void network_join_update()
                 &data->remote_join_data.identifier, &data->remote_join_data.key, &data->remote_join_data.address,
                 data->remote_join_data.nonce, 0, 0, k_network_join_squad_contexts, 2,
                 data->remote_join_data.join_as_friend);
-            data->join_status = 2;
+            data->join_status = _network_local_join_status_joining;
             memset(&data->remote_join_data, 0, sizeof(data->remote_join_data));
             break;
         }
-        case 2:
+        case _network_local_join_status_joining:
             if (network_join_session_disconnected(target_session))
             {
                 data->join_result =
                     (unsigned long)target_session->m_join_refuse_reason <= 30
                         ? network_join_map_refuse_reason_to_join_result(true, 0, target_session->m_join_refuse_reason)
                         : 2;
-                data->join_status = 0;
+                data->join_status = _network_local_join_status_none;
             }
             else if (target_session->ready_for_remote_peers_to_join())
             {
@@ -400,19 +418,19 @@ void network_join_update()
                     network_join_leave_squad(squad_session);
                 else
                     network_join_swap_squad_sessions();
-                data->join_status = 3;
+                data->join_status = _network_local_join_status_leaving_previous;
             }
             break;
-        case 3:
+        case _network_local_join_status_leaving_previous:
             if (network_join_session_disconnected(target_session))
             {
                 data->join_result = 0;
-                data->join_status = 0;
+                data->join_status = _network_local_join_status_none;
             }
             break;
-        case 4:
+        case _network_local_join_status_processing_queue:
             if (!network_join_process_joins_from_queue())
-                data->join_status = 0;
+                data->join_status = _network_local_join_status_none;
             break;
         }
     }
@@ -444,7 +462,7 @@ void network_join_update()
                 destination_session = group_session;
             switch (active_join_data->join_state)
             {
-            case 1:
+            case _network_remote_join_state_starting:
                 data->peer_join_started = false;
                 data->join_start_time = 0;
                 if (source_session->is_host())
@@ -497,10 +515,10 @@ void network_join_update()
                             group ? (const s_network_session_join_request_payload *)data->join_payload : 0, contexts, 2,
                             active_join_data->join_as_friend);
                     }
-                    new_join_state = 2;
+                    new_join_state = _network_remote_join_state_host_joining;
                 }
                 break;
-            case 2:
+            case _network_remote_join_state_host_joining:
                 if (source_session->is_host())
                 {
                     if (active_join_data->nonce != 0)
@@ -552,7 +570,7 @@ void network_join_update()
                     }
                 }
                 break;
-            case 3:
+            case _network_remote_join_state_peers_joining:
                 if (source_session->is_host())
                 {
                     if (active_join_data->nonce != 0)
@@ -614,7 +632,7 @@ void network_join_update()
                     data->peer_join_started = true;
                 }
                 break;
-            case 4:
+            case _network_remote_join_state_leaving_source:
                 if (source_session->is_host())
                 {
                     if (active_join_data->nonce != 0)
@@ -636,7 +654,7 @@ void network_join_update()
                     network_join_leave_squad(source_session);
                 }
                 break;
-            case 5:
+            case _network_remote_join_state_finishing:
                 if (source_session->is_host())
                 {
                     s_network_session_remote_session_join_data new_join_data;
@@ -656,10 +674,10 @@ void network_join_update()
                     }
                     source_parameters->m_parameters.remote_join_data.set(&new_join_data);
                 }
-                new_join_state = 0;
+                new_join_state = _network_remote_join_state_none;
                 new_join_result = 0;
                 break;
-            case 6:
+            case _network_remote_join_state_swapping:
             {
                 bool swap_sessions = false;
                 if (active_join_data->join_from == 1)
@@ -896,8 +914,8 @@ extern "C" long network_join_map_refuse_reason_to_join_result(bool joining_group
     switch (reason)
     {
     case _network_join_refuse_reason_tried_to_join_self:
-    case 6:
-    case 8:
+    case _network_join_refuse_reason_not_joinable:
+    case _network_join_refuse_reason_alpha_split_screen:
     case _network_join_refuse_reason_address_invalid:
     case _network_join_refuse_reason_address_failed:
     case _network_join_refuse_reason_too_many_observers:
@@ -965,12 +983,12 @@ extern "C" long network_join_map_refuse_reason_to_join_result(bool joining_group
     case _network_join_refuse_reason_host_version_too_low:
         result = 9;
         break;
-    case 4:
+    case _network_join_refuse_reason_not_found:
     case _network_join_refuse_reason_session_disbanded:
     case _network_join_refuse_reason_rejected_by_host:
         result = 3;
         break;
-    case 5:
+    case _network_join_refuse_reason_privacy_mode:
         result = 5;
         break;
     case _network_join_refuse_reason_squad_full:
@@ -1098,19 +1116,19 @@ void network_join_add_join_to_queue(c_network_session *session, const transport_
     {
         switch (data->join_queue_mode)
         {
-        case 0:
-            refuse_reason = 6;
+        case _network_join_closed_to_all_joins:
+            refuse_reason = _network_join_refuse_reason_not_joinable;
             break;
-        case 1:
-            if (session->m_session_type != 1)
+        case _network_join_open_to_join_squad:
+            if (session->m_session_type != _network_session_type_squad)
                 refuse_reason = _network_join_refuse_reason_in_matchmaking;
             break;
-        case 2:
-        case 3:
-            if (session->m_session_type != 2)
+        case _network_join_queue_joins_to_group:
+        case _network_join_process_queued_group_joins:
+            if (session->m_session_type != _network_session_type_group)
                 refuse_reason = _network_join_refuse_reason_in_matchmaking;
             break;
-        case 4:
+        case _network_join_queue_closed_while_in_matchmaking:
             refuse_reason = _network_join_refuse_reason_in_matchmaking;
             break;
         }

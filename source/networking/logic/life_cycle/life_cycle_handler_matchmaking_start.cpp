@@ -71,8 +71,15 @@ extern "C"
 
 enum e_life_cycle_matchmaking_find_match_role
 {
+    _life_cycle_matchmaking_find_match_role_unassigned = 0,
     _life_cycle_matchmaking_find_match_role_none = 1,
     _life_cycle_matchmaking_find_match_role_gather = 2
+};
+
+enum e_life_cycle_matchmaking_start_mode
+{
+    _life_cycle_matchmaking_start_mode_normal = 0,
+    _life_cycle_matchmaking_start_mode_desperation = 1
 };
 
 namespace
@@ -354,18 +361,18 @@ e_life_cycle_state_transition_type c_life_cycle_state_handler_matchmaking_start:
     case _network_session_mode_matchmaking_searching:
         switch (m_search_count)
         {
-        case 0:
+        case _life_cycle_matchmaking_find_match_role_unassigned:
             manager->request_state_change(_life_cycle_state_matchmaking_find_match_client, 0, 0);
             result = _life_cycle_state_transition_change;
             break;
-        case 1:
+        case _life_cycle_matchmaking_find_match_role_none:
             manager->request_state_change(_life_cycle_state_matchmaking_find_match, 0, 0);
             result = _life_cycle_state_transition_change;
             break;
         default:
         {
             s_find_and_assemble_data request = {};
-            if (m_start_mode == 1)
+            if (m_start_mode == _life_cycle_matchmaking_start_mode_desperation)
             {
                 request.force_desperation = true;
                 request.initial_sessions_found_count = m_entry_data.initial_desperation_sessions_found_count;
@@ -621,10 +628,10 @@ void c_life_cycle_state_handler_matchmaking_start::update()
                     {
                         switch (m_start_mode)
                         {
-                        case 0:
+                        case _life_cycle_matchmaking_start_mode_normal:
                             m_search_count = determine_matchmaking_find_match_role(false);
                             break;
-                        case 1:
+                        case _life_cycle_matchmaking_start_mode_desperation:
                             m_search_count = determine_matchmaking_find_match_role(true);
                             break;
                         default:
@@ -634,13 +641,13 @@ void c_life_cycle_state_handler_matchmaking_start::update()
                 }
                 switch (m_search_count)
                 {
-                case 0:
+                case _life_cycle_matchmaking_find_match_role_unassigned:
                     squad_parameters->m_parameters.session_mode.set(_network_session_mode_idle);
                     break;
-                case 1:
+                case _life_cycle_matchmaking_find_match_role_none:
                     squad_parameters->m_parameters.session_mode.set(_network_session_mode_matchmaking_searching);
                     break;
-                case 2:
+                case _life_cycle_matchmaking_find_match_role_gather:
                     update_group_creation();
                     break;
                 default:

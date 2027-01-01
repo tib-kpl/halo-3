@@ -7,6 +7,19 @@
 #include "simulation/simulation_game_entity_definitions.h"
 #include "simulation/simulation_entity_types.h"
 
+enum e_simulation_ctf_update_flag
+{
+    _simulation_ctf_update_flag_defensive_team_bit = 6,
+    _simulation_ctf_update_flag_flag_swap_timer_bit = 7,
+    _simulation_ctf_update_flag_touch_return_timers_bit = 8,
+    _simulation_ctf_update_flag_flag_reset_timers_bit = 9,
+    _simulation_ctf_update_flag_flag_weapon_flags_bit = 10,
+    _simulation_ctf_update_flag_helper_flags_bit = 11,
+    k_simulation_ctf_update_flag_count = 12,
+    k_simulation_ctf_global_update_mask = 0x3f,
+    k_simulation_ctf_update_mask = 0xfc0
+};
+
 const char *c_simulation_ctf_engine_globals_definition::entity_type_name()
 {
     return "ctf-engine-globals";
@@ -42,32 +55,32 @@ long c_simulation_ctf_engine_globals_definition::update_minimum_required_bits(co
 {
     unsigned long update_mask = update_data->update_mask;
     long minimum_bits = global_update_minimum_required_bits(update_data) + 6;
-    if ((update_mask & (1 << 6)) != 0)
+    if ((update_mask & (1u << _simulation_ctf_update_flag_defensive_team_bit)) != 0)
     {
         long component_bits = 16;
         minimum_bits = component_bits > minimum_bits ? minimum_bits : component_bits;
     }
-    if ((update_mask & (1 << 7)) != 0)
+    if ((update_mask & (1u << _simulation_ctf_update_flag_flag_swap_timer_bit)) != 0)
     {
         long component_bits = 28;
         minimum_bits = component_bits > minimum_bits ? minimum_bits : component_bits;
     }
-    if ((update_mask & (1 << 8)) != 0)
+    if ((update_mask & (1u << _simulation_ctf_update_flag_touch_return_timers_bit)) != 0)
     {
         long component_bits = 156;
         minimum_bits = component_bits > minimum_bits ? minimum_bits : component_bits;
     }
-    if ((update_mask & (1 << 9)) != 0)
+    if ((update_mask & (1u << _simulation_ctf_update_flag_flag_reset_timers_bit)) != 0)
     {
         long component_bits = 84;
         minimum_bits = component_bits > minimum_bits ? minimum_bits : component_bits;
     }
-    if ((update_mask & (1 << 10)) != 0)
+    if ((update_mask & (1u << _simulation_ctf_update_flag_flag_weapon_flags_bit)) != 0)
     {
         long component_bits = 30;
         minimum_bits = component_bits > minimum_bits ? minimum_bits : component_bits;
     }
-    if ((update_mask & (1 << 11)) != 0)
+    if ((update_mask & (1u << _simulation_ctf_update_flag_helper_flags_bit)) != 0)
     {
         long component_bits = 15;
         minimum_bits = component_bits > minimum_bits ? minimum_bits : component_bits;
@@ -1900,19 +1913,21 @@ bool c_simulation_ctf_engine_globals_definition::entity_update_encode(bool initi
     SYMBOL_PAD(1799)
     bool result = false;
     long index;
-    if (global_update_encode(update_mask & 63, written_update_mask, (const s_game_engine_state_data *)state, packet,
-                             maximum_bits + 6))
+    if (global_update_encode(update_mask & k_simulation_ctf_global_update_mask, written_update_mask,
+                             (const s_game_engine_state_data *)state, packet, maximum_bits + 6))
     {
         c_entity_update_encode_helper helper;
-        if (helper.make_room_for_update(packet, maximum_bits, 6, 6, update_mask & 0xfc0))
+        if (helper.make_room_for_update(packet, maximum_bits, _simulation_ctf_update_flag_defensive_team_bit, 6,
+                                        update_mask & k_simulation_ctf_update_mask))
         {
-            if (helper.write_component_header(6, "defensive-team-exists"))
+            if (helper.write_component_header(_simulation_ctf_update_flag_defensive_team_bit, "defensive-team-exists"))
                 packet->write_integer("defensive-team", state->defensive_team + 1, 4);
             helper.finish_component();
-            if (helper.write_component_header(7, "flag-swap-timer"))
+            if (helper.write_component_header(_simulation_ctf_update_flag_flag_swap_timer_bit, "flag-swap-timer"))
                 packet->write_integer("flag-swap-timer", state->flag_swap_timer, 16);
             helper.finish_component();
-            if (helper.write_component_header(8, "touch-return-timers"))
+            if (helper.write_component_header(_simulation_ctf_update_flag_touch_return_timers_bit,
+                                              "touch-return-timers"))
             {
                 for (index = 0; index < 9; ++index)
                 {
@@ -1922,7 +1937,7 @@ bool c_simulation_ctf_engine_globals_definition::entity_update_encode(bool initi
                 }
             }
             helper.finish_component();
-            if (helper.write_component_header(9, "flag-reset-timers"))
+            if (helper.write_component_header(_simulation_ctf_update_flag_flag_reset_timers_bit, "flag-reset-timers"))
             {
                 for (index = 0; index < 9; ++index)
                 {
@@ -1932,7 +1947,7 @@ bool c_simulation_ctf_engine_globals_definition::entity_update_encode(bool initi
                 }
             }
             helper.finish_component();
-            if (helper.write_component_header(10, "flag-weapon-flags"))
+            if (helper.write_component_header(_simulation_ctf_update_flag_flag_weapon_flags_bit, "flag-weapon-flags"))
             {
                 for (index = 0; index < 9; ++index)
                 {
@@ -1942,7 +1957,7 @@ bool c_simulation_ctf_engine_globals_definition::entity_update_encode(bool initi
                 }
             }
             helper.finish_component();
-            if (helper.write_component_header(11, "helper-flags-exist"))
+            if (helper.write_component_header(_simulation_ctf_update_flag_helper_flags_bit, "helper-flags-exist"))
                 packet->write_integer("helper-flags", state->helper_flags, 3);
             helper.finish_component();
             helper.finish_update(written_update_mask);
@@ -1971,7 +1986,7 @@ bool c_simulation_ctf_engine_globals_definition::entity_update_decode(bool initi
         {
             success = (success && defensive_team >= 0) ? (defensive_team < 8) : 0;
         }
-        mask = decoded_mask | 0x40;
+        mask = decoded_mask | (1u << _simulation_ctf_update_flag_defensive_team_bit);
     }
     else
     {
@@ -1983,7 +1998,7 @@ bool c_simulation_ctf_engine_globals_definition::entity_update_decode(bool initi
         long flag_swap_timer = packet->read_integer("flag-swap-timer", 16);
         state->flag_swap_timer = flag_swap_timer;
         success = success && flag_swap_timer >= 0;
-        mask |= 0x80;
+        mask |= (1u << _simulation_ctf_update_flag_flag_swap_timer_bit);
     }
 
     if (packet->read_bool("touch-return-timers"))
@@ -1999,7 +2014,7 @@ bool c_simulation_ctf_engine_globals_definition::entity_update_decode(bool initi
                 state->touch_return_timers[timer_index] = -1;
             }
         }
-        mask |= 0x100;
+        mask |= (1u << _simulation_ctf_update_flag_touch_return_timers_bit);
     }
 
     if (packet->read_bool("flag-reset-timers"))
@@ -2015,7 +2030,7 @@ bool c_simulation_ctf_engine_globals_definition::entity_update_decode(bool initi
                 state->flag_reset_timers[timer_index] = -1;
             }
         }
-        mask |= 0x200;
+        mask |= (1u << _simulation_ctf_update_flag_flag_reset_timers_bit);
     }
 
     if (packet->read_bool("flag-weapon-flags"))
@@ -2031,13 +2046,13 @@ bool c_simulation_ctf_engine_globals_definition::entity_update_decode(bool initi
                 state->flag_weapon_flags[flag_index] = 0;
             }
         }
-        mask |= 0x400;
+        mask |= (1u << _simulation_ctf_update_flag_flag_weapon_flags_bit);
     }
 
     if (packet->read_bool("helper-flags-exist"))
     {
         state->helper_flags = (unsigned short)packet->read_integer("helper-flags", 3);
-        mask |= 0x800;
+        mask |= (1u << _simulation_ctf_update_flag_helper_flags_bit);
     }
 
     success = success && mask != 0;
@@ -2045,4 +2060,3 @@ bool c_simulation_ctf_engine_globals_definition::entity_update_decode(bool initi
     return success;
 }
 
-// 0x427888 judged identical (judge 20261019T221923Z); that FAIL was the rockall_heap 0x57ebe0 static-order flake, not this unit.

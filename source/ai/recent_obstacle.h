@@ -10,8 +10,6 @@ enum e_recent_obstacle_flags
     k_recent_obstacle_flags_count = 2
 };
 
-// March 82e5abb0 constructs the c_flags member. The other methods are emitted
-// in actor_moving_objects.obj (82f84c18..82f84d7c); no assert attests a header.
 class c_recent_obstacle
 {
 public:

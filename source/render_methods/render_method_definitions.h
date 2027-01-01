@@ -18,6 +18,20 @@ struct s_render_method_texture
     unsigned short functions;
 };
 
+enum e_render_method_animated_parameter_type
+{
+    _animated_parameter_value = 0,
+    _animated_parameter_color,
+    _animated_parameter_scale_uniform,
+    _animated_parameter_scale_u,
+    _animated_parameter_scale_v,
+    _animated_parameter_offset_u,
+    _animated_parameter_offset_v,
+    _animated_parameter_frame_index,
+    _animated_parameter_alpha,
+    k_number_of_animated_parameter_types
+};
+
 struct s_render_method_animated_parameter
 {
     int type;
@@ -31,7 +45,6 @@ static_assert(sizeof(s_render_method_texture) == 0x18, "render_method_texture_si
 static_assert(sizeof(s_render_method_animated_parameter) == 0x24, "render_method_animated_parameter_size");
 
 // The render method entry points, in the order of the shaders' ENTRY_POINT_* numbers (source\rasterizer\hlsl\entry.fx).
-// Names: March render_method_definitions.obj entry-point strings (active_camo .. water_shading); its location is a guess.
 enum e_entry_point
 {
     _entry_point_default = 0,

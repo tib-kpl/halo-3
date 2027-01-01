@@ -145,8 +145,10 @@ PORT_MS_ABI void *XNotifyCreateListener(port_qword areas)
     int live_connected = 0;
     if ((areas & PORT_XNOTIFY_LIVE) != 0 && !__atomic_load_n(&g_live_notified, __ATOMIC_ACQUIRE)
         && port_live_enabled()) {
-        if (!port_live_signed_in())
+        if (!port_live_signed_in()) {
+            guide_register_live_hooks();
             port_live_startup();
+        }
         live_connected = port_live_signed_in();
     }
     const unsigned long signed_in = port_profile_signed_in_mask(); // before the lock (profiles.c reads files once)
@@ -319,8 +321,10 @@ static int user_live_identity(port_dword user_index, const port_profile_user_inf
     }
     if (owner->kind != PORT_SIGNIN_PROFILE)
         return 0;
-    if (start && !port_live_user_signed_in(user_index) && port_live_user_enabled(user_index))
+    if (start && !port_live_user_signed_in(user_index) && port_live_user_enabled(user_index)) {
+        guide_register_live_hooks();
         port_live_startup();
+    }
 
     char sponsor_name[16];
     char *name = guest && gamertag ? sponsor_name : gamertag;

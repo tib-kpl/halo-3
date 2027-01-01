@@ -3,9 +3,8 @@
 
 #include <stddef.h>
 
-// Kept for tu/graphicslibxbox/rasterizer_dx9_dynamic_geometry.cpp, the one TU still on the old
-// spelling (held by another pod); identical layout to c_screen_postprocess::s_settings, which is
-// the real type. Remove once that TU renames to x_editable_settings.
+// Layout-compatible alias for c_screen_postprocess::s_settings used by
+// source/rasterizer/dx9/rasterizer_dx9_dynamic_geometry.cpp.
 struct s_apply_trinary_settings
 {
     union

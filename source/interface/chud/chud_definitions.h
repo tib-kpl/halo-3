@@ -20,7 +20,6 @@ enum
     _chud_widget_text_font_main_menu,
 };
 
-// March chud.obj 8363c278 picks elite_sound (+0x18) instead of sound when its alternate flag is set.
 struct chud_sound_reference
 {
     s_tag_reference sound;
@@ -149,7 +148,6 @@ static_assert(sizeof(s_chud_text_widget) == 0x44, "chud_text_widget_size");
 static_assert(sizeof(s_chud_widget_collection) == 0x50, "chud_widget_collection_size");
 
 // Animation channels occupy seven tag blocks, followed by the period.
-// March 836a63f8 returns the unsigned period at +0x58 without any local variables.
 struct s_chud_animation_definition
 {
     unsigned short flags;

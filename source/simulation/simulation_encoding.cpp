@@ -46,6 +46,21 @@ struct scenario;
 static const float k_simulation_encoding_lead_vector_minimum_magnitude = 0.01f;
 static const float k_simulation_encoding_lead_vector_maximum_magnitude = 15.0f;
 
+enum e_player_interaction_type
+{
+    _player_interaction_none = 0,
+    _player_interaction_pickup_weapon = 1,
+    _player_interaction_pickup_equipment = 2,
+    _player_interaction_device_control = 3,
+    _player_interaction_enter_vehicle_seat = 4,
+    _player_interaction_board_vehicle_seat = 5,
+    _player_interaction_exit_vehicle_seat = 6,
+    _player_interaction_terminal = 7,
+    _player_interaction_enter_seat_secondary = 8,
+    _player_interaction_pickup_multiplayer_weapon = 9,
+    _player_interaction_flip_vehicle = 10
+};
+
 class c_cache_file_tag_resource_allocator;
 extern "C"
 {
@@ -274,18 +289,18 @@ void player_action_encode(c_bitstream *bitstream, const player_action *action)
     bitstream->write_integer("grenade-index", action->grenade + 1, 3);
     bitstream->write_integer("zoom-level", action->zoom + 1, 2);
     bitstream->write_integer("interaction-type", action->action_context.interaction.type, 4);
-    if (action->action_context.interaction.type != 0)
+    if (action->action_context.interaction.type != _player_interaction_none)
     {
         bitstream->write_integer("interaction-object", action->action_context.interaction.object_index, 32);
         switch (action->action_context.interaction.type)
         {
-        case 4:
-        case 5:
-        case 8:
+        case _player_interaction_enter_vehicle_seat:
+        case _player_interaction_board_vehicle_seat:
+        case _player_interaction_enter_seat_secondary:
             bitstream->write_integer("interaction-seat-index", action->action_context.interaction.seat_index, 6);
             break;
-        case 1:
-        case 9:
+        case _player_interaction_pickup_weapon:
+        case _player_interaction_pickup_multiplayer_weapon:
             bitstream->write_integer("interaction-pickup-flags", action->action_context.interaction.weapon_flags, 4);
             break;
         }
@@ -327,18 +342,18 @@ bool player_action_decode(c_bitstream *bitstream, player_action *action)
     action->zoom = (short)(bitstream->read_integer("zoom-level", 2) - 1);
     unsigned short *interaction_type = &action->action_context.interaction.type;
     *interaction_type = (unsigned short)bitstream->read_integer("interaction-type", 4);
-    if (action->action_context.interaction.type != 0)
+    if (action->action_context.interaction.type != _player_interaction_none)
     {
         action->action_context.interaction.object_index = bitstream->read_integer("interaction-object", 32);
         switch (action->action_context.interaction.type)
         {
-        case 4:
-        case 5:
-        case 8:
+        case _player_interaction_enter_vehicle_seat:
+        case _player_interaction_board_vehicle_seat:
+        case _player_interaction_enter_seat_secondary:
             action->action_context.interaction.seat_index = (short)bitstream->read_integer("interaction-seat-index", 6);
             break;
-        case 1:
-        case 9:
+        case _player_interaction_pickup_weapon:
+        case _player_interaction_pickup_multiplayer_weapon:
             action->action_context.interaction.weapon_flags =
                 (unsigned char)bitstream->read_integer("interaction-pickup-flags", 4);
             break;

@@ -196,19 +196,19 @@ void creature_update_movement_desires(long object_index, s_animation_control_dat
     {
         switch (animation_state)
         {
-        case 1:
+        case s_character_physics_update_output_datum::_animation_state_idle:
             animation_control_data->state = 12;
             break;
-        case 2:
+        case s_character_physics_update_output_datum::_animation_state_move_right:
             animation_control_data->state = 24;
             break;
-        case 3:
+        case s_character_physics_update_output_datum::_animation_state_move_left:
             animation_control_data->state = 23;
             break;
-        case 4:
+        case s_character_physics_update_output_datum::_animation_state_move_front:
             animation_control_data->state = 21;
             break;
-        case 5:
+        case s_character_physics_update_output_datum::_animation_state_move_back:
             animation_control_data->state = 22;
             break;
         }
@@ -267,9 +267,9 @@ bool creature_move_update_jumping(long object_index)
 static __forceinline void creature_ground_motor_program_set_airborne(unsigned short &flags, bool airborne = true)
 {
     if (airborne)
-        flags |= 1 << 5;
+        flags |= FLAG(_creature_flag_airborne);
     else
-        flags &= ~(1 << 5);
+        flags &= (unsigned short)~FLAG(_creature_flag_airborne);
 }
 bool creature_ground_activate(long object_index)
 {
@@ -417,7 +417,7 @@ static __forceinline bool creature_ground_update_control(long object_index, s_an
     animation_control->mode = 226;
     animation_control->state = 226;
     motor_state->update_movement_desires = false;
-    bool dead = (creature->object.damage_flags >> 2) & 1;
+    bool dead = (creature->object.damage_flags >> _object_damage_body_depleted_bit) & 1;
     if (!dead)
     {
         animation_control->mode = creature->creature.control.action;

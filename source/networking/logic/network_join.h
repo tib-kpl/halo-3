@@ -51,7 +51,7 @@ void network_join_flush_our_join_from_join_queue(const s_transport_secure_addres
                                                  unsigned __int64 our_join_nonce);
 bool network_join_process_joins_from_queue();
 
-// Data defined in tu/networkinglibxbox/network_join.cpp that other units use.
+// Data defined in source/networking/logic/network_join.cpp that other units use.
 extern s_networking_join_data g_network_join_data;
 
 struct s_transport_secure_identifier;

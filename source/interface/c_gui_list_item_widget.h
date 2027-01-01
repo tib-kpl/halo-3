@@ -5,7 +5,6 @@
 #include "interface/core_widget_definition.h"
 #include <stddef.h>
 
-// March's 26 methods are in c_gui_list_item_widget.cpp (asserts at lines 32, 120, 163).
 // get_list_item_index and initialize are the trailing
 // virtuals on this widget.
 // (0x4bd5f8 loads +0x100), followed by initialize at slot 33.

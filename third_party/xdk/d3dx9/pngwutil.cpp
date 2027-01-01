@@ -4,14 +4,10 @@
    (Version 0.88 Copyright (c) 1995, 1996 Guy Eric Schalnat, Group 42, Inc.)
    For conditions of distribution and use, see the copyright notice in libpng's png.h;
    zlib.h and zconf.h: zlib 1.1.4, Copyright (C) 1995-2002 Jean-loup Gailly and Mark Adler, under
-   the zlib license (its full notice is in this project's zlib-derived sources);
-   docs/THIRD_PARTY.md records what a distribution of this source would need.
+   the zlib license (its full notice is in this project's zlib-derived sources).
 
-   Altered: one function of the library per file for byte-matching the Xbox 360 build (compiled as C++ in
-   D3DX's namespace with D3DX's configuration, see its PNG_NO_ options below; static functions are external
-   here so the compiler keeps them;
-   only the declarations the function uses are kept;
-   D3DX's png_struct ends at int_gamma (none of the members libpng 1.0.13 and later appended)). */
+   Altered: compiled as C++ in D3DX's namespace with D3DX's PNG_NO_ configuration below
+   and D3DX's png_struct layout ending at int_gamma. */
 
 #include <setjmp.h>
 #include <stddef.h>
@@ -705,8 +701,6 @@ png_write_IEND(png_structp png_ptr)
     pngwutil_write_chunk_iend(png_ptr, (png_bytep)png_IEND, NULL, (png_size_t)0);
     png_ptr->mode |= PNG_HAVE_IEND;
 }
-
-/* png_write_finish_row, by its address (not accepted yet) */
 
 /* Do the actual writing of a previously filtered row. */
 void /* PRIVATE */

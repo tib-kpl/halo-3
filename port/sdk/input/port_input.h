@@ -9,7 +9,7 @@
 //   - the keyboard and mouse of the game window (HALO3_WINDOW=1): window_linux.c / window_windows.c report key, button
 //     and wheel changes and pointer motion here (keyboard_mouse.c). In play they drive Halo 3's game actions directly,
 //     through their own bindings (kbm_bindings.h: halo3.ini's [bindings], the Start Menu's Settings > Keyboard & Mouse),
-//     never through a preset: the game's input abstraction (tu/blamlibxbox/input_abstraction.cpp) reads them
+//     never through a preset: the game's input abstraction (source/input/input_abstraction.cpp) reads them
 //     as a second device beside the controller's buttons (port_input_keyboard_actions), and player_control.cpp merges
 //     both per action, so a gamepad and the keyboard work at once and the controller's button layout has no effect on
 //     the keyboard. Commands read directly by the UI and directors use controller buttons.
@@ -150,13 +150,14 @@ void port_input_keyboard_suppress(void);
 // controller 0, whose script gamepad port_input_keyboard_state reports).
 int port_input_script_state(unsigned long user, port_input_gamepad *out, int poll);
 
-// ---- the keyboard's game actions (the game's side: tu/blamlibxbox) ----
+// ---- the keyboard's game actions (the game's side: source/input/) ----
 
 // What the keyboard's bindings hold in play, as of the last poll of controller 0.
 typedef struct port_input_kbm_state {
     unsigned int down; // a bit per port_halo_action a binding holds down
     unsigned int hold; // of those, the ones a binding holds as a button (PORT_KBM_ROLE_BUTTON): their time held
                        // counts; the others are pressed as taps (Reload's), never held long
+    int action_only;   // PORT_KBM_ACTION is down without PORT_KBM_RELOAD: suppress primary weapon reload
     float move_x, move_y; // the Move bindings: -1..1, right and forward positive (a left stick's, square)
     int look;             // the mouse moved this poll without raw mouse look: look_x / look_y are its right stick
     float look_x, look_y; // -1..1, right and up positive (invert_mouse_y applied)

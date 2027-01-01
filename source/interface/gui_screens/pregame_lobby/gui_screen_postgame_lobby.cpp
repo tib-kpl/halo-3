@@ -305,14 +305,14 @@ static bool parse_xml_party_leader(void *context, wchar_t *buffer, long count)
 bool gui_screen_postgame_lobby_get_session_value_text(void *context, wchar_t *buffer, long count)
 {
     bool result = false;
-    int tr5 = 0;
+    int has_usable_session = 0;
     c_network_session *session;
     session = 0;
     if ((unsigned char)user_interface_session_get_usable_player_xuid(&session) != 0)
     {
-        tr5 = 1;
+        has_usable_session = 1;
     }
-    if ((unsigned int)(tr5 & 255) != 0)
+    if ((unsigned int)(has_usable_session & 255) != 0)
     {
         long value = 0;
         session = 0;

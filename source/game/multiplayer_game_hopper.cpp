@@ -1221,9 +1221,8 @@ extern "C" int multiplayer_game_hopper_get_game_set_data(char *storage, void **o
 #undef block
 
 // ---------------------------------------------------------------------------
-// constructs the global multiplayer-game-hopper download storage at
-// 0x8315fc60 (five stored-buffer file downloaders, a zeroed hopper scratch
-// block and the embedded map variant)
+// Global multiplayer-game-hopper download storage (five stored-buffer file
+// downloaders, hopper scratch block, and embedded map variant).
 static_assert(sizeof(void *) != 4 || ((offsetof(s_multiplayer_game_hopper_global_storage, m_description_valid) ==
                                        offsetof(s_hopper_update_globals, description_valid))),
               "hopper_storage_description_valid_offset");

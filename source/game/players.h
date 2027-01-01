@@ -144,14 +144,14 @@ extern "C" void players_set_controller_mapping(int active_index, int value);
 extern "C" bool player_iterate_output_users(player_iterator *iterator);
 extern "C" void players_set_user_unit(int user_index, int unit_index);
 extern "C" bool players_is_zone_loading_required(const s_scenario_game_state *zone_state, long zone_set_index);
-bool players_arm_unit_from_persistent_campaign_data(struct s_persistent_campaign_player const *_sym_p0, long _sym_p1);
+bool players_arm_unit_from_persistent_campaign_data(struct s_persistent_campaign_player const *persistent_player, long unit_index);
 extern "C" bool player_appearance_valid(const s_player_appearance *appearance);
 extern "C" short players_get_nearest_player_distance(const cs_point *scenario_point);
 extern "C" bool player_is_action_valid(player_action *action);
 extern "C" bool players_is_zone_transition_valid(long transition_index, long source_index, long unused,
                                                  long previous_index);
 void players_update_activation(void);
-extern "C" void players_remap_cooperative_users(int value);
+extern "C" void players_remap_playback_users(int value);
 extern "C" unsigned char player_handle_flip_interaction(long player_index, const s_player_interaction *interaction);
 extern "C" void players_set_input_controller(long player_index, long controller_index);
 extern "C" float player_compute_aim_score(long p0, long p1);

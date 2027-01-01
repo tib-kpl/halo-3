@@ -12,6 +12,7 @@
 #include "networking/logic/storage/network_http_buffer_downloader.h"
 #include "interface/online_leaderboard_id_types.h"
 #include "networking/online/online_stats_query_status_types.h"
+#include "cseries/async_xoverlapped_types.h"
 #include "networking/logic/network_session_interface.h"
 #include "game/player_configuration.h"
 #include "game/game_results_team_data_types.h"
@@ -907,22 +908,22 @@ static __forceinline long network_leaderboard_write_status_from_state(short stat
     long status;
     switch (state)
     {
-    case 0:
-        status = 0;
+    case _overlapped_task_state_none:
+        status = _online_stats_query_status_none;
         break;
-    case 1:
-    case 2:
-    case 3:
-        status = 1;
+    case _overlapped_task_state_starting:
+    case _overlapped_task_state_pending:
+    case _overlapped_task_state_completing:
+        status = _online_stats_query_status_pending;
         break;
-    case 4:
-        status = 2;
+    case _overlapped_task_state_success:
+        status = _online_stats_query_status_success;
         break;
-    case 5:
-        status = 3;
+    case _overlapped_task_state_failure:
+        status = _online_stats_query_status_failure;
         break;
     default:
-        status = 0;
+        status = _online_stats_query_status_none;
         break;
     }
     return status;
@@ -932,15 +933,15 @@ static __forceinline bool network_leaderboard_write_status_is_finished(long stat
     bool finished = false;
     switch (status)
     {
-    case 0:
+    case _online_stats_query_status_none:
         finished = true;
         break;
-    case 1:
+    case _online_stats_query_status_pending:
         break;
-    case 2:
+    case _online_stats_query_status_success:
         finished = true;
         break;
-    case 3:
+    case _online_stats_query_status_failure:
         finished = true;
         break;
     default:
@@ -972,21 +973,21 @@ extern "C" int network_leaderboard_get_property_id_by_statistic(int requested_st
 {
     switch (requested_statistic)
     {
-    case 2:
+    case _leaderboard_statistic_hopper_skill:
         return 10;
-    case 3:
+    case _leaderboard_statistic_hopper_games_played:
         return 11;
-    case 4:
+    case _leaderboard_statistic_hopper_games_won:
         return 12;
-    case 5:
+    case _leaderboard_statistic_hopper_games_lost:
         return 13;
-    case 6:
+    case _leaderboard_statistic_experience_base:
         return 14;
-    case 7:
+    case _leaderboard_statistic_experience_penalty:
         return 15;
-    case 8:
+    case _leaderboard_statistic_highest_skill:
         return 16;
-    case 9:
+    case _leaderboard_statistic_ranked_games_played:
         return 17;
     case _leaderboard_statistic_ranked_games_won:
         return 18;

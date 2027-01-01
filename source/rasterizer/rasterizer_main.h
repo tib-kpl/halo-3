@@ -7,7 +7,7 @@
 struct XVIDEO_MODE;
 
 // Holds g_effect_render_globals ("rasterizer game states") in restricted region 3; its allocate and deallocate
-// and its region setter live in tu/graphicslibxbox/render_objects.cpp.
+// and its region setter live in source/render/render_objects.cpp.
 void __tls_set_g_effect_render_globals(void *value);
 extern t_restricted_allocation_manager<3, static_cast<void (*)(void *)>(0), static_cast<void (*)(void *)>(0),
                                        &__tls_set_g_effect_render_globals>
@@ -66,7 +66,7 @@ extern "C" void rasterizer_main_fill_noise_texture_and_vertices(s_rasterizer_mai
                                                                 long row_pitch, long slice_pitch);
 extern "C" void rasterizer_main_initialize_loading_resources(s_rasterizer_main_noise_context *globals);
 
-// Data defined in tu/graphicslibxbox/rasterizer_main.cpp that other units use.
+// Data defined in source/rasterizer/rasterizer_main.cpp that other units use.
 
 class c_interlocked_long;
 

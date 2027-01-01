@@ -326,7 +326,7 @@ extern "C" void render_initialize_loading_screen(void)
     c_rasterizer::set_stencil_mode(c_rasterizer::_stencil_mode_off);
     D3DDevice_SetRenderState_FillMode(c_rasterizer::get_device(), 0);
     D3DDevice_SetRenderState_ClipPlaneEnable(c_rasterizer::get_device(), 0);
-    c_rasterizer::set_aliased_surface_as_texture(0, (c_rasterizer::e_surface)1);
+    c_rasterizer::set_aliased_surface_as_texture(0, c_rasterizer::_surface_display);
     c_rasterizer::set_sampler_address_mode(0, c_rasterizer::_sampler_address_clamp,
                                            c_rasterizer::_sampler_address_clamp, c_rasterizer::_sampler_address_clamp);
     if (g_rasterizer_sampler_filter_modes[0] != 1)
@@ -341,11 +341,11 @@ extern "C" void render_initialize_loading_screen(void)
     shader_constants[1] = 1.0f;
     shader_constants[0] = 1.0f;
     ::c_rasterizer::set_pixel_shader_constant(2, 1, (real_vector4d const *)shader_constants);
-    long surface_width = c_rasterizer::get_surface_width((c_rasterizer::e_surface)1);
-    long surface_height = c_rasterizer::get_surface_height((c_rasterizer::e_surface)1);
+    long surface_width = c_rasterizer::get_surface_width(c_rasterizer::_surface_display);
+    long surface_height = c_rasterizer::get_surface_height(c_rasterizer::_surface_display);
     c_rasterizer::draw_fullscreen_quad(surface_height, surface_width);
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)67);
-    c_rasterizer::resolve_surface((c_rasterizer::e_surface)67, 0, 0, 0, 0);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_display_post_hud);
+    c_rasterizer::resolve_surface(c_rasterizer::_surface_display_post_hud, 0, 0, 0, 0);
 }
 
 long c_transparency_renderer::m_current_marker_index = -1;

@@ -1,13 +1,9 @@
 #ifndef INTERFACE_GUI_SCREENS_START_MENU_START_MENU_PANE_SCREEN_WIDGET_H
 #define INTERFACE_GUI_SCREENS_START_MENU_START_MENU_PANE_SCREEN_WIDGET_H
 
-// The start menu pane (Bungie's interface\gui_screens\start_menu\start_menu_pane_screen_widget.cpp; the March 2007
-// debug build asserts there at line 81). Method list, const qualifiers and access from the March debug map and
 // the pane subclasses. The class has no vtable of its own (every pane is a derived class whose
 // constructor inlines this one); slot 50 (controller_event_should_go_to_parent, protected) is its one new virtual.
-// Fields: March's setup() (0x8365f530), get_target_xuid(), set_service_record_identity() and
 // set_automatic_button_key(); the service record identity below, which shrank from
-// 0x74 to 0x5c); translation and rotation (0x1afc/0x1b00, not in March) are what load_pane receives from a pane.
 
 #include "interface/c_gui_screen_widget.h"
 #include "networking/online/online_service_record.h"
@@ -61,13 +57,13 @@ protected:
 
 public:
     // Units read some of these directly; Bungie's access for data members is not attested.
-    s_player_identifier m_owner_player_identifier; // March: setup()'s first argument
-    s_player_identifier m_target_player_identifier; // March: setup()'s second argument
-    unsigned __int64 m_target_xuid; // March: get_target_xuid
-    s_service_record_identity m_service_record_identity; // March: get/set_service_record_identity
+    s_player_identifier m_owner_player_identifier;
+    s_player_identifier m_target_player_identifier;
+    unsigned __int64 m_target_xuid;
+    s_service_record_identity m_service_record_identity;
     float m_translation; // use: passed to load_pane
     float m_rotation; // use: passed to load_pane
-    long m_automatic_button_key; // March: set_automatic_button_key
+    long m_automatic_button_key;
 };
 
 static_assert(sizeof(void *) != 4 || ((sizeof(c_start_menu_pane_screen_widget) == 0x1b08)),

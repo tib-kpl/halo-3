@@ -23,7 +23,6 @@ struct __declspec(align(4)) s_game_engine_state_data
     short round_timer;
 };
 
-// March: simulation\game_interface\simulation_game_engine_globals.cpp.
 // No data members beyond the entity-definition vptr.
 class c_simulation_game_engine_globals_definition : public c_simulation_entity_definition
 {

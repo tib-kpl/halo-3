@@ -12,7 +12,6 @@
 #include "networking/tools/blf_header_types.h"
 #include "networking/tools/blf_end_of_file_types.h"
 #include "networking/tools/blf_chunk_author_types.h"
-// the content header chunk's constructor (dev name unknown: the name follows the chunk tag)
 
 #include "networking/tools/blf_authentication_types.h"
 

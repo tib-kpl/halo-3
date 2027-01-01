@@ -1,7 +1,7 @@
 #ifndef RASTERIZER_RASTERIZER_RENDER_GLOBALS_TYPES_H
 #define RASTERIZER_RASTERIZER_RENDER_GLOBALS_TYPES_H
 
-// c_rasterizer::render_globals (defined in tu/graphicslibxbox/rasterizer_globals.cpp): the render target size, the
+// c_rasterizer::render_globals (defined in source/rasterizer/rasterizer_globals.cpp): the render target size, the
 // display size and the shadow map size. Fields past shadow_size are not read by any unit yet.
 struct s_rasterizer_render_globals
 {

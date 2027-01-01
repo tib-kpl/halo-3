@@ -3,6 +3,7 @@
 #include "memory/static_arrays.h"
 #include <string.h>
 #include "cseries/async_xoverlapped.h"
+#include "cseries/async_xoverlapped_types.h"
 #include "cseries/async_xoverlapped_memory.h"
 #include "networking/online/online_lsp_xenon.h"
 #include "networking/online/online_lsp_search_task.h"
@@ -140,19 +141,19 @@ void online_lsp_update(void)
         {
             switch (g_online_lsp_globals.search_task->get_task_state())
             {
-            case 0:
+            case _overlapped_task_state_none:
                 break;
-            case 1:
-            case 2:
-            case 3:
+            case _overlapped_task_state_starting:
+            case _overlapped_task_state_pending:
+            case _overlapped_task_state_completing:
                 g_online_lsp_globals.current_state = 1;
                 g_online_lsp_globals.desired_state = 1;
                 break;
-            case 5:
+            case _overlapped_task_state_failure:
                 g_online_lsp_globals.current_state = 3;
                 g_online_lsp_globals.desired_state = 3;
                 break;
-            case 4:
+            case _overlapped_task_state_success:
                 if (g_online_lsp_globals.search_task->get_found_server_count() == 0)
                 {
                     g_online_lsp_globals.current_state = 3;

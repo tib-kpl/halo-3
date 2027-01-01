@@ -598,8 +598,8 @@ static s_motor_task_definition g_motor_task_biped_ground_takeoff_submit = {
     biped_perch_takeoff_finished};
 static s_motor_task_definition g_motor_task_biped_bunker_close_submit = {
     (e_motor_task)18, "biped_bunker_close_submit", probe_ground_bunker_close_submit, 0, 0, 0, 0};
-static s_motor_task_definition g_motor_task_biped_bunker_open_73c540 = {
-    (e_motor_task)17, "biped_bunker_open", probe_ground_bunker_open_submit, 0, 0, 0, 0};
+static s_motor_task_definition g_motor_task_biped_bunker_open_submit = {
+    _motor_task_bunker_open, "biped_bunker_open", probe_ground_bunker_open_submit, 0, 0, 0, 0};
 static s_motor_task_definition g_motor_task_biped_ground_animation = {
     (e_motor_task)35, "biped_ground_animation", probe_ground_animation_task_submit, 0, 0, 0, 0};
 static s_motor_task_definition g_motor_task_biped_ground_transient_posture = {
@@ -646,7 +646,7 @@ static s_motor_task_definition *g_motor_program_ground_tasks[29] = {&g_motor_tas
                                                                     &g_motor_task_unit_enter,
                                                                     &g_motor_task_biped_ground_takeoff_submit,
                                                                     &g_motor_task_biped_perch_attach,
-                                                                    &g_motor_task_biped_bunker_open_73c540,
+                                                                    &g_motor_task_biped_bunker_open_submit,
                                                                     &g_motor_task_biped_bunker_close_submit,
                                                                     &g_motor_task_biped_ground_transient_posture,
                                                                     &g_motor_task_biped_ground_hoist,
@@ -1250,11 +1250,11 @@ bool c_motor_program_state::set_program(long object_index, e_motor_program new_p
 
 e_motor_program mover_default_program(long object_index)
 {
-    mover_datum *object = (mover_datum *)object_get_and_verify_type(object_index, 0x3003);
+    mover_datum *object = (mover_datum *)object_get_and_verify_type(object_index, _object_mask_unit | _object_mask_effect_scenery);
     e_motor_program program = _motor_program_none;
     switch (object->object.identifier.get_type())
     {
-    case 0:
+    case _object_type_biped:
     {
         biped_definition *definition = (biped_definition *)tag_get('bipd', object->object.definition_index);
         if ((definition->physics.flags & (1UL << 4)) != 0)
@@ -1263,7 +1263,7 @@ e_motor_program mover_default_program(long object_index)
             program = _motor_program_ground;
         break;
     }
-    case 1:
+    case _object_type_vehicle:
         program = _motor_program_vehicle;
         break;
     case _object_type_giant:

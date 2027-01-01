@@ -5,11 +5,18 @@
 
 enum e_assault_game_type
 {
-    _assault_game_type_default = 0
+    _assault_game_type_default = 0,
+    _assault_game_type_multi_bomb = 0,
+    _assault_game_type_one_bomb = 1,
+    _assault_game_type_neutral_bomb = 2,
 };
 enum e_assault_respawn
 {
-    _assault_respawn_default = 0
+    _assault_respawn_default = 0,
+    _assault_respawn_disabled = 0,
+    _assault_respawn_on_friendly_detonation = 1,
+    _assault_respawn_on_enemy_detonation = 2,
+    _assault_respawn_on_any_detonation = 3,
 };
 enum e_assault_enemy_bomb_waypoint
 {

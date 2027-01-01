@@ -1,11 +1,9 @@
 #ifndef MEMORY_WRAPPED_ARRAYS_BASE_H
 #define MEMORY_WRAPPED_ARRAYS_BASE_H
 
-// Attested in March 2007 debug image: source\memory\wrapped_arrays.h (asserts in c_array_operator_interface,
-// c_resizeable_array_operator_interface, c_wrapped_array_no_init and c_static_sized_dynamic_array).
-// Bungie's array classes and the shared element-access interface they sit on. Each interface method forwards to the
-// derived class through get_super_class(); the derived class supplies count() and begin() (and end() where it has
-// one). The asserts are compiled out, as in release.
+// Wrapped array classes and their shared element-access interface. Each interface method forwards to the
+// derived class through get_super_class(); the derived class supplies count() and begin() (and end() where
+// applicable).
 
 // c_static_array (memory/static_arrays.h) is the storage of c_static_sized_dynamic_array. It is declared here,
 // not included: about 20 units that include this header (through tag_files/tag_types.h) still carry their own
@@ -44,14 +42,12 @@ public:
     __forceinline t_element *get_elements() { return begin(); }
     __forceinline const t_element *get_elements() const { return begin(); }
     __forceinline long get_total_element_size() const { return count() * sizeof(t_element); }
-    // March: std::fill(begin(), end(), value). The body stays in users that can include <xutility>:
     // including that here collides with the placement new, memset or strstr
     // that some includers declare themselves (gui_game_details, gui_screen_carnage_report, gui_screen_take_screenshot,
     // user_interface_window_manager, hs_library_external, havok, objects).
     void set_all(const t_element &value);
 };
 
-// The interface of the arrays that grow. Its own get_super_class() is private (March: AAA); add_element() calls the
 // array interface on this unadjusted, so this derives from c_array_operator_interface.
 template <typename t_derived, typename t_element>
 class c_resizeable_array_operator_interface : public c_array_operator_interface<t_derived, t_element>

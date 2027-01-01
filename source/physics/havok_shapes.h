@@ -13,7 +13,7 @@ bool surface_has_sink(collision_bsp *bsp, long surface_index);
 
 extern "C" long get_bsp_surface_count(const collision_bsp *list);
 
-// Data defined in tu/blamlibxbox/havok_shapes.cpp that other units use.
+// Data defined in source/physics/havok_shapes.cpp that other units use.
 extern bool g_havok_shapes_environment_null_shapes_locked;
 
 #include <vectorintrinsics.h>

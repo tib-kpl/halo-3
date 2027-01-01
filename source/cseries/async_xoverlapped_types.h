@@ -14,7 +14,6 @@ enum e_overlapped_task_state
     _overlapped_task_state_failure
 };
 
-// March c_overlapped_task: methods and wrapper types read from all owned bodies.
 // The base holds only flags and task state (8 bytes). Subclasses provide the
 // context string and the start routine.
 // Kept in a leaf until held users of async_xoverlapped.h shed their private copies.
@@ -59,7 +58,6 @@ public:
         m_flags.set(_overlapped_task_flag_recycled_during_completion_bit, value);
     }
 
-    // March's debug-only metadata accessors read/write fields at 8 and 12. The
     // base holds no such fields; keep the accessors declared until a known
     // user establishes their release behaviour. operator= is compiler-generated.
     const char *get_file() const;

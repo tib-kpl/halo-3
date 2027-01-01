@@ -14,23 +14,23 @@ public:
         m_type = other.m_type;
         m_special_type = other.m_special_type;
         m_location = other.m_location;
-        m_flag14 = other.m_flag14;
-        m_flag15 = other.m_flag15;
-        m_flag16 = other.m_flag16;
+        m_is_enabled = other.m_is_enabled;
+        m_corrupt = other.m_corrupt;
+        m_is_new = other.m_is_new;
         memcpy(&m_metadata, &other.m_metadata, sizeof(m_metadata));
     }
 
     // A saved-file item: clears the metadata block, then copies the caller's block in.
     __forceinline c_gui_simple_selected_item(e_gui_selected_item_type type, const s_gui_selected_items_block *metadata,
-                                             e_gui_selected_item_location location, unsigned char enabled,
-                                             unsigned char corrupt)
+                                             e_gui_selected_item_location location, unsigned char corrupt,
+                                             unsigned char is_new)
     {
         m_type = type;
-        m_flag15_byte = enabled;
+        m_corrupt_byte = corrupt;
         m_location = location;
         m_special_type = c_gui_selected_item::_special_item_type_none;
-        m_flag14 = true;
-        m_flag16_byte = corrupt;
+        m_is_enabled = true;
+        m_is_new_byte = is_new;
         memset(&m_metadata, 0, sizeof(m_metadata));
         memcpy(&m_metadata, metadata, sizeof(m_metadata));
     }
@@ -41,10 +41,10 @@ public:
     {
         m_type = type;
         m_location = location;
-        m_flag15 = corrupt;
+        m_corrupt = corrupt;
         m_special_type = _special_item_type_none;
-        m_flag14 = true;
-        m_flag16 = created;
+        m_is_enabled = true;
+        m_is_new = created;
         memset(&m_metadata, 0, sizeof(m_metadata));
         gui_selected_items_unpack_metadata(&m_metadata, metadata);
     }
@@ -58,9 +58,9 @@ public:
         m_type = other.m_type;
         m_special_type = other.m_special_type;
         m_location = other.m_location;
-        m_flag14 = other.m_flag14;
-        m_flag15 = other.m_flag15;
-        m_flag16 = other.m_flag16;
+        m_is_enabled = other.m_is_enabled;
+        m_corrupt = other.m_corrupt;
+        m_is_new = other.m_is_new;
         m_metadata = other.m_metadata;
         return *this;
     }
@@ -74,21 +74,21 @@ public:
     virtual const wchar_t *get_description() const; /* slot 5 */
     virtual const void *get_metadata(void *metadata) const;
 
-    virtual bool get_flag14() const;
+    virtual bool get_is_enabled() const;
     virtual bool get_enabled() const;
     virtual bool get_corrupt() const;
 
     e_gui_selected_item_location m_location;
-    bool m_flag14;
+    bool m_is_enabled;
     union
     {
-        bool m_flag15;
-        unsigned char m_flag15_byte;
+        bool m_corrupt;
+        unsigned char m_corrupt_byte;
     };
     union
     {
-        bool m_flag16;
-        unsigned char m_flag16_byte;
+        bool m_is_new;
+        unsigned char m_is_new_byte;
     };
     s_gui_selected_items_block m_metadata;
 };

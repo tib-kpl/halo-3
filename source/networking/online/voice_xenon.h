@@ -44,7 +44,7 @@ void voice_interface_initialize_player_speaker_states(void);
 extern "C" bool voice_players_can_communicate(long player_index, long other_player_index);
 void voice_interface_update_local_player_voice(long player_index);
 
-// Data defined in tu/networkinglibxbox/voice_xenon.cpp that other units use.
+// Data defined in source/networking/online/voice_xenon.cpp that other units use.
 extern s_voice_interface_globals g_voice_interface_globals;
 extern c_xenon_voice_engine g_voice_engine;
 extern "C" void voice_get_player_voice_state(long player_index, long *state, long *talking);

@@ -15,7 +15,6 @@ public:
     virtual ~phys_spatial_body_deactivator() {}
     virtual sleep_detector_kind get_body_deactivator_type() const;
     phys_spatial_body_deactivator();
-    // March 0x834de8a8 uses the default base and sample constructors.
     __forceinline phys_spatial_body_deactivator(phys_fixup_tag) {}
     virtual phys_bool should_sleep_high_freq(const phys_entity *entity);
     virtual phys_bool should_sleep_low_freq(const phys_entity *entity);

@@ -21,10 +21,7 @@
    Jean-loup Gailly        Mark Adler
    jloup@gzip.org          madler@alumni.caltech.edu
 
-   Altered: one function of the library per file for byte-matching the Xbox 360
-   build (headers reduced to
-   what the function uses); compress2 as the game changed it: its caller supplies the stream, whose
-   allocators are the game's. */
+   Altered: standalone compress2 unit using caller-supplied stream and game allocators. */
 
 #include <string.h>
 #include "zlib/blam_zlib_memory.h"

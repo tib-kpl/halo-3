@@ -398,7 +398,7 @@ bool c_main_menu_screen_widget::handle_controller_input_message(const c_controll
     {
         switch (message->m_component)
         {
-        case 1:
+        case _controller_component_button_b:
             if (gui_screen_main_menu_unsigned_in_user(message->m_controller))
             {
                 void *memory =
@@ -415,7 +415,7 @@ bool c_main_menu_screen_widget::handle_controller_input_message(const c_controll
                 handled = true;
             }
             break;
-        case 3:
+        case _controller_component_button_y:
             if (::online_local_xuid_is_online_enabled())
             {
                 online_guide_show_friends_ui(message->m_controller);

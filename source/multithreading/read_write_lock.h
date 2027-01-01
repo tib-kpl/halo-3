@@ -6,7 +6,6 @@
 #include "multithreading/semaphore_definitions.h"
 #include "multithreading/synchronization.h"
 
-// March read_write_lock.cpp: section, semaphore and maximum signal count.
 class c_read_write_lock
 {
 public:

@@ -2,7 +2,7 @@
 #define GAME_GAME_ENGINE_HUD_STATE_TYPES_H
 #include "tag_files/tag_types.h"
 #include <stddef.h>
-// Original-platform MultiplayerGlobals.StateResponse (TagTool), 0x24 bytes.
+// Multiplayer HUD state response entry (0x24 bytes).
 struct s_hud_state_entry
 {
     unsigned short flags;

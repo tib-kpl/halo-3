@@ -1,4 +1,5 @@
 #include "math/random_math_range.h"
+#include "objects/object_types.h"
 #include "ai/ai_tls_data.h"
 #include "ai/ai_information_data.h"
 #include "memory/tls_data_arrays.h"
@@ -1024,7 +1025,7 @@ void clump_handle_deleted_object(long deleted_object_index)
             }
         }
     }
-    else if ((1 << object_type) & 4099)
+    else if ((1 << object_type) & _object_mask_unit)
     {
         multiple_props = true;
     }
@@ -1402,7 +1403,7 @@ void clump_new_prop_init(long clump_index, long prop_index, short type, float we
     {
         switch (((creature_datum *)object)->creature.link_type)
         {
-        case 0:
+        case _creature_link_swarm:
         {
             swarm_creature_state *state = (swarm_creature_state *)object_header_block_get(
                 object, &((creature_datum *)object)->creature.creature_reference);
@@ -1415,7 +1416,7 @@ void clump_new_prop_init(long clump_index, long prop_index, short type, float we
             prop->owned_by_actor = state->member_swarm_index != -1;
             break;
         }
-        case 1:
+        case _creature_link_flock:
             prop->actor_index = -1;
             prop->team = -1;
             prop->valid = false;
@@ -2140,7 +2141,7 @@ void clump_update_behavior_state(long index)
             {
                 short dialogue_index = -1;
                 e_dialogue_state dialogue_state;
-                if (clump_dialogue_event_allowed(index, -1, true, prop_dialogue_event_1, &dialogue_index,
+                if (clump_dialogue_event_allowed(index, -1, true, _prop_dialogue_event_all_clear, &dialogue_index,
                                                  &dialogue_state))
                 {
                     clump_datum *speaker = clump_bs_get(index);
@@ -2253,7 +2254,7 @@ void cull_dead_clumps()
                             object_datum *unit = (object_datum *)datum_get<s_object_header>(
                                                      object_header_data, passengers.m_passenger_index)
                                                      ->datum;
-                            if (unit->object_type == 0)
+                            if (unit->object_type == _object_type_biped)
                             {
                                 remove = false;
                                 break;

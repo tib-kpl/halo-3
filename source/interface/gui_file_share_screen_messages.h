@@ -2,6 +2,7 @@
 #define INTERFACE_GUI_FILE_SHARE_SCREEN_MESSAGES_H
 
 #include "interface/user_interface_messages.h"
+#include "tag_files/string_id_defines.h"
 #include "saved_games/saved_game_file_types.h"
 #include "networking/online/file_share_slot_types.h"
 #include "networking/online/online_service_record.h"
@@ -15,7 +16,7 @@ struct c_load_file_share_item_selected_screen_message : c_load_screen_message
                                                                  unsigned __int64 player_xuid, long slot_index,
                                                                  const s_file_share_slot *slot,
                                                                  const s_service_record_identity *identity) :
-        c_load_screen_message(0x1008c, controller, window, layered_position)
+        c_load_screen_message(STRING_ID(gui, start_menu_hq_service_record_file_share_item_selected), controller, window, layered_position)
     {
         m_owner_xuid = owner_xuid;
         m_player_xuid = player_xuid;
@@ -38,7 +39,7 @@ struct c_load_file_share_choose_category_screen_message : c_load_screen_message
                                                                    long layered_position, unsigned __int64 owner_xuid,
                                                                    unsigned __int64 player_xuid, long slot_index,
                                                                    long quota_used, long quota_total) :
-        c_load_screen_message(0x1008a, controller, window, layered_position)
+        c_load_screen_message(STRING_ID(gui, start_menu_hq_service_record_file_share_choose_category), controller, window, layered_position)
     {
         m_owner_xuid = owner_xuid;
         m_player_xuid = player_xuid;
@@ -62,7 +63,7 @@ struct c_load_file_share_choose_item_screen_message : c_load_screen_message
                                                                unsigned __int64 player_xuid, long slot_index,
                                                                long quota_used, long quota_total,
                                                                e_saved_game_file_type file_type) :
-        c_load_screen_message(0x1008b, controller, window, layered_position)
+        c_load_screen_message(STRING_ID(gui, start_menu_hq_service_record_file_share_choose_item), controller, window, layered_position)
     {
         m_owner_xuid = owner_xuid;
         m_player_xuid = player_xuid;

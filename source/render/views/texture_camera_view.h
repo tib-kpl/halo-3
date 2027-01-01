@@ -17,7 +17,6 @@ public:
     c_rasterizer_texture_ref m_texture;
     c_rasterizer_texture_ref m_albedo_texture;
     c_rasterizer_texture_ref m_normal_texture;
-    // March set_render_target overloads store the index between textures and surfaces.
     long m_render_target_index;
     union
     {
@@ -52,7 +51,7 @@ public:
         m_albedo_surface = 0;
         m_normal_surface = 0;
         m_depth_surface = 0;
-        m_surface = (c_rasterizer::e_surface)3;
+        m_surface = c_rasterizer::_surface_depth_stencil;
         m_flags = 0;
         m_view_index = -1;
         m_callback = 0;

@@ -3,11 +3,11 @@
 
 /*
  * Halo 3 PC shader pack: SPIR-V for the retail explicit shaders (rasterizer_globals 'rasg') and the render-method
- * template permutations ('rmt2'), built offline by port/tools/shaderpack from Bungie's DX11 HLSL path (DXC), with the
+ * template permutations ('rmt2'), built offline by port/tools/shaderpack from HLSL (DXC), with the
  * reflection the Vulkan backend needs to bind them.
  *
  * Conventions shared with the builder (port/tools/shaderpack/main.odin):
- *   - Register spaces shift as in local/shaders-pc/pgen.sh: b# -> binding #, t# -> 100 + #, s# -> 200 + #,
+ *   - Register spaces shift as: b# -> binding #, t# -> 100 + #, s# -> 200 + #,
  *     u# -> 300 + #. MaterialParameters (render-method parameters) is the uniform buffer at b10 (binding 10).
  *   - Descriptor set = stage: vertex shaders use set 0, pixel shaders set 1, compute shaders set 0. A graphics
  *     pipeline layout is therefore {set 0: its vertex shader's bindings, set 1: its pixel shader's bindings}.
@@ -26,9 +26,8 @@
  *     the shader's MaterialParameters gathers (from the tag's Xbox constant table, by parameter name), its sampler
  *     map (pack binding -> Xbox sampler register, by name) and register overrides for cbuffer members the retail
  *     shader keeps elsewhere than the global table;
- *   - cbuffer table: every DX11 cbuffer of the pack's graphics shaders -> its size and the gathers that fill it
- *     from the Xbox register files (the CBUFFER_CONST register declarations of the DX11 tree, resolved through the
- *     DX9 register headers and the retail constant tables).
+ *   - cbuffer table: every cbuffer of the pack's graphics shaders -> its size and the gathers that fill it
+ *     from the Xbox register files (resolved through the register headers and the retail constant tables).
  *
  * Host C/C++ for the toolchain's target: no exceptions, RTTI, or static constructors; the C library through
  * port/data/data_crt.h; zlib through the port's own z_inflate* (port/sdk/runtime/zlib_shim.cpp).
@@ -206,7 +205,7 @@ enum e_shader_pack_gather_source {
     k_shader_pack_gather_bool = 1,         /* bool register b#: one uint32, 0 or 1 */
     k_shader_pack_gather_int = 2,          /* integer register i#: `size` bytes of int32 components */
     k_shader_pack_gather_float_as_int = 3, /* float4 register c# converted to int32 components (truncation) */
-    k_shader_pack_gather_int_as_float = 4, /* integer register i# converted to float components (a DX11 float member the Xbox
+    k_shader_pack_gather_int_as_float = 4, /* integer register i# converted to float components (an HLSL float member the Xbox
                                              keeps in an integer register: PARAM(float, layers_of_4), CATEGORY_PARAM) */
     k_shader_pack_gather_const = 5,        /* immediate uint32 constant stored in register_index (4 bytes; ubershader options) */
 };
@@ -337,6 +336,7 @@ uint32_t shader_pack_explicit_count(const s_shader_pack *pack);
 /* A module's code (SPIR-V words; version 4: a DXBC container, shader_pack_module_format), decompressed and checked
  * (CRC, magic) on first use and cached until close. NULL on failure. */
 const uint32_t *shader_pack_module_code(s_shader_pack *pack, uint32_t module_index, size_t *out_size_bytes);
+void shader_pack_release_module_code(s_shader_pack *pack, uint32_t module_index);
 
 /* Shader lookups; return a shader index or SHADER_PACK_NOT_FOUND. SHADER_PACK_ANY matches any entry point or
  * vertex type (the first match in table order). */

@@ -13,21 +13,17 @@ template <long k_maximum_count> class c_static_flags_no_init
 public:
     static const long MAX_COUNT = k_maximum_count;
 
-    // March [1486]: ASSERT(IN_RANGE_INCLUSIVE(count, 0, k_maximum_count)); csmemset of the words covering count.
     __forceinline void fill(long count, unsigned char value)
     {
         memset(m_storage, value, ((count + 31) >> 5) * sizeof(unsigned long));
     }
-    // March [1497]: ASSERT(VALID_INDEX(index, k_maximum_count)); BIT_VECTOR_SET_FLAG (a ?: expression).
     __forceinline void set(long index, bool enable)
     {
         enable ? (m_storage[index >> 5] |= (1 << (index & 31))) : (m_storage[index >> 5] &= ~(1 << (index & 31)));
     }
-    // March [1507]: ASSERT(VALID_INDEX(index, k_maximum_count)); BIT_VECTOR_TEST_FLAG.
     __forceinline bool test(long index) const { return (m_storage[index >> 5] & (1 << (index & 31))) != 0; }
     __forceinline void clear() { memset(m_storage, 0, sizeof(m_storage)); }
     __forceinline void set_all() { memset(m_storage, -1, sizeof(m_storage)); }
-    // March [1625] clears whole words: csmemset(m_storage, 0, BIT_VECTOR_SIZE_IN_BYTES(count)).
     // Clears the first count bits, masking the unused bits of the partial last word.
     __forceinline void clear_range(long count)
     {
@@ -51,7 +47,6 @@ public:
             result &= (m_storage[index] == 0);
         return result;
     }
-    // Not used by any unit yet; March bodies (assert lines in brackets):
     //   count_bits_set: bit_vector_count_bits(m_storage, k_maximum_count)
     //   copy: csmemcpy(m_storage, other, sizeof(m_storage))
     //   set_bits_direct_destructive [1531]: csmemcpy(m_storage, bits, BIT_VECTOR_SIZE_IN_BYTES(count))
@@ -74,7 +69,6 @@ public:
     void invert_bits();
     long highest_bit_set_in_range(long count) const;
 
-    // The member name is not attested (March has no data symbol for it).
     unsigned long m_storage[(k_maximum_count + 31) / 32];
 };
 

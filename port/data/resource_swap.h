@@ -18,7 +18,7 @@
  *   - render geometry vertex and index buffers (render_geometry_api_resource_definition): per vertex element by the
  *     buffer's declaration, indices as 16-bit values (port/data/geometry_swap.h);
  *   - animation data (model_animation_tag_resource group members): codec headers and frames of every codec of the
- *     retail game (tu/blamlibxbox/animation_codecs.cpp: uncompressed static, 8-byte quantized rotations, byte / word
+ *     retail game (source/animations/codecs/animation_codecs.cpp: uncompressed static, 8-byte quantized rotations, byte / word
  *     keyframes, blend screen), node flags, movement and pill offset data;
  *   - c_function_definition data, as in tags.
  * Left as they are, on purpose: bitmap pixel data (port/data/texture_convert converts it from its Xenos layout on
@@ -27,7 +27,7 @@
  * Conversion is in place and an involution; from_big_endian selects which order values are read in (counts,
  * offsets, channel tables), so 1 converts disk data to host order and 0 converts it back.
  *
- * The game's hook (port/GAME-CHANGES.md, E1) is port_resource_swap_page, once per page when it has been read,
+ * The game's hook is port_resource_swap_page, once per page when it has been read,
  * decompressed and hash-checked (tag_resource_page_table_set_page_ready), before any resource on it is fixed up.
  *
  * Host C/C++ with C linkage, no C++ runtime (port/data).
@@ -120,11 +120,11 @@ int PORT_MS_ABI port_resource_swap_page(const struct s_port_resource_zone_view *
 int port_resource_swap_animation_data(const void *member, void *data, uint32_t size, int from_big_endian,
                                       struct s_port_resource_swap_stats *stats);
 
-/* Nonzero once port_resource_swap_page has run: paged data reaches the game in host order (GAME-CHANGES E1). */
+/* Nonzero once port_resource_swap_page has run: paged data reaches the game in host order. */
 int PORT_MS_ABI port_resource_paged_data_is_host_order(void);
 
 /*
- * Pages already converted (GAME-CHANGES E1). port_resource_page_mark_host_order records a page's bytes (a 64-bit
+ * Pages already converted. port_resource_page_mark_host_order records a page's bytes (a 64-bit
  * content hash) once it is in host order; port_resource_page_is_host_order tells whether a page holds such bytes, so
  * a page the next map's page table takes over from the last map (precached during the lobby, or shared) is not
  * converted a second time. The page hash cannot tell: some pages match it in either order.

@@ -3,7 +3,7 @@
 
 #include "game/render_postprocess_color_tweaking_types.h"
 
-// Functions and data defined in tu/graphicslibxbox/rasterizer_hue_saturation.cpp that other units use.
+// Functions and data defined in source/rasterizer/rasterizer_hue_saturation.cpp that other units use.
 
 extern "C" void rasterizer_set_hue_saturation_constants(const s_render_postprocess_color_tweaking *parameters,
                                                         float hue_delta, float saturation_delta, float brightness,

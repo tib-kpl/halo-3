@@ -11,6 +11,7 @@
 #include "game/game_state_accessors.h"
 
 #include "scenario/scenario.h"
+#include "interface/player_model_choice.h"
 
 float game_difficulty_get_value_by_difficulty(short value_type, short difficulty)
 {
@@ -60,7 +61,7 @@ const short k_game_difficulty_friendly_remap[] = {
 float game_difficulty_get_value(short value_type)
 {
     int difficulty;
-    if (tls_game_globals()->options.game_mode == 1)
+    if (tls_game_globals()->options.game_mode == _game_mode_campaign)
         difficulty = tls_game_globals()->options.campaign_difficulty;
     else
         difficulty = 1;
@@ -68,12 +69,12 @@ float game_difficulty_get_value(short value_type)
 }
 float game_difficulty_get_team_value(short value_type, enum e_game_team team)
 {
-    short difficulty = tls_game_globals()->options.game_mode == 1 ? tls_game_globals()->options.campaign_difficulty : 1;
-    if (tls_game_globals()->options.game_mode == 2)
+    short difficulty = tls_game_globals()->options.game_mode == _game_mode_campaign ? tls_game_globals()->options.campaign_difficulty : 1;
+    if (tls_game_globals()->options.game_mode == _game_mode_multiplayer)
     {
         difficulty = 1;
     }
-    else if (tls_game_globals()->options.game_mode == 1 && !(unsigned char)game_team_is_enemy(_game_team_player, team))
+    else if (tls_game_globals()->options.game_mode == _game_mode_campaign && !(unsigned char)game_team_is_enemy(_game_team_player, team))
     {
         if (k_game_difficulty_friendly_remap[value_type] == -1)
             difficulty = 1;
@@ -88,13 +89,18 @@ extern "C" int game_get_player_character_type(long player_index)
     game_globals_storage *globals = (game_globals_storage *)tls_game_globals();
     player_datum *player = &((player_datum *)tls_player_data()->data)[datum_index_to_absolute_index(player_index)];
     long state = player->configuration.client.appearance.player_model_choice;
-    if (game_in_progress(globals) && globals->options.game_mode == 1)
+    if (game_in_progress(globals) && globals->options.game_mode == _game_mode_campaign)
     {
+        enum e_campaign_player_slot
+        {
+            _campaign_player_slot_masterchief = 0,
+            _campaign_player_slot_dervish = 1,
+        };
         switch (player->campaign_player_slot)
         {
-        case 0:
+        case _campaign_player_slot_masterchief:
             return 0;
-        case 1:
+        case _campaign_player_slot_dervish:
             return 1;
         default:
             return 4;
@@ -105,10 +111,10 @@ extern "C" int game_get_player_character_type(long player_index)
     int result = 2;
     switch (state)
     {
-    case 0:
+    case spartan:
         result = 2;
         break;
-    case 1:
+    case elite:
         result = 3;
         break;
     }

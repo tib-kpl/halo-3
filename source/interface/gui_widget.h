@@ -67,7 +67,6 @@ static __forceinline real_point2d *c_gui_widget_set_real_point2d(real_point2d *p
 }
 class c_gui_widget;
 // The robust-pointer helpers of the widget tree (0x482a48 reads, repairing a torn value; 0x48d4c0 initializes;
-// both defined in c_gui_widget.cpp). Names are the tree's: March 2007 has plain pointers here.
 extern "C" c_gui_widget *robust_pointer_get_repaired_value(c_robust_pointer<c_gui_widget> *pointer);
 extern "C" void robust_pointer_set_value(c_robust_pointer<c_gui_widget> *pointer, c_gui_widget *value);
 

@@ -48,7 +48,6 @@ void game_sound_player_effects_initialize(void)
         "game sound player effects globals", 0, sizeof(s_player_effects_globals), 0);
 }
 
-// The March release map folds this empty game-system callback into the shared blr at 0x5bec98.
 void game_sound_player_effects_dispose(void) {}
 
 void game_sound_player_effects_initialize_for_new_map(void)
@@ -94,7 +93,7 @@ void game_sound_player_effects_update(float elapsed)
             bool stop = false;
             switch (index)
             {
-            case 0:
+            case _player_sound_effect_damage_response:
             {
                 const s_damage_effect_definition *tag =
                     TAG_GET('jpt!', const s_damage_effect_definition, effect->definition_index);
@@ -106,7 +105,7 @@ void game_sound_player_effects_update(float elapsed)
                 stop = effect->time > response->sound_effect.duration;
             }
             break;
-            case 1:
+            case _player_sound_effect_direct:
                 scale = effect->value.scale;
                 break;
             }

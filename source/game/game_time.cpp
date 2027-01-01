@@ -50,21 +50,35 @@ struct s_flags_iterator
     int flags[1];
 };
 
+enum e_game_time_pause_reason
+{
+    _game_time_pause_update_in_progress_bit = 0,
+    _game_time_pause_debug_bit = 1,
+    _game_time_pause_ui_bit = 2,
+    _game_time_pause_controller0_bit = 3,
+    _game_time_pause_controller1_bit = 4,
+    _game_time_pause_controller2_bit = 5,
+    _game_time_pause_controller3_bit = 6,
+    _game_time_pause_message_bit = 7,
+    _game_time_pause_guide_bit = 8
+};
+
 extern "C" bool game_time_is_paused(void)
 {
     bool result = false;
     if (game_time_globals->initialized)
     {
-        bool campaign = static_cast<game_globals_storage *volatile &>(game_globals)->options.game_mode == 1;
-        bool paused = game_is_cooperative() && !game_is_film_playback_active();
+        bool campaign = static_cast<game_globals_storage *volatile &>(game_globals)->options.game_mode == _game_mode_campaign;
+        bool paused = game_is_playback() && !game_is_playback_authority();
         const bool allowed = campaign && !paused;
         unsigned short flags = game_time_globals->flags;
-        result = flag_test(flags, 1);
-        if (flag_test(flags, 2) || flag_test(flags, 8))
+        result = flag_test(flags, _game_time_pause_debug_bit);
+        if (flag_test(flags, _game_time_pause_ui_bit) || flag_test(flags, _game_time_pause_guide_bit))
             result = allowed | result;
-        if (flag_test(flags, 3) || flag_test(flags, 4) || flag_test(flags, 5) || flag_test(flags, 6))
+        if (flag_test(flags, _game_time_pause_controller0_bit) || flag_test(flags, _game_time_pause_controller1_bit) ||
+            flag_test(flags, _game_time_pause_controller2_bit) || flag_test(flags, _game_time_pause_controller3_bit))
             result = allowed | result;
-        if (flag_test(flags, 7))
+        if (flag_test(flags, _game_time_pause_message_bit))
             result = allowed | result;
     }
     return result;
@@ -286,10 +300,10 @@ static __forceinline void game_time_pause_flag_set(long bit, bool set)
 
 static __forceinline long game_time_pausing_allowed(game_globals_storage *game_globals)
 {
-    if (game_globals->options.game_mode == 1 && game_campaign_has_multiple_players())
+    if (game_globals->options.game_mode == _game_mode_campaign && game_campaign_has_multiple_players())
     {
         bool local_simulation = true;
-        if (game_globals->options.game_simulation == 2 || game_globals->options.game_simulation == 4)
+        if (game_globals->options.game_simulation == _game_simulation_synchronous_client || game_globals->options.game_simulation == _game_simulation_distributed_client)
             local_simulation = false;
         if (local_simulation && network_squad_session_get_peer_count() <= 1)
             return true;
@@ -342,8 +356,8 @@ extern "C" void game_time_update_pause_state(void)
     if (game_time_user_interface_active())
         can_pause = false;
 
-    if (flag_test(globals->flags, 2) && !can_pause)
-        game_time_set_pause_reason(0, 2);
+    if (flag_test(globals->flags, _game_time_pause_ui_bit) && !can_pause)
+        game_time_set_pause_reason(0, _game_time_pause_ui_bit);
 
     const long *pause_reasons = k_game_time_controller_pause_reasons;
     e_controller_index controller_index = _controller0;
@@ -407,7 +421,7 @@ extern "C" unsigned char game_time_get_film_ticks_remaining(long *out)
 {
     bool result = false;
     s_saved_film_timer_globals *timers = &g_saved_film_timer_globals;
-    if (game_time_saved_film_in_progress() && game_is_cooperative() && timers->film.get_mode() == 0)
+    if (game_time_saved_film_in_progress() && game_is_playback() && timers->film.get_mode() == 0)
     {
         long limit = timers->timer_limit;
         long now = g_saved_film_playback_tick.peek();
@@ -474,7 +488,7 @@ bool game_time_update(float world_seconds_elapsed, float *game_seconds_elapsed_o
     bool clamped = false;
 
     game_time_update_pause_state();
-    if (game_is_cooperative())
+    if (game_is_playback())
         game_time_globals->rate_scale = g_saved_film_timer_globals.playback_speed;
 
     const game_globals_storage *game = static_cast<game_globals_storage *volatile &>(game_globals);
@@ -503,7 +517,7 @@ bool game_time_update(float world_seconds_elapsed, float *game_seconds_elapsed_o
         if (inl_cinematic_in_progress())
             unrestricted_time = true;
 
-        if (game_time_is_networked(&game->options) || game_is_cooperative())
+        if (game_time_is_networked(&game->options) || game_is_playback())
         {
             game_ticks_limit = game_time_simulation_time_get_maximum_available(&match_remote_time);
             long film_ticks = 0;
@@ -521,6 +535,8 @@ bool game_time_update(float world_seconds_elapsed, float *game_seconds_elapsed_o
             long maximum_ticks = (long)(2.0f * speed + 0.5f);
             game_ticks_limit = game_ticks_limit <= maximum_ticks ? game_ticks_limit : maximum_ticks;
         }
+        if (port_config_visual_deterministic() && game_ticks_limit > 1)
+            game_ticks_limit = 1;
 
         game_seconds_elapsed = world_seconds_elapsed * globals->rate_scale;
         game_ticks = game_seconds_elapsed * (float)globals->ticks_per_second + globals->leftover_ticks;

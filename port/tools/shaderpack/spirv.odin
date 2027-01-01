@@ -5,12 +5,14 @@ package main
 //   - reflect the final module's descriptor bindings, MaterialParameters layout and vertex inputs,
 //   - move a module's resources to another descriptor set (pixel shaders: set 1).
 
+import "core:fmt"
 import "core:strings"
 
 SPV_MAGIC :: 0x07230203
 
 Op_Name :: 5
 Op_MemberName :: 6
+Op_Capability :: 17
 Op_TypeVoid :: 19
 Op_TypeBool :: 20
 Op_TypeInt :: 21
@@ -198,6 +200,38 @@ spv_set_descriptor_set :: proc(s: ^Spv, set: u32) {
 	for p in s.set_words {
 		s.words[p] = set
 		s.decorations[u64(s.words[p - 2]) << 32 | Dec_DescriptorSet] = set // OpDecorate target, DescriptorSet, set
+	}
+}
+
+// DXC numbers an entry's live varyings in declaration order. The game
+// pairs independently compiled stages, including ones with unused fields.
+spv_link_performance_varyings :: proc(s: ^Spv, stage: Stage) {
+	if stage == .CS {return}
+	prefix := stage == .PS ? "in.var." : "out.var."
+	for i := 5; i < len(s.words); i += int(s.words[i] >> 16) {
+		if s.words[i] & 0xffff != Op_Decorate || s.words[i + 2] != Dec_Location {continue}
+		name := s.names[s.words[i + 1]]
+		if !strings.has_prefix(name, prefix) {continue}
+		semantic := name[len(prefix):]
+		// DXC exposes PointSize but has no HLSL input for the point sprite coordinate.
+		if stage == .PS && semantic == "POINTCOORD" {
+			s.words[i + 2] = Dec_BuiltIn
+			s.words[i + 3] = 16 // SpvBuiltInPointCoord
+			continue
+		}
+		base: u32
+		suffix: string
+		if strings.has_prefix(semantic, "TEXCOORD") {suffix = semantic[8:]}
+		else if strings.has_prefix(semantic, "COLOR") {base = 12; suffix = semantic[5:]}
+		else if strings.has_prefix(semantic, "POSITION") {base = 13; suffix = semantic[8:]}
+		else {continue}
+		end := 0
+		n: u32
+		for end < len(suffix) && suffix[end] >= '0' && suffix[end] <= '9' {
+			n = n * 10 + u32(suffix[end] - '0')
+			end += 1
+		}
+		s.words[i + 3] = base + n
 	}
 }
 
@@ -434,4 +468,59 @@ spv_reflect_cbuffer :: proc(s: ^Spv, name: string, struct_id: u32) -> Reflect_Cb
 		append(&c.members, mem)
 	}
 	return c
+}
+
+// Baseline mobile Vulkan 1.1 contract check for Performance shaders.
+// Enforces the exact capability and per-stage descriptor limits expected by vulkan_profile.h
+// so a shader edit cannot silently break Mali, Adreno, PowerVR, or Vulkan 1.1 devices.
+spv_check_baseline_contract :: proc(s: ^Spv, r: ^Reflection, allow_tessellation: bool) -> (bool, string) {
+	if len(s.words) < 5 {return false, "truncated SPIR-V header"}
+	if s.words[1] > 0x00010300 {
+		return false, fmt.tprintf("SPIR-V version 0x%08x exceeds Vulkan 1.1 baseline max 0x00010300", s.words[1])
+	}
+	i := 5
+	for i < len(s.words) {
+		op := s.words[i] & 0xffff
+		n := int(s.words[i] >> 16)
+		if n == 0 || i + n > len(s.words) {return false, "malformed SPIR-V instruction"}
+		if op == Op_Capability && n >= 2 {
+			cap := s.words[i + 1]
+			switch cap {
+			case 2: // Geometry
+				return false, "forbidden baseline SPIR-V capability Geometry"
+			case 3: // Tessellation
+				if !allow_tessellation {return false, "forbidden baseline SPIR-V capability Tessellation"}
+			case 9: // Float16
+				return false, "forbidden baseline SPIR-V capability Float16 (use RelaxedPrecision/cr_half)"
+			case 11: // Int64
+				return false, "forbidden baseline SPIR-V capability Int64"
+			case 22: // Int16
+				return false, "forbidden baseline SPIR-V capability Int16"
+			case 4433: // StorageBuffer16BitAccess
+				return false, "forbidden baseline SPIR-V capability StorageBuffer16BitAccess"
+			case 5302: // RuntimeDescriptorArray
+				return false, "forbidden baseline SPIR-V capability RuntimeDescriptorArray"
+			case 5347: // PhysicalStorageBufferAddresses
+				return false, "forbidden baseline SPIR-V capability PhysicalStorageBufferAddresses"
+			}
+		}
+		i += n
+	}
+	samplers, sampled_images, ubos, ssbos, storage_images: u32
+	for b in r.bindings {
+		n := b.count > 0 ? b.count : 1
+		switch b.descriptor_type {
+		case VK_DESCRIPTOR_TYPE_SAMPLER: samplers += n
+		case VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE: sampled_images += n
+		case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER: ubos += n
+		case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER: ssbos += n
+		case VK_DESCRIPTOR_TYPE_STORAGE_IMAGE: storage_images += n
+		}
+	}
+	if samplers > 16 {return false, fmt.tprintf("stage uses %d samplers (baseline max 16)", samplers)}
+	if sampled_images > 17 {return false, fmt.tprintf("stage uses %d sampled images (baseline max 17)", sampled_images)}
+	if ubos > 12 {return false, fmt.tprintf("stage uses %d uniform buffers (baseline max 12)", ubos)}
+	if ssbos > 4 {return false, fmt.tprintf("stage uses %d storage buffers (baseline max 4)", ssbos)}
+	if storage_images > 4 {return false, fmt.tprintf("stage uses %d storage images (baseline max 4)", storage_images)}
+	return true, ""
 }

@@ -189,11 +189,11 @@ void map_variant_set_placement_properties(const s_variant_multiplayer_object_pro
         placement->placement_mode = 0;
     else
         placement->placement_mode = !symmetric + 1;
-    if (properties->placement_flags.test(_variant_placement_flag0_bit))
+    if (properties->placement_flags.test(_variant_placement_spawn_at_start_bit))
         placement->placement_flags |= 1;
     else
         placement->placement_flags &= ~1;
-    if (properties->placement_flags.test(_variant_placement_flag1_bit))
+    if (properties->placement_flags.test(_variant_placement_spawn_on_disturbance_bit))
         placement->placement_flags |= 2;
     else
         placement->placement_flags &= ~2;
@@ -501,16 +501,16 @@ map_variant_try_and_get_multiplayer_properties(c_map_variant *map_variant, long 
         void *base = tag_block_get_range_with_size(block, local.index, 1, element_size);
         switch (local.kind)
         {
-        case 1:
-        case 2:
+        case _object_type_vehicle:
+        case _object_type_weapon:
             result = (const s_scenario_multiplayer_object_properties *)&((const s_scenario_unit_placement *)base)
                          ->multiplayer;
             break;
-        case 3:
+        case _object_type_equipment:
             result =
                 (const s_scenario_multiplayer_object_properties *)&((const s_scenario_equipment *)base)->multiplayer;
             break;
-        case 6:
+        case _object_type_scenery:
             result = (const s_scenario_multiplayer_object_properties *)&((const s_scenario_scenery_placement *)base)
                          ->multiplayer;
             break;
@@ -550,9 +550,9 @@ void c_map_variant::apply_multiplayer_properties(
         data->box_height = properties->boundary_positive_height;
         data->box_width = properties->boundary_width;
         data->flags.set(_multiplayer_object_spawn_at_start,
-                        properties->placement_flags.test(_variant_placement_flag0_bit));
+                        properties->placement_flags.test(_variant_placement_spawn_at_start_bit));
         data->flags.set(_multiplayer_object_spawn_on_disturbance,
-                        properties->placement_flags.test(_variant_placement_flag1_bit));
+                        properties->placement_flags.test(_variant_placement_spawn_on_disturbance_bit));
         unsigned int symmetric = (properties->placement_flags.get_unsafe() >> 2) & 1;
         unsigned int asymmetric = (properties->placement_flags.get_unsafe() >> 3) & 1;
         if (symmetric != asymmetric)
@@ -597,9 +597,9 @@ void c_map_variant::setup_object_properties(s_variant_object_datum *variant_obje
         variant_object->properties.initialize_to_default();
         variant_object->properties.game_engine_flags.set_unsafe(data->game_engine_flags.get_unsafe());
         variant_object->properties.boundary_shape = (e_multiplayer_object_boundary_shape)data->boundary_shape;
-        variant_object->properties.placement_flags.set(_variant_placement_flag0_bit,
+        variant_object->properties.placement_flags.set(_variant_placement_spawn_at_start_bit,
                                                        data->flags.test(_multiplayer_object_spawn_at_start));
-        variant_object->properties.placement_flags.set(_variant_placement_flag1_bit,
+        variant_object->properties.placement_flags.set(_variant_placement_spawn_on_disturbance_bit,
                                                        data->flags.test(_multiplayer_object_spawn_on_disturbance));
         variant_object->properties.placement_flags.set(_variant_placement_asymmetric_bit, true);
         variant_object->properties.placement_flags.set(_variant_placement_symmetric_bit, true);
@@ -644,7 +644,7 @@ void c_map_variant::setup_object_properties(s_variant_object_datum *variant_obje
         }
         else
         {
-            if (data->object_type == 9 || data->object_type == 10 || data->object_type == 11)
+            if (data->object_type == _object_type_sound_scenery || data->object_type == _object_type_crate || data->object_type == _object_type_creature)
                 variant_object->properties.spare_clips = data->teleporter_channel;
             else
                 variant_object->properties.spare_clips = data->spawn_sequence;
@@ -1580,11 +1580,11 @@ void c_map_variant::encode(c_bitstream *packet) const
                     packet->write_integer("variant-object-boundary-shape", object->properties.boundary_shape, 8);
                     switch (object->properties.boundary_shape)
                     {
-                    case 1:
+                    case _multiplayer_object_boundary_shape_sphere:
                         packet->write_quantized_real("variant-object-boundary", object->properties.boundary_width, 0.0f,
                                                      60.0f, 16, false, false);
                         break;
-                    case 2:
+                    case _multiplayer_object_boundary_shape_cylinder:
                         packet->write_quantized_real("variant-object-boundary", object->properties.boundary_width, 0.0f,
                                                      60.0f, 16, false, false);
                         packet->write_quantized_real("variant-object-boundary",
@@ -1594,7 +1594,7 @@ void c_map_variant::encode(c_bitstream *packet) const
                                                      object->properties.boundary_negative_height, 0.0f, 60.0f, 16,
                                                      false, false);
                         break;
-                    case 3:
+                    case _multiplayer_object_boundary_shape_box:
                         packet->write_quantized_real("variant-object-boundary", object->properties.boundary_width, 0.0f,
                                                      60.0f, 16, false, false);
                         packet->write_quantized_real("variant-object-boundary", object->properties.boundary_box_length,
@@ -1638,7 +1638,7 @@ void c_map_variant::encode(c_bitstream *packet) const
 void c_map_variant::find_definition_index(long object_index, long placement_index, long notify)
 {
     game_globals_storage *game = tls_game_globals();
-    if (game->options.game_mode == 2)
+    if (game->options.game_mode == _game_mode_multiplayer)
     {
         s_object_datum *object = datum_get<s_object_header>(tls_object_header_data(), object_index)->datum;
         const unsigned long &multiplayer_data_offset = (unsigned short)object->multiplayer_data_offset;
@@ -2291,11 +2291,11 @@ extern "C" unsigned char map_variant_decode(c_map_variant *map_variant, c_bitstr
                                 "variant-object-boundary-shape", 8);
                         switch (object->properties.boundary_shape)
                         {
-                        case 1:
+                        case _multiplayer_object_boundary_shape_sphere:
                             object->properties.boundary_width =
                                 packet->read_quantized_real("variant-object-boundary", 0.0f, 60.0f, 16, false);
                             break;
-                        case 2:
+                        case _multiplayer_object_boundary_shape_cylinder:
                             object->properties.boundary_width =
                                 packet->read_quantized_real("variant-object-boundary", 0.0f, 60.0f, 16, false);
                             object->properties.boundary_positive_height =
@@ -2303,7 +2303,7 @@ extern "C" unsigned char map_variant_decode(c_map_variant *map_variant, c_bitstr
                             object->properties.boundary_negative_height =
                                 packet->read_quantized_real("variant-object-boundary", 0.0f, 60.0f, 16, false);
                             break;
-                        case 3:
+                        case _multiplayer_object_boundary_shape_box:
                             object->properties.boundary_width =
                                 packet->read_quantized_real("variant-object-boundary", 0.0f, 60.0f, 16, false);
                             object->properties.boundary_box_length =
@@ -2570,7 +2570,7 @@ extern "C" void map_variant_initialize_for_new_map(c_map_variant *map_variant)
                     continue;
                 const s_variant_object_datum *original = scenario_map_variant_game_options_variant_object_get(index);
                 s_object_datum *object = object_get(object_index);
-                if (object->object_type == 6 && original != 0 &&
+                if (object->object_type == _object_type_scenery && original != 0 &&
                     original->flags.test(_variant_object_placement_edited_bit))
                 {
                     if (object->parent_object_index != -1)

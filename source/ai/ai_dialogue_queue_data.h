@@ -2,7 +2,6 @@
 #define AI_AI_DIALOGUE_QUEUE_DATA_H
 
 // One row of global_dialogue_priorities (ai_dialogue.obj), 24 bytes. The queue reads only the leading
-// halfwords; the March 2007 builds name neither the four floats nor the trailing short, so they stay unnamed.
 struct s_priority_definition
 {
     short speech_type;

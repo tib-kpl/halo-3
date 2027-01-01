@@ -2,7 +2,6 @@
 #define ANIMATIONS_MIXING_BOARD_CHANNELS_CHANNEL_BASE_H
 
 // The base of every mixing-board channel: the animation it plays, its playback flags and its parent slider.
-// Methods read from the March 2007 debug build (`local/odin-bin/marchbody class c_channel_base`); its inline
 // methods assert in animations\mixing_board\channels\channel_base.h (lines 183-195), its out-of-line ones in
 // channel_base.cpp.
 
@@ -70,7 +69,6 @@ enum e_channel_settings_comparison_bits
 typedef void (*animation_node_orientations_callback)(long, const c_model_animation_graph *, c_animation_id,
                                                      const unsigned long *, float);
 
-// The settings a channel is set up from (March: inline constructor and clear_base, both in motor_animation.obj).
 class c_base_channel_settings
 {
 public:
@@ -119,7 +117,6 @@ public:
         m_location = _animation_location_none;
     }
 
-    // Starts unparented and enabled, with cleared channel settings (`marchbody class c_channel_base`).
     __forceinline void initialize()
     {
         m_parent_slider_index = -1;

@@ -17,6 +17,16 @@ __attribute__((constructor(100))) static void register_game_image(void)
     if (!port_tag_map(__ehdr_start, (__UINTPTR_TYPE__)_end - (__UINTPTR_TYPE__)__ehdr_start))
         __builtin_trap();
 }
+#elif defined(__APPLE__)
+// Static resource headers and tag data also live above 4 GiB in a Darwin
+// PIE. Use the relocated segment boundaries, excluding PAGEZERO and LINKEDIT.
+extern const unsigned char image_start[] __asm("segment$start$__TEXT");
+extern const unsigned char image_end[] __asm("segment$end$__DATA");
+__attribute__((constructor(100))) static void register_game_image(void)
+{
+    if (!port_tag_map(image_start, (__UINTPTR_TYPE__)image_end - (__UINTPTR_TYPE__)image_start))
+        __builtin_trap();
+}
 #endif
 
 static void lock_map(void)

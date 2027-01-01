@@ -8,7 +8,6 @@ class phys_stiff_spring_data : public phys_constraint_data
 public:
     virtual __forceinline ~phys_stiff_spring_data() {}
     phys_stiff_spring_data();
-    // March 0x834e1200 forwards the flag to the base and atom aggregate.
     __forceinline phys_stiff_spring_data(phys_fixup_tag flag) : phys_constraint_data(flag), m_data_atoms(flag) {}
     struct __declspec(align(16)) hinge_atoms
     {

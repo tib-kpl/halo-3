@@ -104,6 +104,13 @@ extern "C"
     {
         const animation_event_header *event;
         unsigned short decoded_ticks;
+        enum e_recorded_animation_event_time_encoding
+        {
+            _recorded_animation_event_time_zero = 0,
+            _recorded_animation_event_time_one = 1,
+            _recorded_animation_event_time_byte = 2,
+            _recorded_animation_event_time_short = 3,
+        };
         for (;;)
         {
             event = (const animation_event_header *)*playback_stream;
@@ -111,19 +118,19 @@ extern "C"
             unsigned short header_size;
             switch (header >> 6)
             {
-            case 0:
+            case _recorded_animation_event_time_zero:
                 decoded_ticks = 0;
                 header_size = 1;
                 break;
-            case 1:
+            case _recorded_animation_event_time_one:
                 decoded_ticks = 1;
                 header_size = 1;
                 break;
-            case 2:
+            case _recorded_animation_event_time_byte:
                 decoded_ticks = event->byte_ticks;
                 header_size = 2;
                 break;
-            case 3:
+            case _recorded_animation_event_time_short:
                 decoded_ticks = event->short_ticks;
                 header_size = 3;
                 break;

@@ -2,9 +2,6 @@
 #define MATH_SHORT_FIXED_H
 
 // A signed 16-bit fixed-point value with k_bits fraction bits: mixing-board weights and slider positions use
-// t_short_fixed<13>, facial animation and slider times t_short_fixed<8>. Every method is inline in the March 2007
-// debug build (`local/odin-bin/marchbody class t_short_fixed`); no assert names its header, so the location is
-// a guess (recorded in the lane report). import_real and export_real keep March's function-local constants.
 // import_real is force-inlined while export_real stays a plain inline function.
 
 template <long k_bits> class t_short_fixed

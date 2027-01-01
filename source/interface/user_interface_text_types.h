@@ -69,7 +69,7 @@ public:
         else
             m_flags &= ~1ul;
     }
-    __forceinline void set_unknown_flag2(bool value)
+    __forceinline void set_wrap_horizontally(bool value)
     {
         if (value)
             m_flags |= 4;

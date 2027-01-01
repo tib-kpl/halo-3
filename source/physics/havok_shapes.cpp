@@ -80,7 +80,7 @@ long get_bsp_surface_count(const collision_bsp *list)
     long result = list->surfaces.count;
     for (long i = list->surfaces.count - 1; i >= 0; i--)
     {
-        if (!(((const collision_surface *)list->surfaces.address)[i].flags & 0x10))
+        if (!TEST_BIT(((const collision_surface *)list->surfaces.address)[i].flags, _collision_surface_invalid_bit))
             break;
         result--;
     }
@@ -337,7 +337,7 @@ void c_environment_surface_shape::get_aabb_impl(const phys_transform &transform,
     phys_aabb_util::compute_bounds(transform, m_aabb_half_extents, m_aabb_center, tolerance, out);
 }
 
-// GAME-CHANGES F120: Xbox vtable 0x820405e4 slot 6 is 0x25feb0, the body above (see havok_collision_geometry_shape.h).
+// Fast AABB computation from m_aabb_center / m_aabb_half_extents (see havok_collision_geometry_shape.h).
 void c_collision_geometry_shape::get_aabb_impl(const phys_transform &transform, float tolerance, phys_aabb &out) const
 {
     phys_aabb_util::compute_bounds(transform, m_aabb_half_extents, m_aabb_center, tolerance, out);
@@ -829,17 +829,8 @@ unsigned int c_environment_surface_shape::get_next_key(unsigned int old_key) con
 // (hkEntity/hkConstraintInstance) fail the same way: folded, their live native caller in
 // hkContinuousSimulation dangles; surviving, they displace the recorded twin past the end of
 // .text and diff its call site. All of these need fold-aware native rebinding (or equivalent
-// wpl support); until then the absolute-address fallback covers callers. March owners for that
-// future work: havok_memory.obj 0x82bd6cc8/0x82bd6df0, threads.obj
-// 0x8295c340/0x8295c0b8/0x8295c1e8/0x8295c230.
-// A fourth check confirms explicit @address definitions fail the same way (LNK2001 on a native caller).
-
+// On PC, provide trap stubs for these unimplemented stack-allocator and thread-helper entry points.
 #if defined(__clang__)
-// Port-only bodies for the thread-hook twins: March defines them (havok_memory.obj
-// 0x82bd6cc8/0x82bd6df0, threads.obj 0x8295c340/0x8295c0b8/0x8295c1e8/0x8295c230); the linker
-// folds all six into the shared trap at 0x1b65a8. Xbox callers (native Havok objects) bind the
-// tag-absolute per the NOTE above. The PC link needs bodies from source; they trap, matching
-// the folded bytes.
 void *havok_thread_memory_allocate_stack(int size)
 {
     (void)size;
@@ -877,7 +868,6 @@ void havok_notify_thread_stopped(void *thread_handle)
 }
 #endif
 
-// March havok_listeners.obj (0x82cfed30): ASSERT(unreachable) at havok_listeners.cpp:568; release
 // ASSERT compiles out, so the shared trap is explicit like getCollisionSpheresImpl above.
 void c_havok_error::enable_all_reports()
 {
@@ -885,7 +875,6 @@ void c_havok_error::enable_all_reports()
     __assume(0);
 }
 
-// March havok_shapes.obj (0x82bbaf08): empty body returning 0; collision surfaces provide no spheres.
 // Shares its bytes with the return-0 stubs at 0x42d298.
 int c_collision_surface_shape::get_collision_sphere_count_impl() const
 {

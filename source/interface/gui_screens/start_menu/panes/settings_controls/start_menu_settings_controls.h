@@ -9,7 +9,6 @@ class c_player_profile_interface;
 
 class c_gui_screen_widget;
 
-// March start_menu_settings_controls.obj: a proxy of the screen's 0x1010f list that answers the current-value
 // string ids from the controller's profile.
 class c_settings_controls_sidebar_items_datasource : public c_gui_data_proxy
 {

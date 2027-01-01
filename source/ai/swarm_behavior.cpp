@@ -1,4 +1,5 @@
 #include "ai/behavior_info.h"
+#include "objects/object_type_enums.h"
 #include "ai/swarms.h"
 
 #include <stdlib.h>
@@ -246,7 +247,7 @@ bool prop_ref_infectable(long prop_index)
             object_datum *object =
                 datum_get<object_header_datum>(tls_object_header_data(), prop_ref->object_index)->datum;
             unsigned char flag = (object->damage_flags >> 2) & 1;
-            if (flag && object->object_type == 0 &&
+            if (flag && object->object_type == _object_type_biped &&
                 ((biped_definition *)tag_get('bipd', object->definition_index))->reanimation_character.index != -1)
             {
                 unsigned char bits = object->inhibited_flags;

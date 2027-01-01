@@ -4,7 +4,6 @@
 #include "phys/phys_base_types.h"
 #include "phys/phys_thread_memory_allocator.h"
 
-// March 8378c7e8, 8378c830 and 83515740: five words, with release before destruction.
 template <class T> class phys_queue
 {
 public:

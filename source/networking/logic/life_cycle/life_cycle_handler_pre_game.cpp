@@ -1,4 +1,5 @@
 #include "networking/logic/life_cycle/life_cycle_state_transition_types.h"
+#include "tag_files/string_id_defines.h"
 #include "saved_games/game_state_xenon_types.h"
 #include "networking/logic/network_leaderboard_globals_types.h"
 #include "networking/logic/network_session_interface_globals.h"
@@ -42,8 +43,10 @@
 #include "networking/network_configuration_types.h"
 #include "networking/network_configuration.h"
 #include "networking/logic/life_cycle/life_cycle_session.h"
+#include "networking/session/network_game_start_mode_types.h"
+#include "networking/session/network_session_map_status_types.h"
+#include "networking/session/network_session_class.h"
 
-enum e_network_game_start_mode;
 class c_network_session;
 
 // The most players one peer (one console's split screen) may bring to a campaign or a campaign film. The Xbox 360 game
@@ -53,16 +56,6 @@ class c_network_session;
 // does. The PC port lifts the cap to 4 with HALO3_COOP_4P=1 (port_coop_4p_enabled, port/sdk/xam/xam.c); unset, it is 2.
 extern "C" int port_coop_4p_enabled(void);
 #define LIFE_CYCLE_PRE_GAME_MAXIMUM_CAMPAIGN_LOCAL_PLAYERS (port_coop_4p_enabled() ? 4 : 2)
-
-// s_network_session_peer_properties::map_status (network_session_interface sets 0..4; "peer-map-status" is 3 bits)
-enum e_network_session_map_status
-{
-    _network_session_map_status_none = 0,
-    _network_session_map_status_failed = 1,
-    _network_session_map_status_precaching = 2,
-    _network_session_map_status_precached = 3,
-    _network_session_map_status_loaded = 4,
-};
 
 union s_pre_game_out_of_sync_storage
 {
@@ -193,8 +186,8 @@ void c_life_cycle_state_handler_pre_game::exit(c_life_cycle_state_handler *handl
         state->get_session_parameters()->m_parameters.game_start_status.set(&request);
     }
     ::network_squad_session_get_matchmaking_tip(0, -1);
-    g_gui_error_manager.clear_error(0x20049, k_any_controller, 0);
-    g_gui_error_manager.clear_error(0x20048, k_any_controller, 0);
+    g_gui_error_manager.clear_error(STRING_ID(gui_alert, player_quit_from_campaign_error), k_any_controller, 0);
+    g_gui_error_manager.clear_error(STRING_ID(gui_alert, player_dropped_from_campaign_error), k_any_controller, 0);
 }
 
 struct s_network_leaderboard_globals;
@@ -321,7 +314,7 @@ void c_life_cycle_state_handler_pre_game::host_update_countdown()
         const e_network_game_start_mode *mode_ptr = parameters->start_mode.get();
         switch (*mode_ptr)
         {
-        case 1:
+        case _network_game_start_mode_custom_game:
         {
             bool map_ready = false;
             long map_ids[2];
@@ -373,11 +366,11 @@ void c_life_cycle_state_handler_pre_game::host_update_countdown()
             squad_session->get_session_parameters()->m_parameters.session_mode.set(_network_session_mode_setup);
             break;
         }
-        case 2:
+        case _network_game_start_mode_matchmaking:
         {
             ((c_network_session_parameter_countdown_timer *)countdown)
                 ->set(false, 0, _network_game_countdown_delayed_reason_none, NULL);
-            if (squad_session->m_session_class != 2)
+            if (squad_session->m_session_class != _network_session_class_xbox_live)
                 break;
             unsigned short hopper_id = 0xffff;
             if (parameters->matchmaking_hopper.get_allowed())
@@ -959,7 +952,7 @@ void c_life_cycle_state_handler_pre_game::squad_game_start_status_update()
                         else
                         {
                             const c_game_variant *game_variant = user_interface_game_settings_get_game_variant();
-                            if (game_variant != NULL && TEST_BIT(game_variant->flags, 0))
+                            if (game_variant != NULL && TEST_BIT(game_variant->flags, _game_variant_teams_enabled_bit))
                             {
                                 unsigned long team_mask = 0;
                                 long team_count = 0;
@@ -1019,17 +1012,17 @@ void c_life_cycle_state_handler_pre_game::squad_game_start_status_update()
             unsigned long player_mask = 0;
             switch (network_life_cycle_session_get_map_load_status(map_id, &progress, &player_mask, 0))
             {
-            case 1:
-                status.error = 12;
+            case _network_session_map_status_failed:
+                status.error = _session_game_start_error_map_load_failure;
                 status.player_error_mask = (unsigned short)player_mask;
                 break;
-            case 0:
-            case 2:
+            case _network_session_map_status_none:
+            case _network_session_map_status_precaching:
                 map_precaching = true;
                 status.player_error_mask = 0;
-                status.error = 13;
-            case 3:
-            case 4:
+                status.error = _session_game_start_error_map_load_precaching;
+            case _network_session_map_status_precached:
+            case _network_session_map_status_loaded:
                 status.map_load_progress = (short)PIN(progress, 0, 100);
                 break;
             }

@@ -1,5 +1,6 @@
 #ifdef HALO3_BOTS_ENABLED
 #include "port/sdk/bots/session.h"
+#include "tag_files/string_id_defines.h"
 #endif
 #include "game/campaign_metagame_globals.h"
 #include "memory/runtime_state_allocation.h"
@@ -271,9 +272,9 @@ static long game_state_count_options_players(const game_options *options)
 
 static bool game_state_is_local_saveable_campaign(const game_options *options)
 {
-    if (!options || options->game_mode != 1 || options->game_playback)
+    if (!options || options->game_mode != _game_mode_campaign || options->game_playback)
         return false;
-    if (game_is_cooperative() || game_is_predicted())
+    if (game_is_playback() || game_is_predicted())
         return false;
     if (network_squad_session_get_peer_count() > 1)
         return false;
@@ -359,6 +360,36 @@ void game_state_dispose_from_old_designer_zone_set(const s_game_non_bsp_zone_set
 
 void game_state_restore_internal(long game_state_index) {}
 
+#ifdef HALO3_64BIT
+// Dedicated async checkpoint staging buffer on PC/Android so checkpoints never fall back to
+// synchronous SHA-1 + disk writes while the render thread is halted (Xbox 360 512MB pool workaround).
+static void *g_pc_checkpoint_staging = 0;
+static unsigned long g_pc_checkpoint_staging_size = 0;
+static bool g_pc_checkpoint_using_dedicated = false;
+static bool g_pc_checkpoint_memory_only = false;
+
+static void *game_state_acquire_pc_staging(unsigned long bytes)
+{
+    if (bytes == 0)
+        return 0;
+    if (g_pc_checkpoint_staging != 0 && g_pc_checkpoint_staging_size >= bytes)
+        return g_pc_checkpoint_staging;
+    if (g_pc_checkpoint_staging != 0)
+    {
+        VirtualFree(g_pc_checkpoint_staging, 0, 0x8000u); // MEM_RELEASE
+        g_pc_checkpoint_staging = 0;
+        g_pc_checkpoint_staging_size = 0;
+    }
+    void *buf = VirtualAlloc(0, bytes, 0x3000u, 0x04u); // MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE
+    if (buf != 0)
+    {
+        g_pc_checkpoint_staging = buf;
+        g_pc_checkpoint_staging_size = bytes;
+    }
+    return buf;
+}
+#endif
+
 void game_state_save()
 {
     main_set_idle_recursion(1);
@@ -373,17 +404,50 @@ void game_state_save()
     }
     else
     {
+#ifdef HALO3_64BIT
+        // Drain any previous in-flight async save before overwriting memory_save_address, then copy
+        // quickly (~0.5ms) and run SHA-1 + mmiof.bmf autosave off-thread after resuming rendering.
+        if (g_game_state_async_file_state.async_save_address != 0)
+            game_state_wait_for_async_save(g_game_state_async_file_state.async_save_address);
+        g_game_state_async_file_state.memory_save_valid = false;
+        memcpy(g_game_state_async_file_state.memory_save_address, g_game_state_async_file_state.primary_buffer_address,
+               g_game_state_async_file_state.save_buffer_size);
+        g_game_state_async_file_state.memory_save_size = g_game_state_async_file_state.save_buffer_size;
+        const bool autosave = g_game_state_checkpoint_autosave_armed && game_state_should_autosave_checkpoint();
+        g_game_state_checkpoint_autosave_armed = false;
+        g_game_state_async_file_state.save_slot = game_state_globals.index;
+        g_game_state_async_file_state.async_save_address = g_game_state_async_file_state.memory_save_address;
+        g_pc_checkpoint_using_dedicated = true;
+        g_pc_checkpoint_memory_only = true;
+        g_game_state_procs.entries[3].buffer = g_game_state_async_file_state.async_save_address;
+        g_game_state_procs.entries[3].handler = &g_game_state_save_listener;
+        g_game_state_procs.active[0] |= (1 << 3);
+        g_game_state_async_file_state.async_save_state = 1;
+        g_game_state_async_file_state.async_task_id = -1;
+        _InterlockedExchange(&g_game_state_async_file_state.hash_done.value, 0);
+        _InterlockedExchange(&g_game_state_async_file_state.write_done.value, 0);
+        _InterlockedExchange(&g_game_state_async_file_state.bytes_written.value, 0);
+        if (autosave)
+            saved_game_files_prepare_async_autosave(
+                (const game_state_header *)g_game_state_async_file_state.primary_buffer_address);
+        else
+            saved_game_files_cancel_async_autosave();
+        g_game_state_async_file_state.async_save_state = 2;
+        game_state_update_async_save(g_game_state_async_file_state.async_save_address);
+#else
         g_game_state_async_file_state.memory_save_valid = false;
         memcpy(g_game_state_async_file_state.memory_save_address, g_game_state_async_file_state.primary_buffer_address,
                g_game_state_async_file_state.save_buffer_size);
         g_game_state_async_file_state.memory_save_size = g_game_state_async_file_state.save_buffer_size;
         game_state_update_hash(0, g_game_state_async_file_state.memory_save_address);
         g_game_state_async_file_state.memory_save_valid = true;
+#endif
     }
     game_state_unlock_and_resume_render_thread(0x200);
     game_state_globals.active = true;
     memcpy(&game_state_globals.headers[game_state_globals.index], game_state_globals.current_state,
            sizeof(game_state_globals.headers[0]));
+#ifndef HALO3_64BIT
     if (g_game_state_async_file_state.storage_mode == 1)
     {
         if (g_game_state_checkpoint_autosave_armed && g_game_state_async_file_state.memory_save_valid &&
@@ -395,6 +459,7 @@ void game_state_save()
         }
         g_game_state_checkpoint_autosave_armed = false;
     }
+#endif
     g_game_state_autosave_rollback_pending = false;
     main_time_reset();
     players_update_for_checkpoint();
@@ -403,7 +468,8 @@ void game_state_save()
 
 void game_state_prepare_for_revert()
 {
-    if (!game_campaign_is_multiplayer() && (tls_game_globals()->options.primary_skulls & 1u) != 0 &&
+    if (!game_is_cooperative() &&
+        (tls_game_globals()->options.primary_skulls & (1u << _campaign_skull_primary_iron)) != 0 &&
         game_state_should_autosave_checkpoint())
     {
         game_state_delete_campaign_session_autosave(&tls_game_globals()->options);
@@ -449,7 +515,7 @@ extern "C" void game_state_write_scratch_file(const char *name)
         if (!simulation_allowed)
             goto no_simulation;
     }
-    if (game_is_cooperative())
+    if (game_is_playback())
     {
     no_simulation:
         mode = 200;
@@ -759,7 +825,7 @@ extern "C" unsigned char game_state_load_from_compressed_buffer(s_game_state_com
             bool in_progress = false;
             if (game && game->in_progress && !game->initializing && game->map_active)
                 in_progress = true;
-            if (in_progress && game_is_cooperative() && game->options.game_mode == 2)
+            if (in_progress && game_is_playback() && game->options.game_mode == _game_mode_multiplayer)
                 saved_film_update_state_checkpoint();
             tls_game_globals()->options.game_playback = (short)saved_state;
             tls_game_globals()->options.record_saved_film = false;
@@ -887,14 +953,23 @@ static __forceinline s_file_handle game_state_make_file_handle(void *value)
 }
 void game_state_update_async_save(void *)
 {
+    enum e_game_state_async_save_state
+    {
+        _game_state_async_save_idle = 0,
+        _game_state_async_save_pending = 1,
+        _game_state_async_save_start_hash = 2,
+        _game_state_async_save_waiting_for_hash = 3,
+        _game_state_async_save_waiting_for_write = 4,
+        _game_state_async_save_waiting_for_commit = 5,
+    };
     bool finished = false;
     s_async_task task;
     switch (g_game_state_async_file_state.async_save_state)
     {
-    case 2:
+    case _game_state_async_save_start_hash:
     {
         memset(&task, 0, sizeof(task));
-        g_game_state_async_file_state.async_save_state = 3;
+        g_game_state_async_file_state.async_save_state = _game_state_async_save_waiting_for_hash;
         __lwsync();
         _InterlockedExchange(&g_game_state_async_file_state.hash_done.value, 0);
         long result = ::async_task_add_ex(_async_priority_blocking_generic, &task, _async_category_saved_games,
@@ -908,7 +983,7 @@ void game_state_update_async_save(void *)
         }
         break;
     }
-    case 3:
+    case _game_state_async_save_waiting_for_hash:
     {
         long sync_value = g_game_state_async_file_state.hash_done.value;
         __lwsync();
@@ -917,16 +992,31 @@ void game_state_update_async_save(void *)
         long slot = g_game_state_async_file_state.save_slot;
 
         g_game_state_async_file_state.async_task_id = -1;
+#ifdef HALO3_64BIT
+        if (g_pc_checkpoint_memory_only)
+        {
+            g_game_state_async_file_state.memory_save_valid = true;
+            if (saved_game_files_has_prepared_async_autosave() &&
+                saved_game_files_start_async_autosave_commit(g_game_state_async_file_state.async_save_address))
+            {
+                g_game_state_async_file_state.async_save_state = _game_state_async_save_waiting_for_commit;
+                break;
+            }
+            saved_game_files_cancel_async_autosave();
+            finished = 1;
+            break;
+        }
+#endif
         c_write_position_flags flags;
         ((long (*)(s_game_state_file_handle, void *, long, unsigned long, c_write_position_flags, long, long, bool,
                    c_synchronized_long *, c_synchronized_long *))async_write_position_ex)(
             game_state4_file_handle(g_game_state_async_file_state.file_handles[slot]),
             g_game_state_async_file_state.async_save_address, g_game_state_async_file_state.save_buffer_size, 0, flags,
             8, 5, true, &g_game_state_async_file_state.bytes_written, &g_game_state_async_file_state.write_done);
-        g_game_state_async_file_state.async_save_state = 4;
+        g_game_state_async_file_state.async_save_state = _game_state_async_save_waiting_for_write;
     }
     // fall through: the write just started may already be done
-    case 4:
+    case _game_state_async_save_waiting_for_write:
     {
         long pending = g_game_state_async_file_state.write_done.value;
         __lwsync();
@@ -941,7 +1031,7 @@ void game_state_update_async_save(void *)
             {
                 if (saved_game_files_start_async_autosave_commit(g_game_state_async_file_state.async_save_address))
                 {
-                    g_game_state_async_file_state.async_save_state = 5;
+                    g_game_state_async_file_state.async_save_state = _game_state_async_save_waiting_for_commit;
                     break;
                 }
             }
@@ -953,7 +1043,7 @@ void game_state_update_async_save(void *)
         }
         break;
     }
-    case 5:
+    case _game_state_async_save_waiting_for_commit:
     {
         if (saved_game_files_is_async_autosave_commit_done())
         {
@@ -968,7 +1058,18 @@ void game_state_update_async_save(void *)
     }
     if (finished != 0)
     {
-        ::game_state_call_after_load_procs(3, g_game_state_async_file_state.async_save_address);
+#ifdef HALO3_64BIT
+        if (g_pc_checkpoint_using_dedicated)
+        {
+            g_game_state_procs.active[0] &= ~(1 << 3);
+            g_pc_checkpoint_using_dedicated = false;
+            g_pc_checkpoint_memory_only = false;
+        }
+        else
+#endif
+        {
+            ::game_state_call_after_load_procs(3, g_game_state_async_file_state.async_save_address);
+        }
         g_game_state_async_file_state.async_save_address = 0;
         g_game_state_async_file_state.async_save_state = 0;
     }
@@ -986,12 +1087,16 @@ void c_game_state_save_listener::dispose(void *buffer)
 
 void game_state_wait_for_async_save(void *buffer)
 {
+    unsigned int spin_iters = 0;
     while (g_game_state_async_file_state.async_save_address != 0)
     {
         game_state_update_async_save(buffer);
         if (g_game_state_async_file_state.async_save_address == 0)
             break;
-        SwitchToThread();
+        if (++spin_iters <= 8u)
+            SwitchToThread();
+        else
+            Sleep(1);
     }
 }
 
@@ -1007,8 +1112,24 @@ extern "C" void game_state_save_async(int p0)
     g_game_state_async_file_state.slot_valid[p0] = 0;
     const bool autosave = g_game_state_checkpoint_autosave_armed && game_state_should_autosave_checkpoint();
     g_game_state_checkpoint_autosave_armed = false;
-    g_game_state_async_file_state.async_save_address = game_state_procs_try_and_get_slot(
-        3, 2, g_game_state_async_file_state.save_buffer_size, &g_game_state_save_listener);
+#ifdef HALO3_64BIT
+    g_pc_checkpoint_using_dedicated = false;
+    g_pc_checkpoint_memory_only = false;
+    g_game_state_async_file_state.async_save_address =
+        game_state_acquire_pc_staging((unsigned long)g_game_state_async_file_state.save_buffer_size);
+    if (g_game_state_async_file_state.async_save_address != 0)
+    {
+        g_pc_checkpoint_using_dedicated = true;
+        g_game_state_procs.entries[3].buffer = g_game_state_async_file_state.async_save_address;
+        g_game_state_procs.entries[3].handler = &g_game_state_save_listener;
+        g_game_state_procs.active[0] |= (1 << 3);
+    }
+    else
+#endif
+    {
+        g_game_state_async_file_state.async_save_address = game_state_procs_try_and_get_slot(
+            3, 2, g_game_state_async_file_state.save_buffer_size, &g_game_state_save_listener);
+    }
     if (g_game_state_async_file_state.async_save_address != 0)
     {
         g_game_state_async_file_state.async_save_state = 1;
@@ -1225,13 +1346,13 @@ static __forceinline bool game_state_user_is_active(long user)
 extern "C" void game_state_handle_coop_load(void)
 {
     game_globals_storage *game_globals = tls_game_globals();
-    if (game_in_progress() && game_is_cooperative())
+    if (game_in_progress() && game_is_playback())
     {
-        if (game_globals->options.game_mode == 1)
+        if (game_globals->options.game_mode == _game_mode_campaign)
             game_state_save();
         long lock = ::tag_resources_lock_game();
-        if (game_is_cooperative())
-            players_remap_cooperative_users(1);
+        if (game_is_playback())
+            players_remap_playback_users(1);
         ::tag_resources_unlock_game(lock);
         memset(&g_saved_film_timer_globals.authored_camera_users, 0,
                sizeof(g_saved_film_timer_globals.authored_camera_users));
@@ -1266,6 +1387,10 @@ static __forceinline unsigned char game_state_saved_file_valid(long index)
     }
     else
     {
+#ifdef HALO3_64BIT
+        if (g_game_state_async_file_state.async_save_address != 0)
+            game_state_wait_for_async_save(g_game_state_async_file_state.async_save_address);
+#endif
         valid = g_game_state_async_file_state.memory_save_valid;
     }
     return valid;
@@ -1451,9 +1576,9 @@ extern "C" void game_state_process_pending_changes()
         }
         if (metagame_blocks_change == 0)
         {
-            if (game_is_cooperative())
+            if (game_is_playback())
             {
-                c_gui_screen_widget *screen = g_window_manager.get_screen_by_name(_console_window, 0x100b9);
+                c_gui_screen_widget *screen = g_window_manager.get_screen_by_name(_console_window, STRING_ID(gui, carnage_report));
                 if (screen != 0)
                     screen->transition_out_with_transition_type(0, _screen_transition_normal);
             }
@@ -1462,7 +1587,7 @@ extern "C" void game_state_process_pending_changes()
                 if (tls_game_globals() != 0 && game_state_is_local_saveable_campaign(&tls_game_globals()->options))
                     game_state_delete_campaign_session_autosave(&tls_game_globals()->options);
                 bool advanced_to_next_level = false;
-                if (simulation_starting_up() && tls_game_globals()->options.game_mode == 1)
+                if (game_in_progress() && tls_game_globals()->options.game_mode == _game_mode_campaign)
                     advanced_to_next_level = main_game_goto_next_level();
                 if (advanced_to_next_level == false)
                 {
@@ -1498,7 +1623,7 @@ extern "C" void game_state_process_pending_changes()
                     }
                     if (!session_is_established || local_peer_is_leader)
                     {
-                        if (!simulation_starting_up() || tls_game_globals()->options.game_mode != 3)
+                        if (!game_in_progress() || tls_game_globals()->options.game_mode != _game_mode_mainmenu)
                             simulation_abort_immediate(_simulation_abort_reason_2);
                         if (user_interface_networking_set_pre_game_state() == false)
                             main_menu_launch();

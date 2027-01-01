@@ -28,20 +28,37 @@ public:
                m_other_havok_component_index == other_havok_component_index && rigid_body_index == m_rigid_body_index &&
                other_rigid_body_index == m_other_rigid_body_index;
     }
-    __forceinline bool is_physics_only_surface() const { return (m_flags & (1 << 1)) != 0; }
-    __forceinline bool is_climbable_surface() const { return (m_flags & (1 << 2)) != 0; }
+    enum e_contact_point_flags
+    {
+        _contact_point_physics_only_surface_bit = 1,
+        _contact_point_climbable_surface_bit = 2,
+        _contact_point_breakable_surface_bit = 3,
+        _contact_point_slip_surface_bit = 6
+    };
+    enum e_life_cycle_flags
+    {
+        _life_cycle_created_bit = 0,
+        _life_cycle_destroyed_bit = 1
+    };
+    __forceinline bool is_physics_only_surface() const
+    {
+        return (m_flags & (1 << _contact_point_physics_only_surface_bit)) != 0;
+    }
+    __forceinline bool is_climbable_surface() const
+    {
+        return (m_flags & (1 << _contact_point_climbable_surface_bit)) != 0;
+    }
     void get_surface_normal(real_vector3d *surface_normal) const;
     void update(bool unused, const phys_vec4 *position, const phys_vec4 *normal,
                 phys_dynamics_contact_manager *contact_manager, const phys_shape *shape, bool reversed,
                 long component_index, long rigid_body_index);
     bool get_life_cycle_flag_is_deleted() const { return (bool)(_rotl(m_life_cycle_flags, 31) & 1); }
-    void notify_is_deleted() { m_life_cycle_flags |= 2; }
+    void notify_is_deleted() { m_life_cycle_flags |= (1 << _life_cycle_destroyed_bit); }
     void update_contact_point_properties(phys_contact_point_props *properties, long component_index);
     // Inline accessors for the contacted component, object, and surface normal.
     __forceinline long get_contact_havok_component_index() const { return m_other_havok_component_index; }
     __forceinline long get_contact_point_object_index() const { return m_other_object_index; }
     __forceinline const real_vector3d *get_normal() const { return &m_normal; }
-    // March accessors: 82a63930, 82a63968, 82a63c50, 82a63c90, 82b798b8.
     __forceinline long get_impact_datum_index() const { return m_impact_datum_index; }
     __forceinline void set_impact_datum_index(long index) { m_impact_datum_index = index; }
     __forceinline long get_rigid_body_index_a() const { return m_rigid_body_index; }

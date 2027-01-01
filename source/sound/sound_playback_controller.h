@@ -8,7 +8,7 @@ long sound_playback_controller_find_or_create(long owner_identifier);
 long sound_playback_controller_find_add_reference(long owner_identifier);
 bool sound_playback_controllers_initialize(void);
 
-// Data defined in tu/blamlibxbox/sound_playback_controller.cpp that other units use.
+// Data defined in source/sound/sound_playback_controller.cpp that other units use.
 
 class c_sound_playback_controller;
 template <typename t_datum> class c_smart_data_array;

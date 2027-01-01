@@ -1,8 +1,6 @@
 #ifndef CSERIES_CSERIES_WRAPPED_H
 #define CSERIES_CSERIES_WRAPPED_H
 
-// Type-safe bitflag and enum storage wrappers, read method by method from the March 2007 debug build
-// (`local/odin-bin/marchbody class c_flags_no_init`, `class c_flags`, `class c_enum`).
 // The asserts of c_flags_no_init name ..\..\source\memory\static_arrays.h, lines 1263-1404: that is the file
 // the class belongs in (it moves there once static_arrays.h is free). c_flags and c_enum carry no assert of
 // their own, so their file is not attested; they stay here beside c_flags_no_init.
@@ -48,7 +46,6 @@ public:
         return (m_storage & mask) == 0;
     }
 
-    // March evaluates this as one conditional (its full-width instantiations fold to `true`); written as
     // a single condition; the full-width case is a separate early return instead.
     __forceinline bool valid() const
     {
@@ -101,7 +98,6 @@ public:
         return result;
     }
 
-    // Not in March (invented here); kept until their last users are rewritten.
     __forceinline bool is_clear() const { return m_storage == 0; }
     __forceinline operator t_storage() const { return m_storage; }
     __forceinline t_storage get() const { return m_storage; }

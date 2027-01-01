@@ -1,7 +1,6 @@
 #ifndef MEMORY_PHYSICAL_MEMORY_MAP_H
 #define MEMORY_PHYSICAL_MEMORY_MAP_H
 
-// Functions defined in physical_memory_map.obj (March 2007 debug map).
 
 enum memory_stage;
 

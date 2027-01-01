@@ -1514,8 +1514,22 @@ extern "C" long structure_renderer_setup_instance_lighting(
                                 .sample_index;
                         if (sample_index != -1)
                         {
+#if !defined(_XBOX) || defined(__clang__)
+                            const c_rasterizer_vertex_buffer *samples =
+                                render_geometry_get_vertex_buffer(object_lighting, sample_index);
+                            if (samples == NULL || samples->get_d3d_buffer() == NULL)
+                            {
+                                result = 5;
+                                use_default_lighting = true;
+                            }
+                            else
+                            {
+                                c_rasterizer::set_vertex_stream(samples);
+                            }
+#else
                             c_rasterizer::set_vertex_stream(
                                 render_geometry_get_vertex_buffer(object_lighting, sample_index));
+#endif
                         }
                         else
                         {
@@ -2106,7 +2120,11 @@ void c_structure_renderer::render_cluster_mesh_part(long mesh_part, e_entry_poin
                                                                              cluster_part->mesh_index, sizeof(s_mesh));
         const s_render_part *part = (const s_render_part *)tag_block_get_element_with_size(
             &mesh->parts, cluster_part->part_index, sizeof(s_render_part));
-        if (!TEST_BIT(part->flags[0], 3))
+        enum
+        {
+            _render_part_flag_hidden_bit = 3
+        };
+        if (!TEST_BIT(part->flags[0], _render_part_flag_hidden_bit))
         {
             unsigned long *selection = 0;
             const geometry_material *material = &materials[part->render_method_index];
@@ -2273,12 +2291,23 @@ void c_structure_renderer::render_decorators()
             c_rasterizer::set_vertex_shader_constant(246, 1, &set->vertex_constants_246);
             c_rasterizer::set_pixel_shader_constant(13, 1, &set->pixel_constants_13);
             c_rasterizer::set_vertex_shader_constant(249, 1, &set->vertex_constants_249);
-            D3DDevice_SetRenderState_CullMode(device, TEST_BIT(set->flags, 0) ? D3DCULL_NONE : D3DCULL_CW);
+            enum
+            {
+                _decorator_set_flag_two_sided_bit = 0
+            };
+            D3DDevice_SetRenderState_CullMode(
+                device, TEST_BIT(set->flags, _decorator_set_flag_two_sided_bit) ? D3DCULL_NONE : D3DCULL_CW);
 
             const render_model_definition *model =
                 TAG_GET('mode', const render_model_definition, set->render_model.index);
             const s_render_geometry &geometry = model->render_geometry;
+#if !defined(_XBOX) || defined(__clang__)
+            const c_rasterizer_vertex_buffer *model_vb = render_geometry_get_vertex_buffer(&geometry, 0);
+            if (!model_vb || !c_rasterizer::set_vertex_stream(model_vb))
+                continue;
+#else
             c_rasterizer::set_vertex_stream(render_geometry_get_vertex_buffer(&geometry, 0));
+#endif
             d3d9_set_vertex_shader_bounds(static_cast<const s_compression_info *>(geometry.compression_info.address));
             render_method_submit_set_texture(0, set->texture.index, 0);
             c_rasterizer::set_sampler_address_mode(0, c_rasterizer::_sampler_address_wrap);

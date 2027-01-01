@@ -349,17 +349,24 @@ void c_gui_bitmap_widget::assemble_render_data(s_gui_widget_render_data *render_
     c_gui_widget::assemble_render_data(render_data, window_bounds, local_controller_index, a, b, c);
     s_gui_bitmap_widget_render_data *bitmap_render_data = static_cast<s_gui_bitmap_widget_render_data *>(render_data);
     s_player_appearance appearance;
+    enum e_bitmap_render_data_flags
+    {
+        _bitmap_render_flag_scaled = 0x4,
+        _bitmap_render_flag_player_emblem = 0x8,
+        _bitmap_render_flag_emblem_valid = 0x10,
+        _bitmap_render_flag_network_mode_live_logo = 0x8000
+    };
     unsigned long definition_flags = m_definition.flags;
     bool scaled = (definition_flags >> 4) & 1;
     bool player_emblem = (definition_flags >> 5) & 1;
     if (scaled)
-        bitmap_render_data->flags |= 4;
+        bitmap_render_data->flags |= _bitmap_render_flag_scaled;
     else
-        bitmap_render_data->flags &= ~4;
+        bitmap_render_data->flags &= ~_bitmap_render_flag_scaled;
     if (player_emblem)
-        bitmap_render_data->flags |= 8;
+        bitmap_render_data->flags |= _bitmap_render_flag_player_emblem;
     else
-        bitmap_render_data->flags &= ~8;
+        bitmap_render_data->flags &= ~_bitmap_render_flag_player_emblem;
     long bitmap_definition_index = m_override_bitmap_index;
     if (bitmap_definition_index == -1)
         bitmap_definition_index = m_definition.bitmap_definition_index;
@@ -398,9 +405,9 @@ void c_gui_bitmap_widget::assemble_render_data(s_gui_widget_render_data *render_
                 }
             }
             if (found)
-                bitmap_render_data->flags |= 0x10;
+                bitmap_render_data->flags |= _bitmap_render_flag_emblem_valid;
             else
-                bitmap_render_data->flags &= ~0x10;
+                bitmap_render_data->flags &= ~_bitmap_render_flag_emblem_valid;
         }
         else
         {
@@ -422,9 +429,9 @@ void c_gui_bitmap_widget::assemble_render_data(s_gui_widget_render_data *render_
         }
     }
     if (is_network_mode_live_logo)
-        bitmap_render_data->flags |= 0x8000;
+        bitmap_render_data->flags |= _bitmap_render_flag_network_mode_live_logo;
     else
-        bitmap_render_data->flags &= ~0x8000;
+        bitmap_render_data->flags &= ~_bitmap_render_flag_network_mode_live_logo;
     {
         real_argb_color tint;
         const real_argb_color *cumulative_tint = get_cumulative_color_tint(&tint);
@@ -433,7 +440,7 @@ void c_gui_bitmap_widget::assemble_render_data(s_gui_widget_render_data *render_
     bitmap_render_data->texture_offset = m_animated_state.texture_offset;
     bitmap_render_data->blend_method = PIN(m_definition.blend_method, 0, 12);
     bitmap_render_data->shader_definition_index = m_definition.shader_definition_index;
-    bool clip_to_window = (bitmap_render_data->flags >> 2) & 1;
+    bool clip_to_window = (bitmap_render_data->flags & _bitmap_render_flag_scaled) != 0;
     if (clip_to_window)
     {
         real_rectangle2d bounds;
@@ -698,7 +705,11 @@ extern "C" void c_gui_bitmap_widget_render(const s_gui_bitmap_widget_render_data
                     texture_bottom = bounds->y1;
                 }
             }
-            flipped = bitmap ? TEST_BIT(bitmap->flags, 2) : false;
+            enum
+            {
+                _bitmap_swap_axes_bit = 2,
+            };
+            flipped = bitmap ? TEST_BIT(bitmap->flags, _bitmap_swap_axes_bit) : false;
         }
 
         bool bitmaps_ready = true;

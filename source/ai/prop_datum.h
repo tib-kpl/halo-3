@@ -20,6 +20,17 @@ union s_prop_search_area
 };
 #pragma pack(pop)
 
+enum e_prop_dialogue_flags
+{
+    _prop_dialogue_flag_visible_pattern_bit = 0,
+    _prop_dialogue_flag_hostile_pattern_bit = 1,
+    _prop_dialogue_flag_calculated_bit = 4,
+
+    _prop_dialogue_flag_visible_pattern = 1 << _prop_dialogue_flag_visible_pattern_bit,
+    _prop_dialogue_flag_hostile_pattern = 1 << _prop_dialogue_flag_hostile_pattern_bit,
+    _prop_dialogue_flag_calculated = 1 << _prop_dialogue_flag_calculated_bit
+};
+
 // A single AI prop: salience, ownership, dialogue, and search state.
 struct prop_datum
 {
@@ -88,9 +99,7 @@ static_assert(offsetof(prop_datum, ineffability_ticks) == 0x34, "prop_datum_off_
 static_assert(offsetof(prop_datum, discarded_areas) == 0x3a, "prop_datum_discarded_areas_offset");
 static_assert(offsetof(prop_datum, search_area) == 0x50, "prop_datum_search_area_offset");
 
-// March: c_game_state_consumer_datum_array<tracking_datum> over props.obj's tracking_data (TLS 0x831df768, 0x100-byte
-// datums). prop_state_get returns &state when the prop ref has a view; prop_view_get returns the view bytes after it
-// (the byte-array alias is retained for existing readers).
+// Tracking datum for AI props: prop_state_get returns &state and prop_view_get returns the view bytes after it.
 struct tracking_datum
 {
     short identifier; // datum salt

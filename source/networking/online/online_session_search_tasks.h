@@ -38,7 +38,6 @@ public:
     virtual const char *get_context_string() const;
     virtual unsigned long start(void *overlapped);
     const void *get_results_buffer() const { return m_results_buffer; }
-    // March initialize: release members retain the same order after the 8-byte base.
     __forceinline void initialize(const s_transport_secure_identifier *session_id, e_controller_index controller_index)
     {
         memcpy(&m_session_id, session_id, sizeof(m_session_id));

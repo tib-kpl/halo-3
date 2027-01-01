@@ -2,6 +2,7 @@
 #define INTERFACE_GUI_SCREENS_START_MENU_PANES_GAME_MULTIPLAYER_START_MENU_GAME_MULTIPLAYER_H
 
 #include "shell/shell.h"
+#include "tag_files/string_id_defines.h"
 #include "interface/gui_screens/start_menu/start_menu_pane_screen_widget.h"
 
 class c_start_menu_game_multiplayer : public c_start_menu_pane_screen_widget
@@ -9,7 +10,7 @@ class c_start_menu_game_multiplayer : public c_start_menu_pane_screen_widget
 public:
     __forceinline c_start_menu_game_multiplayer(long name) : c_start_menu_pane_screen_widget(name)
     {
-        m_automatic_button_key = 0x10047; // a_confirm_b_cancel
+        m_automatic_button_key = STRING_ID(gui, a_confirm_b_cancel); // a_confirm_b_cancel
         m_translation = 0.0f;
         m_rotation = 0.0f;
     }

@@ -551,7 +551,7 @@ static __forceinline float player_effect_camera_random()
 // PC (port/sdk/d3d/null_device.cpp): whether the frames between two ticks are drawn interpolated (HALO3_FPS above 30).
 extern "C" unsigned long port_d3d_frame_interpolation(void);
 
-// tmp/probe (GAME-CHANGES "High-Hz camera"): camera shake and kicks at frame rates above the tick rate.
+// PC port: camera shake and kicks at frame rates above the tick rate.
 // player_effect_apply_camera_effect_matrix runs once a main-loop pass (observer_update, observer_apply_camera_effect).
 // Its shakes (a damage response's camera shake: every jump's landing shakes the camera 8 ticks, up to 8 mm; the Cortana
 // effect's; a script's) take a new random direction at every call, and their envelopes and the camera impulse (a
@@ -887,49 +887,60 @@ void player_effect_render(long user_index)
         height = 480;
     }
     long blend_mode;
+    enum e_screen_flash_type
+    {
+        _screen_flash_type_lighten = 0,
+        _screen_flash_type_darken,
+        _screen_flash_type_blend,
+        _screen_flash_type_double_multiply,
+        _screen_flash_type_max,
+        _screen_flash_type_multiply_add,
+        _screen_flash_type_invert,
+        k_number_of_screen_flash_types
+    };
     unsigned long pixel;
     {
         real_argb_color color = flash.color;
         switch (flash.type)
         {
-        case 0:
-            blend_mode = 1;
+        case _screen_flash_type_lighten:
+            blend_mode = c_rasterizer::_alpha_blend_additive;
             real_rgb_color_scale(&color.rgb, intensity, &color.rgb);
             color.alpha = color.alpha * intensity;
             break;
-        case 1:
+        case _screen_flash_type_darken:
         {
-            blend_mode = 2;
+            blend_mode = c_rasterizer::_alpha_blend_multiply;
             float bias = 1.0f - intensity;
             real_argb_color_scale(&color, intensity, &color);
             real_argb_color_bias(&color, bias, &color);
             break;
         }
-        case 2:
-            blend_mode = 3;
+        case _screen_flash_type_blend:
+            blend_mode = c_rasterizer::_alpha_blend_alpha_blend;
             color.alpha = color.alpha * intensity;
             break;
-        case 3:
+        case _screen_flash_type_double_multiply:
         {
-            blend_mode = 4;
+            blend_mode = c_rasterizer::_alpha_blend_double_multiply;
             float bias = 1.0f - intensity;
             real_argb_color_scale(&color, intensity, &color);
             real_argb_color_bias(&color, bias, &color);
             break;
         }
-        case 4:
-            blend_mode = 6;
+        case _screen_flash_type_max:
+            blend_mode = c_rasterizer::_alpha_blend_maximum;
             real_argb_color_scale(&color, intensity, &color);
             break;
-        case 5:
+        case _screen_flash_type_multiply_add:
         {
-            blend_mode = 7;
+            blend_mode = c_rasterizer::_alpha_blend_multiply_add;
             color.alpha = color.alpha * intensity;
             real_argb_color_scale(&color, intensity, &color);
             break;
         }
-        case 6:
-            blend_mode = 10;
+        case _screen_flash_type_invert:
+            blend_mode = c_rasterizer::_alpha_blend_inv_alpha_blend;
             color.alpha = color.alpha * (1.0f - intensity);
             break;
         default:

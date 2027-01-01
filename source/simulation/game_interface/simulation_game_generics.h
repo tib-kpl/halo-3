@@ -67,8 +67,7 @@ public:
 };
 
 #if defined(__clang__)
-// PC: the garbage definition is the generic one with its own type, name and create_object: retail vtable 0x82049100 is
-// 0x82049068 with slots 0, 1 and 32 replaced.
+// Garbage entity definition: extends the generic definition with its own type, name, and create_object.
 class c_simulation_generic_garbage_entity_definition : public c_simulation_generic_entity_definition
 {
 public:

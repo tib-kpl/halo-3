@@ -9,7 +9,7 @@ extern "C" bool network_player_name_is_random(const wchar_t *name);
 extern "C" bool network_get_random_player_name(wchar_t *name, long size);
 real_rgb_color network_get_team_color(e_game_team team_index);
 
-// Data defined in tu/networkinglibxbox/network_utilities.cpp that other units use.
+// Data defined in source/networking/network_utilities.cpp that other units use.
 
 extern const long k_network_compatible_version;
 

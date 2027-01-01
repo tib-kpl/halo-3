@@ -26,3 +26,22 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+Third-Party Components
+
+The restrictions above apply solely to original code authored for this project.
+Third-party components included in this repository remain licensed under their
+own terms, with no additional restrictions imposed:
+
+- FFmpeg-derived audio and video decoders (`port/sdk/audio/xma_decoder.c`,
+  `port/sdk/audio/wmapro_tables.h`, `port/sdk/bink/bink_codec.c`,
+  `port/sdk/bink/bink_tables.h`): GNU Lesser General Public License v2.1 or
+  later (see `COPYING.LESSER`).
+- Recast Navigation (`third_party/recastnavigation/`): zlib License (see
+  `third_party/recastnavigation/License.txt`).
+- zlib 1.1.4 derivatives (`third_party/zlib/`, `third_party/xdk/d3dx9/deflate.*`):
+  zlib License (notices preserved in file headers).
+- IJG libjpeg, libpng, and DirectXTex derivatives (`third_party/xdk/d3dx9/`):
+  IJG, libpng, and MIT Licenses respectively (notices preserved in file headers).

@@ -11,6 +11,10 @@ void c_rasterizer::draw_primitive(c_rasterizer_index_buffer::e_primitive_type ty
 void c_rasterizer::draw_indexed_primitive(const c_rasterizer_index_buffer *indices, long base_vertex_index,
                                           long num_vertices, long min_index, long index_count)
 {
+#if !defined(_XBOX) || defined(__clang__)
+    if (!indices || !indices->get_d3d_buffer())
+        return;
+#endif
     long triangle_count = indices->get_primitive_type() == c_rasterizer_index_buffer::_primitive_type_triangle_strip
                               ? index_count - 2
                               : index_count / 3;

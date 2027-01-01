@@ -20,6 +20,15 @@ struct recorded_animation_definition
     s_tag_data recorded_animation_event_stream;
 };
 
+enum e_animation_thread_flags
+{
+    _animation_thread_flag_finished = 1 << 0,
+    _animation_thread_flag_killed = 1 << 1,
+    _animation_thread_flag_was_controllable = 1 << 2,
+    _animation_thread_flag_delete_unit_on_finish = 1 << 3,
+    _animation_thread_flag_hover_vehicle_on_finish = 1 << 4,
+};
+
 // Datum of the animation_threads data array.
 struct animation_thread
 {

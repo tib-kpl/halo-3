@@ -5,8 +5,6 @@
 #include "phys/phys_dynamics.h"
 #include "phys/phys_statistics_collector.h"
 
-/* Havok math types: the layouts of tu/blamlibxbox/havok_component.cpp, with the members this unit uses */
-
 void destroy_loaded_box_motion(void *object)
 {
     static_cast<phys_box_motion *>(object)->~phys_box_motion();

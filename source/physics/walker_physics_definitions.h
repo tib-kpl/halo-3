@@ -8,8 +8,7 @@
 
 struct s_walker_leg_definition;
 
-// Shared by walker_physics and vehicle_type_mantis. Middle tuning fields named from
-// TagTool Vehicle.WalkerPhysicsDefinition (0x78 total; mantis holds the 0x38 tail).
+// Shared by walker_physics and vehicle_type_mantis (0x78 bytes total; mantis holds the 0x38 tail).
 struct s_walker_physics_definition
 {
     float forward_stride;

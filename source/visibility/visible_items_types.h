@@ -6,6 +6,14 @@
 #include "objects/cluster_reference.h"
 #include "render/render_objects_static_lighting_setup_types.h"
 
+enum e_object_hierarchy_flags
+{
+    _object_hierarchy_lit_bit = 0,
+    _object_hierarchy_casts_shadow_bit = 1,
+    _object_hierarchy_visible_bit = 2,
+    _object_hierarchy_render_bit = 3
+};
+
 #pragma pack(push, 2)
 struct s_object_hierarchy
 {

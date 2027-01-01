@@ -5,6 +5,22 @@
 #include "objects/object_types.h"
 #include "math/real_math_types.h"
 
+enum e_damage_aftermath_flags
+{
+    _damage_aftermath_body_depleted_bit = 0,
+    _damage_aftermath_shield_depleted_bit = 1,
+    _damage_aftermath_area_of_effect_bit = 2,
+    _damage_aftermath_body_damaged_bit = 3,
+    _damage_aftermath_headshot_bit = 4,
+    _damage_aftermath_silent_bit = 5,
+    _damage_aftermath_cannot_die_bit = 6,
+    _damage_aftermath_accelerated_bit = 7,
+    _damage_aftermath_aoe_core_bit = 8,
+    _damage_aftermath_delete_object_bit = 9,
+    _damage_aftermath_emp_bit = 10,
+    _damage_aftermath_silent_kill_bit = 11
+};
+
 // Damage aftermath result shared by creatures and units.
 struct s_damage_aftermath_result_data
 {

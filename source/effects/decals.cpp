@@ -1968,7 +1968,7 @@ void c_decal_system::render_all(c_decal_definition::e_pass pass)
     D3DDevice_SetRenderState_PrimitiveResetEnable(c_rasterizer::get_device(), TRUE);
     D3DDevice_SetRenderState_PrimitiveResetIndex(c_rasterizer::get_device(), 0xffff);
     if (pass == c_decal_definition::_pass_default)
-        c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)19);
+        c_rasterizer::set_render_target(1, c_rasterizer::_surface_normal);
     else
         D3DDevice_SetRenderState_ColorWriteEnable(
             c_rasterizer::get_device(), D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
@@ -2547,9 +2547,13 @@ bool c_decal_system::collide(const real_point3d *point, const real_vector3d *vec
         k_collision_test_all_objects.collision_flags | k_collision_test_structure_and_water.collision_flags;
     const unsigned long &object_flags =
         k_collision_test_all_objects.object_flags | k_collision_test_structure_and_water.object_flags;
+    enum
+    {
+        _collision_test_objects_bit = 0
+    };
     s_collision_test_flags flags;
-    flags.collision_flags = collision_flags | FLAG(14);
-    flags.object_flags = object_flags | FLAG(0);
+    flags.collision_flags = collision_flags | FLAG(_collision_test_ignore_invisible_surfaces_bit);
+    flags.object_flags = object_flags | FLAG(_collision_test_objects_bit);
     s_collision_tester tester;
     tester.flags = flags;
     tester.point = *point;
@@ -2560,9 +2564,9 @@ bool c_decal_system::collide(const real_point3d *point, const real_vector3d *vec
     tester.structure_index = NONE;
     tester.instance_index = NONE;
     if (definition->get_no_structure_collision())
-        tester.flags.collision_flags &= ~FLAG(0);
+        tester.flags.collision_flags &= ~FLAG(_collision_test_structure_bit);
     if (definition->get_no_instance_collision())
-        tester.flags.collision_flags &= ~FLAG(3);
+        tester.flags.collision_flags &= ~FLAG(_collision_test_instanced_geometry_bit);
     tester.set_length(1.0f);
     tester.offset_by(&tester.vector, -0.01f);
     s_decal_collision_result *collision = collisions->end();
@@ -2591,7 +2595,7 @@ bool c_decal_system::collide(const real_point3d *point, const real_vector3d *vec
                     tester.flags,         *collision->get_point(),    *collision->get_normal(),
                     tester.radius,        tester.ignore_object_index, tester.structure_index,
                     tester.instance_index};
-                back_tester.flags.collision_flags &= ~FLAG(3);
+                back_tester.flags.collision_flags &= ~FLAG(_collision_test_instanced_geometry_bit);
                 back_tester.set_length(-cylinder.height);
                 back_tester.offset_by(&back_tester.vector, -0.5f);
                 if (back_tester.test_vector(secondary) && cylinder.contains_point(secondary->get_point()))
@@ -2605,7 +2609,8 @@ bool c_decal_system::collide(const real_point3d *point, const real_vector3d *vec
                 tester.flags,         *collision->get_point(),    *collision->get_normal(),
                 tester.radius,        tester.ignore_object_index, tester.structure_index,
                 tester.instance_index};
-            instance_tester.flags.collision_flags &= ~(FLAG(0) | FLAG(1));
+            instance_tester.flags.collision_flags &=
+                ~(FLAG(_collision_test_structure_bit) | FLAG(_collision_test_water_bit));
             instance_tester.set_length(-cylinder.height);
             instance_tester.offset_by(&instance_tester.vector, -0.5f);
             long ignore_instance_index =
@@ -2698,20 +2703,26 @@ extern "C" long decal_system_create(unsigned char type, long system_index, long 
         normalize3d(&system->m_projection.rotation.left);
         decals_cross_product3d(&system->m_projection.rotation.forward, &system->m_projection.rotation.left,
                                &system->m_projection.rotation.up);
+        enum
+        {
+            _decal_system_flag_random_rotation_bit = 0,
+            _decal_system_runtime_flag_flip_u = 1 << 1,
+            _decal_system_runtime_flag_flip_v = 1 << 2
+        };
         system->m_rotation = 0.0f;
-        if (TEST_BIT(definition->flags, 0))
+        if (TEST_BIT(definition->flags, _decal_system_flag_random_rotation_bit))
             system->m_rotation = _real_random_range(get_local_random_seed_address(), 0.0f, 6.2831855f);
         if ((bool)((definition->flags >> 1) & 1))
         {
             random_seed_next(get_local_random_seed_address());
             if (TEST_BIT(*get_local_random_seed_address(), 31))
-                system->m_flags |= 2;
+                system->m_flags |= _decal_system_runtime_flag_flip_u;
         }
         if ((bool)((definition->flags >> 2) & 1))
         {
             random_seed_next(get_local_random_seed_address());
             if (TEST_BIT(*get_local_random_seed_address(), 31))
-                system->m_flags |= 4;
+                system->m_flags |= _decal_system_runtime_flag_flip_v;
         }
         real_matrix4x3 rotation = *global_identity4x3;
         matrix4x3_rotation_from_axis_and_angle(&rotation, global_forward3d, decals_sine(system->m_rotation),

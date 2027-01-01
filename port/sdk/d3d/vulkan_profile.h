@@ -156,7 +156,7 @@ inline const char *requirement(const s_device_features &f, const VkPhysicalDevic
     if (l.maxBoundDescriptorSets < 2) return "two descriptor sets";
     if (!abi) return nullptr;
     if (abi == performance) {
-        // Compacted cleanroom varyings occupy locations 0..15 (<= 64 components, the Vulkan 1.0/1.1 spec minimum).
+        // Compacted performance varyings occupy locations 0..15 (<= 64 components, the Vulkan 1.0/1.1 spec minimum).
         if (l.maxVertexOutputComponents < 64 || l.maxFragmentInputComponents < 64)
             return "64 vertex output and fragment input components for Performance shaders";
         if (l.maxPerStageDescriptorSampledImages < 17) return "17 sampled images per Performance shader stage";

@@ -2,7 +2,7 @@
 // (JFIF / Adobe, the IJG libjpeg 6b defaults d3dx9.lib decodes with: the ISLOW integer IDCT, fancy 2x upsampling and
 // libjpeg's fixed-point YCbCr conversion) and PNG (every colour type and bit depth, Adam7, through the zlib interface
 // the game links, port/sdk/runtime/zlib_shim.cpp). Self-contained C++ with C-style data: no C library beyond
-// malloc / free / memcpy / memset. Built with the SDK code (halo3_sdk) and by the tmp/ tests.
+// malloc / free / memcpy / memset. Built with the SDK code (halo3_sdk) and standalone unit tests.
 #ifndef PORT_SDK_D3D_D3DX_DECODE_H
 #define PORT_SDK_D3D_D3DX_DECODE_H
 

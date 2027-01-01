@@ -67,6 +67,23 @@ bool c_simulation_object_entity_definition::object_entity_can_be_created(
     return result;
 }
 
+enum e_simulation_item_update_flag
+{
+    k_simulation_item_object_update_flag_mask = 0x3fff,
+    _simulation_item_update_flag_at_rest_bit = 14,
+    _simulation_item_update_flag_equipment_deployed_bit = 15,
+    _simulation_item_update_flag_equipment_activated_bit = 16,
+    _simulation_item_update_flag_equipment_creator_bit = 17,
+    k_simulation_item_update_flag_at_rest = FLAG(_simulation_item_update_flag_at_rest_bit),
+    k_simulation_item_update_flag_equipment_deployed = FLAG(_simulation_item_update_flag_equipment_deployed_bit),
+    k_simulation_item_update_flag_equipment_activated = FLAG(_simulation_item_update_flag_equipment_activated_bit),
+    k_simulation_item_update_flag_equipment_creator = FLAG(_simulation_item_update_flag_equipment_creator_bit),
+    k_simulation_item_update_flag_all = k_simulation_item_update_flag_at_rest |
+                                        k_simulation_item_update_flag_equipment_deployed |
+                                        k_simulation_item_update_flag_equipment_activated |
+                                        k_simulation_item_update_flag_equipment_creator
+};
+
 long c_simulation_item_entity_definition::update_minimum_required_bits(const s_simulation_entity *entity,
                                                                        const s_entity_update_data *update)
 {
@@ -74,13 +91,13 @@ long c_simulation_item_entity_definition::update_minimum_required_bits(const s_s
     long value;
     object_calculate_update_requirements(entity, update, &value);
     value += 4;
-    if ((update_mask & 0x4000) != 0 && value > 19)
+    if ((update_mask & k_simulation_item_update_flag_at_rest) != 0 && value > 19)
         value = 19;
-    if ((update_mask & 0x8000) != 0 && value > 19)
+    if ((update_mask & k_simulation_item_update_flag_equipment_deployed) != 0 && value > 19)
         value = 19;
-    if ((update_mask & 0x10000) != 0 && value > 19)
+    if ((update_mask & k_simulation_item_update_flag_equipment_activated) != 0 && value > 19)
         value = 19;
-    if ((update_mask & 0x20000) != 0 && value > 23)
+    if ((update_mask & k_simulation_item_update_flag_equipment_creator) != 0 && value > 23)
         value = 23;
     return value;
 }
@@ -109,23 +126,27 @@ bool c_simulation_item_entity_definition::item_update_encode(bool initial_update
     bool result = false;
     const s_simulation_item_state_data *state = (const s_simulation_item_state_data *)state_data;
     if (c_simulation_object_entity_definition::object_update_encode(
-            initial_update, update_mask & 0x3fff, updated_mask, telemetry,
+            initial_update, update_mask & k_simulation_item_object_update_flag_mask, updated_mask, telemetry,
             (const s_simulation_object_state_data *)state, packet, maximum_bits + 4,
             ensure_object_position_update_quantization_inside_bsp(), final_update))
     {
         c_entity_update_encode_helper helper;
-        if (helper.make_room_for_update(packet, maximum_bits, 14, 4, update_mask & 0x3c000))
+        if (helper.make_room_for_update(packet, maximum_bits, _simulation_item_update_flag_at_rest_bit, 4,
+                                        update_mask & k_simulation_item_update_flag_all))
         {
-            if (helper.write_component_header(14, "at-rest-exists"))
+            if (helper.write_component_header(_simulation_item_update_flag_at_rest_bit, "at-rest-exists"))
                 packet->write_bool("at-rest", state->at_rest);
             helper.finish_component();
-            if (helper.write_component_header(15, "equipment-deployed-exists"))
+            if (helper.write_component_header(_simulation_item_update_flag_equipment_deployed_bit,
+                                              "equipment-deployed-exists"))
                 packet->write_bool("equipment-deployed", state->equipment_deployed);
             helper.finish_component();
-            if (helper.write_component_header(16, "equipment-activated-exists"))
+            if (helper.write_component_header(_simulation_item_update_flag_equipment_activated_bit,
+                                              "equipment-activated-exists"))
                 packet->write_bool("equipment-activated", state->equipment_activated);
             helper.finish_component();
-            if (helper.write_component_header(17, "equipment-creator-exists"))
+            if (helper.write_component_header(_simulation_item_update_flag_equipment_creator_bit,
+                                              "equipment-creator-exists"))
                 packet->write_integer("equipment-creator", state->equipment_creator_player_index + 1, 5);
             helper.finish_component();
             helper.finish_update(updated_mask);
@@ -146,22 +167,22 @@ bool simulation_item_decode_update(c_simulation_item_entity_definition *entity_d
     if (packet->read_bool("at-rest-exists"))
     {
         state->at_rest = packet->read_bool("at-rest");
-        *update_mask |= 0x4000;
+        *update_mask |= k_simulation_item_update_flag_at_rest;
     }
     if (packet->read_bool("equipment-deployed-exists"))
     {
         state->equipment_deployed = packet->read_bool("equipment-deployed");
-        *update_mask |= 0x8000;
+        *update_mask |= k_simulation_item_update_flag_equipment_deployed;
     }
     if (packet->read_bool("equipment-activated-exists"))
     {
         state->equipment_activated = packet->read_bool("equipment-activated");
-        *update_mask |= 0x10000;
+        *update_mask |= k_simulation_item_update_flag_equipment_activated;
     }
     if (packet->read_bool("equipment-creator-exists"))
     {
         state->equipment_creator_player_index = packet->read_integer("equipment-creator", 5) - 1;
-        *update_mask |= 0x20000;
+        *update_mask |= k_simulation_item_update_flag_equipment_creator;
         if (state->equipment_creator_player_index != -1 &&
             (state->equipment_creator_player_index < 0 || state->equipment_creator_player_index >= 16))
             valid = false;
@@ -204,22 +225,23 @@ unsigned long c_simulation_item_entity_definition::handle_object_update(long obj
     unsigned char active;
     short inventory_index;
     object = object_get(object_index);
-    result = c_simulation_object_entity_definition::object_handle_update(object_index, update_mask & 0x3fff,
-                                                                         (s_simulation_object_state_data *)state_data);
+    result = c_simulation_object_entity_definition::object_handle_update(
+        object_index, update_mask & k_simulation_item_object_update_flag_mask,
+        (s_simulation_object_state_data *)state_data);
     s_simulation_item_state_data *state = (s_simulation_item_state_data *)state_data;
-    if ((update_mask & 0x4000) != 0)
+    if ((update_mask & k_simulation_item_update_flag_at_rest) != 0)
     {
         at_rest = (unsigned char)((object->physics_flags >> 9) & 1);
         if (at_rest != state->at_rest_byte)
         {
-            result |= 0x4000;
+            result |= k_simulation_item_update_flag_at_rest;
             state->at_rest_byte = at_rest;
         }
     }
-    if ((update_mask & 0x8000) != 0)
+    if ((update_mask & k_simulation_item_update_flag_equipment_deployed) != 0)
     {
         is_special = 0;
-        if (((1 << object->object_type) & 8) != 0)
+        if (((1 << object->object_type) & _object_mask_equipment) != 0)
         {
             if ((unsigned short)object_get(object_index)->animation.offset != 0xffff)
                 is_special =
@@ -227,14 +249,14 @@ unsigned long c_simulation_item_entity_definition::handle_object_update(long obj
         }
         if (is_special != state->equipment_deployed_byte)
         {
-            result |= 0x8000;
+            result |= k_simulation_item_update_flag_equipment_deployed;
             state->equipment_deployed_byte = is_special;
         }
     }
-    if ((update_mask & 0x10000) != 0)
+    if ((update_mask & k_simulation_item_update_flag_equipment_activated) != 0)
     {
         is_active = 0;
-        if (((1 << object->object_type) & 8) != 0)
+        if (((1 << object->object_type) & _object_mask_equipment) != 0)
         {
             active_fraction = equipment_active_fraction(object_index);
             active = active_fraction > 0.0f ? 1 : 0;
@@ -242,14 +264,14 @@ unsigned long c_simulation_item_entity_definition::handle_object_update(long obj
         }
         if (is_active != state->equipment_activated_byte)
         {
-            result |= 0x10000;
+            result |= k_simulation_item_update_flag_equipment_activated;
             state->equipment_activated_byte = is_active;
         }
     }
-    if ((update_mask & 0x20000) != 0)
+    if ((update_mask & k_simulation_item_update_flag_equipment_creator) != 0)
     {
         inventory_index = -1;
-        if (((1 << object->object_type) & 8) != 0)
+        if (((1 << object->object_type) & _object_mask_equipment) != 0)
         {
             equipment_index = ((equipment_datum *)object)->creator_damage_owner.player_index;
             if (equipment_index != -1)
@@ -258,7 +280,7 @@ unsigned long c_simulation_item_entity_definition::handle_object_update(long obj
         if (inventory_index != state->equipment_creator_player_index)
         {
             state->equipment_creator_player_index = inventory_index;
-            return result | 0x20000;
+            return result | k_simulation_item_update_flag_equipment_creator;
         }
     }
     return result;
@@ -270,16 +292,16 @@ void c_simulation_item_entity_definition::apply_object_update(long object_index,
     (void)state_data_size;
     object_datum *object;
     const s_simulation_item_state_data *state = static_cast<const s_simulation_item_state_data *>(state_data);
-    if ((update_mask & 0x3fff) != 0)
-        object_apply_update(object_index, update_mask & 0x3fff,
+    if ((update_mask & k_simulation_item_object_update_flag_mask) != 0)
+        object_apply_update(object_index, update_mask & k_simulation_item_object_update_flag_mask,
                             static_cast<const s_simulation_object_state_data *>(state_data));
-    if ((update_mask & 0x4000) != 0)
+    if ((update_mask & k_simulation_item_update_flag_at_rest) != 0)
         object_set_at_rest(object_index, state->at_rest);
     s_object_header *header = object_header_get(object_index);
-    if (((1 << header->object_type) & 8) != 0)
+    if (((1 << header->object_type) & _object_mask_equipment) != 0)
     {
         object = (object_datum *)header->datum;
-        if ((update_mask & 0x8000) != 0 && state->equipment_deployed)
+        if ((update_mask & k_simulation_item_update_flag_equipment_deployed) != 0 && state->equipment_deployed)
         {
             unsigned short manager_offset = (unsigned short)header->datum->animation.offset;
             if (manager_offset != 0xffff)
@@ -288,9 +310,9 @@ void c_simulation_item_entity_definition::apply_object_update(long object_index,
                 manager->set_goal(226, 226, 226, 710, 130, 29);
             }
         }
-        if ((update_mask & 0x10000) != 0 && state->equipment_activated)
+        if ((update_mask & k_simulation_item_update_flag_equipment_activated) != 0 && state->equipment_activated)
             ((equipment_datum *)object)->activation_time = game_time_get();
-        if ((update_mask & 0x20000) != 0)
+        if ((update_mask & k_simulation_item_update_flag_equipment_creator) != 0)
         {
             long player_index = state->equipment_creator_player_index;
             s_damage_owner owner = k_damage_owner_unknown;

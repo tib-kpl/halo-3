@@ -10,8 +10,10 @@ class c_abstract_button;
 
 bool input_abstraction_input_frame_advanced();
 unsigned char input_abstraction_button_down_input_frames(long controller_index, const c_abstract_button &button);
+bool input_abstraction_keyboard_action_only(long controller_index);
+void input_abstraction_latch_controller_buttons(long controller_index);
 
-// Data defined in tu/blamlibxbox/input_abstraction.cpp that other units use.
+// Data defined in source/input/input_abstraction.cpp that other units use.
 
 struct s_input_abstraction_globals;
 

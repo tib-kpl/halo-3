@@ -5,7 +5,6 @@
 #include "phys/phys_volume_overlap_listener.h"
 #include "phys/phys_world_deletion_listener.h"
 
-// Virtual interface confirmed by March 0x834e7408..0x834e81f8.
 class phys_broadphase_border : public phys_ref_object,
                                protected phys_world_deletion_listener,
                                protected phys_volume_overlap_listener

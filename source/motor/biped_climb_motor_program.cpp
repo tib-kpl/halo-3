@@ -77,31 +77,31 @@ void biped_climb_get_state_animation_from_physics(
     {
         switch (animation_state)
         {
-        case 1:
+        case s_character_physics_update_output_datum::_animation_state_idle:
             *definition_index = _string_id_idle;
             break;
-        case 2:
+        case s_character_physics_update_output_datum::_animation_state_move_right:
             *definition_index = _string_id_move_right;
             break;
-        case 3:
+        case s_character_physics_update_output_datum::_animation_state_move_left:
             *definition_index = _string_id_move_left;
             break;
-        case 4:
+        case s_character_physics_update_output_datum::_animation_state_move_front:
             *definition_index = _string_id_move_front;
             break;
-        case 5:
+        case s_character_physics_update_output_datum::_animation_state_move_back:
             *definition_index = _string_id_move_back;
             break;
-        case 6:
+        case s_character_physics_update_output_datum::_animation_state_stunned_right:
             *definition_index = _string_id_stunned_right;
             break;
-        case 7:
+        case s_character_physics_update_output_datum::_animation_state_stunned_left:
             *definition_index = _string_id_stunned_left;
             break;
-        case 8:
+        case s_character_physics_update_output_datum::_animation_state_stunned_front:
             *definition_index = _string_id_stunned_front;
             break;
-        case 9:
+        case s_character_physics_update_output_datum::_animation_state_stunned_back:
             *definition_index = _string_id_stunned_back;
             break;
         case s_character_physics_update_output_datum::_animation_state_climb_up:
@@ -315,7 +315,11 @@ bool biped_climb_update(long object_index)
                 break;
             }
             state->animation_type = animation_type;
-            if (unit->biped.physics.m_flags & FLAG(1))
+            enum e_character_physics_component_flags
+            {
+                _character_physics_climbing_contact_bit = 1
+            };
+            if (TEST_BIT(unit->biped.physics.m_flags, _character_physics_climbing_contact_bit))
             {
                 if (state->ticks < 127)
                     state->ticks++;

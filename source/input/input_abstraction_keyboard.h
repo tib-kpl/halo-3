@@ -1,8 +1,8 @@
 #ifndef INPUT_INPUT_ABSTRACTION_KEYBOARD_H
 #define INPUT_INPUT_ABSTRACTION_KEYBOARD_H
 
-// PC port (port/probe copies of tu/blamlibxbox/input_abstraction.cpp and player_control.cpp; GAME-CHANGES "Keyboard
-// and mouse"): the keyboard and mouse as a second device of the input abstraction.
+// PC port: keyboard and mouse support layered as a second device in the input abstraction
+// (see source/input/input_abstraction.cpp and source/game/player_control.cpp).
 //
 // On the console each controller has 16 buttons (s_game_input_state::buttons) and the profile's button preset maps
 // Halo 3's 28 game actions onto them (abstract_buttons: several actions share a button, which the access contexts

@@ -660,7 +660,7 @@ PORT_MS_ABI int port_release_toast_consume(char *title_out, unsigned int title_c
     char *message_out, unsigned int message_cap)
 {
     static int checked;
-    if (checked)
+    if (checked || !k_port_release_notes[0].heading[0])
         return 0;
     checked = 1;
 

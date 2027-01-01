@@ -3,8 +3,7 @@
 
 #include "tag_files/tag_types.h"
 
-// March tag_api_interop.h:59..60 and tag_api_interop.cpp:361..362;
-// 82c9d678 reads address at +4, and 82cc2408 reads descriptor at +0.
+// Tag interop descriptor and data address pair.
 struct s_tag_interop
 {
     TAG_POINTER(void) descriptor;

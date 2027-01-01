@@ -1,14 +1,11 @@
-// port/tools/datagen: retail data and functions the game refers to but no unit defines (GAME-CHANGES B5, plan
-// criterion P3). `survey` sorts data stubs (below); `functions` sorts function stubs (see functions_survey).
-// For data, the Xbox build copies the bytes from the retail image; the PC build needs them defined in source. This
-// tool reads the retail image and sorts the data by what defining it in source takes.
+// port/tools/datagen: surveys retail data symbols referenced by the game that are not yet defined in source.
+// Reads the retail PE image and classifies each symbol (zero, text, scalar, strings, pointers, vtable, unknown).
 //
 // usage: datagen survey NAMES.txt RETAIL.pe REPO > survey.tsv
 //   NAMES.txt  data symbols to survey, one raw linker name per line (`_name` for C, `?name@@3...` for C++)
-//   RETAIL.pe  local/reference/default.pe: the loaded image, indexed by RVA (its section headers' raw offsets do not
-//              apply)
-//   REPO       repository root: addresses from every `// @address 0xRVA name` line in tu/ and from
-//              metadata/matching/data-owners.tsv (offset-0 rows)
+//   RETAIL.pe  loaded retail PE image, indexed by RVA (its section headers' raw offsets do not apply)
+//   REPO       repository root: addresses from `// @address 0xRVA name` lines in source/ and from
+//              port/build/symbols/{data-owners,tu-addresses}.tsv
 //
 // Columns: name, rva, section, size (to the next known address, at most 64 KiB), nonzero bytes, image-pointer words
 // (big-endian words inside the image), pointer targets by kind (function, string, vtable, data, other), class.
@@ -39,12 +36,8 @@ Known :: struct {
 }
 
 main :: proc() {
-	if len(os.args) == 6 && os.args[1] == "functions" {
-		functions_survey(os.args[2], os.args[3], os.args[4], os.args[5])
-		return
-	}
 	if len(os.args) != 5 || os.args[1] != "survey" {
-		fmt.eprintln("usage: datagen survey NAMES.txt RETAIL.pe REPO > survey.tsv\n       datagen functions NAMES.txt JUDGE_BUILD RETAIL_NAMES.tsv REPO > function-gaps.tsv")
+		fmt.eprintln("usage: datagen survey NAMES.txt RETAIL.pe REPO > survey.tsv")
 		os.exit(2)
 	}
 	names := read_lines(os.args[2])
@@ -257,133 +250,4 @@ is_text :: proc(bytes: []u8, wide: bool) -> bool {
 	if n == 0 || k + step > len(bytes) do return false
 	for ; k < len(bytes); k += 1 do if bytes[k] != 0 do return false
 	return true
-}
-
-// datagen functions NAMES.txt JUDGE_BUILD RETAIL_NAMES.tsv REPO > function-gaps.tsv
-//   NAMES.txt         function stubs, one name per line (stubgen's manifest spelling)
-//   JUDGE_BUILD       a judge run's build directory: link.tsv (every function the image compiles from tu/, by
-//                     retail address) and placed-alternates.tsv (caller names the Xbox build binds by address)
-//   RETAIL_NAMES.tsv  local/debugnames/retail-names.tsv (dev-map names, demangled names and ICF aliases by rva)
-//   REPO              metadata/matching/library-functions.tsv and the `// @address` lines in tu/
-// Columns: name, rva, class, defined_as (split: the symbol tu/ compiles at that address), object (library code: the
-// retail object file). Classes:
-//   folded     retail folded the function into another with identical code (ICF), which tu/ compiles: the source
-//              must define this one too (the same body);
-//   split      tu/ compiles the function under another name: the caller's name or signature differs from the
-//              definition's (the fix is in source: one name);
-//   generated  compiler-generated retail code (a constructor, an initializer, a vector iterator): the source must
-//              give the compiler what it needs to generate it (a real class, a real object);
-//   library    prebuilt SDK or middleware code the Xbox build links as is: the port implements it;
-//   virtual    no retail address: a virtual method a compiled vtable refers to, which the decomp defines as a free
-//              function or not at all (the fix is in source: a real member function);
-//   unknown    no retail address and not virtual.
-functions_survey :: proc(names_path, judge, retail_names_path, repo: string) {
-	names := read_lines(names_path)
-	placed := make(map[string]string) // rva -> symbol compiled from tu/
-	rva_of := make(map[string]string) // any known spelling -> rva
-	folded_rva := make(map[string]string) // names retail folded into another function (identical code, ICF) -> rva
-	for line, i in read_lines(strings.concatenate({judge, "/link.tsv"})) {
-		cols := strings.split(line, "\t")
-		if i > 0 && len(cols) >= 2 do placed[cols[0]] = cols[1]
-	}
-	for line, i in read_lines(strings.concatenate({judge, "/placed-alternates.tsv"})) {
-		cols := strings.split(line, "\t")
-		if i > 0 && len(cols) >= 2 && cols[1] not_in rva_of do rva_of[cols[1]] = cols[0]
-	}
-	for line, i in read_lines(retail_names_path) {
-		cols := strings.split(line, "\t")
-		if i == 0 || len(cols) < 8 do continue
-		for spelling in ([]string{cols[6], cols[7]}) do if len(spelling) > 0 && spelling not_in rva_of do rva_of[spelling] = cols[0]
-		if len(cols) >= 11 {
-			for alias in strings.fields(strings.join(strings.split(cols[10], ","), " ")) do if alias not_in folded_rva do folded_rva[alias] = cols[0]
-		}
-	}
-	for line, i in read_lines(strings.concatenate({repo, "/port/build/symbols/tu-addresses.tsv"})) {
-		if i == 0 do continue
-		cols := strings.split(line, "\t")
-		if len(cols) < 2 do continue
-		rva, ok := strconv.parse_u64(strings.trim_prefix(cols[0], "0x"), 16)
-		if !ok do continue
-		if rva >= IMAGE_BASE do rva -= IMAGE_BASE
-		if cols[1] not_in rva_of do rva_of[cols[1]] = fmt.aprintf("0x%x", rva)
-	}
-	for unit in list_units(strings.concatenate({repo, "/tu"})) {
-		data, err := os.read_entire_file(unit, context.allocator)
-		if err != nil do continue
-		for line in strings.split_lines(string(data)) {
-			rest := strings.trim_space(line)
-			if !strings.has_prefix(rest, "// @address 0x") do continue
-			fields := strings.fields(rest)
-			if len(fields) < 4 do continue
-			rva, ok := strconv.parse_u64(strings.trim_prefix(fields[2], "0x"), 16)
-			if !ok do continue
-			if rva >= IMAGE_BASE do rva -= IMAGE_BASE
-			if fields[3] not_in rva_of do rva_of[fields[3]] = fmt.aprintf("0x%x", rva)
-		}
-	}
-	library := make(map[string][2]string) // rva -> state, object
-	for line, i in read_lines(strings.concatenate({repo, "/port/build/symbols/library-functions.tsv"})) {
-		cols := strings.split(line, "\t")
-		if i > 0 && len(cols) >= 3 do library[cols[0]] = {cols[1], cols[2]}
-	}
-
-	b := strings.builder_make()
-	fmt.sbprintln(&b, "name\trva\tclass\tdefined_as\tobject")
-	counts := make(map[string]int)
-	for name in names {
-		rva, found := rva_of[name]
-		if !found {
-			if scoped, ok := ms_scoped_name(name); ok do rva, found = rva_of[scoped]
-		}
-		folded := false
-		if !found {
-			rva, found = folded_rva[name]
-			if !found {
-				if scoped, ok := ms_scoped_name(name); ok do rva, found = folded_rva[scoped]
-			}
-			folded = found
-		}
-		class, defined_as, object := "unknown", "-", "-"
-		switch {
-		case !found:
-			rva = "-"
-			if ms_is_virtual(name) do class = "virtual"
-		case rva in placed:
-			class, defined_as = folded ? "folded" : "split", placed[rva]
-		case rva in library:
-			entry := library[rva]
-			class, object = entry[0] == "generated" ? "generated" : "library", entry[1]
-		}
-		counts[class] += 1
-		fmt.sbprintf(&b, "%s\t%s\t%s\t%s\t%s\n", name, rva, class, defined_as, object)
-	}
-	os.write_string(os.stdout, strings.to_string(b))
-	keys: [dynamic]string
-	for k in counts do append(&keys, k)
-	slice.sort(keys[:])
-	for k in keys do fmt.eprintf("datagen: %s %d\n", k, counts[k])
-}
-
-// `?name@scope@outer@@...` -> `outer::scope::name`, the demangled spelling retail-names.tsv uses: retail mangles
-// members with the PowerPC convention (QAA) where clang's x86 build mangles thiscall (QAE), so the mangled spellings
-// differ while the scoped name does not.
-ms_scoped_name :: proc(name: string) -> (string, bool) {
-	if !strings.has_prefix(name, "?") || strings.has_prefix(name, "??") do return "", false
-	end := strings.index(name, "@@")
-	if end < 0 do return "", false
-	parts := strings.split(name[1:end], "@")
-	slice.reverse(parts)
-	return strings.join(parts, "::"), true
-}
-
-// MS mangling: the function-class letter after `@@` marks a virtual member (E/F private, M/N protected, U/V public).
-ms_is_virtual :: proc(name: string) -> bool {
-	if !strings.has_prefix(name, "?") do return false
-	at := strings.index(name, "@@")
-	if at < 0 || at + 2 >= len(name) do return false
-	switch name[at + 2] {
-	case 'E', 'F', 'M', 'N', 'U', 'V':
-		return true
-	}
-	return false
 }

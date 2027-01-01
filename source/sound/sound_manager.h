@@ -31,7 +31,7 @@ void channel_properties_initialize_from_sound(short channel_index, const sound_d
                                               s_sound_channel_properties *properties);
 bool sound_definition_hardware_formats_match(long definition_index_a, long definition_index_b);
 float calculate_doppler_shift_cents(long listener_index, const s_sound_location *sound_location);
-void channel_queue_sound(short channel_index, struct s_cache_file_sound_permutation *_sym_p1, short chunk_index);
+void channel_queue_sound(short channel_index, struct s_cache_file_sound_permutation *permutation, short chunk_index);
 void sound_calculate_listener_relative_position_and_attenuation(long listener_index, const s_sound_source *source,
                                                                 long sound_index, float *out_attenuation,
                                                                 float *out_cone_attenuation,
@@ -66,7 +66,7 @@ void channel_update_spatialization(short channel_index, real_decibel *gain, s_so
 extern "C" void sound_update_time(void);
 float normalize_and_clamp_linear(float lower, float upper, float value, bool reverse);
 
-// Data defined in tu/blamlibxbox/sound_manager.cpp that other units use.
+// Data defined in source/sound/sound_manager.cpp that other units use.
 
 struct sound_channel_datum;
 

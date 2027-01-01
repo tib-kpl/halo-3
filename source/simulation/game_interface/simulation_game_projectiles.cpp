@@ -1,4 +1,12 @@
 #include "simulation/game_interface/simulation_game_projectiles.h"
+#include "items/projectile_flags.h"
+
+enum e_simulation_projectile_update_flag
+{
+    k_simulation_projectile_object_update_flag_mask = 0x3fff,
+    _simulation_projectile_update_flag_at_rest_bit = 14,
+    k_simulation_projectile_update_flag_at_rest = 1u << _simulation_projectile_update_flag_at_rest_bit
+};
 #include "simulation/simulation_game_entity_definitions.h"
 #include <string.h>
 #include "networking/simulation/simulation_entity_definition.h"
@@ -75,7 +83,7 @@ struct s_simulation_object_state_data;
 
 static __forceinline void simulation_game_projectiles_projectile_set_action(long object_index, short action)
 {
-    projectile_datum *projectile = ((projectile_datum *)object_get_and_verify_type(object_index, 32));
+    projectile_datum *projectile = ((projectile_datum *)object_get_and_verify_type(object_index, _object_mask_projectile));
     if (action > projectile->projectile.action)
         projectile->projectile.action = (signed char)action;
 }
@@ -288,7 +296,7 @@ static __forceinline projectile_datum *simulation_game_projectiles_build_datum(l
 }
 static __forceinline bool simulation_game_projectiles_targeting_valid(const s_projectile_targeting_data *target)
 {
-    return target->object_index != -1 && object_try_and_get_and_verify_type(target->object_index, -1) != 0;
+    return target->object_index != -1 && object_try_and_get_and_verify_type(target->object_index, _object_mask_all) != 0;
 }
 static __forceinline long simulation_game_projectiles_gamestate_entity_index(long gamestate_index)
 {
@@ -322,21 +330,21 @@ void c_simulation_projectile_entity_definition::build_object_creation_data(long 
         data->target_entity_index = entity_index;
         data->target_model_target_index = projectile->projectile.target_node_index;
     }
-    data->tracer = (projectile->projectile.flags.m_storage & (1 << 1)) != 0;
-    data->disable_deceleration = (projectile->projectile.flags.m_storage & (1 << 8)) != 0;
+    data->tracer = (projectile->projectile.flags.m_storage & FLAG(_projectile_tracer_bit)) != 0;
+    data->disable_deceleration = (projectile->projectile.flags.m_storage & FLAG(_projectile_disable_deceleration_bit)) != 0;
 }
 
 unsigned long c_simulation_projectile_entity_definition::handle_object_update(long p1, unsigned long p2, long p3,
                                                                               void *p4)
 {
     unsigned long result = ::c_simulation_object_entity_definition::object_handle_update(
-        p1, p2 & 0x3fff, (s_simulation_object_state_data *)p4);
-    if ((p2 & 0x4000) != 0)
+        p1, p2 & k_simulation_projectile_object_update_flag_mask, (s_simulation_object_state_data *)p4);
+    if ((p2 & k_simulation_projectile_update_flag_at_rest) != 0)
     {
         unsigned char at_rest = (unsigned char)((simulation_game_projectiles_object_datum(p1)->physics_flags >> 9) & 1);
         if (at_rest != ((s_projectile_entity_update_state *)p4)->at_rest_byte)
         {
-            result |= 0x4000;
+            result |= k_simulation_projectile_update_flag_at_rest;
             ((s_projectile_entity_update_state *)p4)->at_rest_byte = at_rest;
         }
     }
@@ -359,9 +367,10 @@ void c_simulation_projectile_entity_definition::apply_object_update(long object_
                                                                     long state_data_size, const void *state_data)
 {
     const s_projectile_state_data *state = (const s_projectile_state_data *)state_data;
-    if (update_mask & 0x3fff)
-        object_apply_update(object_index, update_mask & 0x3fff, (const s_simulation_object_state_data *)state);
-    if (update_mask & 0x4000)
+    if (update_mask & k_simulation_projectile_object_update_flag_mask)
+        object_apply_update(object_index, update_mask & k_simulation_projectile_object_update_flag_mask,
+                            (const s_simulation_object_state_data *)state);
+    if (update_mask & k_simulation_projectile_update_flag_at_rest)
         object_set_at_rest(object_index, state->at_rest);
 }
 bool c_simulation_projectile_entity_definition::entity_can_be_created(const s_simulation_entity *entity,
@@ -511,7 +520,7 @@ long c_simulation_projectile_entity_definition::update_minimum_required_bits(con
     long minimum_bits;
     object_calculate_update_requirements(entity, update, &minimum_bits);
     minimum_bits += 1;
-    if ((update_mask & 0x4000) != 0)
+    if ((update_mask & k_simulation_projectile_update_flag_at_rest) != 0)
     {
         long projectile_bits = 16;
         minimum_bits = minimum_bits > projectile_bits ? projectile_bits : minimum_bits;
@@ -526,13 +535,15 @@ bool c_simulation_projectile_entity_definition::entity_update_encode(bool p1, un
 {
     bool result = false;
     if (c_simulation_object_entity_definition::object_update_encode(
-            p1, p2 & 0x3fff, p3, telemetry, (const s_simulation_object_state_data *)p5, bitstream, p8 + 1,
+            p1, p2 & k_simulation_projectile_object_update_flag_mask, p3, telemetry,
+            (const s_simulation_object_state_data *)p5, bitstream, p8 + 1,
             ensure_object_position_update_quantization_inside_bsp(), p9))
     {
         c_entity_update_encode_helper local;
-        if (local.make_room_for_update(bitstream, p8, 14, 1, p2 & 0x4000))
+        if (local.make_room_for_update(bitstream, p8, _simulation_projectile_update_flag_at_rest_bit, 1,
+                                       p2 & k_simulation_projectile_update_flag_at_rest))
         {
-            if (local.write_component_header(14, "at-rest-exists"))
+            if (local.write_component_header(_simulation_projectile_update_flag_at_rest_bit, "at-rest-exists"))
                 bitstream->write_bool("at-rest", ((const s_projectile_entity_update_state *)p5)->at_rest);
             local.finish_component();
             *p3 = local.m_update_written_mask | *p3;
@@ -552,7 +563,7 @@ bool c_simulation_projectile_entity_definition::entity_update_decode(bool p1, un
     if (bitstream->read_bool("at-rest-updated"))
     {
         state->at_rest = bitstream->read_bool("at-rest");
-        *p2 |= 1 << 14;
+        *p2 |= k_simulation_projectile_update_flag_at_rest;
     }
     success = success && object_success;
     success = success && !bitstream->overflowed();
@@ -789,7 +800,8 @@ long c_simulation_projectile_entity_definition::create_object(long creation_data
         if (result != -1)
         {
             if (creation->disable_deceleration)
-                ((projectile_datum *)object_get_and_verify_type(result, 32))->projectile.flags.m_storage |= 0x100;
+                ((projectile_datum *)object_get_and_verify_type(result, _object_mask_projectile))
+        ->projectile.flags.m_storage |= FLAG(_projectile_disable_deceleration_bit);
             if (creation->target_entity_index != -1)
             {
                 long target_object_index = creation->target_gamestate_index;
@@ -799,12 +811,12 @@ long c_simulation_projectile_entity_definition::create_object(long creation_data
                     targeting_data.object_index = target_object_index;
                     targeting_data.model_target_index = (short)creation->target_model_target_index;
                     memcpy(
-                        &((projectile_datum *)object_get_and_verify_type(result, 32))->projectile.target_object_index,
+                        &((projectile_datum *)object_get_and_verify_type(result, _object_mask_projectile))->projectile.target_object_index,
                         &targeting_data, sizeof(targeting_data));
                 }
             }
             if (!creation->tracer)
-                ((projectile_datum *)object_get_and_verify_type(result, 32))->projectile.flags.m_storage &= ~2;
+                ((projectile_datum *)object_get_and_verify_type(result, _object_mask_projectile))->projectile.flags.m_storage &= ~2;
         }
     }
     return result;
@@ -1153,7 +1165,7 @@ bool c_simulation_projectile_supercombine_request_event_definition::apply_game_e
                 if (ratio > g_network_configuration.projectile_supercombine_minimum_fraction)
                 {
                     projectile_datum *projectile =
-                        ((projectile_datum *)object_get_and_verify_type(projectile_index, 32));
+                        ((projectile_datum *)object_get_and_verify_type(projectile_index, _object_mask_projectile));
                     simulation_game_projectiles_flags_set(&projectile->projectile.flags.m_storage, 16, true);
                     simulation_game_projectiles_flags_set(&projectile->projectile.flags.m_storage, 17, true);
                     simulation_game_projectiles_projectile_set_action(projectile_index, 1);

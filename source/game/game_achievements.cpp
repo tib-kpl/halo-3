@@ -35,7 +35,7 @@ static __forceinline long game_achievements_local_player_index_get(e_controller_
 
 void game_grant_achievement_to_local_player(e_controller_index controller_index, e_achievement achievement, bool force)
 {
-    if (!game_is_cooperative())
+    if (!game_is_playback())
     {
         s_controller *controller = controller_get(controller_index);
         if (((c_controller_interface *)controller)->in_use() && !TEST_BIT16(controller->flags, 2) &&
@@ -58,13 +58,13 @@ void game_grant_achievement_to_local_player(e_controller_index controller_index,
 bool game_conditions_allow_achievement(long player_index, e_achievement achievement)
 {
     bool result = false;
-    if (!game_is_cooperative())
+    if (!game_is_playback())
     {
         const game_options *options = &tls_game_globals()->options;
         if (player_index >= 0 && (unsigned long)player_index < 16)
         {
-            bool campaign = options->game_mode == 1;
-            bool multiplayer = options->game_mode == 2;
+            bool campaign = options->game_mode == _game_mode_campaign;
+            bool multiplayer = options->game_mode == _game_mode_multiplayer;
             s_hopper_information hopper = {};
             bool matchmaking = multiplayer && options->matchmade_game;
             unsigned short hopper_identifier;

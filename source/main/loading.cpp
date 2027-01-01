@@ -60,7 +60,7 @@ char *get_next_scenario_path(char *path, long path_size)
 {
     const game_options *options = &tls_game_globals()->options;
     path[0] = 0;
-    if (options && options->game_mode == 1)
+    if (options && options->game_mode == _game_mode_campaign)
     {
         long campaign = options->campaign_id;
         long map = options->map_id;
@@ -217,17 +217,31 @@ void loading_update_progress(unsigned int units)
 extern "C" long loading_load_map_with_progress(short progress, const char *path, long type)
 {
     long result = 1;
+    enum e_loading_map_request_type
+    {
+        _loading_map_request_header = 0,
+        _loading_map_request_partial = 1,
+        _loading_map_request_full = 2,
+    };
+    enum e_cache_map_status
+    {
+        _cache_map_status_unloaded = 0,
+        _cache_map_status_queued = 1,
+        _cache_map_status_copying = 2,
+        _cache_map_status_ready = 3,
+        _cache_map_status_error = 4,
+    };
     long state = cache_files_windows_get_map_status(path);
-    if (state != 3 && state != 4)
+    if (state != _cache_map_status_ready && state != _cache_map_status_error)
     {
         bool full = false;
         long level;
         switch (type)
         {
-        case 0:
+        case _loading_map_request_header:
             level = 0;
             break;
-        case 1:
+        case _loading_map_request_partial:
             level = 1;
             break;
         default:
@@ -303,20 +317,28 @@ static __forceinline unsigned char loading_resources_loaded(c_cache_file_tag_res
 }
 extern "C" long loading_get_map_load_state(short map_index, const char *path)
 {
+    enum e_cache_map_status
+    {
+        _cache_map_status_unloaded = 0,
+        _cache_map_status_queued = 1,
+        _cache_map_status_copying = 2,
+        _cache_map_status_ready = 3,
+        _cache_map_status_error = 4,
+    };
     long result;
     switch (cache_files_windows_get_map_status(path))
     {
-    case 0:
+    case _cache_map_status_unloaded:
         result = 0;
         break;
-    case 1:
-    case 2:
+    case _cache_map_status_queued:
+    case _cache_map_status_copying:
         result = 1;
         break;
-    case 3:
+    case _cache_map_status_ready:
         result = 3;
         break;
-    case 4:
+    case _cache_map_status_error:
         result = 4;
         break;
     default:

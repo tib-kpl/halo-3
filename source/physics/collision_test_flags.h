@@ -3,8 +3,32 @@
 
 #include <stddef.h>
 
+enum e_collision_test_flags
+{
+    _collision_test_structure_bit = 0,
+    _collision_test_water_bit = 1,
+    _collision_test_media_bit = 2,
+    _collision_test_instanced_geometry_bit = 3,
+    _collision_test_phantoms_bit = 5,
+    _collision_test_ignore_nonpathfindable_objects_bit = 6,
+    _collision_test_ignore_ai_bit = 7,
+    _collision_test_ignore_cinematic_collision_bit = 8,
+    _collision_test_ignore_dead_bipeds_bit = 9,
+    _collision_test_ignore_passthrough_bipeds_bit = 10,
+    _collision_test_front_facing_surfaces_bit = 11,
+    _collision_test_back_facing_surfaces_bit = 12,
+    _collision_test_ignore_two_sided_surfaces_bit = 13,
+    _collision_test_ignore_invisible_surfaces_bit = 14,
+    _collision_test_ignore_breakable_surfaces_bit = 15,
+    _collision_test_early_out_bit = 16,
+    _collision_test_try_to_keep_location_valid_bit = 17,
+    _collision_test_ignore_non_blocking_objects_bit = 18,
+    _collision_test_ignore_camera_passthrough_bit = 19,
+    _collision_test_ignore_attached_objects_bit = 20,
+    _collision_test_ignore_secondary_flag_objects_bit = 21
+};
+
 // Collision test flags pair a collision mask with an object-type mask.
-// March has no s_collision_test_flags or e_collision_test_flag instantiation.
 struct s_collision_test_flags
 {
     unsigned long collision_flags;

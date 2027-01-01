@@ -35,7 +35,7 @@ havok_try_and_get_cd_point_hit(bool ignore_surface_side, bool calculate_material
                                c_global_material_type *out_material_type, long *out_component_index,
                                long *out_rigid_body_index, long *out_structure_bsp_index, long *out_surface_flags);
 
-void phys_mat3_from_matrix3x3(class phys_mat3 *_sym_p0, struct real_matrix3x3 const *matrix);
+void phys_mat3_from_matrix3x3(class phys_mat3 *phys_matrix, struct real_matrix3x3 const *matrix);
 bool havok_ray_cast_in_world(s_havok_ray_test *ray_test, long filter_info, long context, long hit_index);
 bool havok_ray_cast_in_aabb_phantom(long component_index, s_havok_ray_test *ray_test);
 bool havok_ray_cast_in_aabb_phantom(phys_box_volume *aabb_phantom, s_havok_ray_test *ray_test, long context,
@@ -69,7 +69,7 @@ inline real_point3d *real_point3d_from_hkVector4_in_place(phys_vec4 *v)
     return reinterpret_cast<real_point3d *>(v);
 }
 
-// Data defined in tu/blamlibxbox/havok_utilities.cpp that other units use.
+// Data defined in source/physics/havok_utilities.cpp that other units use.
 
 class c_havok_component;
 

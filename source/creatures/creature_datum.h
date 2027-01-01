@@ -7,7 +7,6 @@
 #include "cseries/cseries_wrapped.h"
 #include "physics/character_physics_component.h"
 
-// March creature_control_verify: control_flags, turning_speed, throttle, forward and up.
 struct s_creature_control_data
 {
     long action;
@@ -44,9 +43,9 @@ enum e_creature_flags
 
 struct _creature_datum
 {
-    s_object_block_reference motor_tasks; // (March mover_new: c_motor_task array)
+    s_object_block_reference motor_tasks;
     s_object_block_reference motor_program; // (creature_new: c_motor_program_state)
-    s_object_block_reference action; // (March mover_new)
+    s_object_block_reference action;
     union
     {
         unsigned short flags;

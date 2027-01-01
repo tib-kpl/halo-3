@@ -4,11 +4,8 @@
 
 #include "physics/physics_constants_types.h"
 
-// The thread's physics constants (March g_physics_constants, the pointer __tls_set_g_physics_constants_allocator
-// sets). March reads them through global_physics_constants_get and the global_*_get accessors of
 // physics_constants.cpp.
 
-// March name of the thread-local physics constants pointer.
 
 inline const s_physics_constants *global_physics_constants_get()
 {

@@ -58,6 +58,12 @@ bool gpu_fp_has_pipeline_cache_payload(const void *data, size_t size);
 void gpu_fp_write_descriptors(s_gpu_fastpath *fp, gpu_bind_group set, const s_gpu_fp_descriptor *descriptors,
                               uint32_t count);
 
+// Pure Vulkan 1.1 per-frame-slot delta descriptor set resolver for non-indexed (baseline) shader sets:
+// returns an exact same-frame match with 0 writes, or reuses a completed previous-frame set from the
+// current frame slot writing only the bindings that changed (typically just the UBO offset).
+gpu_bind_group gpu_fp_resolve_source_set(s_gpu_fastpath *fp, gpu_bind_layout layout,
+                                         const s_gpu_fp_descriptor *descriptors, uint32_t count);
+
 struct s_gpu_fp_memexport_range {
     uint64_t base;
     uint64_t end;
@@ -68,6 +74,8 @@ struct s_gpu_fp_memexport_range {
 s_gpu_fastpath *gpu_fp_from_device(s_gpu_backend *device);
 bool gpu_fp_supports_xenos_abi6(s_gpu_fastpath *fp);
 bool gpu_fp_dynamic_blend(const s_gpu_fastpath *fp);
+bool gpu_fp_dynamic_rendering(const s_gpu_fastpath *fp);
+bool gpu_fp_gfx_rt_helpers(const s_gpu_fastpath *fp);
 
 enum e_gpu_fp_pack_specialization {
     k_gpu_fp_spec_fragcoord_x = 1u << GPU_MAX_COLOR_ATTACHMENTS,
@@ -129,6 +137,8 @@ void gpu_fp_bind_vertex_buffer(s_gpu_fastpath *fp, uint32_t slot, s_gpu_buffer *
                                uint32_t stride);
 void gpu_fp_bind_vertex_buffers(s_gpu_fastpath *fp, uint32_t mask, s_gpu_buffer *const *buffers,
                                 const uint64_t *offsets, const uint32_t *strides);
+void gpu_fp_draw_indexed_u16(s_gpu_fastpath *fp, s_gpu_buffer *index_buffer, uint64_t offset, uint32_t index_count,
+                             uint32_t instance_count, uint32_t first, int32_t vertex_offset, uint32_t first_instance);
 void gpu_fp_draw_indexed_u32(s_gpu_fastpath *fp, s_gpu_buffer *index_buffer, uint64_t offset, uint32_t index_count,
                              uint32_t instance_count, uint32_t first, int32_t vertex_offset, uint32_t first_instance);
 void gpu_fp_draw(s_gpu_fastpath *fp, uint32_t count, uint32_t instances, uint32_t start, uint32_t first_instance);
@@ -136,12 +146,6 @@ void gpu_fp_dispatch(s_gpu_fastpath *fp, uint32_t groups_x, uint32_t groups_y, u
 // End a submission at a host-visible copy. At most one prefix per frame slot.
 bool gpu_fp_copy_readback_prefix(s_gpu_fastpath *fp, s_gpu_buffer *source, s_gpu_buffer *staging, uint32_t bytes);
 bool gpu_fp_wait_readback_prefix(s_gpu_fastpath *fp, uint32_t slot);
-// The 38-map packs with verified particle/contrail pool bindings and index gathers.
-inline bool gpu_fp_has_particle_row_layout(uint32_t pack_crc)
-{
-    return pack_crc == 0xde9c20efu || pack_crc == 0x052ec1c5u || pack_crc == 0xab5cd9c6u ||
-           pack_crc == 0x50bdd342u || pack_crc == 0x96c67543u || pack_crc == 0x61cc4c17u;
-}
 uint32_t gpu_fp_compute_linear_stride(struct s_shader_pack *pack, uint32_t shader_index);
 
 bool gpu_fp_dispatch_particle_row(s_gpu_fastpath *fp, s_gpu_pipeline *pipeline,
@@ -158,14 +162,6 @@ s_gpu_fp_buffer *gpu_fp_create_upload_storage_buffer(s_gpu_fastpath *fp, uint64_
                                                      uint64_t *out_address);
 void gpu_fp_destroy_buffer(s_gpu_fastpath *fp, s_gpu_fp_buffer *buffer);
 
-gpu_view gpu_fp_first_layer_view(s_gpu_fastpath *fp, s_gpu_image *image);
-enum e_gpu_color_load { k_gpu_color_load_copy, k_gpu_color_load_pwl_decode, k_gpu_color_load_pwl_encode };
-struct s_gpu_fp_color_load {
-    s_gpu_image *source;
-    void *pipeline;
-    gpu_bind_group set;
-    uint32_t slot;
-};
 bool gpu_fp_prepare_color_load(s_gpu_fastpath *fp, s_gpu_image *const *colors, uint32_t count, s_gpu_image *depth,
                                uint32_t slot, s_gpu_image *source, e_gpu_color_load mode, s_gpu_fp_color_load *load);
 void gpu_fp_begin_color_load(s_gpu_fastpath *fp, const s_gpu_fp_color_load &load);
@@ -181,11 +177,10 @@ void gpu_fp_cropped_depth_destroy_pipeline(s_gpu_fastpath *fp);
 bool gpu_fp_cropped_depth_dispatch(s_gpu_fastpath *fp, s_gpu_image *src_image, s_gpu_image *dst_image,
                                    s_gpu_buffer *ring_buffer, uint32_t params_offset, uint32_t params_size,
                                    uint32_t width, uint32_t height, uint32_t dest_x, uint32_t dest_y);
-bool gpu_fp_decode_7e3(s_gpu_fastpath *fp, s_gpu_image *source, s_gpu_image *destination);
-bool gpu_fp_fxaa(s_gpu_fastpath *fp, s_gpu_image *source, s_gpu_image *destination, s_gpu_buffer *parameters,
-                 uint32_t parameters_offset, uint32_t width, uint32_t height);
-bool gpu_fp_smaa(s_gpu_fastpath *fp, s_gpu_image *source, s_gpu_image *edges, s_gpu_image *weights,
-                 s_gpu_image *destination, s_gpu_buffer *parameters, uint32_t parameters_offset, uint32_t width,
-                 uint32_t height);
+bool gpu_fp_present_gamma(s_gpu_fastpath *fp, s_gpu_image *source, s_gpu_buffer *ramp, uint32_t ramp_offset,
+                          bool packed_7e3);
+bool gpu_fp_swapchain_pre_transformed(const s_gpu_fastpath *fp);
+bool gpu_fp_swapchain_transform_changed(s_gpu_fastpath *fp);
+void gpu_fp_set_present_period_ns(s_gpu_fastpath *fp, uint64_t period_ns);
 
 #endif

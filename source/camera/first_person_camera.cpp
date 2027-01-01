@@ -1,4 +1,5 @@
 #include "game/player_control_globals.h"
+#include "objects/object_types.h"
 #include "game/player_control_types.h"
 #include "memory/datum_index.h"
 #include "units/unit_seat.h"
@@ -151,7 +152,7 @@ void first_person_camera_for_unit_and_vector(long unit_index, const real_vector3
                 }
             }
         }
-        else if (((1 << unit->object.object_type) & 1) != 0)
+        else if (((1 << unit->object.object_type) & _object_mask_biped) != 0)
         {
             real_point3d camera_position = result->position;
             biped_compute_lean(unit_index, &camera_position, &result->forward, &result->up);
@@ -267,12 +268,13 @@ void c_first_person_camera::update(long user_index, float elapsed_time, s_observ
         }
         if (((1 << object_header_get(object_index)->object_type) & 1) != 0)
         {
-            command->flags |= 0x2000;
+            command->flags |= (1 << _observer_command_has_physics_pill_bit);
             biped_get_physics_pill_from_definition(object_index, &command->pill_base, &command->pill_height,
                                                    &command->pill_width);
         }
         object_get_center_of_mass(first_person_camera_root_object(m_target), &command->parent_position);
-        command->flags |= 0xc01;
+        command->flags |= (1 << _observer_command_valid_bit) | (1 << _observer_command_has_parent_position_bit) |
+                          (1 << _observer_command_custom_fov_bit);
     }
     observer_validate_camera_command(command);
 }

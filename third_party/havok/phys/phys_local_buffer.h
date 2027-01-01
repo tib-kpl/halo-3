@@ -5,7 +5,6 @@
 
 #include "phys/phys_base.h"
 
-// March 2007 (0x83477870, 0x834778c0): the block comes from hkAllocateStack and goes back through
 // hkDeallocateStack; the label is for debug builds only.
 template <typename T> class phys_local_buffer : public phys_fixed_array<T>
 {

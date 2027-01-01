@@ -61,14 +61,73 @@ public:
     {
         _surface_none = 0,
         _surface_display = 1,
+        _surface_shadow_1 = 2,
         _surface_depth_stencil = 3,
         _surface_depth_stencil_multisample = 4,
+        _surface_depth_stencil_multisample_full = 5,
+        _surface_depth_stencil_multisample_three_quarter = 6,
+        _surface_depth_stencil_nontiled = 7,
+        _surface_color_stencil = 8,
+        _surface_screenshot_hdr = 9,
+        _surface_screenshot_display = 10,
+        _surface_screenshot_composite = 11,
+        _surface_velocity = 12,
         _surface_accum_LDR = 13,
         _surface_accum_HDR = 14,
         _surface_accum_LDR_secondary = 15,
         _surface_accum_HDR_secondary = 16,
+        _surface_albedo = 17,
+        _surface_albedo_debug = 18,
+        _surface_normal = 19,
+        _surface_display_resolve = 20,
+        _surface_postprocess_0_4x4 = 21,
+        _surface_postprocess_0_4x8 = 22,
+        _surface_postprocess_0_8x8 = 23,
+        _surface_postprocess_0_5x8 = 24,
+        _surface_chud_directional_damage = 25,
+        _surface_bloom_extract_4x4 = 26,
+        _surface_bloom_extract_4x8 = 27,
+        _surface_bloom_extract_8x8 = 28,
+        _surface_bloom_extract_5x8 = 29,
+        _surface_bloom_4x4 = 30,
+        _surface_bloom_4x8 = 31,
+        _surface_bloom_8x8 = 32,
+        _surface_bloom_5x8 = 33,
+        _surface_bloom_16x16 = 34,
+        _surface_bloom_16x32 = 35,
+        _surface_bloom_32x32 = 36,
+        _surface_bloom_21x32 = 37,
+        _surface_bloom_64x64 = 38,
+        _surface_bloom_64x128 = 39,
+        _surface_bloom_128x128 = 40,
+        _surface_bloom_85x128 = 41,
+        _surface_auto_exposure_0 = 42,
+        _surface_auto_exposure_1 = 43,
+        _surface_auto_exposure_2 = 44,
+        _surface_auto_exposure_3 = 45,
+        _surface_auto_exposure_4 = 46,
+        _surface_auto_exposure_5 = 47,
+        _surface_auto_exposure_6 = 48,
+        _surface_auto_exposure_7 = 49,
+        _surface_postprocess_half = 50,
+        _surface_postprocess_quarter = 51,
         _surface_distortion = 52,
+        _surface_dynamic_depth = 53,
+        _surface_dynamic_depth_color = 54,
         _surface_dynamic = 55,
+        _surface_water_ripple_height = 56,
+        _surface_water_ripple_slope = 57,
+        _surface_chud_turbulence = 58,
+        _surface_display_splitscreen_2p_0 = 59,
+        _surface_display_splitscreen_2p_1 = 60,
+        _surface_display_splitscreen_2p_wide_0 = 61,
+        _surface_display_splitscreen_2p_wide_1 = 62,
+        _surface_display_splitscreen_4p_0 = 63,
+        _surface_display_splitscreen_4p_1 = 64,
+        _surface_display_splitscreen_4p_2 = 65,
+        _surface_display_splitscreen_4p_3 = 66,
+        _surface_display_post_hud = 67,
+        k_number_of_surfaces = 68,
     };
 
     enum e_alpha_blend_mode
@@ -143,6 +202,12 @@ public:
         _sampler_filter_mode_trilinear = 0,
         _sampler_filter_mode_point,
         _sampler_filter_mode_bilinear,
+        _sampler_filter_mode_anisotropic_1,
+        _sampler_filter_mode_anisotropic_2,
+        _sampler_filter_mode_anisotropic_3,
+        _sampler_filter_mode_anisotropic_4,
+        _sampler_filter_mode_bilinear_point_z,
+        k_number_of_sampler_filter_modes
     };
 
     enum e_screen_resolution
@@ -152,9 +217,15 @@ public:
     };
 
     // The vertex/pixel shader GPR split (set_gprs_allocation): 0 = the default, 1 = 48/80, 2 = the vertex
-    // shaders' maximum, 3 = the pixel shaders' maximum, 4 = 112/16, 5 = 75/53. March names none of them.
     enum e_gpr_allocation
     {
+        _gpr_allocation_default = 0,
+        _gpr_allocation_48_80 = 1,
+        _gpr_allocation_max_vertex = 2,
+        _gpr_allocation_max_pixel = 3,
+        _gpr_allocation_112_16 = 4,
+        _gpr_allocation_75_53 = 5,
+        k_number_of_gpr_allocations
     };
 
     static D3DDevice *get_device() { return g_device; }

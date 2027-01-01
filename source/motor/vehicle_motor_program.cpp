@@ -128,7 +128,7 @@ e_motor_result vehicle_surge_submit(long object_index, const c_motor_request *re
 bool vehicle_surge_update(long object_index, c_motor_task *motor_task)
 {
     vehicle_datum *datum = (vehicle_datum *)object_get(object_index);
-    datum->unit.control_flags |= 0x2000;
+    datum->unit.control_flags |= FLAG(_unit_control_phantom_power_bit);
     short remaining = (short)(motor_task->duration - 1);
     if (remaining >= 0)
     {
@@ -448,7 +448,7 @@ static __forceinline bool vehicle_motor_program_suspension_ray_cast(long compone
     {
         c_havok_component *component =
             datum_get<c_havok_component>((s_data_array *)g_havok_component_data, component_index);
-        if ((bool)((component->m_flags >> 3) & 1) && component->m_aabb_phantom)
+        if ((bool)((component->m_flags >> c_havok_component::_connected_to_world_bit) & 1) && component->m_aabb_phantom)
             hit = havok_ray_cast_in_aabb_phantom(component->m_aabb_phantom, ray, NONE, NONE);
     }
     return hit;
@@ -606,7 +606,11 @@ extern "C" bool vehicle_impulse_update(long object_index)
     bool result = false;
     vehicle_datum *vehicle = (vehicle_datum *)object_get(object_index);
     vehicle_definition *definition = (vehicle_definition *)tag_get(0, vehicle->object.definition_index);
-    bool enabled = TEST_BIT(definition->flags, 12);
+    enum e_vehicle_definition_impulse_flags
+    {
+        _vehicle_definition_impulse_enabled_bit = 12
+    };
+    bool enabled = TEST_BIT(definition->flags, _vehicle_definition_impulse_enabled_bit);
     if (enabled)
     {
         long havok_component_index = vehicle->object.havok_component_index;
@@ -951,15 +955,17 @@ static __forceinline c_animation_manager *vehicle_motor_program_animation_get(ve
 static __forceinline void vehicle_motor_program_rebuild_phantom(c_havok_component *component)
 {
     vehicle_datum *object = vehicle_motor_program_update_get(component->m_object_index);
-    if (TEST_BIT(component->m_flags, 9) || TEST_BIT(component->m_flags, 14))
+    if (TEST_BIT(component->m_flags, c_havok_component::_has_phantom_in_shape_bit) ||
+        TEST_BIT(component->m_flags, c_havok_component::_using_alternate_rigid_body_bit))
     {
-        unsigned long object_flags = object->object.physics_flags >> 17;
+        unsigned long object_flags = object->object.physics_flags >> _object_physics_phantom_powered_bit;
         if (!bit_test(object_flags, 0))
         {
-            if (TEST_BIT(component->m_flags, 13) && !TEST_BIT(component->m_flags, 14))
+            if (TEST_BIT(component->m_flags, c_havok_component::_has_alternate_rigid_body_bit) &&
+                !TEST_BIT(component->m_flags, c_havok_component::_using_alternate_rigid_body_bit))
                 havok_object_rebuild(component->m_object_index, 0);
         }
-        else if (TEST_BIT(component->m_flags, 14))
+        else if (TEST_BIT(component->m_flags, c_havok_component::_using_alternate_rigid_body_bit))
         {
             havok_object_rebuild(component->m_object_index, _rotl(object_flags, 0) & 1);
         }
@@ -976,7 +982,7 @@ static __forceinline e_vehicle_type vehicle_motor_program_definition_type(long d
 static __forceinline bool vehicle_motor_program_predicted()
 {
     bool predicted = false;
-    if (tls_game_globals()->options.game_simulation == 4)
+    if (tls_game_globals()->options.game_simulation == _game_simulation_distributed_client)
         predicted = true;
     return predicted;
 }
@@ -997,7 +1003,7 @@ bool vehicle_program_update(long vehicle_index, s_animation_control_data *contro
         c_havok_component *component =
             datum_get<c_havok_component>((s_data_array *)g_havok_component_data, vehicle->object.havok_component_index);
         bool force;
-        if (TEST_BIT(vehicle->unit.control_flags, 13))
+        if (TEST_BIT(vehicle->unit.control_flags, _unit_control_phantom_power_bit))
             force = true;
         else
         {
@@ -1021,7 +1027,7 @@ bool vehicle_program_update(long vehicle_index, s_animation_control_data *contro
         {
             object_set_at_rest(vehicle_index, true);
         }
-        else if (!TEST_BIT(definition->havok_vehicle_physics.flags, 0))
+        else if (!TEST_BIT(definition->havok_vehicle_physics.flags, _havok_vehicle_physics_definition_invalid_bit))
         {
             c_vehicle_type_component *type_component = &(*((c_vehicle_type_component *)vehicle->vehicle.type_state));
             type_component->update_control(vehicle_index);
@@ -1093,7 +1099,7 @@ bool vehicle_program_update(long vehicle_index, s_animation_control_data *contro
                         physics->anti_gravity_points.count ? total / physics->anti_gravity_points.count : 0.0f;
                 }
             }
-            if (!vehicle_motor_program_predicted() && tls_game_globals()->options.game_mode != 2 &&
+            if (!vehicle_motor_program_predicted() && tls_game_globals()->options.game_mode != _game_mode_multiplayer &&
                 type_component->kills_riders_at_terminal_velocity(vehicle_index))
             {
                 bool invulnerable = bit_test(vehicle->unit.unit_flags, 9);
@@ -1133,10 +1139,10 @@ bool vehicle_program_update(long vehicle_index, s_animation_control_data *contro
                     }
                 }
             }
-            if (TEST_BIT(_rotl(_rotl(vehicle->unit.control_flags, 0), 0), 0))
-                vehicle->unit.unit_flags |= FLAG(22);
+            if (TEST_BIT(_rotl(_rotl(vehicle->unit.control_flags, 0), 0), _unit_control_crouch_bit))
+                vehicle->unit.unit_flags |= FLAG(_unit_flag_crouching);
             else
-                vehicle->unit.unit_flags &= ~FLAG(22);
+                vehicle->unit.unit_flags &= ~FLAG(_unit_flag_crouching);
             float power = vehicle->unit.powered_seat_power;
             if (bit_test(vehicle->unit.unit_flags, 22))
             {

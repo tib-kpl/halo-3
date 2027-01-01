@@ -3,7 +3,7 @@
 
 class c_message;
 
-void user_interface_messaging_post(class c_message const *_sym_p0);
+void user_interface_messaging_post(class c_message const *message);
 
 class c_gui_screen_scoreboard;
 

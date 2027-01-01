@@ -149,7 +149,7 @@ extern "C" void levels_dispose()
 
 void levels_dispose_from_old_map()
 {
-    content_catalogue_update_active_map_items(game_globals->options.game_mode == 3);
+    content_catalogue_update_active_map_items(game_globals->options.game_mode == _game_mode_mainmenu);
 }
 
 void levels_initialize_for_new_map(void) {}
@@ -441,7 +441,7 @@ extern "C" bool levels_get_campaign_map_display_name(long unused, wchar_t *name,
     bool result = false;
     game_globals_storage *globals = tls_game_globals();
     name[0] = 0;
-    if (globals->options.game_mode == 1)
+    if (globals->options.game_mode == _game_mode_campaign)
     {
         levels_map_datum datum;
         long map_id = globals->options.map_id;
@@ -641,6 +641,20 @@ static __forceinline const char *levels_get_default_map_directory()
     return "d:\\maps\\";
 }
 
+enum e_level_flags
+{
+    _level_downloadable_bit = 0,
+    _level_visible_bit = 1,
+    _level_generate_image_bit = 2,
+    _level_allow_as_saved_film_bit = 3,
+    _level_main_menu_bit = 4,
+    _level_campaign_bit = 5,
+    _level_multiplayer_bit = 6,
+    _level_dlc_bit = 7,
+    _level_test_bit = 8,
+    _level_temp_bit = 9,
+};
+
 extern "C" void levels_add_map(const s_levels_map_source *source, bool byte_swap, const char *map_directory,
                                bool downloadable)
 {
@@ -651,14 +665,14 @@ extern "C" void levels_add_map(const s_levels_map_source *source, bool byte_swap
         flags = byte_swap_long(flags);
 
     levels_map_datum *map = NULL;
-    if (flags & (1 << 4))
+    if (TEST_BIT(flags, _level_main_menu_bit))
     {
         map = &g_level_globals.default_map;
     }
-    else if ((flags & (1 << 5)) || (flags & (1 << 6)))
+    else if (TEST_BIT(flags, _level_campaign_bit) || TEST_BIT(flags, _level_multiplayer_bit))
     {
         s_data_array *levels_data =
-            (flags & (1 << 5)) ? g_level_globals.map_levels : g_level_globals.multiplayer_levels;
+            TEST_BIT(flags, _level_campaign_bit) ? g_level_globals.map_levels : g_level_globals.multiplayer_levels;
         long map_index = datum_new(levels_data);
         if (map_index != -1)
             map = datum_get<levels_map_datum>(levels_data, map_index);
@@ -667,23 +681,23 @@ extern "C" void levels_add_map(const s_levels_map_source *source, bool byte_swap
     if (map != NULL)
     {
         map->flags = 0;
-        operation_flag_set(map->flags, 0, downloadable);
-        operation_flag_set(map->flags, 1, ((flags >> 1) & 1) != 0);
-        operation_flag_set(map->flags, 2, ((flags >> 2) & 1) != 0);
-        operation_flag_set(map->flags, 3, ((flags >> 3) & 1) != 0);
-        if (flags & (1 << 4))
-            map->flags |= (1 << 4);
-        else if (flags & (1 << 5))
-            map->flags |= (1 << 5);
-        else if (flags & (1 << 6))
-            map->flags |= (1 << 6);
+        operation_flag_set(map->flags, _level_downloadable_bit, downloadable);
+        operation_flag_set(map->flags, _level_visible_bit, TEST_BIT(flags, _level_visible_bit));
+        operation_flag_set(map->flags, _level_generate_image_bit, TEST_BIT(flags, _level_generate_image_bit));
+        operation_flag_set(map->flags, _level_allow_as_saved_film_bit, TEST_BIT(flags, _level_allow_as_saved_film_bit));
+        if (TEST_BIT(flags, _level_main_menu_bit))
+            map->flags |= FLAG(_level_main_menu_bit);
+        else if (TEST_BIT(flags, _level_campaign_bit))
+            map->flags |= FLAG(_level_campaign_bit);
+        else if (TEST_BIT(flags, _level_multiplayer_bit))
+            map->flags |= FLAG(_level_multiplayer_bit);
 
-        if (flags & (1 << 7))
-            map->flags |= (1 << 7);
-        else if (flags & (1 << 8))
-            map->flags |= (1 << 8);
-        else if (flags & (1 << 9))
-            map->flags |= (1 << 9);
+        if (TEST_BIT(flags, _level_dlc_bit))
+            map->flags |= FLAG(_level_dlc_bit);
+        else if (TEST_BIT(flags, _level_test_bit))
+            map->flags |= FLAG(_level_test_bit);
+        else if (TEST_BIT(flags, _level_temp_bit))
+            map->flags |= FLAG(_level_temp_bit);
 
         if (byte_swap)
         {

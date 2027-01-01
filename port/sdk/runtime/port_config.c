@@ -78,7 +78,7 @@ static const config_setting k_settings[PORT_SETTING_COUNT] = {
       "auto (match your display), 16:9, 16:10, or 21:9 (ultrawide)" },
     { k_section_display, "resolution", "HALO3_RESOLUTION", k_kind_resolution, 1, 0, 0, 0, "native",
       "native (the game's own 1152x640, shown 16:9; res_scale applies) or the size the game renders at:\n"
-      "1280x720, 1920x1080, 2560x1440, 3840x2160, ultrawide 2560x1080 or 3440x1440, ... (res_scale is then 1)" },
+      "568x320, 640x360, 960x540, 1280x720, 1920x1080, 2560x1440, 3840x2160, ultrawide 2560x1080 or 3440x1440, ... (res_scale is then 1)" },
     { k_section_display, "res_scale", "HALO3_RES_SCALE", k_kind_number, 0, 1, 3, 0, "1",
       "with resolution = native: 1 (the game's own 1152x640), 2 (about 1440p) or 3 (about 4K)" },
     { k_section_display, "fps_cap", "HALO3_FPS", k_kind_rate, 1, 30, 1000, 0, "60",
@@ -108,7 +108,7 @@ static const config_setting k_settings[PORT_SETTING_COUNT] = {
     { k_section_display, "language", "HALO3_LANGUAGE", k_kind_choice, 1, 0, 0, k_languages, "auto",
       "UI, subtitle and announcer language: auto (system locale, fallback English), en, fr, de, es, es-mx, it, pt, ja, ko, zh-tw" },
     { k_section_audio, "backend", "HALO3_AUDIO_BACKEND", k_kind_text, 0, 0, 0, 0, "auto",
-      "auto (the system's sound), null (no sound), pulse, alsa or pipe (Linux), wasapi or winmm (Windows)" },
+      "auto (the system's sound), null (no sound), pulse, alsa or pipe (Linux), wasapi or winmm (Windows), coreaudio (macOS)" },
     { k_section_audio, "microphone", "HALO3_MIC_DEVICE", k_kind_text, 1, 0, 0, 0, "off",
       "voice chat microphone: off (disabled), default (system default microphone), or a capture device name/ID" },
     { k_section_network, "lan", "HALO3_LAN", k_kind_flag, 0, 0, 0, 0, "1",
@@ -124,7 +124,7 @@ static const config_setting k_settings[PORT_SETTING_COUNT] = {
     { k_section_paths, "maps_dir", "HALO3_DISC", k_kind_path, 0, 0, 0, 0, "",
       "the game folder (with maps/ and bink/ in it), or its maps folder" },
     { k_section_paths, "shaders_pack", "HALO3_SHADER_PACK", k_kind_path, 0, 0, 0, 0, "",
-      "the shader pack file (halo3_shaders_xenos.pack)" },
+      "the shader pack file" },
     { k_section_paths, "userdata_dir", "HALO3_DATA", k_kind_path, 0, 0, 0, 0, "",
       "the folder for profiles, saved games and caches" },
     { k_section_input, "raw_mouse", "HALO3_RAW_MOUSE", k_kind_flag, 1, 0, 0, 0, "1",
@@ -1021,6 +1021,15 @@ static int find_pack_file(const char *variable, const char *const *names, unsign
 // executable, in the portable game folder or in the data folder.
 static void find_shader_pack(const char *exe_directory, const char *data_directory)
 {
+#ifdef __APPLE__
+    static const char *const k_names[] = { "halo3_shaders_performance.pack", "shaders/halo3_shaders_performance.pack" };
+    char bundled[PORT_STORAGE_PATH];
+    if (exe_directory[0] && join(bundled, exe_directory, "../Resources/halo3_shaders_performance.pack") &&
+        port_config_host_file_exists(bundled)) {
+        default_variable("HALO3_SHADER_PACK", bundled);
+        return;
+    }
+#else
     static const char *const k_names[] = { "halo3_shaders_xenos.pack", "halo3_shaders_all.pack", "halo3_shaders.pack",
                                            "halo3_shaders_performance.pack" };
     // The renderer handles shaders/ in the effective data directory. Keep the Vulkan path automatic here
@@ -1031,10 +1040,13 @@ static void find_shader_pack(const char *exe_directory, const char *data_directo
     if (managed_root[0] && join(managed_pack, managed_root, "shaders/halo3_shaders.pack") &&
         port_config_host_file_exists(managed_pack))
         return;
+#endif
     if (find_pack_file("HALO3_SHADER_PACK", k_names, sizeof(k_names) / sizeof(k_names[0]), exe_directory,
                        data_directory, "shader pack"))
         return;
-    port_write_error("port: config: no shader pack found (halo3_shaders_xenos.pack beside the executable");
+    port_write_error("port: config: no shader pack found (");
+    port_write_error(k_names[0]);
+    port_write_error(" beside the executable");
     if (data_directory[0] != 0) {
         port_write_error(" or in ");
         port_write_error(data_directory);
@@ -1509,7 +1521,7 @@ PORT_MS_ABI int port_config_resolution(unsigned int *width, unsigned int *height
         if (!__atomic_test_and_set(&reported, __ATOMIC_RELAXED)) {
             port_write_error("port: config: HALO3_RESOLUTION ");
             port_write_error(value);
-            port_write_error(" is not native or an even WxH from 640x360 to 7680x4320 (at most 5120x2160's pixels): native\n");
+            port_write_error(" is not native or an even WxH from 426x320 to 7680x4320 (at most 5120x2160's pixels): native\n");
         }
     }
     if (width != 0)
@@ -1906,24 +1918,28 @@ int PORT_MS_ABI port_hd_map_icon_read(const char *blf_path, void **out_data, uns
             data_dir = "userdata";
     }
 
-    char exe_dir[512];
+    char exe_dir[PORT_STORAGE_PATH];
     int has_exe_dir = port_host_executable_directory(exe_dir, (unsigned long)sizeof(exe_dir));
 
-    // Search order:
-    //   1. <HALO3_DATA>/hd_map_icons/<stem>.{jpg,png}        (user override)
-    //   2. <exe_dir>/hd_map_icons/<stem>.{jpg,png}           (Windows / portable / AppImage bin)
-    //   3. <exe_dir>/../share/halo3/hd_map_icons/<stem>...   (AppImage / Flatpak share)
-    const char *roots[3] = { data_dir, has_exe_dir ? exe_dir : 0, has_exe_dir ? exe_dir : 0 };
-    const char *subdirs[3] = { "/hd_map_icons/", "/hd_map_icons/", "/../share/halo3/hd_map_icons/" };
+    // Prefer player overrides, then look beside the executable and in the
+    // package. Mac apps can read the signed Resources directory in place.
+    static const char *const subdirs[] = {
+        "/hd_map_icons/", "/hd_map_icons/",
+#ifdef __APPLE__
+        "/../Resources/hd_map_icons/",
+#endif
+        "/../share/halo3/hd_map_icons/"
+    };
     static const char *const k_exts[2] = { ".jpg", ".png" };
-    char full_path[1024];
+    char full_path[PORT_STORAGE_PATH];
 
-    for (int r = 0; r < 3; r++) {
-        if (!roots[r] || !roots[r][0])
+    for (unsigned int r = 0; r < sizeof(subdirs) / sizeof(subdirs[0]); r++) {
+        const char *root = r == 0 ? data_dir : (has_exe_dir ? exe_dir : 0);
+        if (!root || !root[0])
             continue;
         for (int e = 0; e < 2; e++) {
             unsigned int pos = 0;
-            const char *parts[4] = { roots[r], subdirs[r], stem, k_exts[e] };
+            const char *parts[4] = { root, subdirs[r], stem, k_exts[e] };
             int overflow = 0;
             for (int p = 0; p < 4 && !overflow; p++) {
                 for (const char *s = parts[p]; *s; s++) {

@@ -59,7 +59,6 @@ public:
         m_ang_half.add_scaled4(r, a.m_ang_half);
     }
 
-    // Defined with hkMatrix6 in its owning unit; March 0x83527588.
     __forceinline void set_mul_mat6(const phys_mat6 &a, const phys_vec8 &b);
 };
 

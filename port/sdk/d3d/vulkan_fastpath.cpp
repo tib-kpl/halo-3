@@ -44,6 +44,16 @@ bool gpu_fp_dynamic_blend(const s_gpu_fastpath *fp)
     return fp != 0 && vk_of(fp)->dynamic_blend;
 }
 
+bool gpu_fp_dynamic_rendering(const s_gpu_fastpath *fp)
+{
+    return fp != 0 && vk_of(fp)->dynamic_rendering != 0;
+}
+
+bool gpu_fp_gfx_rt_helpers(const s_gpu_fastpath *fp)
+{
+    return fp != 0 && vk_of(fp)->gfx_rt_helpers != 0;
+}
+
 uint32_t gpu_fp_frame_count(const s_gpu_fastpath *fp)
 {
     return vk_of(fp)->frame_count;
@@ -62,10 +72,72 @@ bool gpu_fp_has_pipeline_cache_payload(const void *data, size_t size)
     return header.headerSize == sizeof(header) && header.headerVersion == VK_PIPELINE_CACHE_HEADER_VERSION_ONE;
 }
 
+static bool ensure_source_write_buffers(s_vulkan_frame *frame);
+void vulkan_flush_source_writes_frame(s_vulkan_backend *vk, s_vulkan_frame *frame);
+
 void gpu_fp_write_descriptors(s_gpu_fastpath *fp, gpu_bind_group set, const s_gpu_fp_descriptor *descriptors,
                               uint32_t count)
 {
+    if (!count)
+        return;
     auto *vk = vk_of(fp);
+    const VkDescriptorSet dst_set = vulkan_gpu_native_bind_group(set);
+    // Reflected sets lack UPDATE_AFTER_BIND: only batch writes while the frame command stream defers
+    // vkCmdBindDescriptorSets (s_vulkan_command_stream::flush flushes pending writes right before replay).
+    if (__builtin_expect(vk->recording != 0 && vk->commands.primary != VK_NULL_HANDLE &&
+                         vk->commands.data != nullptr && count <= k_source_write_batch, 1)) {
+        auto &frame = vk->frames[vk->frame_index];
+        if (__builtin_expect(ensure_source_write_buffers(&frame), 1)) {
+            uint32_t nbuf = 0, nimg = 0;
+            for (uint32_t i = 0; i < count; ++i) {
+                const uint32_t t = descriptors[i].type;
+                if (t == k_gpu_binding_sampler || t == k_gpu_binding_sampled_image) ++nimg;
+                else ++nbuf;
+            }
+            if (frame.source_write_count + count > k_source_write_batch ||
+                frame.source_buf_count[0] + nbuf > k_source_buf_info_batch ||
+                frame.source_img_count + nimg > k_source_img_info_batch) {
+                vulkan_flush_source_writes_frame(vk, &frame);
+            }
+            if (frame.source_write_count + count <= k_source_write_batch &&
+                frame.source_buf_count[0] + nbuf <= k_source_buf_info_batch &&
+                frame.source_img_count + nimg <= k_source_img_info_batch) {
+                frame.source_last_ubo_write[0] = frame.source_last_ubo_write[1] = -1;
+                for (uint32_t i = 0; i < count; ++i) {
+                    const auto &d = descriptors[i];
+                    auto &w = frame.source_writes[frame.source_write_count++];
+                    w = {};
+                    w.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+                    w.dstSet = dst_set;
+                    w.dstBinding = d.binding;
+                    w.dstArrayElement = d.element;
+                    w.descriptorCount = 1;
+                    if (d.type == k_gpu_binding_sampler) {
+                        auto &info = frame.source_img_infos[frame.source_img_count++];
+                        info = {vulkan_gpu_detail::handle_cast<VkSampler>(d.handle), VK_NULL_HANDLE,
+                                VK_IMAGE_LAYOUT_UNDEFINED};
+                        w.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
+                        w.pImageInfo = &info;
+                    } else if (d.type == k_gpu_binding_sampled_image) {
+                        auto &info = frame.source_img_infos[frame.source_img_count++];
+                        info = {VK_NULL_HANDLE, vulkan_gpu_detail::handle_cast<VkImageView>(d.handle),
+                                VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+                        w.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+                        w.pImageInfo = &info;
+                    } else {
+                        auto &info = frame.source_buf_infos[0][frame.source_buf_count[0]++];
+                        info = {reinterpret_cast<s_vulkan_buffer *>(uintptr_t(d.handle))->buffer, d.offset,
+                                d.range ? VkDeviceSize(d.range) : VK_WHOLE_SIZE};
+                        w.descriptorType = d.type == k_gpu_binding_storage_buffer
+                                               ? VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
+                                               : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+                        w.pBufferInfo = &info;
+                    }
+                }
+                return;
+            }
+        }
+    }
     [[clang::uninitialized]] VkWriteDescriptorSet writes[k_gpu_fp_descriptor_batch];
     union s_info { VkDescriptorBufferInfo buffer; VkDescriptorImageInfo image; };
     [[clang::uninitialized]] s_info infos[k_gpu_fp_descriptor_batch];
@@ -74,7 +146,7 @@ void gpu_fp_write_descriptors(s_gpu_fastpath *fp, gpu_bind_group set, const s_gp
         auto &w = writes[i];
         w = {};
         w.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        w.dstSet = vulkan_gpu_native_bind_group(set);
+        w.dstSet = dst_set;
         w.dstBinding = d.binding;
         w.dstArrayElement = d.element;
         w.descriptorCount = 1;
@@ -94,6 +166,144 @@ void gpu_fp_write_descriptors(s_gpu_fastpath *fp, gpu_bind_group set, const s_gp
         }
     }
     vk->vk.vkUpdateDescriptorSets(vk->device, count, writes, 0, nullptr);
+}
+
+static inline uint32_t delta_mix64(uint64_t x)
+{
+    x ^= x >> 33;
+    x *= UINT64_C(0xff51afd7ed558ccd);
+    x ^= x >> 33;
+    return (uint32_t)x;
+}
+
+static inline bool delta_desc_eq(const s_vulkan_delta_desc &a, const s_gpu_fp_descriptor &b)
+{
+    return a.handle == b.handle && a.offset == b.offset && a.range == b.range &&
+           a.binding == b.binding && a.element == b.element && a.type == b.type;
+}
+
+static inline void delta_desc_store(s_vulkan_delta_desc *dst, const s_gpu_fp_descriptor *src, uint32_t count)
+{
+    for (uint32_t i = 0; i < count; ++i) {
+        dst[i].handle = src[i].handle;
+        dst[i].offset = src[i].offset;
+        dst[i].range = src[i].range;
+        dst[i].binding = (uint16_t)src[i].binding;
+        dst[i].element = (uint8_t)src[i].element;
+        dst[i].type = (uint8_t)src[i].type;
+    }
+}
+
+gpu_bind_group gpu_fp_resolve_source_set(s_gpu_fastpath *fp, gpu_bind_layout layout_h,
+                                         const s_gpu_fp_descriptor *descriptors, uint32_t count)
+{
+    auto *vk = vk_of(fp);
+    const VkDescriptorSetLayout layout = vulkan_gpu_native_bind_layout(layout_h);
+    if (!vk || !layout || !count)
+        return GPU_NULL_HANDLE;
+    if (__builtin_expect(!vk->recording || count > k_delta_set_max_bindings, 0)) {
+        const VkDescriptorSet s = vulkan_descriptor_set_allocate(vk, layout, 1);
+        if (!s) return GPU_NULL_HANDLE;
+        const auto bg = vulkan_gpu_detail::handle_cast<gpu_bind_group>(s);
+        gpu_fp_write_descriptors(fp, bg, descriptors, count);
+        return bg;
+    }
+    auto &frame = vk->frames[vk->frame_index];
+    if (__builtin_expect(!frame.same_frame_sets, 0)) {
+        frame.same_frame_sets =
+            static_cast<s_vulkan_same_frame_set *>(calloc(k_same_frame_set_slots, sizeof(s_vulkan_same_frame_set)));
+    }
+
+    const uint64_t layout_bits = vulkan_gpu_detail::handle_cast<uint64_t>(layout);
+    uint32_t static_hash = delta_mix64(layout_bits) ^ (count * 2654435761u);
+    uint64_t full_hash = (uint64_t)static_hash * UINT64_C(0x9e3779b97f4a7c15);
+    for (uint32_t i = 0; i < count; ++i) {
+        const auto &d = descriptors[i];
+        const uint32_t h_handle = delta_mix64(d.handle);
+        if (d.type == k_gpu_binding_sampler || d.type == k_gpu_binding_sampled_image) {
+            static_hash = static_hash * 31u + h_handle + (d.binding << 8) + d.element;
+        } else {
+            static_hash = static_hash * 31u + (d.binding << 8) + d.type;
+        }
+        full_hash = full_hash * 31u + h_handle + d.offset + ((uint64_t)d.binding << 32);
+    }
+
+    const uint64_t serial = vk->delta_frame_serial;
+    const uint32_t view_epoch = vk->view_epoch;
+    const uint32_t buffer_epoch = vk->buffer_epoch;
+
+    // 1. Fast same-frame exact-match dedup (0 allocations, 0 descriptor writes).
+    if (frame.same_frame_sets) {
+        const auto &sf = frame.same_frame_sets[(uint32_t)full_hash & (k_same_frame_set_slots - 1u)];
+        if (sf.serial == serial && sf.full_hash == full_hash && sf.layout == layout && sf.count == count &&
+            sf.view_epoch == view_epoch && sf.buffer_epoch == buffer_epoch &&
+            sf.cache_epoch == frame.transient_cache.cache_epoch &&
+            sf.bucket_index < frame.transient_cache.bucket_capacity) {
+            const auto &b = frame.transient_cache.buckets[sf.bucket_index];
+            if (b.shadows && sf.set_index < b.used) {
+                const auto &sh = b.shadows[sf.set_index];
+                uint32_t i = 0;
+                while (i < count && delta_desc_eq(sh.descriptors[i], descriptors[i]))
+                    ++i;
+                if (i == count)
+                    return vulkan_gpu_detail::handle_cast<gpu_bind_group>(sf.set);
+            }
+        }
+    }
+
+    // 2. Claim next per-layout recycled VkDescriptorSet from this frame slot (with 8-slot lookahead
+    //    resync to match the previous frame's material) and write ONLY the changed descriptors!
+    s_vulkan_delta_shadow *shadow = nullptr;
+    uint32_t bucket_index = 0, set_index = 0;
+    const VkDescriptorSet s = vulkan_transient_claim_with_shadow(vk, &frame, layout, static_hash, count,
+                                                                 view_epoch, buffer_epoch,
+                                                                 &shadow, &bucket_index, &set_index);
+    if (!s)
+        return GPU_NULL_HANDLE;
+    const auto bg = vulkan_gpu_detail::handle_cast<gpu_bind_group>(s);
+
+    if (shadow && shadow->count == count && shadow->view_epoch == view_epoch && shadow->buffer_epoch == buffer_epoch) {
+        [[clang::uninitialized]] s_gpu_fp_descriptor dirty[k_delta_set_max_bindings];
+        uint32_t dirty_count = 0;
+        for (uint32_t i = 0; i < count; ++i) {
+            if (!delta_desc_eq(shadow->descriptors[i], descriptors[i])) {
+                dirty[dirty_count++] = descriptors[i];
+                shadow->descriptors[i].handle = descriptors[i].handle;
+                shadow->descriptors[i].offset = descriptors[i].offset;
+                shadow->descriptors[i].range = descriptors[i].range;
+                shadow->descriptors[i].binding = (uint16_t)descriptors[i].binding;
+                shadow->descriptors[i].element = (uint8_t)descriptors[i].element;
+                shadow->descriptors[i].type = (uint8_t)descriptors[i].type;
+            }
+        }
+        shadow->static_hash = static_hash;
+        if (dirty_count)
+            gpu_fp_write_descriptors(fp, bg, dirty, dirty_count);
+    } else {
+        if (shadow) {
+            shadow->view_epoch = view_epoch;
+            shadow->buffer_epoch = buffer_epoch;
+            shadow->static_hash = static_hash;
+            shadow->count = (uint16_t)count;
+            delta_desc_store(shadow->descriptors, descriptors, count);
+        }
+        gpu_fp_write_descriptors(fp, bg, descriptors, count);
+    }
+
+    if (frame.same_frame_sets && shadow) {
+        auto &sf = frame.same_frame_sets[(uint32_t)full_hash & (k_same_frame_set_slots - 1u)];
+        sf.serial = serial;
+        sf.full_hash = full_hash;
+        sf.layout = layout;
+        sf.set = s;
+        sf.view_epoch = view_epoch;
+        sf.buffer_epoch = buffer_epoch;
+        sf.cache_epoch = frame.transient_cache.cache_epoch;
+        sf.bucket_index = bucket_index;
+        sf.set_index = set_index;
+        sf.count = count;
+    }
+    return bg;
 }
 
 bool gpu_fp_source_indexed_layout(s_gpu_fastpath *fp, gpu_bind_layout layout, uint32_t stage)
@@ -737,6 +947,18 @@ void gpu_fp_bind_vertex_buffers(s_gpu_fastpath *fp, uint32_t mask, s_gpu_buffer 
     }
 }
 
+void gpu_fp_draw_indexed_u16(s_gpu_fastpath *fp, s_gpu_buffer *index_buffer, uint64_t offset, uint32_t index_count,
+                             uint32_t instance_count, uint32_t first, int32_t vertex_offset, uint32_t first_instance)
+{
+    s_vulkan_backend *vk = vk_of(fp);
+    if ((offset & 1u) == 0 && (offset >> 1) <= UINT32_MAX - first) {
+        first += (uint32_t)(offset >> 1);
+        offset = 0;
+    }
+    vulkan_cmd_bind_index_buffer_native(vk, vulkan_gpu_native_buffer(index_buffer), offset, VK_INDEX_TYPE_UINT16);
+    vulkan_cmd_draw_indexed_inline(vk, index_count, instance_count, first, vertex_offset, first_instance);
+}
+
 void gpu_fp_draw_indexed_u32(s_gpu_fastpath *fp, s_gpu_buffer *index_buffer, uint64_t offset, uint32_t index_count,
                              uint32_t instance_count, uint32_t first, int32_t vertex_offset, uint32_t first_instance)
 {
@@ -829,12 +1051,6 @@ s_gpu_fp_buffer *gpu_fp_create_upload_storage_buffer(s_gpu_fastpath *fp, uint64_
 void gpu_fp_destroy_buffer(s_gpu_fastpath *fp, s_gpu_fp_buffer *buffer)
 {
     vulkan_buffer_destroy(vk_of(fp), reinterpret_cast<s_vulkan_buffer *>(buffer));
-}
-
-gpu_view gpu_fp_first_layer_view(s_gpu_fastpath *fp, s_gpu_image *image)
-{
-    return vulkan_gpu_detail::handle_cast<gpu_view>(
-        vulkan_image_first_layer_view(vk_of(fp), reinterpret_cast<s_vulkan_image *>(image)));
 }
 
 bool gpu_fp_prepare_color_load(s_gpu_fastpath *fp, s_gpu_image *const *colors, uint32_t count, s_gpu_image *depth,
@@ -1259,36 +1475,6 @@ bool gpu_fp_cropped_depth_dispatch(s_gpu_fastpath *, s_gpu_image *, s_gpu_image 
                                    uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) { return false; }
 #endif
 
-bool gpu_fp_decode_7e3(s_gpu_fastpath *fp, s_gpu_image *source, s_gpu_image *destination)
-{
-    if (fp == 0 || source == 0 || destination == 0)
-        return false;
-    return vulkan_cmd_decode_7e3(vk_of(fp), reinterpret_cast<s_vulkan_image *>(source),
-                                 reinterpret_cast<s_vulkan_image *>(destination)) != 0;
-}
-
-bool gpu_fp_fxaa(s_gpu_fastpath *fp, s_gpu_image *source, s_gpu_image *destination, s_gpu_buffer *parameters,
-                 uint32_t parameters_offset, uint32_t width, uint32_t height)
-{
-    if (fp == 0 || source == 0 || destination == 0 || parameters == 0)
-        return false;
-    return vulkan_cmd_fxaa(vk_of(fp), reinterpret_cast<s_vulkan_image *>(source),
-                           reinterpret_cast<s_vulkan_image *>(destination),
-                           reinterpret_cast<s_vulkan_buffer *>(parameters), parameters_offset, width, height) != 0;
-}
-
-bool gpu_fp_smaa(s_gpu_fastpath *fp, s_gpu_image *source, s_gpu_image *edges, s_gpu_image *weights,
-                 s_gpu_image *destination, s_gpu_buffer *parameters, uint32_t parameters_offset, uint32_t width,
-                 uint32_t height)
-{
-    if (fp == 0 || source == 0 || edges == 0 || weights == 0 || destination == 0 || parameters == 0)
-        return false;
-    return vulkan_cmd_smaa(vk_of(fp), reinterpret_cast<s_vulkan_image *>(source),
-                           reinterpret_cast<s_vulkan_image *>(edges), reinterpret_cast<s_vulkan_image *>(weights),
-                           reinterpret_cast<s_vulkan_image *>(destination),
-                           reinterpret_cast<s_vulkan_buffer *>(parameters), parameters_offset, width, height) != 0;
-}
-
 uint64_t gpu_fp_device_local_bytes(const s_gpu_fastpath *fp)
 {
     return fp ? vk_of(fp)->device_local_bytes : 0ull;
@@ -1335,4 +1521,30 @@ uint32_t gpu_fp_vram_pressure(s_gpu_fastpath *fp)
         return 0u;
     const uint64_t pct = (total_usage * 100ull) / total_budget;
     return pct > 1000u ? 1000u : (uint32_t)pct;
+}
+
+bool gpu_fp_present_gamma(s_gpu_fastpath *fp, s_gpu_image *source, s_gpu_buffer *ramp, uint32_t ramp_offset,
+                          bool packed_7e3)
+{
+    if (!fp || !source || !ramp)
+        return false;
+    return vulkan_cmd_present_gamma(vk_of(fp), reinterpret_cast<s_vulkan_image *>(source),
+                                    reinterpret_cast<s_vulkan_buffer *>(ramp), ramp_offset,
+                                    packed_7e3 ? 1u : 0u) != 0;
+}
+
+bool gpu_fp_swapchain_pre_transformed(const s_gpu_fastpath *fp)
+{
+    return fp != nullptr && vk_of(fp)->swapchain_pre_transform != 0u;
+}
+
+bool gpu_fp_swapchain_transform_changed(s_gpu_fastpath *fp)
+{
+    return fp != nullptr && vulkan_swapchain_transform_changed(vk_of(fp)) != 0u;
+}
+
+void gpu_fp_set_present_period_ns(s_gpu_fastpath *fp, uint64_t period_ns)
+{
+    if (fp != nullptr)
+        vulkan_swapchain_set_present_period_ns(vk_of(fp), period_ns);
 }

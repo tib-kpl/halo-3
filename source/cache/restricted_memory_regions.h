@@ -18,7 +18,6 @@ void restricted_region_remove_alias(long index);
 // mangled names: the second and third arguments are function pointers (`$1?adopt_old_render_message_queue...`,
 // `$1?object_broadphase_post_copy_fixup...`), `$0A@` when null; they and the fourth are passed to
 // restricted_region_add_member.
-// March derives it from c_allocation_base (its constructor calls c_allocation_base::c_allocation_base()). The base
 // is left out until c_allocation_base has one definition: memory/data.h holds it, and including that here collides
 // with private copies of c_data_iterator, s_data_iterator and datum_get in about 20 of these units. Layout and
 // mangled names are the same either way (the vtable pointer is at 0 in both).
@@ -36,20 +35,15 @@ public:
     // Each instantiation's body lives in the unit that owns it.
     virtual void *allocate(unsigned int size, const char *name);
 
-    // March: free_memory();
     virtual void deallocate(void *allocation);
 
-    // March (restricted_memory_regions.h:146):
     //     ASSERT(!valid());
     //     m_member_index = restricted_region_add_member(k_region_index, name, type, size, alignment_bits,
     //         k_set_allocator_function, k_adopt_function, k_post_copy_function);
     //     m_thread_id = get_current_thread_index();
     //     return restricted_region_get_member_address(k_region_index, m_member_index);
-    // Stays a prototype until restricted_region_add_member and get_current_thread_index have true definitions;
-    // the units that instantiate it define it for now.
     void *reserve_memory(const char *name, const char *type, unsigned int size, long alignment_bits);
 
-    // March (restricted_memory_regions.h:155, 156) also asserts valid() and m_thread_id == get_current_thread_index().
     void free_memory()
     {
         k_set_allocator_function(NULL);
@@ -58,8 +52,6 @@ public:
 
     bool valid() const { return m_member_index != -1 && m_thread_id != -1; }
 
-    // Access is not attested (March has no accessor); public while hex-named free functions (havok_shapes.cpp
-    // ) still write them.
 public:
     long m_member_index;
     long m_thread_id;

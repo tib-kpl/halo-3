@@ -4,7 +4,6 @@
 extern "C" void user_interface_register_global_text_parsers(void);
 extern "C" void user_interface_unregister_global_text_parsers(void);
 
-// The parsers user_interface_register_global_text_parsers registers. March keeps them as file statics of
 // user_interface_global_text_parsers.cpp (the map has no names for them; their constructors come from
 // the HTML and text parsers). They are globals,
 // constant-initialized. Each is named after the tag text it parses. The classes are in

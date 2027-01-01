@@ -5,7 +5,6 @@
 
 #include "interface/gui_data.h"
 
-// March user_interface_data.cpp: constructor 836aa378, column names 836aa548.
 class c_gui_data_array_test : public c_gui_data_array
 {
 public:

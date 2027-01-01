@@ -1,4 +1,5 @@
 #include "ai/squad_data.h"
+#include "objects/object_types.h"
 #include "ai/ai_information_data.h"
 #include "units/vehicle_definitions.h"
 #include "ai/actor_type_flood_types.h"
@@ -1074,24 +1075,24 @@ float task_get_score(short squad_index, short task_index, short objective_index,
     return result;
 }
 
-static __forceinline s_task *objectives3_objective_get_task(s_objective *objective, short task_index)
+static __forceinline s_task *objectives_objective_get_task(s_objective *objective, short task_index)
 {
     return (s_task *)tag_block_get_element_with_size(&objective->tasks, task_index, sizeof(s_task));
 }
-static __forceinline s_task *objectives3_objective_get_task(short objective_index, short task_index)
+static __forceinline s_task *objectives_objective_get_task(short objective_index, short task_index)
 {
-    return objectives3_objective_get_task((s_objective *)tag_block_get_element_with_size(
+    return objectives_objective_get_task((s_objective *)tag_block_get_element_with_size(
                                               &global_scenario->objectives, objective_index, sizeof(s_objective)),
                                           task_index);
 }
-static __forceinline zone_definition *objectives3_zone_definition_get(scenario *scenario_data, long zone_index)
+static __forceinline zone_definition *objectives_zone_definition_get(scenario *scenario_data, long zone_index)
 {
     zone_definition *zone =
         (zone_definition *)((char *)scenario_data->zones.address + (((unsigned long)zone_index << 6) & 0x3fffc0));
     return zone;
 }
 
-static __forceinline float objectives3_child_score(short objective_index, short task_index, short squad_index,
+static __forceinline float objectives_child_score(short objective_index, short task_index, short squad_index,
                                                    short group, s_task_info *task_info, float *scores, long *valid,
                                                    s_task *task, const float &area_score, bool passes)
 {
@@ -1117,7 +1118,7 @@ float task_score(short objective_index, short task_index, short squad_index, sho
 {
     scenario *scenario_data = global_scenario;
     squad_datum *squad = datum_get<squad_datum>(squad_data, squad_index);
-    s_task *task = objectives3_objective_get_task(objective_index, task_index);
+    s_task *task = objectives_objective_get_task(objective_index, task_index);
     s_task_info *info = &task_info[task_index];
     s_task_record *record = objective_get_task_record(objective_index, task_index);
     float result = objectives_task_initial_score;
@@ -1125,7 +1126,7 @@ float task_score(short objective_index, short task_index, short squad_index, sho
     bool valid_flag = false;
     bool passes = test_filter(squad_index, task, info, record, group, false, &valid_flag);
     if (!passes &&
-        (!valid_flag || task_has_vehicle_filter(objectives3_objective_get_task(objective_index, task_index))))
+        (!valid_flag || task_has_vehicle_filter(objectives_objective_get_task(objective_index, task_index))))
         return result;
     if (task->areas.count > 0)
     {
@@ -1135,7 +1136,7 @@ float task_score(short objective_index, short task_index, short squad_index, sho
                 &task->areas, area_index, sizeof(squads_area_zone_set_entry));
             if ((unsigned short)task_area->zone_index != (unsigned short)NONE)
             {
-                zone_definition *zone = objectives3_zone_definition_get(scenario_data, task_area->zone_index);
+                zone_definition *zone = objectives_zone_definition_get(scenario_data, task_area->zone_index);
                 if (task_area->area_index >= 0 && task_area->area_index < zone->areas.count)
                 {
                     area_definition *area = (area_definition *)tag_block_get_element_with_size(
@@ -1149,7 +1150,7 @@ float task_score(short objective_index, short task_index, short squad_index, sho
     }
     if (closest > 0.0f)
         result = sqrtf(closest);
-    return objectives3_child_score(objective_index, task_index, squad_index, group, task_info, scores, valid, task,
+    return objectives_child_score(objective_index, task_index, squad_index, group, task_info, scores, valid, task,
                                    result, passes);
 }
 short task_get_current_count(short objective_index, short task_index, short group, float threshold,
@@ -1413,6 +1414,13 @@ static __forceinline void objectives_actor_break(long actor_index, bool broken)
     actor->broken = broken;
 }
 
+enum e_task_leader_update_mode
+{
+    _task_leader_update_added = 0,
+    _task_leader_update_removed = 1,
+    _task_leader_update_changed = 2
+};
+
 void objective_update_leadership(short objective_index, short task_index, short mode, long actor_index)
 {
     s_task_record *record = objective_get_task_record_e60(objective_index, task_index);
@@ -1428,7 +1436,7 @@ void objective_update_leadership(short objective_index, short task_index, short 
         short rank = ::actor_get_rank(actor_index);
         switch (mode)
         {
-        case 0:
+        case _task_leader_update_added:
             if (record->highest_rank != NONE)
             {
                 if (rank > record->highest_rank)
@@ -1461,8 +1469,8 @@ void objective_update_leadership(short objective_index, short task_index, short 
                 return;
             }
             break;
-        case 1:
-        case 2:
+        case _task_leader_update_removed:
+        case _task_leader_update_changed:
             if (actor_index != record->leader && rank > record->lowest_rank)
                 return;
             break;
@@ -1847,14 +1855,14 @@ void finalize_task_change(long squad_index)
     {
         squad_datum *current_squad = datum_get_absolute<squad_datum>(squad_data, (unsigned short)squad_index);
         if (is_vehicle_task)
-            current_squad->flags |= 0x800;
+            current_squad->flags |= _squad_flag_vehicle_task;
         else
-            current_squad->flags &= ~0x800;
+            current_squad->flags &= ~_squad_flag_vehicle_task;
     }
     if (task_vehicle)
-        squad->flags |= 0x400;
+        squad->flags |= _squad_flag_task_vehicle;
     else
-        squad->flags &= ~0x400;
+        squad->flags &= ~_squad_flag_task_vehicle;
 
     short style_index = task != NULL ? task->style_index : NONE;
     squad_update_style(squad_index, style_index);
@@ -2214,7 +2222,7 @@ extern "C" bool test_vehicle_filter(long squad, s_task *task, void *info, void *
         }
         else
         {
-            object_datum *object = (object_datum *)object_get_and_verify_type(vehicle, 2);
+            object_datum *object = (object_datum *)object_get_and_verify_type(vehicle, _object_mask_vehicle);
             vehicle_definition *definition = (vehicle_definition *)tag_get('vehi', object->definition);
             if (definition->ai_properties.count > 0)
             {
@@ -2309,11 +2317,11 @@ bool test_filter(long squad_index, s_task *task, s_task_info *task_info, s_task_
         case _task_filter_below_spawn_threshold:
             result = threshold == -1 || squad->squad_spawn_count < threshold;
             break;
-        case 5:
-            result = (squad->flags & 8) != 0;
+        case _task_filter_enemy_sighted:
+            result = (squad->flags & _squad_flag_enemy_sighted) != 0;
             break;
-        case 6:
-            result = (squad->flags & 16) != 0;
+        case _task_filter_combat_sighted:
+            result = (squad->flags & _squad_flag_combat_sighted) != 0;
             break;
         case _task_filter_health_above_threshold:
             result = squad->health > AI_SQUAD_HEALTH_THRESHOLD;
@@ -2370,7 +2378,7 @@ bool test_filter(long squad_index, s_task *task, s_task_info *task_info, s_task_
                     case _task_filter_arbiter:
                         if (actor->unit_index != -1)
                         {
-                            object_datum *object = (object_datum *)object_get_and_verify_type(actor->unit_index, 8195);
+                            object_datum *object = (object_datum *)object_get_and_verify_type(actor->unit_index, _object_mask_unit);
                             vehicle_definition *definition = (vehicle_definition *)tag_get('unit', object->definition);
                             if (definition->ai_properties.count > 0)
                             {
@@ -2434,7 +2442,7 @@ bool test_filter(long squad_index, s_task *task, s_task_info *task_info, s_task_
                         break_on_match = true;
                         if (weapon != -1)
                         {
-                            object_datum *object = (object_datum *)object_get_and_verify_type(weapon, 4);
+                            object_datum *object = (object_datum *)object_get_and_verify_type(weapon, _object_mask_weapon);
                             vehicle_definition *definition = (vehicle_definition *)tag_get('weap', object->definition);
                             if (definition->ai_properties.count > 0)
                             {
@@ -2646,7 +2654,7 @@ static __forceinline bool objectives_task_flag_test(s_task *task, long bit)
 static __forceinline short objectives_game_difficulty_level_get()
 {
     long difficulty;
-    if (game_globals->options.game_mode == 1)
+    if (game_globals->options.game_mode == _game_mode_campaign)
         difficulty = game_globals->options.campaign_difficulty;
     else
         difficulty = 1;
@@ -2954,7 +2962,7 @@ void objective_update(long objective_index)
             s_task_record *task = objective_get_task_record(squad->objective_index, squad->task_index);
             task->count += squad->living_count;
         }
-        if (TEST_BIT(squad->flags, 7))
+        if (TEST_BIT(squad->flags, _squad_flag_active_bit))
             active++;
         squad_index = squad->next_index;
     }
@@ -2962,7 +2970,7 @@ void objective_update(long objective_index)
     while (squad_index != NONE)
     {
         squad_datum *squad = &((squad_datum *)squad_data->data)[(unsigned short)squad_index];
-        if (TEST_BIT(squad->flags, 7))
+        if (TEST_BIT(squad->flags, _squad_flag_active_bit))
             active++;
         squad_index = squad->next_index;
     }

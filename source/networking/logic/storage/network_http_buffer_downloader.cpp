@@ -65,7 +65,7 @@ static __forceinline float network_http_buffer_downloader_random_scale()
 
 void c_http_buffer_downloader::get_data()
 {
-    if (m_url.m_string.m_string[0] != 0 && (simulation_starting_up() || m_internal_status != 0))
+    if (m_url.m_string.m_string[0] != 0 && (game_in_progress() || m_internal_status != 0))
     {
         long now = (long)GetTickCount();
         s_network_storage_cache_key key;
@@ -375,22 +375,22 @@ extern "C" long network_http_buffer_downloader_get_public_status(unsigned long v
     long result = 0;
     switch (value)
     {
-    case 0:
+    case c_http_buffer_downloader::_internal_status_none:
         result = 0;
         break;
-    case 1:
-    case 2:
-    case 3:
+    case c_http_buffer_downloader::_internal_status_cache_retrieving:
+    case c_http_buffer_downloader::_internal_status_download_pending:
+    case c_http_buffer_downloader::_internal_status_downloading:
         result = 1;
         break;
-    case 4:
-    case 5:
+    case c_http_buffer_downloader::_internal_status_cache_submitting:
+    case c_http_buffer_downloader::_internal_status_cache_ready:
         result = 2;
         break;
-    case 6:
+    case c_http_buffer_downloader::_internal_status_backoff:
         result = 3;
         break;
-    case 7:
+    case c_http_buffer_downloader::_internal_status_retry_wait:
         result = 4;
         break;
     }

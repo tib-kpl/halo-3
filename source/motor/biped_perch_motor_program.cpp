@@ -179,28 +179,55 @@ e_motor_result biped_perch_detach_submit(long object_index, const c_motor_reques
     return result;
 }
 
+namespace
+{
+enum e_biped_perch_request_type
+{
+    _biped_perch_request_wall_left = 0,
+    _biped_perch_request_wall_right = 1,
+    _biped_perch_request_ceiling = 2,
+    _biped_perch_request_ground = 3
+};
+
+enum e_biped_perch_pose_type
+{
+    _biped_perch_pose_ceiling = 0,
+    _biped_perch_pose_wall_left = 1,
+    _biped_perch_pose_wall_right = 2,
+    _biped_perch_pose_ground = 3,
+    _biped_perch_pose_clinging = 4
+};
+
+enum e_biped_bunker_variant
+{
+    _biped_bunker_variant_left = 1,
+    _biped_bunker_variant_right = 2,
+    _biped_bunker_variant_high = 3
+};
+} // namespace
+
 e_motor_result biped_perch_submit(long object_index, const c_motor_request *request)
 {
     e_motor_result result = _motor_result_none;
     long animation = -1;
-    short perch_type = 0;
+    short perch_type = _biped_perch_pose_ceiling;
     switch (request->m_perch.perch_type)
     {
-    case 0:
+    case _biped_perch_request_wall_left:
         animation = 479;
-        perch_type = 1;
+        perch_type = _biped_perch_pose_wall_left;
         break;
-    case 1:
+    case _biped_perch_request_wall_right:
         animation = 480;
-        perch_type = 2;
+        perch_type = _biped_perch_pose_wall_right;
         break;
-    case 2:
+    case _biped_perch_request_ceiling:
         animation = 493;
-        perch_type = 0;
+        perch_type = _biped_perch_pose_ceiling;
         break;
-    case 3:
+    case _biped_perch_request_ground:
         animation = 481;
-        perch_type = 3;
+        perch_type = _biped_perch_pose_ground;
         break;
     }
     if (animation != -1)
@@ -277,19 +304,19 @@ void biped_update_perch_animation(long object_index, e_animation_state animation
     s_biped_perch_motor_block *block = (s_biped_perch_motor_block *)((char *)unit + unit->unit.motor_offset);
     switch (block->perch_type)
     {
-    case 0:
+    case _biped_perch_pose_ceiling:
         *perch_value = 0x1ed;
         break;
-    case 1:
+    case _biped_perch_pose_wall_left:
         *perch_value = 0x1df;
         break;
-    case 2:
+    case _biped_perch_pose_wall_right:
         *perch_value = 0x1e0;
         break;
-    case 3:
+    case _biped_perch_pose_ground:
         *perch_value = 0x1e1;
         break;
-    case 4:
+    case _biped_perch_pose_clinging:
         *perch_value = 188;
         break;
     }
@@ -303,7 +330,7 @@ void biped_update_perch_animation(long object_index, e_animation_state animation
         case s_character_physics_update_output_datum::_animation_state_climb_up:
             *perch_state = 29;
             break;
-        case 1:
+        case s_character_physics_update_output_datum::_animation_state_idle:
             *perch_state = 12;
             break;
         }
@@ -335,13 +362,13 @@ static e_motor_result biped_bunker_close_submit(long object_index, const c_motor
                 signed char variant = (signed char)block->variant;
                 switch (variant)
                 {
-                case 3:
+                case _biped_bunker_variant_high:
                     mode = 726;
                     break;
-                case 2:
+                case _biped_bunker_variant_right:
                     mode = 261;
                     break;
-                case 1:
+                case _biped_bunker_variant_left:
                     mode = 260;
                     break;
                 }
@@ -377,13 +404,13 @@ static e_motor_result biped_bunker_open_submit(long object_index, const c_motor_
                 signed char variant = (signed char)block->variant;
                 switch (variant)
                 {
-                case 3:
+                case _biped_bunker_variant_high:
                     mode = 727;
                     break;
-                case 2:
+                case _biped_bunker_variant_right:
                     mode = 273;
                     break;
-                case 1:
+                case _biped_bunker_variant_left:
                     mode = 272;
                     break;
                 }
@@ -460,11 +487,11 @@ void biped_update_perch_state(long object_index, s_character_physics_update_outp
             bool positive;
             switch (perch->perch_type)
             {
-            case 1:
+            case _biped_perch_pose_wall_left:
                 positive = true;
                 known = true;
                 break;
-            case 2:
+            case _biped_perch_pose_wall_right:
                 positive = false;
                 known = true;
                 break;
@@ -548,7 +575,7 @@ static __forceinline long biped_bunker_object_get_root_object(long object_index)
     while (object_index != -1)
     {
         biped_datum *object = (biped_datum *)object_get_and_verify_type(object_index, NONE);
-        if (!(bool)((object->object.flags >> 26) & 1))
+        if (!(bool)((object->object.flags >> _object_data_flag_26) & 1))
             break;
         object_index = object->object.parent_object_index;
     }
@@ -605,13 +632,13 @@ bool biped_bunker_update(long biped_index, struct s_animation_control_data *anim
             control.moved = false;
             switch (bunker->variant)
             {
-            case 1:
+            case _biped_bunker_variant_left:
                 control.mode = bunker->open ? 260 : 272;
                 break;
-            case 2:
+            case _biped_bunker_variant_right:
                 control.mode = bunker->open ? 261 : 273;
                 break;
-            case 3:
+            case _biped_bunker_variant_high:
                 control.mode = bunker->open ? 726 : 727;
                 break;
             }
@@ -694,7 +721,7 @@ bool biped_perch_default_finished(long object_index, c_motor_task *)
     return true;
 }
 
-// tmp/probe (GAME-CHANGES F52): external names for the retail motor tables (retail 0x38bb18, 0x38bc88).
+// PC port: external names for the retail motor tables (retail 0x38bb18, 0x38bc88).
 e_motor_result probe_perch_bunker_close_submit(long object_index, const c_motor_request *request)
 {
     return biped_bunker_close_submit(object_index, request);

@@ -36,7 +36,6 @@ struct simulation_update
     c_simulation_queue bookkeeping;
     c_simulation_queue simulation;
 
-    // March 824a8240: the c_flags member constructor clears the update flags.
     simulation_update() { flags = 0; }
 };
 

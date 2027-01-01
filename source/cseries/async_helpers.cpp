@@ -355,32 +355,40 @@ extern "C" e_async_completion async_copy_file_callback(s_async_task *task_base)
     s_async_copy_file_task *task = (s_async_copy_file_task *)task_base;
     bool failed = false;
     bool finished = false;
+    enum
+    {
+        _async_copy_file_state_seek_source = 0,
+        _async_copy_file_state_seek_destination = 1,
+        _async_copy_file_state_read = 2,
+        _async_copy_file_state_write = 3,
+        _async_copy_file_state_done = 4,
+    };
     switch (task->state)
     {
-    case 0:
-        task->state = 1;
+    case _async_copy_file_state_seek_source:
+        task->state = _async_copy_file_state_seek_destination;
         task->file_size = GetFileSize(task->source, 0);
         failed = async_helpers_seek(task->source, 0) != 0;
         break;
-    case 1:
-        task->state = 2;
+    case _async_copy_file_state_seek_destination:
+        task->state = _async_copy_file_state_read;
         failed = async_helpers_seek(task->destination, 0) != 0;
         break;
-    case 2:
+    case _async_copy_file_state_read:
         failed = ReadFile(task->source, task->buffer, task->buffer_size, &task->count, 0) == 0;
-        task->state = 3;
+        task->state = _async_copy_file_state_write;
         break;
-    case 3:
+    case _async_copy_file_state_write:
     {
         unsigned long written;
         failed = WriteFile(task->destination, task->buffer, task->count, &written, 0) == 0;
         task->copied += written;
-        task->state = 2;
+        task->state = _async_copy_file_state_read;
         if (task->count < task->buffer_size)
-            task->state = 4;
+            task->state = _async_copy_file_state_done;
         break;
     }
-    case 4:
+    case _async_copy_file_state_done:
         finished = true;
         break;
     default:
@@ -787,17 +795,7 @@ extern "C" long async_write_buffer_to_file(const char *path, const void *buffer,
 
 static __forceinline bool async_helpers_async_usable()
 {
-    bool result;
-    switch (g_thread_crashed[3].peek())
-    {
-    case 1:
-        result = false;
-        break;
-    default:
-        result = true;
-        break;
-    }
-    return result;
+    return g_thread_crashed[3].peek() != 1;
 }
 
 extern "C" long async_read_position(void *handle, void *buffer, long size, unsigned long offset, long category,
@@ -1168,28 +1166,37 @@ void async_create_file(const char *path, unsigned long access, e_file_open_dispo
     unsigned long share_mode = 0;
     unsigned long flags_and_attributes = 0;
     memset(task, 0, sizeof(*task));
+    enum
+    {
+        _async_create_file_disposition_open_existing = 0,
+        _async_create_file_disposition_create_always = 1,
+        _async_create_file_disposition_create_new = 2,
+        _async_create_file_disposition_open_always = 3,
+        _async_create_file_disposition_open_always_create_directories = 4,
+        _async_create_file_disposition_truncate_existing = 5,
+    };
     switch (disposition)
     {
-    case 0:
+    case _async_create_file_disposition_open_existing:
         creation_disposition = 3;
         break;
-    case 1:
+    case _async_create_file_disposition_create_always:
         creation_disposition = 2;
         break;
-    case 2:
+    case _async_create_file_disposition_create_new:
         creation_disposition = 1;
         break;
-    case 3:
-    case 4:
+    case _async_create_file_disposition_open_always:
+    case _async_create_file_disposition_open_always_create_directories:
         creation_disposition = 4;
         break;
-    case 5:
+    case _async_create_file_disposition_truncate_existing:
         creation_disposition = 5;
         break;
     default:
         __assume(0);
     }
-    if (disposition == 4)
+    if (disposition == _async_create_file_disposition_open_always_create_directories)
         create_directories = true;
     if (access & 1)
         desired_access |= 0x80000000;

@@ -1,4 +1,5 @@
 #include "saved_games/content_catalogue_device_selection.h"
+#include "tag_files/string_id_defines.h"
 #include "saved_games/content_item_status_types.h"
 #include "interface/gui_screens/boot_betrayer/gui_screen_boot_betrayer.h"
 #include "interface/game_tag_parser.h"
@@ -557,9 +558,15 @@ void c_start_menu_game_editor::update(unsigned long current_milliseconds)
             }
         }
     }
+    enum
+    {
+        _editor_operation_none = 0,
+        _editor_operation_save = 1,
+        _editor_operation_save_as = 2,
+    };
     switch (m_operation)
     {
-    case 0:
+    case _editor_operation_none:
     {
         c_gui_widget *widget = get_child_widget(_gui_screen_widget, _string_id_in_progress);
         if (widget && !((c_gui_screen_widget *)widget)->transitioning_out())
@@ -569,10 +576,10 @@ void c_start_menu_game_editor::update(unsigned long current_milliseconds)
         }
         break;
     }
-    case 1:
+    case _editor_operation_save:
         start_menu_game_editor_finish_save_variant(this);
         break;
-    case 2:
+    case _editor_operation_save_as:
         start_menu_game_editor_finish_save_variant_as(this);
         break;
     default:
@@ -640,13 +647,13 @@ bool c_start_menu_game_editor::handle_dialog_result(const c_dialog_result_messag
             int mode = user_interface_networking_get_session_advertisement();
             switch (message->get_dialog_result())
             {
-            case 0:
+            case _gui_dialog_choice_first:
                 mode = 0;
                 break;
-            case 1:
+            case _gui_dialog_choice_second:
                 mode = 1;
                 break;
-            case 2:
+            case _gui_dialog_choice_third:
                 mode = 2;
                 break;
             }
@@ -657,7 +664,7 @@ bool c_start_menu_game_editor::handle_dialog_result(const c_dialog_result_messag
         case _start_menu_string_confirm_saved_game_overwrite:
             switch (message->get_dialog_result())
             {
-            case 0:
+            case _gui_dialog_choice_first:
                 m_dialog_action = 1;
                 if (m_save_state == 0)
                 {
@@ -666,7 +673,7 @@ bool c_start_menu_game_editor::handle_dialog_result(const c_dialog_result_messag
                     m_dialog_action = 0;
                 }
                 break;
-            case 1:
+            case _gui_dialog_choice_second:
                 m_dialog_action = 2;
                 break;
             }
@@ -679,7 +686,7 @@ bool c_start_menu_game_editor::handle_dialog_result(const c_dialog_result_messag
         handled = false;
         if (message->get_dialog_name() == _start_menu_string_device_selection)
         {
-            if (message->get_dialog_result() == 0)
+            if (message->get_dialog_result() == _gui_dialog_choice_first)
                 content_catalogue_display_device_selection_guide_interface(
                     (e_controller_index)message->get_controller());
             handled = true;
@@ -881,37 +888,37 @@ bool c_start_menu_game_editor::handle_list_item_chosen(const c_controller_input_
                         long game_engine;
                         switch (gametype)
                         {
-                        case 5:
+                        case _game_engine_sandbox:
                             game_engine = 10;
                             break;
-                        case 1:
+                        case _game_engine_ctf:
                             game_engine = 0;
                             break;
-                        case 2:
+                        case _game_engine_slayer:
                             game_engine = 1;
                             break;
-                        case 9:
+                        case _game_engine_assault:
                             game_engine = 6;
                             break;
-                        case 4:
+                        case _game_engine_king:
                             game_engine = 3;
                             break;
-                        case 6:
+                        case _game_engine_vip:
                             game_engine = 7;
                             break;
-                        case 3:
+                        case _game_engine_oddball:
                             game_engine = 2;
                             break;
-                        case 8:
+                        case _game_engine_territories:
                             game_engine = 5;
                             break;
                         case _game_engine_infection:
                             game_engine = _game_engine_territories;
                             break;
-                        case 7:
+                        case _game_engine_juggernaut:
                             game_engine = 4;
                             break;
-                        case 0:
+                        case _game_engine_none:
                             game_engine = 10;
                             break;
                         default:
@@ -1018,7 +1025,7 @@ extern "C" void start_menu_game_editor_request_save_variant_as(c_start_menu_game
 #else
     saved_game_files_set_text_parse_context((const s_saved_game_files_context *)&context);
 #endif
-    bool found = user_interface_get_formatted_string(user_index, 0x73617665, 0x70000, name, 256);
+    bool found = user_interface_get_formatted_string(user_index, 0x73617665, STRING_ID(saved_games, default_map_variant_save_name_format), name, 256);
     if (found)
         saved_game_files_find_unique_name(controller_index, 10, name, 256);
     saved_game_files_reset_text_parse_context();
@@ -1158,9 +1165,14 @@ extern "C" void start_menu_game_editor_finish_save_variant_as(c_start_menu_game_
     }
     else if (screen->m_save_state == 1)
     {
+        enum
+        {
+            _editor_dialog_confirm_overwrite = 1,
+            _editor_dialog_cancel = 2,
+        };
         switch (screen->m_dialog_action)
         {
-        case 1:
+        case _editor_dialog_confirm_overwrite:
             screen->m_create_variant_task = saved_game_files_create_content_item_async(
                 screen->m_operation_controller, screen->m_save_name, 10, &screen->m_write_succeeded,
                 &screen->m_write_complete, &screen->m_content_item);
@@ -1175,7 +1187,7 @@ extern "C" void start_menu_game_editor_finish_save_variant_as(c_start_menu_game_
             screen->m_save_state = -1;
             screen->m_dialog_action = 0;
             break;
-        case 2:
+        case _editor_dialog_cancel:
             screen->m_save_state = -1;
             screen->m_dialog_action = 0;
             complete = true;

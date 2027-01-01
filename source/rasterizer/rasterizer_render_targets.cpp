@@ -74,32 +74,42 @@ void c_rasterizer::set_render_target(long index, e_surface surface)
     long result = c_rasterizer::get_device()->SetRenderTarget(index, d3d_surface);
 }
 
+enum e_surface_group_flags
+{
+    _surface_group_flag_screen_relative_bit = 0,
+    _surface_group_flag_tiled_bit = 1,
+    _surface_group_flag_full_resolve_texture_bit = 2,
+    _surface_group_flag_hdr_view_bit = 3,
+    _surface_group_flag_align_80_bit = 4,
+    _surface_group_flag_per_antialiasing_mode_bit = 5,
+};
+
 c_render_surface *c_render_surface_group::get_specialized_surface(c_rasterizer::e_surface mode)
 {
     c_render_surface_group *slot = this;
     int index = 0;
-    if (slot->description.flags & 1)
+    if (slot->description.flags & (1 << _surface_group_flag_screen_relative_bit))
         index = c_rasterizer::g_screen_resolution;
-    if (slot->description.flags & 2)
+    if (slot->description.flags & (1 << _surface_group_flag_tiled_bit))
     {
         int variant = c_rasterizer::g_tiling_configuration;
         if (!(D3DDevice_GetDeviceState(c_rasterizer::get_device()) & 1) && (variant == 1 || variant == 2))
             variant = 0;
         switch (g_antialiasing_mode)
         {
-        case 1:
+        case _rasterizer_antialiasing_mode_2x:
             variant = 3;
             break;
-        case 2:
+        case _rasterizer_antialiasing_mode_4x:
             variant = 4;
             break;
-        case 3:
+        case _rasterizer_antialiasing_mode_2x_wide:
             variant = 5;
             break;
         }
         index = index * 6 + variant;
     }
-    if (slot->description.flags & 8)
+    if (slot->description.flags & (1 << _surface_group_flag_hdr_view_bit))
     {
         index *= 4;
         switch (mode)
@@ -120,7 +130,7 @@ c_render_surface *c_render_surface_group::get_specialized_surface(c_rasterizer::
             break;
         }
     }
-    if (slot->description.flags & 0x20)
+    if (slot->description.flags & (1 << _surface_group_flag_per_antialiasing_mode_bit))
         index = index * 4 + g_antialiasing_mode;
     return &slot->surfaces[index];
 }
@@ -167,11 +177,11 @@ bool c_rasterizer::lock_surface_as_texture(e_surface surface, unsigned long flag
 
 extern "C" void rasterizer_set_default_render_targets(void)
 {
-    c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)3);
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)13);
-    c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)0);
-    c_rasterizer::set_render_target(2, (c_rasterizer::e_surface)0);
-    c_rasterizer::set_render_target(3, (c_rasterizer::e_surface)0);
+    c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_depth_stencil);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_accum_LDR);
+    c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
+    c_rasterizer::set_render_target(2, c_rasterizer::_surface_none);
+    c_rasterizer::set_render_target(3, c_rasterizer::_surface_none);
 }
 
 long c_rasterizer::get_surface_height(e_surface surface)
@@ -258,9 +268,9 @@ void c_rasterizer::set_aliased_surface_as_texture(long sampler_index, e_surface 
 }
 extern "C" void rasterizer_clear_postprocess_target(unsigned long color)
 {
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)30);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_bloom_4x4);
     c_rasterizer::clear(15, color, 1.0f, 0);
-    c_rasterizer::resolve_surface((c_rasterizer::e_surface)30, 0, 0, 0, 0);
+    c_rasterizer::resolve_surface(c_rasterizer::_surface_bloom_4x4, 0, 0, 0, 0);
 }
 
 long c_render_surface_group::release()
@@ -365,8 +375,8 @@ extern "C" void rasterizer_set_depth_stencil_surface_direct(D3DSurface *surface)
 
 extern "C" void rasterizer_set_back_buffer_render_target(long, long)
 {
-    c_rasterizer::g_color_surfaces[0] = (c_rasterizer::e_surface)1;
-    c_render_surface *render_surface = c_render_surfaces_interface::get_render_surface((c_rasterizer::e_surface)1);
+    c_rasterizer::g_color_surfaces[0] = c_rasterizer::_surface_display;
+    c_render_surface *render_surface = c_render_surfaces_interface::get_render_surface(c_rasterizer::_surface_display);
     D3DSurface *resolve_surface = render_surface->resolve;
     if (resolve_surface)
         c_rasterizer::get_device()->SetRenderTarget(0, resolve_surface);
@@ -603,7 +613,7 @@ static const s_rasterizer_tiling_settings k_rasterizer_render_targets_tiling_set
       {0x0, 0x0, 0x0, 0x0}}},
 };
 
-// PC (port/GAME-CHANGES.md, "Custom resolutions"): the tiling settings at the size the game renders at. The table above
+// PC: the tiling settings at the size the game renders at. The table above
 // is the 360's, made for its one 1152x640 frame; c_rasterizer::render_globals is that size unless a custom resolution
 // gave it another before the device was made (c_rasterizer::initialize_device, which then calls
 // rasterizer_render_targets_update_tiling_settings). Each size and tile edge is scaled from 1152x640 to the render size
@@ -670,7 +680,7 @@ extern "C" void player_view_depth_of_field_source_extents(const rectangle2d *win
                                                           const rectangle2d *title_safe_bounds, long *resolve_width,
                                                           long *resolve_height, long *width, long *height);
 
-// PC (port/GAME-CHANGES.md, "Custom resolutions"): the surfaces k_render_surface_group_descriptions gives in pixels of
+// PC: the surfaces k_render_surface_group_descriptions gives in pixels of
 // the 360's 1152x640 frame although they are the screen's, at the size the game renders at (the same sizes at 1152x640):
 //   5, 6     the scene depth's 4x multisampled views (576x320, 432x320) over the 1x depth buffer's logical target: a 4x pixel is
 //            2x2 samples, so half of 1152x640 (and 3/8 x 1/2) of the render size;
@@ -684,20 +694,20 @@ static __forceinline void rasterizer_render_targets_screen_size(long surface, s_
     const long height = c_rasterizer::render_globals.height;
     switch (surface)
     {
-    case 2:
+    case c_rasterizer::_surface_shadow_1:
         description->width = description->height = description->resolve_width = description->resolve_height =
             c_rasterizer::render_globals.shadow_size;
         break;
-    case 5:
-    case 6:
+    case c_rasterizer::_surface_depth_stencil_multisample_full:
+    case c_rasterizer::_surface_depth_stencil_multisample_three_quarter:
         description->width = rasterizer_render_targets_scale_length(description->width, width, 1152);
         description->height = rasterizer_render_targets_scale_length(description->height, height, 640);
         description->resolve_width = rasterizer_render_targets_scale_length(description->resolve_width, width, 1152);
         description->resolve_height = rasterizer_render_targets_scale_length(description->resolve_height, height, 640);
         break;
-    case 53:
-    case 54:
-    case 55:
+    case c_rasterizer::_surface_dynamic_depth:
+    case c_rasterizer::_surface_dynamic_depth_color:
+    case c_rasterizer::_surface_dynamic:
     {
         rectangle2d window_bounds;
         window_bounds.x0 = 0;
@@ -709,8 +719,10 @@ static __forceinline void rasterizer_render_targets_screen_size(long surface, s_
         long resolve_width, resolve_height, region_width, region_height;
         player_view_depth_of_field_source_extents(&window_bounds, &title_safe_bounds, &resolve_width, &resolve_height,
                                                   &region_width, &region_height);
-        description->width = description->resolve_width = surface == 55 ? region_width : resolve_width;
-        description->height = description->resolve_height = surface == 55 ? region_height : resolve_height;
+        description->width = description->resolve_width =
+            surface == c_rasterizer::_surface_dynamic ? region_width : resolve_width;
+        description->height = description->resolve_height =
+            surface == c_rasterizer::_surface_dynamic ? region_height : resolve_height;
         break;
     }
     }
@@ -736,7 +748,9 @@ static void rasterizer_render_targets_surface_description(const s_surface_group_
     description->resolve_exponent_bias = group_description->resolve_exponent_bias;
     description->multisample = group_description->multisample;
     description->alias_surface =
-        (!(group_description->flags & 32) && surface_index > 0) ? surface : group_description->alias_surface;
+        (!(group_description->flags & (1 << _surface_group_flag_per_antialiasing_mode_bit)) && surface_index > 0)
+            ? surface
+            : group_description->alias_surface;
     description->alias_offset = 0;
     description->base = group_description->base;
     description->hierarchical_z = group_description->hierarchical_z;
@@ -745,26 +759,27 @@ static void rasterizer_render_targets_surface_description(const s_surface_group_
     long tiling_configuration = 0;
     long level = 0;
     const long flags = group_description->flags;
-    if (flags & 32)
+    if (flags & (1 << _surface_group_flag_per_antialiasing_mode_bit))
     {
         level = surface_index % 4;
         index = surface_index / 4;
     }
-    if (flags & 8)
+    if (flags & (1 << _surface_group_flag_hdr_view_bit))
     {
         view = surface_index % 4;
         index = surface_index / 4;
     }
-    if (flags & 2)
+    if (flags & (1 << _surface_group_flag_tiled_bit))
     {
         tiling_configuration = index % 6;
         index = index / 6;
     }
-    if (flags & 1)
+    if (flags & (1 << _surface_group_flag_screen_relative_bit))
     {
         float screen_width = (float)c_rasterizer::render_globals.width;
         float screen_height = (float)c_rasterizer::render_globals.height;
-        if (surface >= 30 && surface <= 41 && screen_height > 640.0f)
+        if (surface >= c_rasterizer::_surface_bloom_4x4 && surface <= c_rasterizer::_surface_bloom_85x128 &&
+            screen_height > 640.0f)
         {
             // Keep the bloom and auto-exposure pyramid (30..41) at retail 640p vertical resolution
             // (aspect-scaled) so bloom spread and exposure_downsample metering stay resolution-independent.
@@ -783,16 +798,16 @@ static void rasterizer_render_targets_surface_description(const s_surface_group_
     {
         rasterizer_render_targets_screen_size(surface, description);
     }
-    if (surface == 4 || surface == 52)
+    if (surface == c_rasterizer::_surface_depth_stencil_multisample || surface == c_rasterizer::_surface_distortion)
     {
         switch (level)
         {
-        case 1:
-        case 3:
+        case _rasterizer_antialiasing_mode_2x:
+        case _rasterizer_antialiasing_mode_2x_wide:
             description->resolve_height *= 2;
             description->height *= 2;
             break;
-        case 2:
+        case _rasterizer_antialiasing_mode_4x:
             description->resolve_width *= 2;
             description->resolve_height *= 2;
             description->width *= 2;
@@ -800,21 +815,21 @@ static void rasterizer_render_targets_surface_description(const s_surface_group_
             break;
         }
     }
-    if (flags & 32)
+    if (flags & (1 << _surface_group_flag_per_antialiasing_mode_bit))
     {
         switch (level)
         {
-        case 1:
+        case _rasterizer_antialiasing_mode_2x:
             description->resolve_height = (long)description->resolve_height / 2;
             description->height = description->height / 2;
             break;
-        case 2:
+        case _rasterizer_antialiasing_mode_4x:
             description->resolve_width = (long)description->resolve_width / 2;
             description->resolve_height = (long)description->resolve_height / 2;
             description->width = description->width / 2;
             description->height = description->height / 2;
             break;
-        case 3:
+        case _rasterizer_antialiasing_mode_2x_wide:
             description->resolve_width = (long)(description->resolve_width * 3) / 4;
             description->resolve_height = (long)description->resolve_height / 2;
             description->width = description->width * 3 / 4;
@@ -822,7 +837,7 @@ static void rasterizer_render_targets_surface_description(const s_surface_group_
             break;
         }
     }
-    if (flags & 8)
+    if (flags & (1 << _surface_group_flag_hdr_view_bit))
     {
         // retail's switch: every view 0x18280186, unbiased, sRGB but view 2
         description->resolve_format = 0x18280186;
@@ -833,7 +848,7 @@ static void rasterizer_render_targets_surface_description(const s_surface_group_
         description->srgb = view != 2;
         description->texture_srgb = view != 2;
     }
-    if (flags & 2)
+    if (flags & (1 << _surface_group_flag_tiled_bit))
     {
         const s_rasterizer_tiling_settings *tiling_settings =
             rasterizer_xenon_main_get_tiling_settings(0, tiling_configuration);
@@ -842,13 +857,13 @@ static void rasterizer_render_targets_surface_description(const s_surface_group_
         description->width = tiling_settings->width;
         description->height = tiling_settings->height;
         description->multisample = tiling_settings->multisample;
-        if (!(flags & 4))
+        if (!(flags & (1 << _surface_group_flag_full_resolve_texture_bit)))
         {
             description->width = description->resolve_width;
             description->height = description->resolve_height;
         }
     }
-    if (flags & 16)
+    if (flags & (1 << _surface_group_flag_align_80_bit))
     {
         if (description->multisample == 0 || description->multisample == 1)
             description->resolve_width = (description->resolve_width + 79) / 80 * 80;
@@ -864,11 +879,11 @@ long c_render_surface_group::create(const s_surface_group_description &surface_g
     group->count = 1;
     memcpy(&group->description, &surface_group_description, sizeof(group->description));
     long group_flags = group->description.flags;
-    if (group_flags & 2)
+    if (group_flags & (1 << _surface_group_flag_tiled_bit))
         group->count = 6;
-    if (group_flags & 8)
+    if (group_flags & (1 << _surface_group_flag_hdr_view_bit))
         group->count *= 4;
-    if (group_flags & 32)
+    if (group_flags & (1 << _surface_group_flag_per_antialiasing_mode_bit))
         group->count *= 4;
     group->surfaces = &c_render_surface_group::g_surface_buffer[g_rasterizer_surface_count];
     long result = 0;

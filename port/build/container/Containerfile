@@ -2,7 +2,7 @@
 #
 #   Stage 1 (mingw-sysroot):
 #     - Fedora 44 by digest, base release repo only (frozen packages).
-#     - MinGW-w64 13.0.0-3.fc44 CRT + headers for both i686 (halo3.exe) and x86_64 (Odin Windows tools / future x64).
+#     - MinGW-w64 13.0.0-3.fc44 CRT + headers for x86_64 Windows builds (plus i686 sysroot for legacy compatibility).
 #       Older MinGW CRTs lack _invalid_parameter.
 #
 #   Stage 2 (builder):
@@ -65,10 +65,10 @@ RUN printf '%s\n' \
  && apt-get install -y --no-install-recommends \
       ca-certificates curl gnupg \
       bash coreutils diffutils findutils gawk grep sed tar gzip xz-utils \
-      zip unzip file binutils make python3-pil python3-fonttools inkscape \
+      zip unzip file binutils make libwebp6 libgdk-pixbuf-2.0-0 inkscape \
       libc6-dev libgcc-10-dev libstdc++-10-dev libfreetype6-dev \
       libx11-dev libdbus-1-dev \
-      squashfs-tools desktop-file-utils librsvg2-bin librsvg2-common flatpak ostree faketime nsis \
+      squashfs-tools desktop-file-utils librsvg2-bin librsvg2-common flatpak ostree faketime wixl msitools \
  && curl -fsSL -o /tmp/llvm.gpg.key https://apt.llvm.org/llvm-snapshot.gpg.key \
  && echo "${LLVM_GPG_SHA256}  /tmp/llvm.gpg.key" | sha256sum -c - \
  && gpg --dearmor -o /usr/share/keyrings/llvm.gpg < /tmp/llvm.gpg.key \
@@ -116,7 +116,7 @@ RUN curl -fsSL -o /tmp/odin.tar.gz \
  && rm -f /tmp/odin.tar.gz \
  && ln -sf /opt/odin/odin /usr/local/bin/odin
 
-# Pinned MinGW-w64 13.0.0 sysroots (32-bit for halo3.exe + 64-bit for Windows Odin tools)
+# Pinned MinGW-w64 13.0.0 sysroots (x86_64 for halo3.exe and Windows tools)
 COPY --from=mingw-sysroot /usr/i686-w64-mingw32/sys-root/mingw /opt/mingw32
 COPY --from=mingw-sysroot /usr/x86_64-w64-mingw32/sys-root/mingw /opt/mingw64
 RUN mkdir -p /usr/i686-w64-mingw32/sys-root /usr/x86_64-w64-mingw32/sys-root \
@@ -128,9 +128,10 @@ RUN mkdir -p /usr/i686-w64-mingw32/sys-root /usr/x86_64-w64-mingw32/sys-root \
 RUN curl -fsSL -o /tmp/zlib.tar.gz \
       "https://github.com/madler/zlib/releases/download/v${ZLIB_VERSION}/zlib-${ZLIB_VERSION}.tar.gz" \
  && echo "${ZLIB_SHA256}  /tmp/zlib.tar.gz" | sha256sum -c - \
- && mkdir -p /tmp/zlib-src /opt/static-zlib/linux /opt/static-zlib/win64 \
+ && mkdir -p /tmp/zlib-src /opt/static-zlib/linux /opt/static-zlib/win64 /opt/static-zlib/include \
  && tar -xzf /tmp/zlib.tar.gz --strip-components=1 -C /tmp/zlib-src \
  && cd /tmp/zlib-src \
+ && cp zlib.h zconf.h /opt/static-zlib/include/ \
  && ZLIB_SRCS="adler32.c compress.c crc32.c deflate.c infback.c inffast.c inflate.c inftrees.c trees.c uncompr.c zutil.c" \
  && mkdir -p build-lin build-win \
  && for f in ${ZLIB_SRCS}; do \
@@ -191,7 +192,7 @@ RUN { echo "# halo3 PC port unified reproducible build image (Debian 11 glibc 2.
       cmake --version | head -1; \
       echo "ninja $(ninja --version)"; \
       mksquashfs -version | head -1; \
-      echo "makensis $(makensis -VERSION)"; \
+      echo "wixl $(wixl --version)"; \
       rsvg-convert --version; \
       flatpak --version; \
       ostree --version | head -1; \
@@ -206,6 +207,7 @@ ENV MINGW_LIB=/opt/mingw32/lib \
     MINGW64_LIB=/opt/mingw64/lib \
     HALO3_STATIC_ZLIB_LINUX=/opt/static-zlib/linux/libz.a \
     HALO3_STATIC_ZLIB_WIN64=/opt/static-zlib/win64/libz.a \
+    HALO3_STATIC_ZLIB_INC=/opt/static-zlib/include \
     HALO3_STATIC_WEBP_LINUX=/opt/static-webp/linux/libwebpdecoder.a \
     HALO3_STATIC_WEBP_WIN64=/opt/static-webp/win64/libwebpdecoder.a \
     HALO3_STATIC_WEBP_INC=/opt/static-webp/include \

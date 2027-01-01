@@ -5,7 +5,6 @@
 
 struct s_data_array;
 
-// March objects\object_placement.cpp:153 reaches the globals through
 // object_placement_globals->placed_structure_bsp_mask; the allocation is 4 bytes.
 struct s_object_placement_globals
 {

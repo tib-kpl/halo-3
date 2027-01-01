@@ -12,7 +12,61 @@ struct actor_position_data;
 union real_point3d;
 struct s_location;
 
-void actor_perception_find_target_data(long object_index, struct actor_position_data *_sym_p1);
+enum e_danger_zone_type
+{
+    _danger_zone_none = 0,
+    _danger_zone_melee = 1,
+    _danger_zone_projectile = 2,
+    _danger_zone_explosive = 3,
+    _danger_zone_vehicle = 4
+};
+
+enum e_prop_type
+{
+    _prop_type_none = 0,
+    _prop_type_enemy = 1,
+    _prop_type_friend = 2,
+    _prop_type_dangerous = 3,
+    _prop_type_vehicle = 4,
+    _prop_type_scenery = 5,
+    _prop_type_enemy_body = 6,
+    _prop_type_friend_body = 7,
+    _prop_type_orphan = 8
+};
+
+enum e_prop_status
+{
+    _prop_status_unacknowledged = 0,
+    _prop_status_visible = 1,
+    _prop_status_orphan_pending = 2,
+    _prop_status_orphaned = 3,
+    _prop_status_reacquiring = 4
+};
+
+enum e_combat_status
+{
+    _combat_status_asleep = 0,
+    _combat_status_idle = 1,
+    _combat_status_alert = 2,
+    _combat_status_active = 3,
+    _combat_status_uninspected_orphan = 4,
+    _combat_status_definite = 5,
+    _combat_status_certain = 6,
+    _combat_status_visible = 7,
+    _combat_status_clear_los = 8,
+    _combat_status_dangerous = 9
+};
+
+enum e_awareness_delta_rate
+{
+    _awareness_delta_rate_none = 0,
+    _awareness_delta_rate_half = 1,
+    _awareness_delta_rate_normal = 2,
+    _awareness_delta_rate_double = 3,
+    _awareness_delta_rate_instant = 4
+};
+
+void actor_perception_find_target_data(long object_index, struct actor_position_data *position);
 short actor_visibility_at_point(long actor_index, actor_position_data *position, const real_point3d *point,
                                 const real_point3d *next_point, short visibility_type, bool use_frustum, bool debug,
                                 bool *out_of_range);

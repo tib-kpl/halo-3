@@ -7,8 +7,6 @@
 #include "math/real_math_types.h"
 #include "tag_files/tag_types.h"
 
-// March's selection readers and multiplayer_definitions.cpp agree on the blocks
-// at 0x68, 0x74, 0x80, 0x8c and 0x98. Selection references retain their tag types.
 struct s_multiplayer_weapon_selection
 {
     long name;
@@ -37,8 +35,6 @@ struct s_multiplayer_vehicle_set_remap
 
 static_assert(sizeof(s_multiplayer_vehicle_set_remap) == 8, "multiplayer_vehicle_set_remap_size");
 
-// March game_engine_settings_try_and_get uses a 180-byte universal-data element
-// and its final tag reference.
 struct s_multiplayer_universal_globals_definition
 {
     s_tag_reference random_player_names;

@@ -1,4 +1,6 @@
 #include "simulation/game_interface/simulation_game_weapons.h"
+#include "units/weapon_addition_method_types.h"
+#include "objects/object_types.h"
 #include "simulation/simulation_queue_event_types.h"
 #include "networking/simulation/simulation_entity_definition.h"
 #include "memory/tls_globals.h"
@@ -223,36 +225,56 @@ static __forceinline short simulation_game_weapons_multiplayer_type(long object_
 }
 } // namespace
 
+enum e_simulation_weapon_update_flag
+{
+    k_simulation_weapon_item_update_flag_mask = 0x3ffff,
+    _simulation_weapon_update_flag_multiplayer_state_bit = 18,
+    _simulation_weapon_update_flag_multiplayer_identifier_bit = 19,
+    _simulation_weapon_update_flag_ammo_bit = 20,
+    k_simulation_weapon_update_flag_multiplayer_state = FLAG(_simulation_weapon_update_flag_multiplayer_state_bit),
+    k_simulation_weapon_update_flag_multiplayer_identifier =
+        FLAG(_simulation_weapon_update_flag_multiplayer_identifier_bit),
+    k_simulation_weapon_update_flag_ammo = FLAG(_simulation_weapon_update_flag_ammo_bit),
+    k_simulation_weapon_update_flag_all = k_simulation_weapon_update_flag_multiplayer_state |
+                                          k_simulation_weapon_update_flag_multiplayer_identifier |
+                                          k_simulation_weapon_update_flag_ammo
+};
+
 unsigned long c_simulation_weapon_entity_definition::handle_object_update(long object_index, unsigned long update_mask,
                                                                           long state_data_size, void *state_data)
 {
     s_simulation_weapon_update_state *state = (s_simulation_weapon_update_state *)state_data;
     weapon_datum *weapon = (weapon_datum *)object_get_and_verify_type(object_index, _object_mask_weapon);
     unsigned long result = c_simulation_item_entity_definition::handle_object_update(
-        object_index, update_mask & 0x3ffff, sizeof(s_simulation_item_state_data), state_data);
+        object_index, update_mask & k_simulation_weapon_item_update_flag_mask, sizeof(s_simulation_item_state_data),
+        state_data);
     if (simulation_game_weapons_multiplayer_type(object_index) != 0)
     {
-        if (update_mask & 0x40000)
+        if (update_mask & k_simulation_weapon_update_flag_multiplayer_state)
         {
+            enum
+            {
+                k_weapon_multiplayer_first_flag_bit = 9
+            };
             byte flags = 0;
             for (long bit = 0; bit < 4; bit++)
-                SET_BIT(flags, bit, (weapon->flags & (1 << (bit + 9))) != 0);
+                SET_BIT(flags, bit, TEST_BIT(weapon->flags, bit + k_weapon_multiplayer_first_flag_bit));
             if (state->multiplayer_flags != flags)
             {
                 state->multiplayer_flags = flags;
-                result |= 0x40000;
+                result |= k_simulation_weapon_update_flag_multiplayer_state;
             }
         }
-        if (update_mask & 0x80000)
+        if (update_mask & k_simulation_weapon_update_flag_multiplayer_identifier)
         {
             if (state->multiplayer_weapon_identifier != (short)(unsigned short)weapon->multiplayer_weapon_identifier)
             {
                 state->multiplayer_weapon_identifier = (short)(unsigned short)weapon->multiplayer_weapon_identifier;
-                result |= 0x80000;
+                result |= k_simulation_weapon_update_flag_multiplayer_identifier;
             }
         }
     }
-    if (update_mask & 0x100000)
+    if (update_mask & k_simulation_weapon_update_flag_ammo)
     {
         weapon_definition *definition = (weapon_definition *)tag_get('weap', weapon->definition_index);
         bool age_changed = false;
@@ -260,7 +282,7 @@ unsigned long c_simulation_weapon_entity_definition::handle_object_update(long o
         if (state->age != weapon->age || force)
         {
             state->age = weapon->age;
-            result |= 0x100000;
+            result |= k_simulation_weapon_update_flag_ammo;
             age_changed = true;
         }
         if (definition->magazines.count() > 0)
@@ -272,7 +294,7 @@ unsigned long c_simulation_weapon_entity_definition::handle_object_update(long o
                 state->age = weapon->age;
                 state->rounds_loaded = (unsigned short)magazine->rounds_loaded;
                 state->rounds_inventory = (unsigned short)magazine->rounds_inventory;
-                result |= 0x100000;
+                result |= k_simulation_weapon_update_flag_ammo;
             }
         }
     }
@@ -283,7 +305,7 @@ void c_simulation_weapon_entity_definition::prepare_state_data_for_gameworld(uns
                                                                              long state_data_size, void *state_data)
 {
     s_simulation_object_state_data *state = (s_simulation_object_state_data *)state_data;
-    unsigned long item_update_mask = update_mask & 0x3ffff;
+    unsigned long item_update_mask = update_mask & k_simulation_weapon_item_update_flag_mask;
     if (item_update_mask)
         c_simulation_item_state_helpers::prepare(item_update_mask, state);
 }
@@ -310,21 +332,28 @@ void c_simulation_weapon_entity_definition::apply_object_update(long object_inde
 {
     const s_simulation_weapon_update_state *state = (const s_simulation_weapon_update_state *)state_data;
     weapon_datum *weapon = (weapon_datum *)object_get_and_verify_type(object_index, _object_mask_weapon);
-    long item_update_mask = update_mask & 0x3ffff;
+    long item_update_mask = update_mask & k_simulation_weapon_item_update_flag_mask;
     if (item_update_mask)
         c_simulation_item_entity_definition::apply_object_update(object_index, item_update_mask,
                                                                  sizeof(s_simulation_item_state_data), state_data);
-    if ((update_mask & 0x40000) || (update_mask & 0x80000))
+    if ((update_mask & k_simulation_weapon_update_flag_multiplayer_state) ||
+        (update_mask & k_simulation_weapon_update_flag_multiplayer_identifier))
     {
         if (simulation_game_weapons_multiplayer_type(object_index) != 0)
         {
-            if (update_mask & 0x40000)
+            if (update_mask & k_simulation_weapon_update_flag_multiplayer_state)
             {
+                enum
+                {
+                    k_weapon_multiplayer_first_flag_bit = 9
+                };
                 for (long bit = 0; bit < 4; bit++)
-                    SET_BIT(weapon->flags, bit + 9, (state->multiplayer_flags & (1 << bit)) != 0);
+                    SET_BIT(weapon->flags, bit + k_weapon_multiplayer_first_flag_bit,
+                            TEST_BIT(state->multiplayer_flags, bit));
             }
-            if ((update_mask & 0x80000) && (unsigned short)weapon->multiplayer_weapon_identifier !=
-                                               (unsigned short)state->multiplayer_weapon_identifier)
+            if ((update_mask & k_simulation_weapon_update_flag_multiplayer_identifier) &&
+                (unsigned short)weapon->multiplayer_weapon_identifier !=
+                    (unsigned short)state->multiplayer_weapon_identifier)
             {
                 if (weapon->weapon_flags.test(6))
                     game_engine_multiplayer_weapon_deregister(object_index);
@@ -333,7 +362,7 @@ void c_simulation_weapon_entity_definition::apply_object_update(long object_inde
             }
         }
     }
-    if (update_mask & 0x100000)
+    if (update_mask & k_simulation_weapon_update_flag_ammo)
     {
         weapon_definition *definition = (weapon_definition *)tag_get('weap', weapon->definition_index);
         weapon->age = state->age;
@@ -356,17 +385,17 @@ long c_simulation_weapon_entity_definition::update_minimum_required_bits(const s
     unsigned long update_mask = update->update_mask;
     long required_bits = c_simulation_item_entity_definition::update_minimum_required_bits(entity, update);
     required_bits += 3;
-    if (update_mask & 0x40000)
+    if (update_mask & k_simulation_weapon_update_flag_multiplayer_state)
     {
         long minimum_bits = 25;
         required_bits = required_bits > minimum_bits ? minimum_bits : required_bits;
     }
-    if (update_mask & 0x80000)
+    if (update_mask & k_simulation_weapon_update_flag_multiplayer_identifier)
     {
         long minimum_bits = 26;
         required_bits = required_bits > minimum_bits ? minimum_bits : required_bits;
     }
-    if (update_mask & 0x100000)
+    if (update_mask & k_simulation_weapon_update_flag_ammo)
     {
         long minimum_bits = 47;
         required_bits = required_bits > minimum_bits ? minimum_bits : required_bits;
@@ -388,17 +417,21 @@ bool c_simulation_weapon_entity_definition::entity_update_encode(
     const s_simulation_view_telemetry_data *telemetry, c_bitstream *packet, long maximum_bits, bool final_update)
 {
     bool result = false;
-    if (this->item_update_encode(initial_update, update_mask & 0x3ffff, written_update_mask, telemetry,
-                                 (const s_simulation_item_state_data *)state, packet, maximum_bits + 3, final_update))
+    if (this->item_update_encode(initial_update, update_mask & k_simulation_weapon_item_update_flag_mask,
+                                 written_update_mask, telemetry, (const s_simulation_item_state_data *)state, packet,
+                                 maximum_bits + 3, final_update))
     {
         c_entity_update_encode_helper helper;
         const s_simulation_weapon_update_state *weapon_state = (const s_simulation_weapon_update_state *)state;
-        if (helper.make_room_for_update(packet, maximum_bits, 18, 3, update_mask & 0x1c0000))
+        if (helper.make_room_for_update(packet, maximum_bits, _simulation_weapon_update_flag_multiplayer_state_bit, 3,
+                                        update_mask & k_simulation_weapon_update_flag_all))
         {
-            if (helper.write_component_header(18, k_multiplayer_flags_exist))
+            if (helper.write_component_header(_simulation_weapon_update_flag_multiplayer_state_bit,
+                                              k_multiplayer_flags_exist))
                 packet->write_integer("multiplayer-state-flags", weapon_state->multiplayer_flags, 4);
             helper.finish_component();
-            if (helper.write_component_header(19, k_multiplayer_weapon_identifier_exists))
+            if (helper.write_component_header(_simulation_weapon_update_flag_multiplayer_identifier_bit,
+                                              k_multiplayer_weapon_identifier_exists))
                 packet->write_integer("multiplayer-weapon-identifier", weapon_state->multiplayer_weapon_identifier + 1,
                                       5);
             helper.finish_component();
@@ -691,7 +724,7 @@ bool c_simulation_weapon_reload_event_definition::apply_game_event(long event_in
         if (unit_index != -1)
         {
             s_object_header *header = object_header_get(unit_index);
-            if ((1 << header->object_type) & 0x1003)
+            if ((1 << header->object_type) & _object_mask_unit)
             {
                 unit_datum *object = (unit_datum *)header->datum;
                 s_simulation_weapon_reload_event_data const *data =
@@ -778,7 +811,7 @@ bool c_simulation_weapon_drop_event_definition::apply_game_event(long event_inde
         if (object_index != -1)
         {
             s_object_header *header = object_header_get(object_index);
-            if ((1 << header->object_type) & 0x1003)
+            if ((1 << header->object_type) & _object_mask_unit)
             {
                 unit_datum *object = (unit_datum *)header->datum;
                 s_simulation_weapon_drop_event_data const *data = (s_simulation_weapon_drop_event_data const *)payload;
@@ -816,7 +849,7 @@ bool c_simulation_weapon_put_away_event_definition::apply_game_event(long event_
         if (object_index != -1)
         {
             s_object_header *header = object_header_get(object_index);
-            if ((1 << header->object_type) & 0x1003)
+            if ((1 << header->object_type) & _object_mask_unit)
             {
                 unit_datum *object = (unit_datum *)header->datum;
                 s_simulation_weapon_put_away_event_data const *data =
@@ -881,7 +914,7 @@ namespace
 {
 static __forceinline weapon_definition *simulation_game_weapons_weapon_get_definition(long weapon_index)
 {
-    item_datum *weapon = (item_datum *)object_get_and_verify_type(weapon_index, FLAG(2));
+    item_datum *weapon = (item_datum *)object_get_and_verify_type(weapon_index, _object_mask_weapon);
     return (weapon_definition *)tag_get('weap', weapon->object.definition_index);
 }
 static __forceinline bool simulation_game_weapons_weapon_must_be_readied(long weapon_index)
@@ -890,7 +923,7 @@ static __forceinline bool simulation_game_weapons_weapon_must_be_readied(long we
 }
 static __forceinline long simulation_game_weapons_unit_get_current_weapon_in_set(long unit_index, long weapon_set_index)
 {
-    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, 0x1003);
+    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
     long weapon_index = NONE;
     signed char inventory_index = unit->unit.current_weapon_indices[weapon_set_index];
     if (inventory_index != NONE)
@@ -912,11 +945,11 @@ bool c_simulation_weapon_pickup_event_definition::apply_game_event(long event_in
         weapon_index = simulation_gamestate_entity_get_object_index(gamestate_indices[1]);
     if (unit_index != NONE && weapon_index != NONE)
     {
-        if ((FLAG(object_header_get(unit_index)->object_type) & 0x1003) &&
-            (FLAG(object_header_get(weapon_index)->object_type) & FLAG(2)))
+        if ((FLAG(object_header_get(unit_index)->object_type) & _object_mask_unit) &&
+            (FLAG(object_header_get(weapon_index)->object_type) & _object_mask_weapon))
         {
-            unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, 0x1003);
-            item_datum *weapon = (item_datum *)object_get_and_verify_type(weapon_index, FLAG(2));
+            unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
+            item_datum *weapon = (item_datum *)object_get_and_verify_type(weapon_index, _object_mask_weapon);
             weapon_definition *definition = (weapon_definition *)tag_get('weap', weapon->object.definition_index);
             bool dead = (unit->object.damage_flags >> 2) & 1;
             if (!dead && weapon->toss_unit_index != unit_index && weapon->owner_relation == 0)
@@ -927,9 +960,9 @@ bool c_simulation_weapon_pickup_event_definition::apply_game_event(long event_in
                     long weapon_set_index;
                     switch (data->unit_add_weapon_mode)
                     {
-                    case 5:
-                    case 6:
-                    case 7:
+                    case _weapon_addition_method_dual_wield:
+                    case _weapon_addition_method_swap_for_dual_wield_weapon:
+                    case _weapon_addition_method_silent_dual_wield:
                         primary = false;
                         weapon_set_index = 1;
                         break;
@@ -1066,7 +1099,7 @@ bool c_simulation_weapon_empty_click_event_definition::apply_game_event(long eve
         if (unit_index != -1)
         {
             s_object_header *header = object_header_get(unit_index);
-            if ((1 << header->object_type) & 0x1003)
+            if ((1 << header->object_type) & _object_mask_unit)
             {
                 s_simulation_weapon_empty_click_event_data const *data =
                     (s_simulation_weapon_empty_click_event_data const *)payload;
@@ -1189,13 +1222,18 @@ bool c_simulation_weapon_effect_event_definition::apply_game_event(long event_in
             s_multiplayer_runtime_globals_definition *runtime =
                 (s_multiplayer_runtime_globals_definition *)multiplayer_globals->runtime.address;
             s_multiplayer_constants *runtime_data = (s_multiplayer_constants *)runtime->multiplayer_constants.address;
+            enum e_simulation_weapon_effect_type
+            {
+                _simulation_weapon_effect_bomb_explosion = 0,
+                _simulation_weapon_effect_bomb_reset = 1
+            };
             long effect_index = -1;
             switch (data->effect_type)
             {
-            case 0:
+            case _simulation_weapon_effect_bomb_explosion:
                 effect_index = runtime_data->bomb_explosion_effect.index;
                 break;
-            case 1:
+            case _simulation_weapon_effect_bomb_reset:
                 effect_index = runtime_data->bomb_reset_effect.index;
                 break;
             default:
@@ -1279,7 +1317,7 @@ bool c_simulation_weapon_fire_event_definition::apply_game_event(long reference_
         long weapon_index = -1;
         if (object_type == 2)
             weapon_index = object_index;
-        else if ((1 << object_type) & 0x1003)
+        else if ((1 << object_type) & _object_mask_unit)
         {
             if (weapon_fire_data->unit_inventory_index >= 0 && weapon_fire_data->unit_inventory_index < 4)
             {
@@ -1402,7 +1440,7 @@ bool c_simulation_weapon_fire_event_definition::apply_game_event(long reference_
                     if (!weapon_fire_data->generated_from_host_live_fire)
                     {
                         bool predicted = false;
-                        if (tls_game_globals()->options.game_simulation == 4)
+                        if (tls_game_globals()->options.game_simulation == _game_simulation_distributed_client)
                             predicted = true;
                         long shots = 0;
                         long recovery_ticks = -1;

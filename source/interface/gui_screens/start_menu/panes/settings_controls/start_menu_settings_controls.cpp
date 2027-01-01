@@ -52,8 +52,6 @@
 extern const s_tag_block *port_get_screen_widget_groups(long name);
 
 // String ids of the settings panes' list items (cache string table, set 0 and set 1).
-// (Values already in a shared string-id enum come from that header instead; the rest
-// stay here because those shared headers could not be leased by this lane.)
 
 static int pc_controls_kbm_category()
 {
@@ -173,7 +171,7 @@ bool c_settings_controls_sidebar_items_datasource::get_string_id_value(long elem
                     setting = this->profile->get_controller_look_inverted();
                     break;
                 case STRING_ID(global, look_sensitivity):
-                    setting = this->profile->controls.unknown_setting_1c;
+                    setting = this->profile->controls.look_sensitivity;
                     break;
                 case STRING_ID(gui, look_centering):
                     setting = ((this->profile->flags >> 2) & 1) != 0;
@@ -238,15 +236,21 @@ __forceinline long start_menu_settings_get_sensitivity(const XUSER_DATA *d)
     long result;
     if (d->type == 1)
     {
+        enum
+        {
+            _xbox_difficulty_normal = 0,
+            _xbox_difficulty_easy = 1,
+            _xbox_difficulty_hard = 2,
+        };
         switch ((unsigned long)d->nData)
         {
-        case 0:
+        case _xbox_difficulty_normal:
             result = 1;
             break;
-        case 1:
+        case _xbox_difficulty_easy:
             result = 0;
             break;
-        case 2:
+        case _xbox_difficulty_hard:
             result = 3;
             break;
         default:
@@ -263,15 +267,21 @@ __forceinline long start_menu_settings_get_difficulty(const XUSER_DATA *d)
     long result;
     if (d->type == 1)
     {
+        enum
+        {
+            _xbox_sensitivity_medium = 0,
+            _xbox_sensitivity_low = 1,
+            _xbox_sensitivity_high = 2,
+        };
         switch ((unsigned long)d->nData)
         {
-        case 0:
+        case _xbox_sensitivity_medium:
             result = 2;
             break;
-        case 1:
+        case _xbox_sensitivity_low:
             result = 0;
             break;
-        case 2:
+        case _xbox_sensitivity_high:
             result = 7;
             break;
         default:
@@ -316,7 +326,7 @@ extern "C" void player_profile_interface_apply_global_settings(c_player_profile_
                 case XPROFILE_GAMER_CONTROL_SENSITIVITY:
                 {
                     long value = start_menu_settings_get_difficulty(d);
-                    p->set_unknown_setting_1c((int)value, false);
+                    p->set_controller_look_sensitivity((int)value, false);
                     break;
                 }
                 case XPROFILE_GAMER_ACTION_AUTO_CENTER:
@@ -692,7 +702,7 @@ void c_start_menu_settings_controls::submenu_invoked(c_gui_list_widget *list_wid
                 }
                 else
                 {
-                    value = profile->controls.unknown_setting_1c;
+                    value = profile->controls.look_sensitivity;
                 }
             }
             else
@@ -745,7 +755,7 @@ bool c_settings_voice_sidebar_items_datasource::get_string_id_value(long element
                     setting = profile->voice.voice_mask;
                     break;
                 case STRING_ID(gui, voice_matchmaking):
-                    setting = profile->voice.unknown_setting_104;
+                    setting = profile->voice.voice_matchmaking;
                     break;
                 case STRING_ID(gui, voice_guide):
                     setting = profile->voice.xbox_voice_muted ? 0 : profile->voice.xbox_voice_output_setting + 1;
@@ -797,7 +807,7 @@ void c_start_menu_settings_voice::submenu_invoked(c_gui_list_widget *list_widget
         value = profile->voice.voice_output_setting;
         break;
     case STRING_ID(gui, voice_matchmaking):
-        value = profile->voice.unknown_setting_104;
+        value = profile->voice.voice_matchmaking;
         break;
     case STRING_ID(gui, voice_proximity):
         value = profile->voice.voice_mask;
@@ -933,13 +943,13 @@ bool c_settings_film_autosave_sidebar_items_datasource::get_string_id_value(long
                         switch (found)
                         {
                         case STRING_ID(gui, film_autosave_campaign):
-                            expect = profile->unknown_bool_114;
+                            expect = profile->film_autosave_campaign;
                             break;
                         case STRING_ID(gui, film_autosave_multiplayer):
-                            expect = profile->unknown_bool_115;
+                            expect = profile->film_autosave_multiplayer;
                             break;
                         case STRING_ID(gui, film_autosave_editor):
-                            expect = profile->unknown_bool_116;
+                            expect = profile->film_autosave_editor;
                             break;
                         }
                         int k = item->get_first_element_handle();
@@ -1051,13 +1061,13 @@ void c_start_menu_settings_film_autosave::submenu_invoked(c_gui_list_widget *lis
     switch (list_widget->m_name)
     {
     case STRING_ID(gui, film_autosave_editor):
-        value = values->unknown_bool_116;
+        value = values->film_autosave_editor;
         break;
     case STRING_ID(gui, film_autosave_multiplayer):
-        value = values->unknown_bool_115;
+        value = values->film_autosave_multiplayer;
         break;
     case STRING_ID(gui, film_autosave_campaign):
-        value = values->unknown_bool_114;
+        value = values->film_autosave_campaign;
         break;
     default:
         return;
@@ -1110,7 +1120,7 @@ bool c_start_menu_settings_voice::handle_controller_input_message(const c_contro
                     break;
                 case STRING_ID(gui, voice_matchmaking):
                     if (value >= 0)
-                        profile->set_unknown_setting_104(value, true);
+                        profile->set_voice_matchmaking(value, true);
                     break;
                 case STRING_ID(gui, voice_guide):
                     g_gui_error_manager.post_error_with_custom_message(
@@ -1318,7 +1328,7 @@ bool c_start_menu_settings_controls::handle_controller_input_message(const c_con
                     break;
                 case STRING_ID(global, look_sensitivity):
                     if (value >= 0)
-                        profile->set_unknown_setting_1c(value, true);
+                        profile->set_controller_look_sensitivity(value, true);
                     break;
                 case STRING_ID(gui, look_centering):
                     profile->set_controller_flight_inverted(value != 0, true);
@@ -1437,13 +1447,13 @@ bool c_start_menu_settings_film_autosave::handle_controller_input_message(const 
                 switch (list->m_name)
                 {
                 case STRING_ID(gui, film_autosave_campaign):
-                    profile->set_unknown_bool_114(value != 0, true);
+                    profile->set_film_autosave_campaign(value != 0, true);
                     break;
                 case STRING_ID(gui, film_autosave_multiplayer):
-                    profile->set_unknown_bool_115(value != 0, true);
+                    profile->set_film_autosave_multiplayer(value != 0, true);
                     break;
                 case STRING_ID(gui, film_autosave_editor):
-                    profile->set_unknown_bool_116(value != 0, true);
+                    profile->set_film_autosave_editor(value != 0, true);
                     break;
                 }
                 focused->handle_widget_back_out();
@@ -1462,18 +1472,18 @@ static_assert(offsetof(c_player_profile_interface, customization.desired_service
 static_assert(offsetof(c_player_profile_interface, voice.voice_output_setting) == 0xfc,
               "settings_controls_voice_output_setting_offset");
 static_assert(offsetof(c_player_profile_interface, voice.voice_mask) == 0x100, "settings_controls_voice_mask_offset");
-static_assert(offsetof(c_player_profile_interface, voice.unknown_setting_104) == 0x104,
-              "settings_controls_unknown_setting_104_offset");
+static_assert(offsetof(c_player_profile_interface, voice.voice_matchmaking) == 0x104,
+              "settings_controls_voice_matchmaking_offset");
 static_assert(offsetof(c_player_profile_interface, voice.xbox_voice_output_setting) == 0x10c,
               "settings_controls_xbox_voice_output_setting_offset");
 static_assert(offsetof(c_player_profile_interface, voice.xbox_voice_muted) == 0x110,
               "settings_controls_xbox_voice_muted_offset");
-static_assert(offsetof(c_player_profile_interface, unknown_bool_114) == 0x114,
-              "settings_controls_unknown_bool_114_offset");
-static_assert(offsetof(c_player_profile_interface, unknown_bool_115) == 0x115,
-              "settings_controls_unknown_bool_115_offset");
-static_assert(offsetof(c_player_profile_interface, unknown_bool_116) == 0x116,
-              "settings_controls_unknown_bool_116_offset");
+static_assert(offsetof(c_player_profile_interface, film_autosave_campaign) == 0x114,
+              "settings_controls_film_autosave_campaign_offset");
+static_assert(offsetof(c_player_profile_interface, film_autosave_multiplayer) == 0x115,
+              "settings_controls_film_autosave_multiplayer_offset");
+static_assert(offsetof(c_player_profile_interface, film_autosave_editor) == 0x116,
+              "settings_controls_film_autosave_editor_offset");
 
 static_assert(sizeof(void *) != 4 || ((sizeof(XUSER_DATA) == 16)), "settings_controls_xuser_data_size");
 static_assert(offsetof(XUSER_PROFILE_SETTING, data) == 24, "settings_controls_xuser_setting_data_offset");

@@ -3,8 +3,6 @@
 #include "phys/phys_collide.h"
 #include "phys/phys_collision_input.h"
 
-// Same layout as the accepted havok_component.cpp declaration.
-
 #include "phys/phys_dispatcher.h"
 #include "phys/phys_default_convex_list_filter.h"
 #include "phys/phys_statistics_collector.h"

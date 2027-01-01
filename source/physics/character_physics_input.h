@@ -11,6 +11,21 @@ struct s_character_physics_definition;
 class c_animation_manager;
 class phys_shape;
 
+enum e_character_physics_input_flags
+{
+    _character_physics_input_crouching_bit = 0,
+    _character_physics_input_airborne_bit = 1,
+    _character_physics_input_disable_ground_bit = 2,
+    _character_physics_input_dead_or_sliding_bit = 3,
+    _character_physics_input_gravity_bit = 4,
+    _character_physics_input_apply_friction_bit = 5,
+    _character_physics_input_snap_to_ground_bit = 6,
+    _character_physics_input_ignore_surface_slip_bit = 7,
+    _character_physics_input_override_facing_bit = 8,
+    _character_physics_input_skip_relaxation_bit = 9,
+    _character_physics_input_limit_upward_velocity_bit = 11
+};
+
 struct s_character_physics_update_input_datum
 {
     long mode;

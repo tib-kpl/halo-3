@@ -43,7 +43,7 @@ extern "C" bool device_update_animation_control(long object_index, s_device_anim
                                                 const c_animation_manager *manager, c_animation_channel *channel,
                                                 float playback_ratio, float *out_playback_ratio);
 
-// Data defined in tu/objectslibxbox/devices.cpp that other units use.
+// Data defined in source/devices/devices.cpp that other units use.
 extern bool device_groups_non_gamestate;
 
 void devices_dispose(void);

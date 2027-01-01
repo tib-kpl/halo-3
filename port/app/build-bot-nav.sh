@@ -23,7 +23,7 @@ else
     library="$out/h3botnav.dll"
     mkdir -p "$out/nav-include"
     cp /usr/include/{zconf,zlib}.h "$out/nav-include/"
-    flags+=(-I"$out/nav-include" "-Wl,--out-implib,$out/h3botnav.lib")
+    flags+=(-I"$out/nav-include" "-Wl,--out-implib,$out/h3botnav.lib" -Wl,--strip-debug)
     libs=(-static "${HALO3_STATIC_ZLIB_WIN64:--lz}")
 fi
 if [[ -f $library && ( $target == linux || -f $out/h3botnav.lib ) ]] &&

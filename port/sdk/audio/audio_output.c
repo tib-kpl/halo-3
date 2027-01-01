@@ -80,6 +80,8 @@ unsigned PORT_MS_ABI port_audio_write(const float *frames, unsigned count)
             slot[c] = frames[i * MASTER_CHANNELS + c];
     }
     __atomic_store_n(&g_ring_head, head + count, __ATOMIC_RELEASE);
+    if (count > 0)
+        port_audio_host_wake_signal();
     return count;
 }
 
@@ -308,7 +310,10 @@ static void drain_main(void)
         // mixer time to refill it instead of queuing silence behind playable audio.
         unsigned n = ring_read(buffer, CHUNK_FRAMES, g_sink.feed == port_audio_padded);
         if (!n) {
-            port_audio_host_sleep_us(500);
+            // Wait for ring_write / port_audio_close instead of 2 kHz 500 us polling.
+            unsigned seq = port_audio_host_wake_seq();
+            if (ring_available() == 0 && !__atomic_load_n(&g_stop, __ATOMIC_ACQUIRE))
+                port_audio_host_wake_wait(seq, 10u);
             continue;
         }
         if (!g_sink.write(buffer, n)) {

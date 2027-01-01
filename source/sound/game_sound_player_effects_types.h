@@ -1,6 +1,13 @@
 #ifndef SOUND_GAME_SOUND_PLAYER_EFFECTS_TYPES_H
 #define SOUND_GAME_SOUND_PLAYER_EFFECTS_TYPES_H
 
+enum e_player_sound_effect_slot
+{
+    _player_sound_effect_damage_response = 0,
+    _player_sound_effect_direct = 1,
+    k_player_sound_effect_count = 2
+};
+
 struct s_player_effect
 {
     unsigned char active;

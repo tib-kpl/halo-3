@@ -10,7 +10,7 @@ bool rasterizer_occlusions_get_result(e_occlusion_query_types type, long key, lo
 long rasterizer_occlusion_submit(e_occlusion_query_types type, long flags, long key, long player_window_index,
                                  void (*callback)(long));
 
-// Data defined in tu/graphicslibxbox/rasterizer_occlusion_queries.cpp that other units use.
+// Data defined in source/rasterizer/rasterizer_occlusion_queries.cpp that other units use.
 
 struct s_occlusion_query_globals;
 

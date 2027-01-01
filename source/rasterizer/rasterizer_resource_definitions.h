@@ -1,7 +1,7 @@
 #ifndef RASTERIZER_RASTERIZER_RESOURCE_DEFINITIONS_H
 #define RASTERIZER_RASTERIZER_RESOURCE_DEFINITIONS_H
 
-// Functions and data defined in tu/graphicslibxbox/rasterizer_resource_definitions.cpp that other units use.
+// Functions and data defined in source/rasterizer/rasterizer_resource_definitions.cpp that other units use.
 
 extern "C" unsigned long rasterizer_pack_vector_dhenn3(const float *vector);
 extern "C" long rasterizer_get_declaration_size(long declaration_type, long declaration_index);

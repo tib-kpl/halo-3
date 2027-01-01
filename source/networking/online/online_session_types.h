@@ -20,6 +20,19 @@ enum e_online_session_flags
     k_online_session_flags_count
 };
 
+enum e_online_session_task_type
+{
+    _online_session_task_create = 0,
+    _online_session_task_delete = 1,
+    _online_session_task_migrate_host = 2,
+    _online_session_task_modify = 3,
+    _online_session_task_add_players = 4,
+    _online_session_task_remove_players = 5,
+    _online_session_task_start = 6,
+    _online_session_task_end = 7,
+    k_online_session_task_type_count = 8
+};
+
 enum e_online_session_player_flags
 {
     _online_session_player_valid = 0,
@@ -29,7 +42,6 @@ enum e_online_session_player_flags
 
 // The online session is the 0x160-byte state copied between a managed
 // session's desired, pending and actual states. The manager's 0x638-byte
-// entries are s_online_managed_session (March 825c28e8), not s_online_session.
 struct s_online_session_player
 {
     c_flags_no_init<e_online_session_player_flags, unsigned short, 3> flags;

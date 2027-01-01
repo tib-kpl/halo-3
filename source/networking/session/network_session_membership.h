@@ -3,18 +3,8 @@
 
 #include <stddef.h>
 
-// c_network_session_membership: who is in a session (peers and players), held at c_network_session+0x20, 0x4ee8
-// bytes. The header March 2007's asserts name (networking\session\network_session_membership.h:678..1012).
-//
-// Shape from the March debug build: a current and a transmitted s_network_session_shared_membership (March
-// a current membership and a transmitted membership, laid out one after the other at
-// +0x8 and +0x2538, network_memory.cpp 0x3b61b8), the local peer state after them, then the player add queue.
-// Names follow the accessors where a field has
-// one, else from the units' copies (disputes in the lane TY8 report).
-//
-// Methods: every method March emits for the class, in March's order (the file's methods by assert line, then the
-// header's inlines, then the remaining accessors), keeping each declaration's
-// signature. Bodies appear only for the inline accessors; the rest are prototypes.
+// c_network_session_membership: tracks peers and players in a session (current membership,
+// transmitted membership, local peer state, and the player add queue).
 
 #include "cseries/cseries_wrapped.h"
 #include "memory/static_arrays.h"
@@ -39,23 +29,22 @@ struct s_network_message_membership_update_peer_properties;
 struct s_network_session_shared_membership
 {
     s_network_session_shared_membership();
-    long update_number; // March update_number()
-    long leader_peer_index; // March leader_peer_index()
-    long host_peer_index; // March host_peer_index()
-    long private_slot_count; // March private_slot_count()
-    long public_slot_count; // March public_slot_count()
+    long update_number;
+    long leader_peer_index;
+    long host_peer_index;
+    long private_slot_count;
+    long public_slot_count;
     bool friends_only; // true when only friends may fill the open slots
     bool request_modification;
-    long peer_count; // March get_peer_count()
-    c_static_flags<16> valid_peer_mask; // March is_peer_valid (c_static_flags_no_init<16>::test)
+    long peer_count;
+    c_static_flags<16> valid_peer_mask;
     s_network_session_peer peers[16];
-    long player_count; // March get_player_count()
-    c_static_flags<16> valid_player_mask; // March is_player_valid
+    long player_count;
+    c_static_flags<16> valid_player_mask;
     s_network_session_player players[16];
     long player_sequence_number;
 };
 
-// One local peer's view of a peer: March get_peer_needs_reestablishment / get_observer_channel_index /
 // get_membership_update_number read +0 / +4 / +8 of a 12-byte entry per peer.
 struct s_peer_channel
 {
@@ -82,7 +71,6 @@ public:
     __forceinline c_network_session_membership() {}
     // networking\session\network_session_membership.cpp (by assert line)
     // The next two setters update the current membership and bump the update number; their bodies
-    // are here (location dispute). March asserts and the event of set_peer_connection_state are compiled out.
     void set_leader_peer_index(long leader_peer_index)
     {
         m_current_membership.leader_peer_index = leader_peer_index;
@@ -135,7 +123,6 @@ public:
     void verify_membership() const;
     void verify_local_state() const;
 
-    // networking\session\network_session_membership.h (March inlines, by assert line)
     s_network_session_peer *get_local_peer() { return &m_current_membership.peers[m_local_peer_index]; }
     const s_network_session_peer *get_local_peer() const { return &m_current_membership.peers[m_local_peer_index]; }
     s_network_session_peer *get_host_peer()
@@ -152,8 +139,6 @@ public:
     }
     s_network_session_peer *get_peer(long peer_index) { return &m_current_membership.peers[peer_index]; }
     const s_network_session_peer *get_peer(long peer_index) const { return &m_current_membership.peers[peer_index]; }
-    // March: NULL unless the peer's user has a player (March calls get_peer and get_player; written against the
-    // fields, which network_session_host find_good_peer_to_be_host 0x4260c8 needs: through the accessors 3 registers move)
     const s_network_session_player *get_player_from_peer(long peer_index, long user_index) const
     {
         const s_network_session_peer *peer = &m_current_membership.peers[peer_index];
@@ -194,7 +179,6 @@ public:
     {
         return m_current_membership.players[player_index].configuration.client.xuid;
     }
-    // March: the xuid only for a silver/gold player on another peer or a local player (body not written: unused)
     unsigned __int64 get_usable_player_xuid(long player_index) const;
     bool is_player_silver_or_gold_live(long player_index) const
     {
@@ -214,14 +198,12 @@ public:
         return &m_current_membership.players[player_index];
     }
 
-    // no assert names the file (March emits them; the simple accessors are inlines there)
     bool all_peers_established() const;
     bool all_player_experience_ratings_are_set() const;
     bool clone_for_connect(const c_network_session_membership *membership, c_network_session *network_session);
     bool commit_players();
     bool does_player_exist(const s_player_identifier *identifier, long peer_index, long user_index) const;
     bool has_membership() const { return m_current_membership.update_number != -1; }
-    // March: a result local that stays false unless the membership exists (and has a host)
     bool is_host() const
     {
         bool result = false;
@@ -307,7 +289,6 @@ public:
     unsigned long get_creation_timestamp(long peer_index) const { return get_peer(peer_index)->join_start_time; }
     unsigned long get_peer_valid_mask() const { return m_current_membership.valid_peer_mask.get_bits_direct()[0]; }
     unsigned long get_player_valid_mask() const { return m_current_membership.valid_player_mask.get_bits_direct()[0]; }
-    // March inlines (by-value copies of the masks)
     c_static_flags<16> get_peer_valid_flags() const { return m_current_membership.valid_peer_mask; }
     c_static_flags<16> get_player_valid_flags() const { return m_current_membership.valid_player_mask; }
     void clear_player_properties(long player_index);
@@ -348,7 +329,6 @@ public:
                                const s_player_configuration_from_client *configuration, unsigned long voice_settings);
     void set_session(c_network_session *session) { m_session = session; }
     // Set the slot counts and the friends-only flag. The first count is stored at
-    // private_slot_count (March private_slot_count() reads it; the units called it public: dispute)
     void set_slot_counts(long private_slot_count, long public_slot_count, bool friends_only);
     void set_update_number();
     void update_player_data(long player_index, const s_player_configuration *configuration);
@@ -373,19 +353,19 @@ private:
                                              s_network_message_membership_update_peer_properties *update);
 
 public: // access not attested for the fields; units still read and write several directly
-    c_network_session *m_session; // March get_session / set_session
-    s_network_session_shared_membership m_current_membership; // March get_current_membership
-    s_network_session_shared_membership m_transmitted_membership; // March get_transmitted_membership
+    c_network_session *m_session;
+    s_network_session_shared_membership m_current_membership;
+    s_network_session_shared_membership m_transmitted_membership;
     unsigned long m_transmitted_baseline_checksum; // copy_current_to_transmitted stores its fast_checksum
     bool m_host_reestablished;
-    bool m_committed; // March commit_players clears it
+    bool m_committed;
     bool m_dirty;
-    long m_host_transition_peer_index; // March host_transition_peer_index
-    long m_local_peer_index; // March local_peer_index
-    long m_local_membership_update_number; // March local_membership_update_number
+    long m_host_transition_peer_index;
+    long m_local_peer_index;
+    long m_local_membership_update_number;
     s_peer_channel m_peer_channels[16];
     s_player_add_queue_entry m_player_add_queue[4];
-    long m_player_add_queue_first; // March flush_all_local_state clears both
+    long m_player_add_queue_first;
     long m_player_add_queue_count;
 };
 

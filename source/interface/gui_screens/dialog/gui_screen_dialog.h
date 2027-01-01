@@ -1,10 +1,7 @@
 #ifndef INTERFACE_GUI_SCREENS_DIALOG_GUI_SCREEN_DIALOG_H
 #define INTERFACE_GUI_SCREENS_DIALOG_GUI_SCREEN_DIALOG_H
 
-// The dialog screen (Bungie's interface\gui_screens\dialog\gui_screen_dialog.cpp; the March 2007 debug build asserts
-// there at line 134). It is used by user_interface_messages.cpp
-// (c_load_dialog_screen_message::apply_initial_state writes the March setters' fields) and user_interface_networking.cpp
-// (reads get_dialog_name()). The owner gui_screen_dialog.cpp uses this definition.
+// Dialog screen widget and result-message definitions shared with user_interface_messages.cpp.
 
 #include <stddef.h>
 #include "interface/gui_data.h"
@@ -21,7 +18,6 @@ enum e_gui_dialog_string_id
     _gui_dialog_string_dialog_items = STRING_ID(gui, dialog_items),
 };
 
-// March 836a3100 constructs c_gui_ordered_data and copies the choices to +0x10c.
 class c_dialog_screen_widget_dialog_items_datasource : public c_gui_ordered_data
 {
 public:
@@ -80,8 +76,8 @@ private:
     void send_dialog_result(e_controller_index controller, e_gui_dialog_choice choice);
 
 public:
-    long m_dialog_name; // March: get_dialog_name / set_dialog_name
-    long m_dialog_invoker; // March: set_dialog_invoker
+    long m_dialog_name;
+    long m_dialog_invoker;
     long m_title;
     long m_description;
     short m_description_flags;
@@ -90,9 +86,9 @@ public:
     long m_choices[4];
     long m_choice_count;
     long m_b_button_action;
-    bool m_test_mode; // March: set_test_mode
+    bool m_test_mode;
     bool m_result_sent; // gui_screen_dialog.cpp's name
-    long m_dispose_on_success_screen_index; // March: set_dispose_on_success_screen_index
+    long m_dispose_on_success_screen_index;
 };
 
 static_assert(sizeof(void *) != 4 ||

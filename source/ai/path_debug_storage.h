@@ -6,7 +6,6 @@
 #include "ai/path_result.h"
 #include "ai/obstacle_path_types.h"
 
-// March ai_debug.obj initializes actor_index, time and valid; path.obj saves
 // state, then result and 40/4/4 raw/smoothed/avoided path steps, and
 // locked at +0x28808, as accessed by path_obstacles.cpp.
 struct path_debug_storage

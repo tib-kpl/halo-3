@@ -7,6 +7,16 @@
 #include "memory/bitstream.h"
 #include "simulation/simulation_entity_types.h"
 
+enum e_simulation_juggernaut_update_flag
+{
+    _simulation_juggernaut_update_flag_player_bit = 6,
+    _simulation_juggernaut_update_flag_timer_bit = 7,
+    _simulation_juggernaut_update_flag_visited_zone_bit = 8,
+    k_simulation_juggernaut_update_flag_count = 9,
+    k_simulation_juggernaut_global_update_mask = 0x3f,
+    k_simulation_juggernaut_update_mask = 0x1c0
+};
+
 const char *c_simulation_juggernaut_engine_globals_definition::entity_type_name()
 {
     return "juggernaut-engine-globals";
@@ -42,15 +52,15 @@ long c_simulation_juggernaut_engine_globals_definition::update_minimum_required_
 {
     unsigned int bits = update_data->update_mask;
     int value = global_update_minimum_required_bits(update_data) + 3;
-    if ((bits & 0x40) != 0 && value >= 14)
+    if ((bits & (1u << _simulation_juggernaut_update_flag_player_bit)) != 0 && value >= 14)
     {
         value = 14;
     }
-    if ((bits & 0x80) != 0 && value >= 13)
+    if ((bits & (1u << _simulation_juggernaut_update_flag_timer_bit)) != 0 && value >= 13)
     {
         value = 13;
     }
-    if ((bits & 0x100) != 0 && value >= 10)
+    if ((bits & (1u << _simulation_juggernaut_update_flag_visited_zone_bit)) != 0 && value >= 10)
     {
         value = 10;
     }
@@ -83,19 +93,23 @@ bool c_simulation_juggernaut_engine_globals_definition::entity_update_encode(
 {
     s_juggernaut_engine_state_data *state = (s_juggernaut_engine_state_data *)state_data;
     bool result = false;
-    if (global_update_encode(update_mask & 63, written_update_mask, (const s_game_engine_state_data *)state, packet,
-                             maximum_bits + 3))
+    if (global_update_encode(update_mask & k_simulation_juggernaut_global_update_mask, written_update_mask,
+                             (const s_game_engine_state_data *)state, packet, maximum_bits + 3))
     {
         c_entity_update_encode_helper helper;
-        if (helper.make_room_for_update(packet, maximum_bits, 6, 3, update_mask & 0x1c0))
+        if (helper.make_room_for_update(packet, maximum_bits, _simulation_juggernaut_update_flag_player_bit, 3,
+                                        update_mask & k_simulation_juggernaut_update_mask))
         {
-            if (helper.write_component_header(6, k_juggernaut_player_component_name))
+            if (helper.write_component_header(_simulation_juggernaut_update_flag_player_bit,
+                                              k_juggernaut_player_component_name))
                 packet->write_integer("juggernaut-player", state->juggernaut_player + 1, 5);
             helper.finish_component();
-            if (helper.write_component_header(7, k_juggernaut_timer_component_name))
+            if (helper.write_component_header(_simulation_juggernaut_update_flag_timer_bit,
+                                              k_juggernaut_timer_component_name))
                 packet->write_integer("juggernaut-timer", state->juggernaut_timer, 4);
             helper.finish_component();
-            if (helper.write_component_header(8, k_juggernaut_visited_zone_component_name))
+            if (helper.write_component_header(_simulation_juggernaut_update_flag_visited_zone_bit,
+                                              k_juggernaut_visited_zone_component_name))
                 packet->write_bool("juggernaut-visited-zone", state->visited_zone);
             helper.finish_component();
             helper.finish_update(written_update_mask);
@@ -119,18 +133,18 @@ bool c_simulation_juggernaut_engine_globals_definition::entity_update_decode(boo
     {
         data->juggernaut_player = (short)(packet->read_integer("juggernaut-player", 5) - 1);
         success = success && data->juggernaut_player >= -1 && data->juggernaut_player < 16;
-        decoded_mask |= 64;
+        decoded_mask |= (1u << _simulation_juggernaut_update_flag_player_bit);
     }
     if (packet->read_bool("juggernaut-timer-exists"))
     {
         data->juggernaut_timer = (unsigned char)packet->read_integer("juggernaut-timer", 4);
         success = success && data->juggernaut_timer <= 10;
-        decoded_mask |= 128;
+        decoded_mask |= (1u << _simulation_juggernaut_update_flag_timer_bit);
     }
     if (packet->read_bool("juggernaut-visited-zone-exists"))
     {
         data->visited_zone = packet->read_bool("juggernaut-visited-zone");
-        decoded_mask |= 256;
+        decoded_mask |= (1u << _simulation_juggernaut_update_flag_visited_zone_bit);
     }
     success = success && decoded_mask != 0;
     *update_mask = decoded_mask;

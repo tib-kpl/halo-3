@@ -1,4 +1,5 @@
 #include "tag_files/tag_groups.h"
+#include "tag_files/string_id_defines.h"
 #include "game/game_results_event_carry_types.h"
 #include "cseries/cseries_unicode.h"
 #include "game/game_engine_area_initialization.h"
@@ -207,34 +208,12 @@ static __forceinline bool assault_player_has_bomb(long player_index)
     return game_engine_get_carried_multiplayer_weapon_index(player_index, 1) != -1;
 }
 
-struct s_game_engine_event_data;
-
 void c_assault_engine::emit_game_start_event(long player_index) const
 {
-    struct
-    {
-        unsigned int f_0;
-        unsigned int f_4;
-        unsigned int f_8;
-        unsigned int f_c;
-        unsigned int f_10;
-        unsigned int f_14;
-        unsigned int f_18;
-        unsigned int f_1c;
-        unsigned int f_20;
-        short f_24;
-    } game_start_event_data;
-    game_start_event_data.f_0 = 10;
-    game_start_event_data.f_4 = 0;
-    game_start_event_data.f_8 = -1;
-    game_start_event_data.f_10 = -1;
-    game_start_event_data.f_14 = -1;
-    game_start_event_data.f_18 = -1;
-    game_start_event_data.f_c = player_index;
-    game_start_event_data.f_1c = -1;
-    game_start_event_data.f_20 = 0;
-    game_start_event_data.f_24 = -1;
-    game_engine_send_event((s_game_engine_event_data *)&game_start_event_data);
+    s_game_engine_event_data game_start_event_data;
+    game_engine_initialize_event(10, 0, &game_start_event_data);
+    game_start_event_data.audience_player_index = player_index;
+    game_engine_send_event(&game_start_event_data);
 }
 
 void c_assault_engine::emit_object_returned_event(long object_index, bool dropped) const
@@ -319,34 +298,45 @@ void c_assault_engine::build_simulation_baseline(long state_data_size, void *sta
     memset(data->player_that_placed_bombs, -1, sizeof(data->player_that_placed_bombs));
 }
 
+enum e_assault_simulation_update_flags
+{
+    _assault_update_base_mask = 0x3f,
+    _assault_update_defensive_team_mask = 1 << 6,
+    _assault_update_helper_flags_mask = 1 << 11,
+    _assault_update_bomb_arming_timers_mask = 1 << 12,
+    _assault_update_bomb_reset_timers_mask = 1 << 13,
+    _assault_update_bomb_weapon_flags_mask = 1 << 14,
+    _assault_update_player_that_placed_bombs_mask = 1 << 15,
+};
+
 void c_assault_engine::build_simulation_update(unsigned long *flags, long state_data_size, void *state_data) const
 {
     s_assault_engine_state_data *cache = (s_assault_engine_state_data *)state_data;
     unsigned long changed = 0;
-    if ((*flags & 0x3f) != 0)
-        build_global_update(*flags & 0x3f, &changed, (s_game_engine_state_data *)state_data);
-    if ((*flags & 0x40) != 0)
+    if ((*flags & _assault_update_base_mask) != 0)
+        build_global_update(*flags & _assault_update_base_mask, &changed, (s_game_engine_state_data *)state_data);
+    if ((*flags & _assault_update_defensive_team_mask) != 0)
     {
         long value = ((s_game_engine_globals *)tls_game_engine_globals())->defensive_team;
         if (cache->defensive_team != value)
         {
-            changed |= 0x40;
+            changed |= _assault_update_defensive_team_mask;
             cache->defensive_team = value;
         }
     }
-    if ((*flags & 0x2000) != 0)
+    if ((*flags & _assault_update_bomb_reset_timers_mask) != 0)
     {
         for (unsigned int i = 0; i < 9; i++)
         {
             short value = ((s_game_engine_globals *)tls_game_engine_globals())->bomb_reset_timers[i];
             if (cache->bomb_reset_timers[i] != value)
             {
-                changed |= 0x2000;
+                changed |= _assault_update_bomb_reset_timers_mask;
                 cache->bomb_reset_timers[i] = value;
             }
         }
     }
-    if ((*flags & 0x1000) != 0)
+    if ((*flags & _assault_update_bomb_arming_timers_mask) != 0)
     {
         short *dst = cache->bomb_arming_timers;
         unsigned int count = 9;
@@ -356,7 +346,7 @@ void c_assault_engine::build_simulation_update(unsigned long *flags, long state_
             long value = *src;
             if (*dst != value)
             {
-                changed |= 0x1000;
+                changed |= _assault_update_bomb_arming_timers_mask;
                 *dst = (short)value;
             }
             count--;
@@ -364,19 +354,19 @@ void c_assault_engine::build_simulation_update(unsigned long *flags, long state_
             dst++;
         } while (count != 0);
     }
-    if ((*flags & 0x4000) != 0)
+    if ((*flags & _assault_update_bomb_weapon_flags_mask) != 0)
     {
         for (unsigned int i = 0; i < 9; i++)
         {
             unsigned char value = ((s_game_engine_globals *)tls_game_engine_globals())->bomb_weapon_flags[i];
             if (cache->bomb_weapon_flags[i] != value)
             {
-                changed |= 0x4000;
+                changed |= _assault_update_bomb_weapon_flags_mask;
                 cache->bomb_weapon_flags[i] = value;
             }
         }
     }
-    if ((*flags & 0x8000) != 0)
+    if ((*flags & _assault_update_player_that_placed_bombs_mask) != 0)
     {
         for (unsigned int i = 0; i < 9; i++)
         {
@@ -385,17 +375,17 @@ void c_assault_engine::build_simulation_update(unsigned long *flags, long state_
                 handle &= 0xffff;
             if ((long)cache->player_that_placed_bombs[i] != handle)
             {
-                changed |= 0x8000;
+                changed |= _assault_update_player_that_placed_bombs_mask;
                 cache->player_that_placed_bombs[i] = handle;
             }
         }
     }
-    if ((*flags & 0x800) != 0)
+    if ((*flags & _assault_update_helper_flags_mask) != 0)
     {
         unsigned short value = ((s_game_engine_globals *)tls_game_engine_globals())->assault_helper_flags;
         if (cache->helper_flags != value)
         {
-            changed |= 0x800;
+            changed |= _assault_update_helper_flags_mask;
             cache->helper_flags = value;
         }
     }
@@ -428,30 +418,30 @@ bool c_assault_engine::apply_simulation_update(unsigned long update_mask, long s
 {
     const s_assault_engine_state_data *state = (const s_assault_engine_state_data *)state_data;
     bool success = true;
-    unsigned long base_mask = update_mask & 0x3f;
+    unsigned long base_mask = update_mask & _assault_update_base_mask;
     if (base_mask)
         success = success && apply_global_update(base_mask, (const s_game_engine_state_data *)state);
-    if (update_mask & 0x40)
+    if (update_mask & _assault_update_defensive_team_mask)
     {
         if (assault_object_globals()->defensive_team != state->defensive_team)
             side_switch_ctf_switch_sides((e_game_team)state->defensive_team);
     }
-    if (update_mask & 0x2000)
+    if (update_mask & _assault_update_bomb_reset_timers_mask)
     {
         for (long i = 0; i < 9; i++)
             assault_object_globals()->bomb_reset_timers[i] = state->bomb_reset_timers[i];
     }
-    if (update_mask & 0x1000)
+    if (update_mask & _assault_update_bomb_arming_timers_mask)
     {
         for (long i = 0; i < 9; i++)
             assault_object_globals()->bomb_arming_timers[i] = state->bomb_arming_timers[i];
     }
-    if (update_mask & 0x4000)
+    if (update_mask & _assault_update_bomb_weapon_flags_mask)
     {
         for (long i = 0; i < 9; i++)
             assault_object_globals()->bomb_weapon_flags[i] = state->bomb_weapon_flags[i];
     }
-    if (update_mask & 0x8000)
+    if (update_mask & _assault_update_player_that_placed_bombs_mask)
     {
         for (long i = 0; i < 9; i++)
         {
@@ -462,7 +452,7 @@ bool c_assault_engine::apply_simulation_update(unsigned long update_mask, long s
             assault_object_globals()->player_that_placed_bombs[i] = player_index;
         }
     }
-    if (update_mask & 0x800)
+    if (update_mask & _assault_update_helper_flags_mask)
         assault_object_globals()->assault_helper_flags = state->helper_flags;
     return success;
 }
@@ -631,7 +621,7 @@ e_multiplayer_team_designator assault_find_bomb_placed_post_team_designator(long
 static __forceinline bool assault_game_is_predicted()
 {
     bool result = false;
-    if (tls_game_globals()->options.simulation == 4)
+    if (tls_game_globals()->options.simulation == _game_simulation_distributed_client)
         result = true;
     return result;
 }
@@ -718,7 +708,7 @@ void c_assault_engine::multiplayer_weapon_dropped(long weapon_index, long unit_i
 bool c_assault_engine::initialize_for_new_map() const
 {
     game_options *options = &tls_game_globals()->options;
-    const c_game_variant *variant = options->game_mode == 2 ? &options->game_variant : 0;
+    const c_game_variant *variant = options->game_mode == _game_mode_multiplayer ? &options->game_variant : 0;
     variant->get_active_variant()->can_be_cast_to(_game_engine_assault, (const void **)&g_assault_variant);
 
     s_game_engine_globals *globals = assault_object_globals();
@@ -739,10 +729,10 @@ bool c_assault_engine::initialize_for_new_map() const
     short game_type = g_assault_variant->m_game_type;
     switch (game_type)
     {
-    case 1:
+    case _assault_game_type_one_bomb:
         globals->assault_variant_flags |= 1;
         break;
-    case 2:
+    case _assault_game_type_neutral_bomb:
         globals->assault_variant_flags |= 2;
         break;
     }
@@ -769,12 +759,12 @@ extern "C" c_area_set<c_area, 3> *game_engine_initialize_team_area_sets(c_area_s
 
 static __forceinline bool game_powerups_game_is_multiplayer()
 {
-    return tls_game_globals()->options.game_mode == 2;
+    return tls_game_globals()->options.game_mode == _game_mode_multiplayer;
 }
 static __forceinline const c_game_variant *game_powerups_current_game_variant()
 {
     game_options *options = &tls_game_globals()->options;
-    return options->game_mode == 2 ? &options->game_variant : 0;
+    return options->game_mode == _game_mode_multiplayer ? &options->game_variant : 0;
 }
 
 static __forceinline void game_powerups_player_traits_clear(c_player_traits *traits)
@@ -973,20 +963,21 @@ void explode_bomb(long bomb_index)
                     while (players.next())
                     {
                         const player_datum *player = (const player_datum *)players.get_datum();
-                        if (!(player->flags & 2) && (player->flags & 1) && player->unit_index == -1)
+                        if (!(player->flags & (1 << _player_left_game_bit)) &&
+                            (player->flags & (1 << _player_active_in_game_bit)) && player->unit_index == -1)
                         {
                             bool respawn = false;
                             switch (assault_variant_get_respawn(g_assault_variant))
                             {
-                            case 1:
+                            case _assault_respawn_on_friendly_detonation:
                                 if (player->configuration.host.team_index == planter->configuration.host.team_index)
                                     respawn = true;
                                 break;
-                            case 2:
+                            case _assault_respawn_on_enemy_detonation:
                                 if (player->configuration.host.team_index != planter->configuration.host.team_index)
                                     respawn = true;
                                 break;
-                            case 3:
+                            case _assault_respawn_on_any_detonation:
                                 respawn = true;
                                 break;
                             }
@@ -1054,7 +1045,7 @@ void c_assault_engine::process_player_holding_object(long player_index, long obj
 
 static __forceinline s_multiplayer_object_properties *assault_object_try_and_get_multiplayer(long object_index)
 {
-    object_datum *object = (object_datum *)object_try_and_get_and_verify_type(object_index, 0xffffffff);
+    object_datum *object = (object_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_all);
     if (object && object->multiplayer_data_offset != -1)
         return (s_multiplayer_object_properties *)((char *)object + object->multiplayer_data_offset);
     return 0;
@@ -1078,7 +1069,7 @@ void bomb_place_on_enemy_post(long weapon_index, long player_index, c_area *area
             game_engine_multiplayer_weapon_reset(weapon_index, &center);
         }
         assault_shared_globals()->assault_helper_flags &= ~1;
-        object_attach_to_marker_with_type(area->get_object_index(), 0x40004, weapon_index, 0x40004);
+        object_attach_to_marker_with_type(area->get_object_index(), STRING_ID(properties, spawn), weapon_index, STRING_ID(properties, spawn));
         simulation_action_object_update(weapon_index, 0x800);
         assault_shared_globals()->player_that_placed_bombs[team] = player_index;
         simulation_action_game_engine_globals_update(0x8000);

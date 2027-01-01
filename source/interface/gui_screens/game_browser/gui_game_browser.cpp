@@ -1,4 +1,6 @@
 #include "interface/gui_widget_types.h"
+#include "interface/gui_game_mode_types.h"
+#include "networking/session/network_game_start_mode_types.h"
 #include "networking/session/network_session_class.h"
 #include "interface/user_interface_sound_effect_types.h"
 #include <stdlib.h>
@@ -477,40 +479,42 @@ bool c_games_datasource::get_string_id_value(long index, long column, long *valu
         case STRING_ID(gui, game_mode):
             if (status)
             {
-                *value = 249;
+                *value = STRING_ID(global, unknown);
                 switch (status->details.kind)
                 {
-                case 0:
+                case _gui_game_mode_campaign:
                     *value = STRING_ID(gui, campaign);
                     break;
-                case 2:
+                case _gui_game_mode_multiplayer:
                     if (status->details.campaign_id != -1)
                         *value = STRING_ID(gui, campaign);
-                    else if (status->details.game_engine_type >= 1 && status->details.game_engine_type <= 10)
+                    else if (status->details.game_engine_type >= _game_engine_ctf &&
+                             status->details.game_engine_type <= _game_engine_infection)
                         *value = STRING_ID(gui, custom_game);
                     break;
-                case 1:
+                case _gui_game_mode_matchmaking:
                     *value = STRING_ID(gui, matchmaking);
                     break;
-                case 3:
+                case _gui_game_mode_mapeditor:
                     *value = STRING_ID(gui, mapeditor);
                     break;
-                case 4:
+                case _gui_game_mode_theater:
                     *value = STRING_ID(gui, theater);
                     break;
                 default:
                     switch (status->details.start_mode)
                     {
-                    case 1:
+                    case _network_game_start_mode_custom_game:
                         if (status->details.campaign_id != -1)
                             *value = STRING_ID(gui, campaign);
-                        else if (status->details.game_engine_type >= 1 && status->details.game_engine_type <= 10)
+                        else if (status->details.game_engine_type >= _game_engine_ctf &&
+                                 status->details.game_engine_type <= _game_engine_infection)
                             *value = STRING_ID(gui, custom_game);
                         break;
-                    case 2:
+                    case _network_game_start_mode_matchmaking:
                         *value = STRING_ID(gui, matchmaking);
                         break;
-                    case 3:
+                    case _network_game_start_mode_film:
                         *value = STRING_ID(gui, film);
                         break;
                     default:
@@ -573,52 +577,53 @@ bool c_games_datasource::get_text_value(long element_handle, long value_name, c_
                 gui_game_browser_global_string_get(STRING_ID(gui, coop), value);
                 result = true;
             }
-            else if (status->details.game_engine_type >= 1 && status->details.game_engine_type <= 10)
+            else if (status->details.game_engine_type >= _game_engine_ctf &&
+                     status->details.game_engine_type <= _game_engine_infection)
             {
                 switch (status->details.game_engine_type)
                 {
-                case 1:
-                    gui_game_browser_global_string_get(233, value);
+                case _game_engine_ctf:
+                    gui_game_browser_global_string_get(STRING_ID(global, capture_the_flag), value);
                     result = true;
                     break;
-                case 2:
-                    gui_game_browser_global_string_get(235, value);
+                case _game_engine_slayer:
+                    gui_game_browser_global_string_get(STRING_ID(global, slayer), value);
                     result = true;
                     break;
-                case 3:
-                    gui_game_browser_global_string_get(236, value);
+                case _game_engine_oddball:
+                    gui_game_browser_global_string_get(STRING_ID(global, oddball), value);
                     result = true;
                     break;
-                case 4:
-                    gui_game_browser_global_string_get(237, value);
+                case _game_engine_king:
+                    gui_game_browser_global_string_get(STRING_ID(global, king_of_the_hill), value);
                     result = true;
                     break;
-                case 5:
-                    gui_game_browser_global_string_get(242, value);
+                case _game_engine_sandbox:
+                    gui_game_browser_global_string_get(STRING_ID(global, sandbox), value);
                     result = true;
                     break;
-                case 6:
-                    gui_game_browser_global_string_get(239, value);
+                case _game_engine_vip:
+                    gui_game_browser_global_string_get(STRING_ID(global, vip), value);
                     result = true;
                     break;
-                case 7:
-                    gui_game_browser_global_string_get(238, value);
+                case _game_engine_juggernaut:
+                    gui_game_browser_global_string_get(STRING_ID(global, juggernaut), value);
                     result = true;
                     break;
-                case 8:
-                    gui_game_browser_global_string_get(240, value);
+                case _game_engine_territories:
+                    gui_game_browser_global_string_get(STRING_ID(global, territories), value);
                     result = true;
                     break;
-                case 9:
-                    gui_game_browser_global_string_get(234, value);
+                case _game_engine_assault:
+                    gui_game_browser_global_string_get(STRING_ID(global, assault), value);
                     result = true;
                     break;
                 case _game_engine_infection:
-                    gui_game_browser_global_string_get(241, value);
+                    gui_game_browser_global_string_get(STRING_ID(global, infection), value);
                     result = true;
                     break;
                 default:
-                    gui_game_browser_global_string_get(249, value);
+                    gui_game_browser_global_string_get(STRING_ID(global, unknown), value);
                     result = true;
                     break;
                 }
@@ -636,22 +641,29 @@ bool c_games_datasource::get_text_value(long element_handle, long value_name, c_
         case STRING_ID(gui, privacy):
             if (status)
             {
+                enum
+                {
+                    _join_mode_open = 0,
+                    _join_mode_friends_only = 1,
+                    _join_mode_invitation_only = 2,
+                    _join_mode_closed = 3,
+                };
                 switch (status->details.join_mode)
                 {
-                case 0:
-                    gui_game_browser_global_string_get(0x10b, value);
+                case _join_mode_open:
+                    gui_game_browser_global_string_get(STRING_ID(global, open), value);
                     break;
-                case 1:
-                    gui_game_browser_global_string_get(0x10c, value);
+                case _join_mode_friends_only:
+                    gui_game_browser_global_string_get(STRING_ID(global, friends_only), value);
                     break;
-                case 2:
-                    gui_game_browser_global_string_get(0x10d, value);
+                case _join_mode_invitation_only:
+                    gui_game_browser_global_string_get(STRING_ID(global, invitation_only), value);
                     break;
-                case 3:
-                    gui_game_browser_global_string_get(0x10e, value);
+                case _join_mode_closed:
+                    gui_game_browser_global_string_get(STRING_ID(global, closed), value);
                     break;
                 default:
-                    gui_game_browser_global_string_get(249, value);
+                    gui_game_browser_global_string_get(STRING_ID(global, unknown), value);
                     break;
                 }
                 result = true;
@@ -925,17 +937,17 @@ bool parse_game_browser_title(void *context, wchar_t *buffer, long buffer_length
     bool success;
     switch (game_browser->get_type())
     {
-    case 0:
+    case _browser_type_system_link:
         success = game_browser->get_string_by_string_id(STRING_ID(gui, system_link_games), &title);
         if (success == true)
             title.copy_to(buffer, buffer_length);
         break;
-    case 1:
+    case _browser_type_friends:
         success = game_browser->get_string_by_string_id(STRING_ID(gui, friends_games), &title);
         if (success == true)
             title.copy_to(buffer, buffer_length);
         break;
-    case 2:
+    case _browser_type_xbox_live:
         success = game_browser->get_string_by_string_id(STRING_ID(gui, xbox_live_games), &title);
         if (success == true)
             title.copy_to(buffer, buffer_length);

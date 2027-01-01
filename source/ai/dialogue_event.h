@@ -6,7 +6,6 @@
 struct unit_datum;
 struct actor_datum;
 
-// March 82eb77a8 constructs the event; prop_dialogue.cpp consumes this layout.
 class c_dialogue_event
 {
 public:

@@ -4,7 +4,6 @@
 struct s_tag_resource;
 
 // Group-handle operations come before the resource/tag callbacks.
-// March's c_simple_tag_resource_predictor identifies the final two callbacks.
 struct c_visitor
 {
     virtual long begin(long tag_index, long region_index, long permutation_index) = 0;

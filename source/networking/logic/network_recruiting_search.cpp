@@ -10,7 +10,7 @@ void network_recruiting_search_update(void)
 {
     if (g_recruiting_search_globals.enabled)
     {
-        if (!(g_recruiting_search_globals.seeker.flags.get() & 32))
+        if (!g_recruiting_search_globals.seeker.flags.test(_recruiting_seeker_allocation_failed_bit))
         {
             g_recruiting_search_globals.seeker.update_session_search();
         }

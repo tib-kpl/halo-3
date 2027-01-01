@@ -61,7 +61,6 @@ struct s_parameter_update
 #include "game/game_engine_variant.h"
 #include "scenario/scenario_map_variant.h"
 
-// Parameter type collection registered by network_initialize (March: network_session_parameters_register_parameter_type_collection).
 c_network_session_parameter_type_collection *g_network_session_parameter_message_types;
 
 __forceinline c_network_session_parameter_base::c_network_session_parameter_base()
@@ -162,7 +161,6 @@ template <typename t_type> __forceinline void c_generic_network_session_paramete
     memset(&m_requested_data, 0, sizeof(m_requested_data));
 }
 
-// March's buffer constructor, kept local while other bitstream users retain aggregate initialization.
 static __forceinline void network_session_parameters_initialize_bitstream(c_bitstream *stream, unsigned char *data,
                                                                           long data_size_bytes)
 {
@@ -2297,8 +2295,6 @@ long c_generic_network_session_parameter_data<
     return sizeof(s_network_session_parameter_countdown_timer);
 }
 
-/* Clear helpers for cached player entries; each helper reads the fields of its own object
-   (the March 2007 dev build has none of these functions). Cache-slot functions share one helper. */
 static __forceinline void
 network_session_parameters_configuration_clear(s_player_configuration_from_host *configuration)
 {

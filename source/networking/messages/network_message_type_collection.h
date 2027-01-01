@@ -5,12 +5,7 @@
 
 class c_bitstream;
 
-// The network message types c_network_message_type_collection registers (March 2007:
-// network_message_type_collection.obj, register_message_type(e_network_message_type, const char *name, ...)).
-// Each enumerator is named after the name its registration passes; the values are the message type ids
-// (network_messages_out_of_band/connect/session_protocol/session_membership units, network_globals.cpp for 34..37,
-// 43 and 45, network_messages_simulation_synchronous.cpp for 38..42 and 44; k_network_message_type_count is the
-// collection's 46 entries).
+// Network message type IDs registered with c_network_message_type_collection (46 total entries).
 enum e_network_message_type
 {
     _network_message_type_ping = 0,
@@ -56,7 +51,7 @@ enum e_network_message_type
     _network_message_type_synchronous_actions, // 40
     _network_message_type_synchronous_acknowledge,
     _network_message_type_synchronous_gamestate,
-    _network_message_type_distributed_game_results, // "game-results" (March: network_messages_simulation_distributed.obj)
+    _network_message_type_distributed_game_results,
     _network_message_type_synchronous_client_ready,
     _network_message_type_test,
 

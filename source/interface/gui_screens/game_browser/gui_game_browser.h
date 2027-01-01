@@ -6,7 +6,10 @@
 
 enum e_browser_type
 {
-    _browser_type_default = 0
+    _browser_type_default = 0,
+    _browser_type_system_link = 0,
+    _browser_type_friends = 1,
+    _browser_type_xbox_live = 2
 };
 
 class c_gui_game_browser : public c_gui_screen_widget

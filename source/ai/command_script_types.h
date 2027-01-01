@@ -13,7 +13,6 @@ struct cs_target_specification
 
 // The three command channels and their persistent controls occupy 0x24..0x114.
 // hs_function, cl_engine and ai_atom_scripting share the state below.
-// March actor_get_task_style reads the same style flag/index, four bytes earlier.
 struct command_script_datum : s_datum_header
 {
     short type;

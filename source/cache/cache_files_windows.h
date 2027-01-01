@@ -37,9 +37,9 @@ extern "C" void cache_files_windows_update_build_number(void);
 extern "C" void cache_files_windows_cancel_active_copy(void);
 extern "C" bool cache_files_windows_test_map_paths_equal(const char *path_a, const char *path_b);
 extern "C" void cache_files_windows_scan_cached_maps(bool *p0);
-void cached_map_files_delete(enum e_map_file_index _sym_p0, enum e_map_file_index _sym_p1);
+void cached_map_files_delete(enum e_map_file_index first_index, enum e_map_file_index last_index);
 enum e_map_file_index cached_map_files_find_free_map(long size, short type);
-unsigned long cached_map_file_get_size(enum e_map_file_index _sym_p0);
+unsigned long cached_map_file_get_size(enum e_map_file_index index);
 void cached_map_file_get_path(e_map_file_index index, char *path, unsigned int size);
 
 // Shared declarations used by cache_files_windows.cpp.

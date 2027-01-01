@@ -271,18 +271,29 @@ extern "C" unsigned int gui_screen_pregame_lobby_get_start_label(unsigned char a
     unsigned int text_id;
     unsigned int start_error[2];
 
+    enum e_pregame_lobby_start_status
+    {
+        _session_game_start_status_none = 0,
+        _session_game_start_status_not_pregame = 1,
+        _session_game_start_status_changing_settings_member = 2,
+        _session_game_start_status_join_in_progress = 3,
+        _session_game_start_status_loading = 4,
+        _session_game_start_status_ready_leader = 5,
+        _session_game_start_status_countdown = 6,
+        _session_game_start_status_error = 7
+    };
     start_status = ((unsigned int)::user_interface_get_session_game_start_status(
         (e_session_game_start_error *)start_error, (unsigned long *)(0)));
     countdown_culprit = network_squad_session_get_countdown_delayed_culprit();
     switch (start_status)
     {
-    case 0:
+    case _session_game_start_status_none:
         text_id = _pregame_lobby_string_status_none;
         break;
-    case 1:
+    case _session_game_start_status_not_pregame:
         text_id = _pregame_lobby_string_status_not_pregame;
         break;
-    case 2:
+    case _session_game_start_status_changing_settings_member:
         if (!(alternate == '\0'))
         {
             text_id = _pregame_lobby_string_status_changing_settings_member;
@@ -292,16 +303,16 @@ extern "C" unsigned int gui_screen_pregame_lobby_get_start_label(unsigned char a
             text_id = _pregame_lobby_string_status_ready_member;
         }
         break;
-    case 3:
+    case _session_game_start_status_join_in_progress:
         text_id = _pregame_lobby_string_status_join_in_progress;
         break;
-    case 4:
+    case _session_game_start_status_loading:
         text_id = _pregame_lobby_string_status_loading;
         break;
-    case 5:
+    case _session_game_start_status_ready_leader:
         text_id = _pregame_lobby_string_status_ready_leader;
         break;
-    case 6:
+    case _session_game_start_status_countdown:
         if (!(countdown_culprit == -1))
         {
             text_id = _pregame_lobby_string_status_countdown_delayed;
@@ -318,7 +329,7 @@ extern "C" unsigned int gui_screen_pregame_lobby_get_start_label(unsigned char a
             }
         }
         break;
-    case 7:
+    case _session_game_start_status_error:
         switch (start_error[0])
         {
         case _session_game_start_error_none:
@@ -1392,7 +1403,7 @@ bool c_gui_screen_pregame_lobby::handle_controller_input_message(const c_control
     {
         switch (message->m_component)
         {
-        case 0:
+        case _controller_component_button_a:
             if (in_countdown)
             {
                 ::user_interface_squad_start_countdown_timer(message->m_controller, 6, 4);
@@ -1414,7 +1425,7 @@ bool c_gui_screen_pregame_lobby::handle_controller_input_message(const c_control
                 }
             }
             break;
-        case 1:
+        case _controller_component_button_b:
             if (!in_countdown && team_switching_allowed())
             {
                 c_gui_widget *roster = this->get_child_widget(_gui_list_widget, _pregame_lobby_string_roster);
@@ -1439,12 +1450,12 @@ bool c_gui_screen_pregame_lobby::handle_controller_input_message(const c_control
                 handled = true;
             }
             break;
-        case 2:
+        case _controller_component_button_x:
             if (in_countdown)
                 ::user_interface_squad_stop_countdown_timer(message->m_controller, -1, false);
             handled = true;
             break;
-        case 3:
+        case _controller_component_button_y:
             if (::online_local_xuid_is_online_enabled())
                 online_guide_show_friends_ui(message->m_controller);
             handled = true;
@@ -1465,8 +1476,8 @@ bool c_gui_screen_pregame_lobby::handle_controller_input_message(const c_control
                 handled = true;
             }
             break;
-        case 4:
-        case 5:
+        case _controller_component_button_right_bumper:
+        case _controller_component_button_left_bumper:
             if (!in_countdown && team_switching_allowed())
             {
                 c_gui_widget *roster = this->get_child_widget(_gui_list_widget, _pregame_lobby_string_roster);
@@ -1505,7 +1516,7 @@ bool c_gui_screen_pregame_lobby::handle_controller_input_message(const c_control
                         long selected_team = (team_index > 0 ? team_index : 0) < max_teams - 1
                                                  ? (team_index > 0 ? team_index : 0)
                                                  : max_teams - 1;
-                        long delta = message->m_component == 5 ? -1 : 1;
+                        long delta = message->m_component == _controller_component_button_left_bumper ? -1 : 1;
                         long desired_team = delta + selected_team;
                         if (desired_team == -1)
                             desired_team = max_teams - 1;

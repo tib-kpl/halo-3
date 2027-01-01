@@ -10,6 +10,7 @@ enum e_object_damage_flags
     _object_shield_over_charging_bit = 5,
     _object_die_act_of_god_bit = 6,
     _object_die_act_of_god_silent_bit = 7,
+    _object_cannot_take_damage_bit = 8,
     _object_body_charging_bit = 9,
     _object_shield_charging_bit = 10,
     _object_shield_charging_networked_bit = 11,

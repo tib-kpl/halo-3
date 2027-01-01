@@ -1,4 +1,5 @@
 #include "math/real_math_constant_pool.h"
+#include "objects/object_types.h"
 #include "cseries/global_real_argb_colors.h"
 #include "effects/particle_emitter_allocator.h"
 #include "effects/effect_lightprobe_memory.h"
@@ -121,7 +122,7 @@ static __forceinline const s_unit_camera *particle_emitter_unit_camera(long inde
         s_object_header *parent_header =
             &((s_object_header *)
                   object_header_data->data)[datum_index_to_absolute_index(unit->object.parent_object_index)];
-        if ((1 << parent_header->object_type) & 0x1003)
+        if ((1 << parent_header->object_type) & _object_mask_unit)
         {
             s_unit_datum *parent = (s_unit_datum *)parent_header->datum;
             unit_definition *definition = (unit_definition *)tag_get(0, parent->object.definition_index);
@@ -138,7 +139,7 @@ static __forceinline const s_unit_camera *particle_emitter_unit_camera(long inde
 static __forceinline bool particle_emitter_tight_camera_track(long index)
 {
     bool result = false;
-    s_unit_datum *unit = (s_unit_datum *)object_try_and_get_and_verify_type(index, 0x1003);
+    s_unit_datum *unit = (s_unit_datum *)object_try_and_get_and_verify_type(index, _object_mask_unit);
     if (unit)
         result = (unit->unit.unit_flags_words[BIG_ENDIAN_VIEW_INDEX(0, 2)] & 1) != 0;
     return result;

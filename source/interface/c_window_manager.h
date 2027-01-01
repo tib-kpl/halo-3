@@ -17,7 +17,6 @@ class c_load_screen_message;
 struct s_data_array;
 struct s_event_record;
 
-// March lists 38 methods, all nonvirtual; its asserts name user_interface_window_manager.cpp,
 // not a header. user_interface_window_manager.h includes this definition beside its free functions.
 // Tracks the last update time used for sound fade timing.
 class c_window_manager
@@ -103,7 +102,7 @@ private:
     void insert_screen_after_named_screen(e_window_index window_index, c_gui_screen_widget *screen, long name);
 
 public:
-    s_data_array *m_active_screens; // March initialize asserts this name
+    s_data_array *m_active_screens;
     unsigned long m_last_update_time; // last update time for sound fade timing
     c_gui_screen_widget *m_screens[5][10];
     c_synchronized_long m_screen_count[5];

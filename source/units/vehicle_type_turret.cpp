@@ -183,13 +183,13 @@ void c_vehicle_type_turret::track_auto_target(long vehicle_index)
     }
 
     if (tracking)
-        vehicle->vehicle.flags |= 0x100;
+        vehicle->vehicle.flags |= FLAG(_vehicle_auto_turret_tracking_bit);
     else
-        vehicle->vehicle.flags &= ~0x100;
+        vehicle->vehicle.flags &= (unsigned short)~FLAG(_vehicle_auto_turret_tracking_bit);
     if (lost)
-        vehicle->vehicle.flags |= 0x200;
+        vehicle->vehicle.flags |= FLAG(_vehicle_auto_turret_lost_target_bit);
     else
-        vehicle->vehicle.flags &= ~0x200;
+        vehicle->vehicle.flags &= (unsigned short)~FLAG(_vehicle_auto_turret_lost_target_bit);
     ::simulation_action_object_update(vehicle_index, 0x4000);
 }
 
@@ -199,10 +199,10 @@ bool c_vehicle_type_turret::auto_control(long vehicle_index)
     vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
     do
     {
-        if (!bit_test(vehicle->vehicle.flags, 7))
+        if (!bit_test(vehicle->vehicle.flags, _vehicle_auto_turret_active_bit))
             break;
         bool skip_update = false;
-        if (tls_game_globals()->options.simulation_type == 4)
+        if (tls_game_globals()->options.simulation_type == _game_simulation_distributed_client)
             skip_update = true;
         if (!skip_update)
         {
@@ -210,15 +210,17 @@ bool c_vehicle_type_turret::auto_control(long vehicle_index)
                 (m_volume_index < 0 || m_volume_index >= global_scenario->trigger_volumes.count))
             {
                 m_volume_index = NONE;
-                vehicle->vehicle.flags &= ~0x80;
+                vehicle->vehicle.flags &= (unsigned short)~FLAG(_vehicle_auto_turret_active_bit);
                 break;
             }
             update_auto_target(vehicle_index);
             track_auto_target(vehicle_index);
         }
         unsigned short flags = vehicle->vehicle.flags;
-        SET_BIT(vehicle->unit.control_flags, 18, bit_test(flags, 8));
-        SET_BIT(vehicle->unit.control_flags, 19, bit_test(flags, 9));
+        SET_BIT(vehicle->unit.control_flags, _unit_control_primary_trigger_bit,
+                bit_test(flags, _vehicle_auto_turret_tracking_bit));
+        SET_BIT(vehicle->unit.control_flags, _unit_control_secondary_trigger_bit,
+                bit_test(flags, _vehicle_auto_turret_lost_target_bit));
         unit_set_facing(vehicle_index, &vehicle->vehicle.forward, &vehicle->vehicle.forward);
         result = true;
     } while (0);

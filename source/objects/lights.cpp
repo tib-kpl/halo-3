@@ -1,4 +1,5 @@
 #include "objects/light_globals.h"
+#include "objects/object_types.h"
 #include "math/real_math_globals.h"
 #include "bitmaps/bitmap_group_definitions.h"
 #include "bitmaps/bitmap_data.h"
@@ -62,6 +63,21 @@
 #include "memory/tls_globals.h"
 #include "ai/swarm_spawner_globals.h"
 #include "cache/restricted_memory_region_members.h"
+
+enum e_light_datum_flags
+{
+    _light_datum_attached_flag_bit = 4,
+    _light_datum_cinematic_only_bit = 5
+};
+
+enum e_light_definition_flags
+{
+    _light_definition_allow_in_multiplayer_bit = 2,
+    _light_definition_single_player_only_bit = 4,
+    _light_definition_always_dynamic_bit = 6,
+    _light_definition_allow_without_location_bit = 7,
+    _light_definition_flashlight_bit = 9
+};
 #include "objects/light_allocation.h"
 #include "structures/cluster_partition_new.h"
 #include "structures/cluster_partition_types.h"
@@ -501,7 +517,7 @@ long lights_find_cinematic_object_entry(s_cinematic_light_globals *cinematic, lo
         {
             s_cinematic_object_entry *entry = &cinematic->object_entries[result];
             object_datum *object = (object_datum *)object_header_get(object_index)->object;
-            object->flags |= 0x01000000;
+            object->flags |= FLAG(_object_data_flag_24);
             entry->object_index = object_index;
             float *scale = &entry->scale;
             *scale = 1.0f;
@@ -557,10 +573,10 @@ void lights_reset_cinematic_lighting(void)
             long object_index = object_entry->object_index;
             if (object_index != -1)
             {
-                object_datum *object = (object_datum *)object_try_and_get_and_verify_type(object_index, 0xffffffff);
+                object_datum *object = (object_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_all);
                 if (object != 0)
                 {
-                    object->flags &= ~0x01000000;
+                    object->flags &= ~FLAG(_object_data_flag_24);
                 }
                 object_entry->object_index = -1;
             }
@@ -574,7 +590,7 @@ void lights_reset_cinematic_lighting(void)
 
 void lights_delete_cinematic_object_lighting(long object_index)
 {
-    if (object_index != -1 && object_try_and_get_and_verify_type(object_index, -1) != 0)
+    if (object_index != -1 && object_try_and_get_and_verify_type(object_index, _object_mask_all) != 0)
     {
         s_cinematic_light_globals *cinematic = (s_cinematic_light_globals *)g_light_cinematic_globals_storage;
         long object_entry_index = lights_find_cinematic_object_entry(cinematic, object_index, false);
@@ -584,9 +600,9 @@ void lights_delete_cinematic_object_lighting(long object_index)
             if (object_entry->object_index != -1)
             {
                 object_datum *object =
-                    (object_datum *)object_try_and_get_and_verify_type(object_entry->object_index, -1);
+                    (object_datum *)object_try_and_get_and_verify_type(object_entry->object_index, _object_mask_all);
                 if (object != 0)
-                    object->flags &= ~0x01000000;
+                    object->flags &= ~FLAG(_object_data_flag_24);
                 object_entry->object_index = -1;
             }
         }
@@ -814,7 +830,7 @@ long light_new_unattached(long definition_index, long object_index, short node_i
             light->local_up = *up;
             light->owner_object_index = object_index;
             light->owner_node_index = node_index;
-            object->flags |= 1 << 6;
+            object->flags |= FLAG(_object_has_attached_looping_sounds_bit);
         }
         light_update_state(light_index);
         light->reservede0 = -1;
@@ -1018,7 +1034,7 @@ void light_update_state(long light_index)
         if (game_time_initialized())
         {
             color_input = (float)(game_time_globals->time - light->creation_time) * game_time_globals->tick_length;
-            if (light->flags & 0x10)
+            if (TEST_BIT(light->flags, _light_datum_attached_flag_bit))
                 color_input /= definition->duration > k_real_epsilon ? definition->duration : k_real_epsilon;
         }
         float intensity_input = color_input;
@@ -1474,7 +1490,7 @@ long light_new_from_attachment(const s_lights_attachment_definition *definition,
     {
         object_marker marker;
         bool has_marker = object_index != -1 && marker_name != 0 &&
-                          object_try_and_get_and_verify_type(object_index, -1) != 0 &&
+                          object_try_and_get_and_verify_type(object_index, _object_mask_all) != 0 &&
                           internal_object_get_markers_by_string_id(object_index, marker_name, &marker, 1, false) > 0;
         real_point3d position;
         real_vector3d forward, up;
@@ -1798,17 +1814,20 @@ bool light_theoretically_produces_light(long light_index, long player_index, lon
     result &= light->bounding_sphere_radius > 0.0001f;
     result &= light->color.red > 0.08f || light->color.green > 0.08f || light->color.blue > 0.08f;
     result &= render->specular_fade > 0.0f;
-    result &= !(light->flags & 0x20) || inl_cinematic_in_progress();
+    result &= !TEST_BIT(light->flags, _light_datum_cinematic_only_bit) || inl_cinematic_in_progress();
     if (result)
     {
         light_definition *definition = (light_definition *)tag_get('ligh', light->definition_index);
         bool location_valid =
-            lights_location_valid(&light->location) || ((definition->flags & 4) && (definition->flags & 0x80));
+            lights_location_valid(&light->location) ||
+            (TEST_BIT(definition->flags, _light_definition_allow_in_multiplayer_bit) &&
+             TEST_BIT(definition->flags, _light_definition_allow_without_location_bit));
         unsigned long definition_flags = definition->flags;
         result &= location_valid;
-        result &= (definition->flags & 0x40) || lights_allow_dynamic_lighting();
-        result &= !(definition_flags & 0x10) || tls_player_mapping_globals()->local_player_count == 1;
-        result &= !(definition_flags & 0x200) || globals->can_use_flashlights;
+        result &= TEST_BIT(definition->flags, _light_definition_always_dynamic_bit) || lights_allow_dynamic_lighting();
+        result &= !TEST_BIT(definition_flags, _light_definition_single_player_only_bit) ||
+                  tls_player_mapping_globals()->local_player_count == 1;
+        result &= !TEST_BIT(definition_flags, _light_definition_flashlight_bit) || globals->can_use_flashlights;
         long object_index;
         if (light->attachment_object_index == -1)
             object_index = light->owner_object_index;

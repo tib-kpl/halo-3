@@ -82,7 +82,6 @@ void hs_dispose();
 // is set.
 extern hs_global_external *hs_external_globals[];
 
-// Script time runs at a fixed rate, independent of the game tick rate (March hs.cpp).
 enum
 {
     k_hs_ticks_per_second = 30

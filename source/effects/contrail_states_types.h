@@ -11,8 +11,6 @@ class c_contrail_profile;
 extern "C" unsigned long k_contrail_default_used_flags;
 
 // Sixteen cached state values per contrail.
-// March contrail_states.h:107 attests get_state_value; the remaining methods are
-// emitted by contrails.obj and contrail_states.obj in the March debug build.
 class c_contrail_states
 {
 public:

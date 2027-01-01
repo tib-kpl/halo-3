@@ -489,9 +489,9 @@ bool path_3d_build_path(long actor_index, c_destination_orders *destination_orde
             ai_point2.point.x = ai_point2.point.x + direction.i * 1.5f;
             ai_point2.point.y = ai_point2.point.y + direction.j * 1.5f;
             ai_point2.point.z = ai_point2.point.z + direction.k * 1.5f;
-            if (destination_orders->flags.test(_destination_flag_4))
+            if (destination_orders->flags.test(_destination_flag_hover_approach))
             {
-                destination_orders->flags.set(_destination_flag_1, true);
+                destination_orders->flags.set(_destination_flag_destination_facing, true);
                 destination_orders->m_destination_facing = path_destination->vector;
             }
             else

@@ -12,7 +12,6 @@ class phys_collider;
 class phys_collision_proxy
 {
 public:
-    // March 0x834a4778.
     __forceinline void *operator new(size_t, void *p) { return p; }
     __forceinline phys_collision_proxy() {}
     __forceinline phys_collision_proxy(const phys_shape *shape, const phys_motion_state *motion_state)
@@ -29,12 +28,10 @@ public:
         m_parent = 0;
         m_shape_key = PHYS_INVALID_SHAPE_KEY;
     }
-    // March stores the parent first, then copies its motion.
     __forceinline phys_collision_proxy(const phys_collision_proxy *parent) : m_parent(parent)
     {
         m_motion = parent->m_motion;
     }
-    // March 0x834a7340 and 0x8347d1b0: parent and replacement motion only.
     __forceinline phys_collision_proxy(const phys_collision_proxy *parent, const phys_motion_state *motion_state) :
         m_parent(parent)
     {
@@ -68,13 +65,11 @@ public:
         m_proxy_shape = shape;
         m_shape_key = key;
     }
-    // March 0x834a7370 inherits the parent's shape key before storing the shape.
     __forceinline void set_proxy_shape(const phys_shape *shape)
     {
         m_shape_key = m_parent->m_shape_key;
         m_proxy_shape = shape;
     }
-    // March 0x834c1d90.
     __forceinline void set_motion_state(const phys_motion_state *motion_state) { m_motion = motion_state; }
 
     const phys_shape *m_proxy_shape;

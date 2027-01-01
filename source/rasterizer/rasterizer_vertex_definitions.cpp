@@ -52,18 +52,18 @@ static __forceinline unsigned char vertex_type_size(signed char type)
     unsigned char size;
     switch (type)
     {
-    case 2:
+    case _rasterizer_vertex_format_real3:
         size = 12;
         break;
-    case 3:
+    case _rasterizer_vertex_format_real4:
         size = 16;
         break;
-    case 0:
-    case 4:
-    case 5:
-    case 6:
-    case 7:
-    case 9:
+    case _rasterizer_vertex_format_real:
+    case _rasterizer_vertex_format_ubyte4:
+    case _rasterizer_vertex_format_ubyte4_normalized:
+    case _rasterizer_vertex_format_color:
+    case _rasterizer_vertex_format_short2:
+    case _rasterizer_vertex_format_short2_normalized:
     case _rasterizer_vertex_format_ushort2_normalized:
     case _rasterizer_vertex_format_udec3:
     case _rasterizer_vertex_format_dhenn3:
@@ -71,8 +71,8 @@ static __forceinline unsigned char vertex_type_size(signed char type)
     case _rasterizer_vertex_format_dec3n:
         size = 4;
         break;
-    case 1:
-    case 8:
+    case _rasterizer_vertex_format_real2:
+    case _rasterizer_vertex_format_short4:
     case _rasterizer_vertex_format_short4_normalized:
     case _rasterizer_vertex_format_ushort4_normalized:
     case _rasterizer_vertex_format_half4:

@@ -14,9 +14,9 @@ void online_statistics_initialize();
 bool online_stats_query_initiate(long user_index, long user_count, unsigned __int64 *user_xuids, long query_count,
                                  struct s_online_stat_query const *queries);
 bool online_stats_query_get_results(long user_index, s_online_stat_query_result *result_out);
-bool online_global_stats_write_initiate(void *context, long write_count, struct s_online_stat_write const *_sym_p2);
+bool online_global_stats_write_initiate(void *context, long write_count, struct s_online_stat_write const *writes);
 bool online_stats_write_initiate(long player_index, void *handle, unsigned __int64 xuid, long write_count,
-                                 struct s_online_stat_write const *_sym_p4);
+                                 struct s_online_stat_write const *writes);
 extern "C" void online_statistics_dispose();
 e_online_stats_query_status online_stats_query_get_status(long user_index);
 

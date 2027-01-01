@@ -49,6 +49,7 @@
 #include "networking/session/network_session_interface_user_externs.h"
 #include "networking/network_configuration.h"
 #include "networking/network_configuration_types.h"
+#include "networking/online/online_stats_query_status_types.h"
 struct s_game_results;
 
 enum e_end_game_write_stats_flags
@@ -126,7 +127,7 @@ e_end_game_stats_write_desire c_life_cycle_state_handler_end_game_write_stats::g
     {
         return _stats_write_desire_campaign;
     }
-    else if (game_is_cooperative())
+    else if (game_is_playback())
     {
         return _stats_write_desire_cooperative;
     }
@@ -198,9 +199,9 @@ void c_life_cycle_state_handler_end_game_write_stats::update_write_stats()
         int status = network_leaderboard_get_write_status();
         switch (status)
         {
-        case 1:
+        case _online_stats_query_status_pending:
             break;
-        case 2:
+        case _online_stats_query_status_success:
             m_flags.set(_write_completed_bit, true);
             break;
         default:

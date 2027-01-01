@@ -16,7 +16,6 @@ enum e_gui_widget_type
     k_number_of_gui_widget_types = 9
 };
 
-// Names from the March 2007 debug build's animation state string list.
 enum e_animation_state
 {
     _animation_state_focused_ambient,
@@ -60,7 +59,17 @@ enum e_animation_state
 
 enum e_widget_anchoring
 {
-    _widget_anchoring_none = 0
+    _widget_anchoring_none = 0,
+    _widget_anchoring_center = 1,
+    _widget_anchoring_top = 2,
+    _widget_anchoring_bottom = 3,
+    _widget_anchoring_left = 4,
+    _widget_anchoring_right = 5,
+    _widget_anchoring_top_left = 6,
+    _widget_anchoring_top_right = 7,
+    _widget_anchoring_bottom_right = 8,
+    _widget_anchoring_bottom_left = 9,
+    k_number_of_widget_anchorings = 10
 };
 
 enum e_authored_ui_aspect_ratio

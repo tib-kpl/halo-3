@@ -1,7 +1,7 @@
 #ifndef INCLUDE_PHYS_AGENT_H
 #define INCLUDE_PHYS_AGENT_H
 
-// hkCollisionAgent: the empty default handlers are defined in tu/hkcollide/hkCollisionAgent.cpp. Times are floats; a
+// hkCollisionAgent: the empty default handlers are defined in third_party/havok/hkcollide/hkCollisionAgent.cpp. Times are floats; a
 // contact point id is 16 bits.
 
 #include "phys/phys_base.h"

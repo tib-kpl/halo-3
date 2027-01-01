@@ -9,11 +9,7 @@
 
 #include "networking/online/online_lsp_service_type.h"
 
-// March networking\online\online_lsp.cpp (asserts at lines 145..609). The public and private
-// out-of-line methods are declared below; the layout is the one the manager implementation
-// defines. March's other inline helpers (anyone_connecting, anyone_connected, has_had_recent_activity,
-// search_results_still_fresh, find_empty_slot_index, get_recommended_retry_count, go_into_crash_mode)
-// join the class with their owner unit.
+// Online LSP manager interface and state.
 class c_online_lsp_manager
 {
 public:
@@ -91,7 +87,6 @@ private:
 
 extern c_online_lsp_manager g_online_lsp_manager;
 
-// March: static c_online_lsp_manager::get() returns the single manager.
 __forceinline c_online_lsp_manager *c_online_lsp_manager::get()
 {
     return &g_online_lsp_manager;

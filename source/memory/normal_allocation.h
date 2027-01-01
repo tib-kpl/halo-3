@@ -3,7 +3,6 @@
 
 #include "memory/data.h"
 
-// March cseries.obj: the general-purpose allocator (March c_normal_allocation::allocate calls debug_malloc).
 class c_normal_allocation : public c_allocation_base
 {
 public:

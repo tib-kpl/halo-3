@@ -17,7 +17,6 @@
 #include "memory/bitstream.h"
 #include "cseries/crt_xdk.h"
 #include "memory/tls_globals.h"
-#include "game/allocator_types.h"
 #include "simulation/simulation_queue_types.h"
 #include "networking/network_time_types.h"
 #include "networking/replication/replication_motion.h"
@@ -429,17 +428,23 @@ e_network_read_result c_replication_entity_manager_view::read_from_packet(long p
         unsigned long low = packet->read_integer("absolute-index", 10);
         unsigned long high = packet->read_integer("seed", 4);
         long entity_index = (high << 28) | low;
+        enum e_replication_entity_request_type
+        {
+            _replication_entity_request_create = 1,
+            _replication_entity_request_delete = 2,
+            _replication_entity_request_update = 3
+        };
         data.entity_index = entity_index;
         long absolute_index = entity_index & 1023;
         switch (code)
         {
-        case 1:
+        case _replication_entity_request_create:
             result = definitions->get_client()->c_simulation_entity_database::read_creation_from_packet(
                 entity_index, &data.entity_type, &data.entity_update_mask, 8, &block_count, blocks, packet);
             break;
-        case 2:
+        case _replication_entity_request_delete:
             break;
-        case 3:
+        case _replication_entity_request_update:
         {
             if (entries[absolute_index].id == entity_index &&
                 (unsigned short)entries[absolute_index].state == _replication_entity_view_state_replicated)
@@ -501,9 +506,15 @@ void c_replication_entity_manager_view::process_incoming_request(
     s_replication_request_data *data = &r->request_data;
     long index = r->entity_index;
     long absolute = index & 1023;
+    enum e_replication_entity_request_type
+    {
+        _replication_entity_request_create = 1,
+        _replication_entity_request_delete = 2,
+        _replication_entity_request_update = 3
+    };
     switch (r->request_type)
     {
-    case 1:
+    case _replication_entity_request_create:
     {
         bool success = true;
         if (!handle_incoming_creation(data->entity_index, data->entity_type, r->blocks))
@@ -518,7 +529,7 @@ void c_replication_entity_manager_view::process_incoming_request(
         }
         break;
     }
-    case 2:
+    case _replication_entity_request_delete:
         if (entries[absolute].state != _replication_entity_view_state_none && entries[absolute].id == index &&
             entries[absolute].state == _replication_entity_view_state_replicated)
         {
@@ -527,7 +538,7 @@ void c_replication_entity_manager_view::process_incoming_request(
                                                                                                       index, false);
         }
         break;
-    case 3:
+    case _replication_entity_request_update:
     {
         replication_entity_manager_view_process_update(definitions, index, data->entity_update_mask, r->block_count,
                                                        r->blocks);

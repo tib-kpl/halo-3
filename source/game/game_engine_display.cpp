@@ -60,7 +60,7 @@ static __forceinline c_game_variant *game_engine_display_current_variant()
 {
     game_options *options = &tls_game_globals()->options;
     c_game_variant *result = 0;
-    if (options->game_mode == 2)
+    if (options->game_mode == _game_mode_multiplayer)
         result = &options->game_variant;
     return result;
 }
@@ -209,7 +209,7 @@ bool game_engine_hud_get_state_message(long user_index, wchar_t *buffer, long bu
     long engine_index = tls_game_engine_globals()->game_engine_index;
     if (!game_engine_display_hud_engine_index_out_of_range(engine_index) && game_engines[engine_index] != 0)
     {
-        if (simulation_is_pending_start())
+        if (simulation_starting_up())
         {
             result = true;
             buffer[0] = 0;
@@ -238,7 +238,7 @@ bool game_engine_hud_get_state_message(long user_index, wchar_t *buffer, long bu
                     {
                         game_options *options = &tls_game_globals()->options;
                         c_game_variant *variant = &options->game_variant;
-                        if (options->game_mode != 2)
+                        if (options->game_mode != _game_mode_multiplayer)
                             variant = 0;
                         if (variant->round_limit <= 1)
                         {

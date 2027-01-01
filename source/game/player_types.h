@@ -39,6 +39,25 @@ struct s_player_input_pair
     long b;
 };
 
+enum e_player_flags
+{
+    _player_active_in_game_bit = 0,
+    _player_left_game_bit = 1,
+    _player_blocking_teleporter_bit = 2,
+    _player_initial_spawn_bit = 3,
+    _player_suppress_action_use_bit = 4,
+    _player_suppress_action_switch_weapon_bit = 5,
+    _player_suppress_action_drop_weapon_bit = 6,
+    _player_in_teleporter_bit = 8,
+    _player_teleported_bit = 9,
+    _player_vehicle_entrance_ban_bit = 10,
+    _player_play_respawn_effect_bit = 11,
+    _player_sitting_out_bit = 12,
+    _player_joined_in_progress_bit = 13,
+    _player_tracking_warning_bit = 14,
+    _player_locking_warning_bit = 15,
+};
+
 struct player_datum
 {
     short identifier;

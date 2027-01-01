@@ -157,7 +157,6 @@ phys_capsule_shape::phys_capsule_shape(const phys_vec4 &capsule_vertex_a, const 
     m_vertex_b(3) = radius;
     phys_vec4 diff;
     diff.set_sub4(capsule_vertex_b, capsule_vertex_a);
-    // March's length test belongs to the stripped assert that the vertices differ.
 }
 
 void phys_capsule_shape::get_aabb_impl(const phys_transform &local_to_world, float tolerance, phys_aabb &out) const

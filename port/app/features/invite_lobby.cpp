@@ -1,4 +1,4 @@
-// port/probe/extra (port/GAME-CHANGES.md, "Game invites and lobby codes"): the lobby the players are in, reported to
+// PC port: the lobby the players are in, reported to
 // the port's game invites (port/sdk/online/invite.h) once per UI update (update_xenon_messages, before the
 // notifications are read). PC-only game code, compiled like a game unit; the console build has no such unit.
 //

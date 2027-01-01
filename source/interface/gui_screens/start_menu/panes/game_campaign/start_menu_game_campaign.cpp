@@ -92,19 +92,26 @@ bool parse_lobby_privacy(void *context, wchar_t *output, long capacity)
         }
         else
         {
+            enum
+            {
+                _join_mode_open_to_public = 0,
+                _join_mode_open_to_friends = 1,
+                _join_mode_invite_only = 2,
+                _join_mode_closed = 3,
+            };
             campaign_mode = user_interface_squad_get_join_mode();
             switch (campaign_mode)
             {
-            case 0:
+            case _join_mode_open_to_public:
                 string_id = _string_id_privacy_open_to_public;
                 break;
-            case 1:
+            case _join_mode_open_to_friends:
                 string_id = _string_id_privacy_open_to_friends;
                 break;
-            case 2:
+            case _join_mode_invite_only:
                 string_id = _string_id_privacy_invite_only;
                 break;
-            case 3:
+            case _join_mode_closed:
                 string_id = _string_id_privacy_closed;
                 break;
             default:
@@ -190,16 +197,18 @@ void c_start_menu_game_campaign::initialize_datasource()
                     const bool local_campaign = tls_game_globals()->options.game_simulation == _game_simulation_local;
                     if (!local_campaign && !network_life_cycle_is_squad_host())
                     {
-                        item->set_disabled_element(0x29c, 0x11f);
-                        item->set_disabled_element(0x29c, 0x120);
+                        item->set_disabled_element(STRING_ID(global, name), STRING_ID(global, revert_to_last_save));
+                        item->set_disabled_element(STRING_ID(global, name), STRING_ID(global, restart_level));
                     }
                     else
                     {
                         game_globals_storage *globals = tls_game_globals();
-                        if (globals->options.game_mode == 1 && !game_campaign_is_multiplayer() &&
-                            (((unsigned int)(globals->options.game_mode == 1 ? globals->options.primary_skulls : 0) &
+                        if (globals->options.game_mode == _game_mode_campaign && !game_is_cooperative() &&
+                            (((unsigned int)(globals->options.game_mode == _game_mode_campaign
+                                                 ? globals->options.primary_skulls
+                                                 : 0) &
                               1u) != 0))
-                            item->set_disabled_element(0x29c, 0x11f);
+                            item->set_disabled_element(STRING_ID(global, name), STRING_ID(global, revert_to_last_save));
                     }
                     const long max_coop_players = saved_game_files_get_max_coop_players();
                     const long total_players =
@@ -210,13 +219,15 @@ void c_start_menu_game_campaign::initialize_datasource()
                         !user_interface_squad_exists() ||
                         (total_players >= 1 && total_players <= max_coop_players && local_players == total_players);
                     if (!allow_save_and_quit)
-                        item->set_disabled_element(0x29c, 0x121);
+                        item->set_disabled_element(STRING_ID(global, name), STRING_ID(global, save_and_quit));
                     else
-                        item->set_disabled_element(0x29c, 0x106);
+                        item->set_disabled_element(STRING_ID(global, name), STRING_ID(global, leave_game));
                     if (!network_life_cycle_squad_local_peer_is_leader())
-                        item->set_disabled_element(0x29c, STRING_ID(gui_dialog, in_game_change_network_privacy));
-                    if (network_squad_session_get_session_class() != 2 || game_campaign_is_multiplayer())
-                        item->set_disabled_element(0x29c, STRING_ID(gui_dialog, in_game_change_network_privacy));
+                        item->set_disabled_element(STRING_ID(global, name),
+                                                   STRING_ID(gui_dialog, in_game_change_network_privacy));
+                    if (network_squad_session_get_session_class() != 2 || game_is_cooperative())
+                        item->set_disabled_element(STRING_ID(global, name),
+                                                   STRING_ID(gui_dialog, in_game_change_network_privacy));
                 }
                 break;
             }
@@ -295,13 +306,13 @@ bool c_start_menu_game_campaign::handle_dialog_result(const c_dialog_result_mess
             long advertisement = user_interface_networking_get_session_advertisement();
             switch ((unsigned long)message->get_dialog_result())
             {
-            case 0:
+            case _gui_dialog_choice_first:
                 advertisement = 0;
                 break;
-            case 1:
+            case _gui_dialog_choice_second:
                 advertisement = 1;
                 break;
-            case 2:
+            case _gui_dialog_choice_third:
                 advertisement = 2;
                 break;
             }
@@ -318,7 +329,7 @@ bool c_start_menu_game_campaign::handle_dialog_result(const c_dialog_result_mess
         handled = false;
         if (message->get_dialog_name() == _start_menu_string_device_selection)
         {
-            if (message->get_dialog_result() == 0)
+            if (message->get_dialog_result() == _gui_dialog_choice_first)
                 content_catalogue_display_device_selection_guide_interface(message->get_controller());
             handled = true;
         }

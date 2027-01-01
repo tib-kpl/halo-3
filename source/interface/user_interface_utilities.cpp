@@ -135,18 +135,25 @@ real_argb_color *get_tint_color(int tint_type, int color_index, real_argb_color 
     *color = default_color;
     if (definition && definition->tint_color_lists.count > 0)
     {
+        enum
+        {
+            _tint_color_list_text = 0,
+            _tint_color_list_bitmap = 1,
+            _tint_color_list_player = 2,
+            _tint_color_list_team = 3,
+        };
         s_tint_color_list *list = (s_tint_color_list *)definition->tint_color_lists.address;
         switch (tint_type)
         {
-        case 0:
+        case _tint_color_list_text:
             break;
-        case 1:
+        case _tint_color_list_bitmap:
             list += 1;
             break;
-        case 2:
+        case _tint_color_list_player:
             list += 2;
             break;
-        case 3:
+        case _tint_color_list_team:
             list += 3;
             break;
         default:
@@ -542,7 +549,7 @@ extern "C" void user_interface_show_device_selection_dialog(e_controller_index c
 extern "C" long user_interface_find_menu_character(const s_player_appearance *appearance)
 {
     long object_index = NONE;
-    if (tls_game_globals()->options.game_mode == 3)
+    if (tls_game_globals()->options.game_mode == _game_mode_mainmenu)
     {
         const s_user_interface_shared_globals *shared_globals =
             ((s_user_interface_shared_globals *)::user_interface_shared_tag_globals_try_and_get());
@@ -616,7 +623,7 @@ extern "C" long user_interface_find_menu_character(const s_player_appearance *ap
 
 void user_interface_update_main_menu_character_model(const s_player_appearance *appearance)
 {
-    if (tls_game_globals()->options.game_mode == 3)
+    if (tls_game_globals()->options.game_mode == _game_mode_mainmenu)
     {
         long object_index = user_interface_find_menu_character(appearance);
         if (object_index != NONE)
@@ -904,15 +911,22 @@ extern "C" bool user_interface_get_timespan_string(long seconds, long format, bo
     long minutes = (seconds / 60) % 60;
     long remainder = seconds % 60;
     c_static_wchar_string<1024> format_string;
-    if (format == 0 && days == 0)
-        format = 1;
-    if (format == 1 && hours == 0)
-        format = 2;
-    if (format == 2 && minutes == 0)
-        format = 3;
+    enum
+    {
+        _time_format_days_hours_minutes_seconds = 0,
+        _time_format_hours_minutes_seconds = 1,
+        _time_format_minutes_seconds = 2,
+        _time_format_seconds = 3,
+    };
+    if (format == _time_format_days_hours_minutes_seconds && days == 0)
+        format = _time_format_hours_minutes_seconds;
+    if (format == _time_format_hours_minutes_seconds && hours == 0)
+        format = _time_format_minutes_seconds;
+    if (format == _time_format_minutes_seconds && minutes == 0)
+        format = _time_format_seconds;
     switch (format)
     {
-    case 0:
+    case _time_format_days_hours_minutes_seconds:
         if (user_interface_utilities_global_string_get(
                 _user_interface_utilities_string_date_format_days_hours_minutes_seconds, &format_string))
         {
@@ -920,7 +934,7 @@ extern "C" bool user_interface_get_timespan_string(long seconds, long format, bo
             result = true;
         }
         break;
-    case 1:
+    case _time_format_hours_minutes_seconds:
         if (user_interface_utilities_global_string_get(
                 _user_interface_utilities_string_date_format_hours_minutes_seconds, &format_string))
         {
@@ -928,7 +942,7 @@ extern "C" bool user_interface_get_timespan_string(long seconds, long format, bo
             result = true;
         }
         break;
-    case 2:
+    case _time_format_minutes_seconds:
         if (user_interface_utilities_global_string_get(_user_interface_utilities_string_date_format_minutes_seconds,
                                                        &format_string))
         {
@@ -936,7 +950,7 @@ extern "C" bool user_interface_get_timespan_string(long seconds, long format, bo
             result = true;
         }
         break;
-    case 3:
+    case _time_format_seconds:
         if (user_interface_utilities_global_string_get(_user_interface_utilities_string_date_format_seconds,
                                                        &format_string))
         {

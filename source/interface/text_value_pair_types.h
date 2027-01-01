@@ -4,7 +4,6 @@
 #include <stddef.h>
 #include "tag_files/tag_types.h"
 
-// March's c_game_variant accessors and text-value-pair readers use this enum.
 enum e_text_value_pair_parameter_type
 {
     _text_value_pair_parameter_invalid = -1,

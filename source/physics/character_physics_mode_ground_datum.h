@@ -14,7 +14,6 @@ struct s_havok_contact_point_reference;
 class c_character_physics_mode_ground_datum
 {
 public:
-    // March 82c38590 and 82c38748: initialization precedes the shared reset; disposal is empty.
     __forceinline void initialize()
     {
         // Keep the datum independent of the math helper header's CRT declarations.
@@ -32,18 +31,28 @@ public:
     void update(s_character_physics_update_output_datum *, const s_character_physics_update_input_datum *);
     void snap_facing(real_vector3d *, real_vector3d *, const s_character_physics_update_input_datum *);
     __forceinline c_global_material_type get_ground_material_type() const { return m_contact_material; }
-    __forceinline bool ground_contact_offset_disabled() const { return (m_contact_flags & 1) != 0; }
+    enum e_ground_contact_flags
+    {
+        _ground_contact_offset_disabled_bit = 0,
+        _ground_contact_in_slip_surface_volume_bit = 1
+    };
+    __forceinline bool ground_contact_offset_disabled() const
+    {
+        return (m_contact_flags & (1 << _ground_contact_offset_disabled_bit)) != 0;
+    }
     float get_ground_plane_contact_offset() const;
     __forceinline void set_ground_plane(const real_vector3d *plane) { m_ground_plane = *plane; }
     __forceinline long get_support_havok_component_index() const { return m_ground_component_index; }
     __forceinline long get_support_rigid_body_index() const { return m_ground_body_index; }
     __forceinline const real_matrix4x3 *get_support_havok_component_matrix() const { return &m_ground_transform; }
 
-    // March 82c3a8f8, 82c3c498, 82c3c548 and 82c3c580: direct field return/set, no named locals.
     __forceinline float get_landing_velocity() { return m_landing_velocity; }
     __forceinline const real_vector3d *get_ground_plane() const { return &m_ground_plane; }
     __forceinline long get_support_object_index() const { return m_ground_object_index; }
-    __forceinline void notify_in_slip_surface_volume() { m_contact_flags |= 2; }
+    __forceinline void notify_in_slip_surface_volume()
+    {
+        m_contact_flags |= (1 << _ground_contact_in_slip_surface_volume_bit);
+    }
 
 private:
     void initialize_internal(bool);

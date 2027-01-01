@@ -11,6 +11,11 @@
 #include "game/player_traits.h"
 #include "interface/text_value_pair_types.h"
 
+enum e_game_variant_flags
+{
+    _game_variant_teams_enabled_bit = 0
+};
+
 class c_bitstream;
 struct s_game_engine_setting_variant;
 
@@ -81,7 +86,7 @@ public:
             unsigned __int64 game_id;
             unsigned char flags;
             unsigned char round_time_limit_minutes;
-            unsigned char round_limit; // miscellaneous options (March get_round_limit, +2)
+            unsigned char round_limit;
             unsigned char early_victory_win_count;
             unsigned char
                 respawn_option_flags; // respawn options m_flags (inherit time, with teammate, at location, on kills)
@@ -92,18 +97,18 @@ public:
             unsigned char betrayal_penalty_seconds;
             unsigned char respawn_growth_seconds;
             unsigned char
-                respawn_player_traits_duration_seconds; // (March get_respawn_player_traits_duration_seconds, +7)
+                respawn_player_traits_duration_seconds;
             c_player_traits
-                respawn_player_traits; // respawn options m_respawn_player_traits (March get_respawn_player_traits, +8)
+                respawn_player_traits;
             unsigned short social_options_flags; // social options m_flags
             short team_changing; // social options m_team_changing
             unsigned long variant_flags; // map override options m_flags
-            c_player_traits base_player_traits; // map override options (March get_base_player_traits, +4)
+            c_player_traits base_player_traits;
             short weapon_set_absolute_index;
             unsigned short vehicle_set_absolute_index;
-            c_player_traits red_powerup_traits; // (March get_red_powerup_traits, +0x24)
-            c_player_traits blue_powerup_traits; // (March get_blue_powerup_traits, +0x40)
-            c_player_traits yellow_powerup_traits; // (March get_yellow_powerup_traits, +0x5c)
+            c_player_traits red_powerup_traits;
+            c_player_traits blue_powerup_traits;
+            c_player_traits yellow_powerup_traits;
             unsigned char red_powerup_duration_seconds;
             unsigned char blue_powerup_duration_seconds;
             unsigned char yellow_powerup_duration_seconds;

@@ -1,8 +1,7 @@
 #ifndef GAME_GAME_RESULTS_TYPES_H
 #define GAME_GAME_RESULTS_TYPES_H
 
-// The per-player game results statistics. Names and order: the statistic definition table at 0x827450e0
-// (51 entries of {name, ...}; "games-played" ... "infection-time-as-human"), each enumerator the entry's name.
+// Per-player game results statistics (51 entries, matching the statistic definition table order).
 // Repeated "king-unused" slots use ordinal suffixes; unnamed gaps retain their numeric positions.
 enum e_game_results_statistic
 {

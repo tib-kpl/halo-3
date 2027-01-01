@@ -232,7 +232,7 @@ extern "C" bool start_menu_settings_appearance_colors_get_focused_color_text(voi
                     value != focused_item)
                     continue;
                 long string_id;
-                if (!datasource->get_string_id_value(element, 0x29c, &string_id))
+                if (!datasource->get_string_id_value(element, STRING_ID(global, name), &string_id))
                     continue;
                 c_static_wchar_string<1024> string;
                 if (screen->get_string_by_string_id(string_id, &string))
@@ -259,22 +259,22 @@ void c_start_menu_settings_camera::submenu_invoked(c_gui_list_widget *list_widge
         return;
     c_player_profile_interface *profile = controller_get(index)->get_player_profile_interface();
     long value;
-    switch (list_widget->m_name - _start_menu_string_camera_horizontal_inversion)
+    switch (list_widget->m_name)
     {
-    case 0:
-        value = profile->camera.unknown_setting_20;
+    case STRING_ID(gui, camera_horizontal_inversion):
+        value = profile->camera.horizontal_inversion;
         break;
-    case 1:
-        value = profile->camera.unknown_setting_24;
+    case STRING_ID(gui, camera_panning):
+        value = profile->camera.panning;
         break;
-    case 2:
-        value = profile->camera.unknown_setting_28;
+    case STRING_ID(gui, camera_look_sensitivity):
+        value = profile->camera.look_sensitivity;
         break;
-    case 3:
-        value = profile->camera.unknown_setting_2c;
+    case STRING_ID(gui, camera_speed):
+        value = profile->camera.speed;
         break;
-    case 4:
-        value = profile->camera.unknown_setting_30;
+    case STRING_ID(gui, camera_thrust):
+        value = profile->camera.thrust;
         break;
     default:
         return;
@@ -580,23 +580,23 @@ bool c_start_menu_settings_camera::handle_controller_input_message(const c_contr
                 {
                 case _start_menu_string_camera_horizontal_inversion:
                     if (value >= 0)
-                        profile->set_unknown_setting_20(value, true);
+                        profile->set_camera_horizontal_inversion(value, true);
                     break;
                 case _start_menu_string_camera_panning:
                     if (value >= 0)
-                        profile->set_unknown_setting_24(value, true);
+                        profile->set_camera_panning(value, true);
                     break;
                 case _start_menu_string_camera_look_sensitivity:
                     if (value >= 0)
-                        profile->set_unknown_setting_28(value, true);
+                        profile->set_camera_look_sensitivity(value, true);
                     break;
                 case _start_menu_string_camera_speed:
                     if (value >= 0)
-                        profile->set_unknown_setting_2c(value, true);
+                        profile->set_camera_speed(value, true);
                     break;
                 case _start_menu_string_camera_thrust:
                     if (value >= 0)
-                        profile->set_unknown_setting_30(value, true);
+                        profile->set_camera_thrust(value, true);
                     break;
                 }
                 focused->handle_widget_back_out();

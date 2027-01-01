@@ -1,7 +1,6 @@
 #ifndef CACHE_TAG_RESOURCE_RUNTIME_INTERFACES_H
 #define CACHE_TAG_RESOURCE_RUNTIME_INTERFACES_H
 
-// March runtime-manager listener vtable at 0x820c93d4.
 class c_tag_resource_runtime_listener
 {
 public:

@@ -26,7 +26,9 @@ namespace
 {
 static __forceinline bool simulation_players_is_authority(const c_simulation_world *world)
 {
-    return !(world->m_world_type == 4 || world->m_world_type == 6 || world->m_world_type == 8);
+    return !(world->m_world_type == _simulation_world_type_synchronous_client ||
+             world->m_world_type == _simulation_world_type_synchronous_playback_client ||
+             world->m_world_type == _simulation_world_type_distributed_client);
 }
 static __forceinline c_simulation_view *simulation_players_get_authority_view(const c_simulation_world *world)
 {
@@ -44,8 +46,8 @@ bool c_simulation_player::generate_action(player_action *action, unsigned long *
     bool result = false;
     switch (m_state)
     {
-    case 4:
-    case 5:
+    case _simulation_player_type_distributed_server_remote:
+    case _simulation_player_type_distributed_client_remote:
     {
         c_simulation_view *view;
         if (simulation_players_is_authority(m_world))
@@ -73,7 +75,7 @@ bool c_simulation_player::generate_action(player_action *action, unsigned long *
     default:
         break;
     }
-    if (m_state != 2 && m_last_time != -1)
+    if (m_state != _simulation_player_type_distributed_authority_local && m_last_time != -1)
     {
         float timeout = g_network_configuration.simulation_actor_control_timeout;
         if (game_ticks_to_seconds((float)(game_time_get() - m_last_time)) < timeout &&
@@ -91,7 +93,7 @@ bool c_simulation_player::generate_prediction(s_player_prediction *prediction)
 {
     bool result = false;
     long control_index = m_control_index;
-    if (m_state == 4)
+    if (m_state == _simulation_player_type_distributed_server_remote)
     {
         c_simulation_view *view = m_world->get_client_view_by_machine_identifier(&m_machine_identifier);
         if (view)
@@ -179,14 +181,14 @@ void simulation_player_collection_apply_update(s_player_collection *collection, 
     s_player_entry *player = &collection->players[update->player_index];
     switch (update->update_type)
     {
-    case 0:
+    case _simulation_player_update_type_left_game:
         player->left_game = true;
         player->left_game_time = game_time_get();
         memset(&player->machine_identifier, 0, sizeof(player->machine_identifier));
         player->machine_index = -1;
         player->machine_user_index = -1;
         break;
-    case 1:
+    case _simulation_player_update_type_swap:
     {
         s_player_entry *swap_player = &collection->players[update->swap_player_index];
         bool player1_valid = (collection->valid_mask & (1 << update->player_index)) != 0;
@@ -211,13 +213,13 @@ void simulation_player_collection_apply_update(s_player_collection *collection, 
         swap_player->left_game_time = player1_left_game_time;
         break;
     }
-    case 2:
+    case _simulation_player_update_type_remove:
         collection->valid_mask &= ~(1 << update->player_index);
         memset(&player->identifier, 0, sizeof(player->identifier));
         player->left_game = false;
         player->left_game_time = -1;
         break;
-    case 3:
+    case _simulation_player_update_type_added:
         if (collection->valid_mask & (1 << update->player_index))
         {
             player->left_game = false;
@@ -238,7 +240,7 @@ void simulation_player_collection_apply_update(s_player_collection *collection, 
         player->machine_user_index = update->machine_controller_index;
         player->configuration = update->player_data;
         break;
-    case 4:
+    case _simulation_player_update_type_configuration:
         player->configuration = update->player_data;
         break;
     default:

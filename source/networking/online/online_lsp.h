@@ -1,7 +1,7 @@
 #ifndef NETWORKING_ONLINE_ONLINE_LSP_H
 #define NETWORKING_ONLINE_ONLINE_LSP_H
 
-// Data defined in tu/networkinglibxbox/online_lsp.cpp that other units use.
+// Data defined in source/networking/online/online_lsp.cpp that other units use.
 
 class c_online_lsp_manager;
 

@@ -314,20 +314,20 @@ e_soft_surface_sink_class havok_group_soft_surface_sink_class_get(e_havok_group 
     {
     case _havok_group_biped:
         return (e_soft_surface_sink_class)1;
-    case 3:
-    case 5:
+    case _havok_group_crate_medium:
+    case _havok_group_crate_large:
     case _havok_group_vehicle_physics:
-    case 16:
-    case 20:
+    case _havok_group_vehicle_ignore_biped:
+    case _havok_group_havok_proxy:
         return (e_soft_surface_sink_class)3;
     case _havok_group_dead_biped:
     case _havok_group_recently_dead_biped:
     case _havok_group_ragdoll_biped:
         return (e_soft_surface_sink_class)2;
-    case 4:
+    case _havok_group_crate_small:
     case _havok_group_vehicle:
-    case 7:
-    case 8:
+    case _havok_group_item_large:
+    case _havok_group_equipment:
     case _havok_group_giant:
         return (e_soft_surface_sink_class)4;
     default:

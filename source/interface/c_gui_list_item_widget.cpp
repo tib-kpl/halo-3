@@ -84,7 +84,6 @@ bool c_gui_list_item_widget::should_render(bool *render_with_bounds)
 }
 
 #pragma optimize("t", on)
-// no dev name
 bool c_gui_list_item_widget::can_receive_focus()
 {
     c_gui_list_widget *list = (c_gui_list_widget *)gui_widget_get_parent_list_widget(this);

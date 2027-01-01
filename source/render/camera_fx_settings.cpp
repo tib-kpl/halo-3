@@ -52,11 +52,34 @@ static __forceinline void camera_fx_settings_update_exposure_buffer(c_exposure &
         exposure.next_index = 0;
 }
 
+enum e_camera_fx_parameter_flags
+{
+    _camera_fx_parameter_use_default_bit = 0,
+    _camera_fx_parameter_maximum_change_relative_bit = 1,
+    _camera_fx_parameter_auto_adjust_target_bit = 2,
+};
+
+enum e_camera_fx_palette_flags
+{
+    _camera_fx_palette_override_exposure_bit = 0,
+    _camera_fx_palette_override_auto_exposure_adjustment_bit = 1,
+    _camera_fx_palette_override_exposure_bounds_bit = 2,
+    _camera_fx_palette_override_bloom_bit = 3,
+};
+
+enum e_camera_fx_globals_flags
+{
+    _camera_fx_globals_adapt_instantly_bit = 0,
+    _camera_fx_globals_exposure_locked_bit = 1,
+    _camera_fx_globals_animating_exposure_bit = 2,
+    _camera_fx_globals_force_lock_bit = 3,
+};
+
 void c_camera_fx_settings::s_real_exposure_parameter::calculate_new_value(c_exposure &exposure, unsigned long flags,
                                                                           float target, float adjustment, float minimum,
                                                                           float maximum) const
 {
-    if (flags & 4)
+    if (TEST_BIT(flags, _camera_fx_parameter_auto_adjust_target_bit))
     {
         float adjusted = exposure.previous + adjustment;
         char *pixels = 0;
@@ -64,7 +87,8 @@ void c_camera_fx_settings::s_real_exposure_parameter::calculate_new_value(c_expo
         float measured = 0.0f;
         if (exposure.surface != -1)
         {
-            c_rasterizer::e_surface surface = (c_rasterizer::e_surface)(exposure.surface + 42);
+            c_rasterizer::e_surface surface =
+                (c_rasterizer::e_surface)(exposure.surface + c_rasterizer::_surface_auto_exposure_0);
             c_rasterizer::lock_surface_as_texture(surface, 16, &pixels, &pitch);
             measured = -half_to_real(*(unsigned short *)pixels);
             camera_fx_settings_unlock_surface(surface);
@@ -74,9 +98,10 @@ void c_camera_fx_settings::s_real_exposure_parameter::calculate_new_value(c_expo
     exposure.previous = exposure.current;
     target = MIN(MAX(target, minimum), maximum);
     s_camera_fx_globals *globals = camera_fx_globals;
-    if ((unsigned char)((~globals->flags >> 1) & 1))
+    if (!TEST_BIT(globals->flags, _camera_fx_globals_exposure_locked_bit))
         camera_fx_settings_update_exposure_buffer(exposure, target);
-    bool instantly = (unsigned char)((~globals->flags >> 1) & 1) && (globals->flags & 1);
+    bool instantly = !TEST_BIT(globals->flags, _camera_fx_globals_exposure_locked_bit) &&
+                     TEST_BIT(globals->flags, _camera_fx_globals_adapt_instantly_bit);
     if (instantly)
     {
         exposure.current = (float)(0.1 * exposure.current + 0.9 * target);
@@ -92,7 +117,7 @@ void c_camera_fx_settings::s_real_exposure_parameter::calculate_new_value(c_expo
             if (blend > delta)
                 blend = delta;
             if (!c_screen_postprocess::x_editable_settings.exposure_adapt_instantly &&
-                (unsigned char)((~(camera_fx_globals)->flags >> 1) & 1))
+                !TEST_BIT(camera_fx_globals->flags, _camera_fx_globals_exposure_locked_bit))
                 exposure.current = (1.0f - blend) * current + blend * target;
         }
 #ifndef HALO3_64BIT
@@ -110,15 +135,15 @@ static __forceinline const T *camera_fx_settings_select(const c_camera_fx_settin
                                                         const c_camera_fx_settings *d, T c_camera_fx_settings::*member)
 {
     const T *result = &(base->*member);
-    if (result->flags & 1)
+    if (TEST_BIT(result->flags, _camera_fx_parameter_use_default_bit))
     {
         if (tag)
             result = &(tag->*member);
-        if (result->flags & 1)
+        if (TEST_BIT(result->flags, _camera_fx_parameter_use_default_bit))
         {
             if (c)
                 result = &(c->*member);
-            if (result->flags & 1)
+            if (TEST_BIT(result->flags, _camera_fx_parameter_use_default_bit))
             {
                 if (d)
                     result = &(d->*member);
@@ -172,17 +197,17 @@ c_camera_fx_values::update(const c_camera_fx_settings *base, const structure_cam
     if (palette && exposure != &base->exposure)
     {
         unsigned char palette_flags = palette->flags;
-        if (palette_flags & 1)
+        if (TEST_BIT(palette_flags, _camera_fx_palette_override_exposure_bit))
         {
             target = palette->forced_exposure;
-            flags &= ~4;
+            flags &= ~FLAG(_camera_fx_parameter_auto_adjust_target_bit);
         }
-        if (palette_flags & 2)
+        if (TEST_BIT(palette_flags, _camera_fx_palette_override_auto_exposure_adjustment_bit))
         {
             adjustment = palette->forced_exposure;
-            flags |= 4;
+            flags |= FLAG(_camera_fx_parameter_auto_adjust_target_bit);
         }
-        if (palette_flags & 4)
+        if (TEST_BIT(palette_flags, _camera_fx_palette_override_exposure_bounds_bit))
         {
             minimum = palette->minimum;
             maximum = palette->maximum;
@@ -215,13 +240,13 @@ c_camera_fx_values::update(const c_camera_fx_settings *base, const structure_cam
         const c_camera_fx_settings::s_real_parameter *bloom_threshold =
             camera_fx_settings_select(base, tag, c, d, &c_camera_fx_settings::bloom_threshold);
         float threshold_target = bloom_threshold->value;
-        if (palette && exposure != &base->exposure && (palette->flags & 8))
+        if (palette && exposure != &base->exposure && TEST_BIT(palette->flags, _camera_fx_palette_override_bloom_bit))
             threshold_target = palette->bloom_threshold;
         self->bloom_threshold = bloom_threshold->calculate_new_value(self->bloom_threshold, threshold_target);
         const c_camera_fx_settings::s_real_parameter *bloom_brightness =
             camera_fx_settings_select(base, tag, c, d, &c_camera_fx_settings::bloom_brightness);
         float brightness_target = bloom_brightness->value;
-        if (palette && exposure != &base->exposure && (palette->flags & 8))
+        if (palette && exposure != &base->exposure && TEST_BIT(palette->flags, _camera_fx_palette_override_bloom_bit))
             brightness_target = palette->bloom_brightness;
         self->bloom_brightness = bloom_brightness->calculate_new_value(self->bloom_brightness, brightness_target);
         camera_fx_settings_blend_color(
@@ -310,7 +335,7 @@ inline float c_camera_fx_settings::s_real_parameter::calculate_new_value(float c
     if (max_change < 0.0f)
         return new_value;
     float maximum_step = max_change;
-    if ((flags & 2) != 0)
+    if (TEST_BIT(flags, _camera_fx_parameter_maximum_change_relative_bit))
         maximum_step = fabsf(current_value) * maximum_step;
     float difference = new_value - current_value;
     if (fabsf(difference) <= maximum_step)
@@ -367,7 +392,7 @@ extern "C" void camera_fx_initialize_globals(void)
 extern "C" void camera_fx_animate_exposure(float start_a, float target_a, float start_b, float target_b,
                                            float duration_seconds)
 {
-    camera_fx_globals->flags |= 4;
+    camera_fx_globals->flags |= FLAG(_camera_fx_globals_animating_exposure_bit);
     camera_fx_globals->start_b = start_b;
     camera_fx_globals->target_b = target_b;
     camera_fx_globals->start_a = start_a;
@@ -385,7 +410,7 @@ extern "C" void camera_fx_set_exposure(float scale)
 
 void animate_global_exposure_modifier(s_global_modifier *modifier, float delta_time)
 {
-    if (modifier->flags & 4)
+    if (TEST_BIT(modifier->flags, _camera_fx_globals_animating_exposure_bit))
     {
         long start_time = modifier->start_time;
         long end_time = modifier->end_time;
@@ -402,24 +427,25 @@ void animate_global_exposure_modifier(s_global_modifier *modifier, float delta_t
         {
             modifier->current_a = modifier->target_a;
             modifier->current_b = modifier->target_b;
-            modifier->flags &= ~4;
+            modifier->flags &= ~FLAG(_camera_fx_globals_animating_exposure_bit);
             modifier->hold_ticks = 3;
         }
     }
-    if (modifier->current_b > 0.0f || (modifier->flags & 8) != 0 || modifier->hold_ticks > 0)
-        modifier->flags |= 2;
+    if (modifier->current_b > 0.0f || TEST_BIT(modifier->flags, _camera_fx_globals_force_lock_bit) ||
+        modifier->hold_ticks > 0)
+        modifier->flags |= FLAG(_camera_fx_globals_exposure_locked_bit);
     else
-        modifier->flags &= ~2;
+        modifier->flags &= ~FLAG(_camera_fx_globals_exposure_locked_bit);
     if (modifier->hold_ticks > 0)
         modifier->hold_ticks--;
     if (modifier->pulse_ticks > 0)
     {
         modifier->pulse_ticks--;
-        modifier->flags |= 1;
+        modifier->flags |= FLAG(_camera_fx_globals_adapt_instantly_bit);
     }
     else
     {
-        modifier->flags &= ~1;
+        modifier->flags &= ~FLAG(_camera_fx_globals_adapt_instantly_bit);
     }
 }
 

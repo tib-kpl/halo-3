@@ -194,7 +194,7 @@ void c_vehicle_type_human_tank::update_control(long vehicle_index)
     human_tank_control_get_throttle(vehicle_index, &throttle);
     const s_vehicle_human_tank_definition *definition = human_tank_get_definition(vehicle->object.definition_index);
     vehicle_update_boost(vehicle_index, 0);
-    vehicle->vehicle.m_flags.set(_vehicle_flag_3, (vehicle->unit.control_flags & (1 << 1)) != 0);
+    vehicle->vehicle.m_flags.set(_vehicle_flag_3, TEST_BIT(vehicle->unit.control_flags, _unit_control_jump_bit));
     real_vector2d direction;
     human_tank_control_set(&direction, vehicle->unit.facing_vector.i, vehicle->unit.facing_vector.j);
     human_tank_control_normalize(&direction);
@@ -295,7 +295,7 @@ void c_vehicle_type_human_tank::update_physics(long vehicle_index, s_havok_vehic
     compute_tread_speeds(vehicle_index, &left_tread_speed, &right_tread_speed);
     for (long point_index = 0; point_index < instance->definition->friction_points.count; point_index++)
         instance->friction_points[point_index].forward_velocity =
-            TEST_BIT(point_index, 0) ? right_tread_speed : left_tread_speed;
+            (point_index & 1) ? right_tread_speed : left_tread_speed;
     m_left_tread_position += left_tread_speed * tick_length;
     m_left_tread_position =
         definition->wheel_circumference > 0.001f

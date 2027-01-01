@@ -4,7 +4,7 @@
 // read LSB first, and their lengths), the 16 run-block scan patterns and the intra / inter dequantization matrices.
 // The matrices are in scan order; the retail image holds the same 2 x 16 x 64 values in natural order
 // (k_bink_quantization_tables: intra at 0x7cea0, inter 8 bytes past its end; natural[bink_scan[i]] == scan[i], all
-// 2048 values equal: tmp/bink_player test_bink tables).
+// 2048 values equal).
 //
 // FFmpeg is free software; you can redistribute it and/or modify it under the terms of the GNU Lesser General Public
 // License as published by the Free Software Foundation; either version 2.1 of the License, or (at your option) any

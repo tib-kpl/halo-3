@@ -1,33 +1,28 @@
 #!/usr/bin/env bash
-# port/build/link-stage1.sh TARGET BUILD_DIR RETAIL_PE: the stage-1 link (glue; the analysis is port/tools/stubgen).
+# port/build/link-stage1.sh TARGET BUILD_DIR [RETAIL_PE] [ARCH]: the stage-1 link (glue; the analysis is port/tools/stubgen).
 #   1. trial link of the game and runtime objects, keeping going past undefined symbols, to list them;
-#   2. stubgen defines each one (functions report their name and stop; data is zeroed storage, and data with retail
-#      values is poisoned: port/tools/datagen surveys this link's data stubs in RETAIL_PE, the retail image);
+#   2. stubgen defines each one (functions report their name and stop; if any data stubs remain, port/tools/datagen
+#      surveys them in RETAIL_PE to poison nonzero retail values — 0-data-stub builds need no retail image);
 #   3. the final link with the stubs: BUILD_DIR/halo3.exe (Windows), halo3 (Linux) or libhalo3.so (Android).
-# Duplicate definitions are allowed for now (the Xbox build places by address; see port/GAME-CHANGES.md).
+# Duplicate definitions are allowed for now (the Xbox build places by address).
 # Work files: BUILD_DIR/stage1/.
 set -euo pipefail
-target=$1 build=$(cd "$2" && pwd) retail=$3 arch=${4:-i686}
+target=$1 build=$(cd "$2" && pwd) retail=${3:-none} arch=${4:-i686}
+[ "$retail" = none ] && retail=
 port=$(cd "$(dirname "$0")/.." && pwd)
 out=$build/stage1
 mkdir -p "$out"
-if [ ! -f "$retail" ]; then
-  echo "link-stage1: no retail image at $retail (configure with -DHALO3_RETAIL_PE=...): data stubs cannot be poisoned" >&2
-  exit 1
-fi
 
-for tool in stubgen datagen; do
-  if [ ! -x "$build/tools/$tool" ] || [ "$port/tools/$tool/main.odin" -nt "$build/tools/$tool" ]; then
-    mkdir -p "$build/tools"
-    odin build "$port/tools/$tool" -out:"$build/tools/$tool" -o:speed
-  fi
-done
+if [ ! -x "$build/tools/stubgen" ] || [ "$port/tools/stubgen/main.odin" -nt "$build/tools/stubgen" ]; then
+  mkdir -p "$build/tools"
+  odin build "$port/tools/stubgen" -out:"$build/tools/stubgen" -o:speed
+fi
 stubgen=$build/tools/stubgen
 
 # The SDK units the port replaces (sdk-replaced-units.txt) compile with the game but are not linked.
 {
-  if [ "$target" = android ]; then
-    cat "$build/android-objects.txt"
+  if [ "$target" = android ] || [ "$target" = macos ]; then
+    cat "$build/$target-objects.txt"
   else
     obj_dirs=("$build/CMakeFiles/halo3_game.dir" "$build/CMakeFiles/halo3_runtime.dir" "$build/CMakeFiles/halo3_data.dir"
       "$build/CMakeFiles/halo3_gpu.dir" "$build/CMakeFiles/halo3_sdk.dir")
@@ -51,7 +46,7 @@ opt_level=2
 if grep -q '^CMAKE_BUILD_TYPE:STRING=Release$' "$build/CMakeCache.txt" 2>/dev/null; then
   opt_level=3
 fi
-jobs=${JOBS:-8}
+jobs=${JOBS:-$(nproc 2>/dev/null || echo 8)}
 stub_args=()
 has_bitcode=0
 if [ -s "$out/objects.txt" ] && grep -q 'LLVM.*bitcode' < <(file -f "$out/objects.txt" 2>/dev/null); then
@@ -100,9 +95,16 @@ windows)
   ;;
 macos)
   stub_compiler=$5 sdk=$6 minimum=$7
+  metal_libs=("${@:8}")
   stub_target=arm64-apple-macos$minimum
+  runtime=$("$stub_compiler" --target="$stub_target" -print-libgcc-file-name)
+  if [[ -f "$runtime" ]]; then metal_libs+=("$runtime"); fi
   format=macho-arm64; exe=$build/halo3; stubs=$out/stubs.o
+  # Apple's linker understands the SDK's current TAPI target names.
   macho_ld=${LD64_LLD:-ld64.lld}
+  if [[ $(uname -s) == Darwin && -z ${LD64_LLD:-} ]]; then
+    macho_ld=$(xcrun --find ld)
+  fi
   # Only MS objects call the LLP64 CRT. Keep Darwin libc calls in host code.
   # Two-level namespaces retain the platform dylib ordinals at runtime.
   awk '{print "_"$1, "_"$2}' "$port/sdk/runtime/ms_libc_linux64.map" > "$out/ms-macho.new"
@@ -122,15 +124,21 @@ macos)
     esac
     echo "$object" >> "$objects"
   done < "$out/objects.txt"
+  # LLP64 data structures can contain pointers at four-byte offsets.
+  # Use classic dyld rebases for them, retaining PIE and ASLR.
   link() {
     local output=$1; shift
     "$macho_ld" -arch arm64 -platform_version macos "$minimum" "$sdk_version" -syslibroot "$sdk" \
-      -pie -o "$output" -filelist "$objects" "$@" -lSystem -lobjc -lc++ -lz \
-      -framework Cocoa -framework QuartzCore -framework Metal -framework CoreGraphics -framework CoreText \
+      -pie -no_fixup_chains -o "$output" -filelist "$objects" "$@" "${metal_libs[@]}" -lSystem -lobjc -lc++ -lz \
+      -framework Cocoa -framework UniformTypeIdentifiers -framework QuartzCore -framework Metal -framework CoreGraphics -framework CoreText \
       -framework GameController -framework CoreHaptics -framework AudioUnit -framework AudioToolbox -framework CoreAudio
   }
-  sdk_version=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["Version"])' "$sdk/SDKSettings.json")
-  trial_flags=(--error-limit=0)
+  sdk_version=$(sed -n 's/.*"Version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$sdk/SDKSettings.json" | head -n1)
+  if [[ $macho_ld == */ld ]]; then
+    trial_flags=()
+  else
+    trial_flags=(--error-limit=0)
+  fi
   ;;
 linux|android)
   # MS-mangled names carry `@`, which ELF linkers read as symbol versions: link renamed copies (elf-names.sh).
@@ -154,6 +162,7 @@ linux|android)
       --jobs "$jobs" \
       --deny-list "$port/sdk/runtime/host-deny-linux.txt" \
       --keep-exports 1 \
+      --emulated-tls "$([ "$target" = android ] && echo 1 || echo 0)" \
       ${ms_map:+--ms-map "$ms_map"}
     cat "$out/ms-elf.txt" "$out/host-objects.txt" > "$out/objects-elf.txt"
   else
@@ -175,7 +184,7 @@ linux|android)
   # to choose the current stdio ABI over the libc5-era one.
   printf '{\n  global: _IO_stdin_used;\n  local: *;\n};\n' > "$out/hide.ver"
   if [ "$target" = android ]; then
-    printf '{ global: ANativeActivity_onCreate; Java_io_github_summers_1aaron_halo3_PipelinePrewarm_compile; Java_io_github_summers_1aaron_halo3_PipelinePrewarm_compileChunk; local: *; };\n' > "$out/hide.ver"
+    printf '{ global: ANativeActivity_onCreate; Java_io_github_summers_1aaron_halo3_*; local: *; };\n' > "$out/hide.ver"
     stub_compiler="$5"
     stub_target="$6"
     stub_args=(--sysroot="$7")
@@ -222,8 +231,8 @@ linux|android)
 esac
 
 # 1. Trial link.
-link "$out/trial" "${trial_flags[@]}" > "$out/trial.log" 2>&1 || true
-sed -n 's/^.*undefined symbol: //p' "$out/trial.log" | sort -u > "$out/undefined.txt"
+link "$out/trial" ${trial_flags[@]+"${trial_flags[@]}"} > "$out/trial.log" 2>&1 || true
+sed -n -e 's/^.*undefined symbol: //p' -e 's/^  "\(.*\)", referenced from:$/\1/p' "$out/trial.log" | sort -u > "$out/undefined.txt"
 echo "link-stage1: $(wc -l < "$out/undefined.txt") undefined symbols"
 
 # Invoke LLVM tools in batches, preserving complete paths from the link file list.
@@ -264,20 +273,43 @@ owners=$port/build/symbols/data-owners.tsv
 "$stubgen" "$format" "$out/undefined.txt" "$out/relocs.txt" "$owners" "$out/defined.txt" "$out/aliases.ld" "$out/stubs.tsv" \
   > /dev/null 2> "$out/stubgen-list.log"
 awk -F'\t' '$1 == "data" { print $2 }' "$out/stubs.tsv" > "$out/data-stubs.txt"
-"$build/tools/datagen" survey "$out/data-stubs.txt" "$retail" "$port/.." > "$out/retail-data.tsv" 2> "$out/retail-data.log"
+if [ -s "$out/data-stubs.txt" ]; then
+  if [ -z "$retail" ] || [ ! -f "$retail" ]; then
+    echo "link-stage1: $(wc -l < "$out/data-stubs.txt") data stub(s) require -DHALO3_RETAIL_PE=/path/to/default.pe" >&2
+    exit 1
+  fi
+  if [ ! -x "$build/tools/datagen" ] || [ "$port/tools/datagen/main.odin" -nt "$build/tools/datagen" ]; then
+    mkdir -p "$build/tools"
+    odin build "$port/tools/datagen" -out:"$build/tools/datagen" -o:speed
+  fi
+  "$build/tools/datagen" survey "$out/data-stubs.txt" "$retail" "$port/.." > "$out/retail-data.tsv" 2> "$out/retail-data.log"
+else
+  : > "$out/retail-data.tsv"
+fi
 "$stubgen" "$format" "$out/undefined.txt" "$out/relocs.txt" "$owners" "$out/defined.txt" "$out/aliases.ld" "$out/stubs.tsv" \
   "$out/retail-data.tsv" > "$out/stubs.s"
-"${stub_compiler:-clang}" --target="$stub_target" "${stub_args[@]}" -c "$out/stubs.s" -o "$stubs"
+"${stub_compiler:-clang}" --target="$stub_target" ${stub_args[@]+"${stub_args[@]}"} -c "$out/stubs.s" -o "$stubs"
 
-# 3. Final link.
+# 3. Final link (skipped on linux/windows when HALO3_STAGE1_PREPARE_ONLY=1 and link_linux/link_windows links next).
+if [ "${HALO3_STAGE1_PREPARE_ONLY:-0}" = 1 ] && { [ "$target" = linux ] || [ "$target" = windows ]; }; then
+  : > "$exe"
+  echo "link-stage1: prepared stage-1 objects/stubs (skipped throwaway final link)"
+  exit 0
+fi
 if [ "$target" = linux ] || [ "$target" = android ]; then
   link "$exe" "$stubs" "$out/aliases.ld" -Wl,-Map="$out/halo3.map" > "$out/link.log" 2>&1 || { tail -20 "$out/link.log"; exit 1; }
 elif [ "$target" = macos ]; then
+  # Do not turn a missing OS library or an ABI mismatch into a runnable bundle.
+  if grep -Eq '^(function|quiet|data|tls|poisoned)[[:space:]]' "$out/stubs.tsv"; then
+    cat "$out/stubs.tsv" >&2
+    echo "link-stage1: unresolved macOS symbols (see $out/trial.log)" >&2
+    exit 1
+  fi
   alias_flags=()
   while read -r target_name alias; do
     alias_flags+=(-alias "$target_name" "$alias")
   done < "$out/aliases.ld"
-  link "$exe" "$stubs" "${alias_flags[@]}" -map "$out/halo3.map" > "$out/link.log" 2>&1 || { tail -20 "$out/link.log"; exit 1; }
+  link "$exe" "$stubs" ${alias_flags[@]+"${alias_flags[@]}"} -map "$out/halo3.map" > "$out/link.log" 2>&1 || { tail -20 "$out/link.log"; exit 1; }
 else
   link "$exe" "$stubs" /map:"$out/halo3.map" > "$out/link.log" 2>&1 || { tail -20 "$out/link.log"; exit 1; }
 fi

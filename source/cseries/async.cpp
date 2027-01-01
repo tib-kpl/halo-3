@@ -37,14 +37,10 @@ static __forceinline void internal_mutex_release(long mutex_id)
     _InterlockedDecrement(&g_synch_globals.mutexes[mutex_id].lock_count.value);
     ReleaseMutex(g_synch_globals.mutexes[mutex_id].handle);
 }
+static volatile long g_async_work_list_count = 0;
 static __forceinline long async_tasks_in_queue()
 {
-    long count = 0;
-    internal_mutex_take(1);
-    for (s_async_queue_element *task = g_async_globals.work_list; task; task = task->next)
-        count++;
-    internal_mutex_release(1);
-    return count;
+    return __atomic_load_n(&g_async_work_list_count, __ATOMIC_RELAXED);
 }
 void async_idle()
 {
@@ -100,10 +96,12 @@ static __forceinline void async_work_list_remove(s_async_queue_element *task)
         }
         previous->next = task->next;
     }
+    __atomic_sub_fetch(&g_async_work_list_count, 1, __ATOMIC_RELAXED);
 }
 
 void work_list_add_internal_assumes_locked_does_not_set_id_does_not_resume(s_async_queue_element *async_queue_element)
 {
+    __atomic_add_fetch(&g_async_work_list_count, 1, __ATOMIC_RELAXED);
     s_compare_tasks_data compare_data = {};
     if (!g_async_globals.work_list)
     {
@@ -164,6 +162,7 @@ void async_initialize(void)
     pool->elements[24].next = 0;
     pool->free_list = pool->elements;
     pool->work_list = 0;
+    __atomic_store_n(&g_async_work_list_count, 0, __ATOMIC_RELAXED);
     async_task_buffer_initialize();
     ::start_thread(3);
     SetThreadPriority(g_thread_globals.handles[3], 1);
@@ -194,37 +193,37 @@ void async_work_function(void)
 {
     if (g_thread_should_exit[get_current_thread_index()] != 1)
     {
-        c_synchronized_long *tr11;
-        int tr3;
+        c_synchronized_long *done_flag;
+        int callback_result;
         s_synchronization_globals *synchronization = &g_synch_globals;
         do
         {
             internal_semaphore_take(0);
             internal_mutex_take(1);
-            s_async_queue_element *tr30;
-            tr30 = g_async_globals.work_list;
+            s_async_queue_element *task_element;
+            task_element = g_async_globals.work_list;
             _InterlockedDecrement(&synchronization->mutexes[1].lock_count.value);
             ReleaseMutex(synchronization->mutexes[1].handle);
-            g_async_globals.current_task = tr30;
-            if (tr30 != 0)
+            g_async_globals.current_task = task_element;
+            if (task_element != 0)
             {
-                tr3 = tr30->callback(&tr30->task);
-                if (tr3 != 0)
+                callback_result = task_element->callback(&task_element->task);
+                if (callback_result != 0)
                 {
-                    if (tr3 == 1)
+                    if (callback_result == 1)
                     {
-                        tr11 = g_async_globals.current_task->done;
-                        if (tr11 != 0)
+                        done_flag = g_async_globals.current_task->done;
+                        if (done_flag != 0)
                         {
                             __lwsync();
-                            _InterlockedExchange((long *)tr11, 1);
+                            _InterlockedExchange((long *)done_flag, 1);
                         }
                     }
                     async_task_remove((s_async_queue_element *)g_async_globals.current_task);
-                    tr30 = g_async_globals.current_task;
+                    task_element = g_async_globals.current_task;
                     internal_mutex_take(0);
-                    tr30->next = g_async_globals.free_list;
-                    g_async_globals.free_list = tr30;
+                    task_element->next = g_async_globals.free_list;
+                    g_async_globals.free_list = task_element;
                     _InterlockedDecrement(&synchronization->mutexes[0].lock_count.value);
                     ReleaseMutex(synchronization->mutexes[0].handle);
                 }
@@ -288,9 +287,13 @@ extern "C" bool async_block_until_done(c_synchronized_long *done, bool (*yield_f
     bool finished = yield_function(done);
     if (!finished)
     {
+        unsigned int spin_iters = 0;
         while (!(finished = yield_function(done)))
         {
-            SwitchToThread();
+            if (++spin_iters <= 8u)
+                SwitchToThread();
+            else
+                Sleep(1);
             if (g_thread_crashed[3].peek() == 1)
                 main_exception_handle_crash();
             if (idle)

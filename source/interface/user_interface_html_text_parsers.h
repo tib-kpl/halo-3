@@ -4,10 +4,8 @@
 #include "interface/game_tag_parser.h"
 #include "text/draw_string.h"
 
-// Functions and classes defined in tu/interfacelibxbox/user_interface_html_text_parsers.cpp.
-// March user_interface_html_text_parsers.obj owns the parsers' constructors (each passes its
-// tag text to c_simple_game_tag_parser); the parsers are constructed by the static initializers of
-// user_interface_global_text_parsers.cpp.
+// HTML text tag parsers defined in source/interface/user_interface_html_text_parsers.cpp and
+// instantiated by the static initializers of user_interface_global_text_parsers.cpp.
 
 // Reads an HTML alignment tag and reports the requested text justification.
 extern "C" bool get_html_alignment_change(const wchar_t *html_tag_text, e_text_justification *justification);

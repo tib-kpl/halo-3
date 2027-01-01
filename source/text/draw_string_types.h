@@ -165,9 +165,7 @@ public:
     short m_saved_indent;
 };
 
-// The draw string the user interface measures and precaches text with: it predicts and
-// precaches through the rasterizer glyph cache (the bodies it shares with
-// c_rasterizer_draw_string) and draws nothing. March builds c_draw_string itself here.
+// Draw string used by the user interface to measure and precache glyphs via the rasterizer cache.
 class c_user_interface_draw_string : public c_draw_string
 {
 public:

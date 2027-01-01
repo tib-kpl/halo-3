@@ -106,7 +106,6 @@ static const __vector4 k_animation_negative_zero_quaternion = {0.0f, 0.0f, 0.0f,
 #include "animations/codecs/compression_tools.h"
 #include "animations/codecs/uncompressed_static_data_codec.h"
 
-// Translation records are raw point lists viewed through the March wrapper type.
 typedef c_raw_data_wrapper<real_point3d> c_raw_translation_value;
 
 // File-local keyframe-times helpers used by the codec structs below (defined beside their other users).
@@ -1168,27 +1167,27 @@ animation_compute_node_orientations(long graph_index, c_animation_id animation_i
     {
         switch (blend_mode)
         {
-        case 0:
+        case _animation_blend_mode_replace:
             animation_blend_node_orientations<_animation_blend_mode_replace, false>(
                 cca, inheritance, &correction_flags, workspace->corrections, &combined_flags, workspace->orientations,
                 node_count, orientations, clamped_weight, inverse_weight);
             return;
-        case 1:
+        case _animation_blend_mode_blend:
             animation_blend_node_orientations<_animation_blend_mode_blend, false>(
                 cca, inheritance, &correction_flags, workspace->corrections, &combined_flags, workspace->orientations,
                 node_count, orientations, clamped_weight, inverse_weight);
             return;
-        case 2:
+        case _animation_blend_mode_overlay:
             animation_blend_node_orientations<_animation_blend_mode_overlay, false>(
                 cca, inheritance, &correction_flags, workspace->corrections, &combined_flags, workspace->orientations,
                 node_count, orientations, clamped_weight, inverse_weight);
             return;
-        case 3:
+        case _animation_blend_mode_weighted_overlay:
             animation_blend_node_orientations<_animation_blend_mode_weighted_overlay, false>(
                 cca, inheritance, &correction_flags, workspace->corrections, &combined_flags, workspace->orientations,
                 node_count, orientations, clamped_weight, inverse_weight);
             return;
-        case 4:
+        case _animation_blend_mode_object_space_correction:
             animation_blend_node_orientations<_animation_blend_mode_object_space_correction, false>(
                 cca, inheritance, &correction_flags, workspace->corrections, &combined_flags, workspace->orientations,
                 node_count, orientations, clamped_weight, inverse_weight);
@@ -1201,27 +1200,27 @@ animation_compute_node_orientations(long graph_index, c_animation_id animation_i
     {
         switch (blend_mode)
         {
-        case 0:
+        case _animation_blend_mode_replace:
             animation_blend_node_orientations<_animation_blend_mode_replace, true>(
                 cca, inheritance, &correction_flags, workspace->corrections, &combined_flags, workspace->orientations,
                 node_count, orientations, clamped_weight, inverse_weight);
             return;
-        case 1:
+        case _animation_blend_mode_blend:
             animation_blend_node_orientations<_animation_blend_mode_blend, true>(
                 cca, inheritance, &correction_flags, workspace->corrections, &combined_flags, workspace->orientations,
                 node_count, orientations, clamped_weight, inverse_weight);
             return;
-        case 2:
+        case _animation_blend_mode_overlay:
             animation_blend_node_orientations<_animation_blend_mode_overlay, true>(
                 cca, inheritance, &correction_flags, workspace->corrections, &combined_flags, workspace->orientations,
                 node_count, orientations, clamped_weight, inverse_weight);
             return;
-        case 3:
+        case _animation_blend_mode_weighted_overlay:
             animation_blend_node_orientations<_animation_blend_mode_weighted_overlay, true>(
                 cca, inheritance, &correction_flags, workspace->corrections, &combined_flags, workspace->orientations,
                 node_count, orientations, clamped_weight, inverse_weight);
             return;
-        case 4:
+        case _animation_blend_mode_object_space_correction:
             animation_blend_node_orientations<_animation_blend_mode_object_space_correction, true>(
                 cca, inheritance, &correction_flags, workspace->corrections, &combined_flags, workspace->orientations,
                 node_count, orientations, clamped_weight, inverse_weight);

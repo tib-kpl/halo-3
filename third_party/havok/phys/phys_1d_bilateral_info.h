@@ -2,7 +2,7 @@
 #define INCLUDE_PHYS_1D_BILATERAL_INFO_H
 
 // The 1d constraint descriptions the atom builders fill in, and the jacobian builders that read them.
-// The builders are defined in tu/hkconstraintsolver/hk1dBilateralConstraintBuildJacobian.cpp.
+// The builders are defined in third_party/havok/hkconstraintsolver/hk1dBilateralConstraintBuildJacobian.cpp.
 
 #include "phys/phys_math.h"
 

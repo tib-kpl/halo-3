@@ -80,7 +80,7 @@ private:
     virtual bool decode_change_request(c_bitstream *packet, s_network_session_parameter_saved_film_game_options *data);
 };
 
-// Defined in tu/networkinglibxbox/network_session_parameters.cpp.
+// Defined in source/networking/session/network_session_parameters.cpp.
 template <> void c_network_session_parameter_chunked<s_network_session_parameter_map_variant>::clear_internal();
 template <>
 void c_network_session_parameter_chunked<

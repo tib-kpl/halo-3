@@ -321,7 +321,6 @@ e_controller_index controller_get_first_signed_in_controller()
     return index;
 }
 
-// March has no pairing or decorated name for this added controller query.
 extern "C" e_controller_index controller_get_first_signed_in_non_guest()
 {
     e_controller_index index;
@@ -334,7 +333,6 @@ extern "C" e_controller_index controller_get_first_signed_in_non_guest()
     return index;
 }
 
-// March has no pairing or decorated name for this lazy user-slot allocation.
 extern "C" short controller_get_or_allocate_user_index(c_controller_interface *controller)
 {
     long user_index = controller->get_user_index();
@@ -606,9 +604,15 @@ extern "C" void controller_handle_xenon_messages()
         {
             long xenon_type = ((const c_xenon_message *)message)->get_xenon_message_type();
             bool handled = false;
+            enum
+            {
+                _xenon_message_signin_changed = 4,
+                _xenon_message_profile_settings_changed = 5,
+                _xenon_message_controller_changed = 6,
+            };
             switch (xenon_type)
             {
-            case 4:
+            case _xenon_message_signin_changed:
             {
                 long controllers = ((const c_xenon_message *)message)->get_event_value();
                 for (e_controller_index index = first_controller(); index != _controller_none;
@@ -620,10 +624,10 @@ extern "C" void controller_handle_xenon_messages()
                 handled = true;
                 break;
             }
-            case 6:
+            case _xenon_message_controller_changed:
                 handled = controller_globals().controller_event_pending = true;
                 break;
-            case 5:
+            case _xenon_message_profile_settings_changed:
             {
                 long controllers = ((const c_xenon_message *)message)->get_event_value();
                 unsigned char *enumeration_pending = c_controller_achievement_storage().enumeration_pending;

@@ -142,17 +142,17 @@ bool vehicle_physics_disabled(long object_index)
     e_vehicle_type type = vehicle_get_type(object_index);
     switch (type)
     {
-    case 2:
-    case 3:
-    case 4:
-    case 5:
-    case 6:
-    case 7:
-    case 9:
-        return (vehicles_get(object_index)->object.damage_flags >> 2) & 1;
-    case 0:
-    case 1:
-    case 8:
+    case _vehicle_type_human_boat:
+    case _vehicle_type_alien_scout:
+    case _vehicle_type_alien_fighter:
+    case _vehicle_type_turret:
+    case _vehicle_type_mantis:
+    case _vehicle_type_vtol:
+    case _vehicle_type_guardian:
+        return (vehicles_get(object_index)->object.damage_flags >> _object_damage_body_depleted_bit) & 1;
+    case _vehicle_type_human_tank:
+    case _vehicle_type_human_jeep:
+    case _vehicle_type_chopper:
         return false;
     default:
         __assume(0);
@@ -174,33 +174,33 @@ extern "C" void vehicle_process_type_animation_channels(void *state, long object
     callback = (vehicles_animation_callback)vehicle_impulse_channel_node_preprocess_callback;
     switch (vehicle_get_type(object_index))
     {
-    case 1:
+    case _vehicle_type_human_jeep:
         ((c_vehicle_type_human_jeep *)state)
             ->process_animation_channels(object_index, callback, context, channel, refresh);
         break;
-    case 2:
+    case _vehicle_type_human_boat:
         vehicle_impulse_process_animation((c_vehicle_type_human_plane *)state, object_index, callback, context, channel,
                                           refresh);
         break;
-    case 3:
+    case _vehicle_type_alien_scout:
         ((c_vehicle_type_alien_scout *)state)
             ->process_animation_channels(object_index, callback, context, channel, refresh);
         break;
-    case 4:
+    case _vehicle_type_alien_fighter:
         ((c_vehicle_type_alien_fighter *)state)
             ->process_animation_channels(object_index, callback, context, channel, refresh);
         break;
-    case 7:
+    case _vehicle_type_vtol:
         ((c_vehicle_type_vtol *)state)->process_animation_channels(object_index, callback, context, channel, refresh);
         break;
-    case 8:
+    case _vehicle_type_chopper:
         ((c_vehicle_type_chopper *)state)
             ->process_animation_channels(object_index, callback, context, channel, refresh);
         break;
-    case 0:
-    case 5:
-    case 6:
-    case 9:
+    case _vehicle_type_human_tank:
+    case _vehicle_type_turret:
+    case _vehicle_type_mantis:
+    case _vehicle_type_guardian:
         break;
     default:
         __assume(0);
@@ -233,7 +233,7 @@ void vehicle_handle_deleted_object(unsigned int vehicle_object_index, int delete
 
     vehicle_object = vehicles_get(vehicle_object_index);
     vehicle_kind = vehicle_get_type((long)vehicle_object_index);
-    if (((vehicle_kind == 5) && ((bool)(vehicle_object->vehicle.flags >> 7 & 1))) &&
+    if (((vehicle_kind == _vehicle_type_turret) && ((bool)(vehicle_object->vehicle.flags >> 7 & 1))) &&
         (vehicle_object->vehicle.type_component.get_type_turret()->m_auto_control.target_object_index ==
          deleted_object_index))
     {
@@ -347,7 +347,7 @@ bool vehicle_about_to_detonate_near_any_player(long *vehicle_index)
     if (player_count > 0)
     {
         c_object_iterator<object_datum> vehicles;
-        vehicles.begin(2, 0);
+        vehicles.begin(_object_mask_vehicle, 0);
         while (vehicles.next())
         {
             object_datum *vehicle = vehicles.get_datum();
@@ -356,7 +356,7 @@ bool vehicle_about_to_detonate_near_any_player(long *vehicle_index)
                 object_datum *unit = object_get(player_units[i]);
                 if (unit->parent_object_index != vehicles.get_index() &&
                     vehicles_distance_squared(&player_positions[i], &vehicle->bounding_center) < 100.0f &&
-                    (unsigned char)((vehicle->damage_flags >> 2) & 1))
+                    (unsigned char)((vehicle->damage_flags >> _object_damage_body_depleted_bit) & 1))
                 {
                     long section_count =
                         (unsigned long)vehicle->damage_sections.size / sizeof(s_damage_object_section_state);
@@ -418,7 +418,7 @@ void vehicle_set_auto_turret(long object_index, long trigger, float minimum_rang
             result = storage->init_auto_turret(object_index, trigger, minimum_range, maximum_range, angle, owner_index);
         if (result)
         {
-            object->vehicle.flags |= 0x80;
+            object->vehicle.flags |= FLAG(_vehicle_auto_turret_active_bit);
             unit_set_actively_controlled(object_index, true);
             object_wake(object_index);
         }
@@ -847,10 +847,12 @@ bool vehicle_compute_function_value(long vehicle_index, long function_name, long
         switch (function_name)
         {
         case _string_id_jump:
-            result = TEST_BIT(vehicle->unit.control_flags, 1) ? 1.0f : 0.0f;
+            result = TEST_BIT(vehicle->unit.control_flags, _unit_control_jump_bit) ? 1.0f : 0.0f;
             break;
         case _string_id_boost:
-            result = TEST_BIT(vehicle->unit.control_flags, 12) ? 1.0f : unit_compute_boost_fraction(vehicle_index);
+            result = TEST_BIT(vehicle->unit.control_flags, _unit_control_secondary_boost_bit)
+                         ? 1.0f
+                         : unit_compute_boost_fraction(vehicle_index);
             break;
         case _string_id_wingtip_contrail:
         {

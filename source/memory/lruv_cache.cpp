@@ -177,13 +177,19 @@ static __forceinline bool should_use_this_hole_blend(const s_lruv_cache *cache, 
 extern "C" bool lruv_should_use_hole(const s_lruv_cache *cache, long unused, const s_lruv_cache_hole *hole_a,
                                      const s_lruv_cache_hole *hole_b)
 {
+    enum
+    {
+        _lruv_hole_algorithm_age = 0,
+        _lruv_hole_algorithm_fragmentation = 1,
+        _lruv_hole_algorithm_blend = 2,
+    };
     bool result;
     switch (cache->hole_algorithm)
     {
-    case 0:
+    case _lruv_hole_algorithm_age:
         result = should_use_this_hole_age(cache, hole_a, hole_b);
         break;
-    case 1:
+    case _lruv_hole_algorithm_fragmentation:
         result = should_use_this_hole_fragmentation(cache, hole_a, hole_b);
         break;
     default:

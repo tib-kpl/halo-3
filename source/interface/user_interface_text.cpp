@@ -937,12 +937,12 @@ void parse_thumbstick_string(long user_index, e_utf32 button, c_static_wchar_str
     {
         switch (preferences.preferences.joystick_preset)
         {
-        case 0:
-        case 2:
+        case joystick_preset_default:
+        case joystick_preset_legacy:
             label[0] = _ui_character_left_stick;
             break;
-        case 1:
-        case 3:
+        case joystick_preset_south_paw:
+        case joystick_preset_legacy_south_paw:
             label[0] = _ui_character_right_stick;
             break;
         }
@@ -951,12 +951,12 @@ void parse_thumbstick_string(long user_index, e_utf32 button, c_static_wchar_str
     {
         switch (preferences.preferences.joystick_preset)
         {
-        case 0:
-        case 2:
+        case joystick_preset_default:
+        case joystick_preset_legacy:
             label[0] = _ui_character_right_stick;
             break;
-        case 1:
-        case 3:
+        case joystick_preset_south_paw:
+        case joystick_preset_legacy_south_paw:
             label[0] = _ui_character_left_stick;
             break;
         }

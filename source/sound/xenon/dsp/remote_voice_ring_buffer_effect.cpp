@@ -52,9 +52,13 @@ long c_remote_voice_ring_buffer_effect::SetParam(unsigned char id, unsigned char
 {
     long result = 0;
     XAudioLock(XAUDIOLOCKTYPE_SPINLOCK | XAUDIOLOCKTYPE_LOCK);
+    enum
+    {
+        _remote_voice_ring_buffer_param_index = 0
+    };
     switch (id)
     {
-    case 0:
+    case _remote_voice_ring_buffer_param_index:
         m_index = param->Flags;
         break;
     default:

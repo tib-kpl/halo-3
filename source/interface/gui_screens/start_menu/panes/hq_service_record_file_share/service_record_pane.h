@@ -65,7 +65,7 @@ public:
     {
         bool result = false;
         if (VALID_INDEX(element_handle, 4))
-            result = get_integer_value(element_handle, 0x3f5, frame);
+            result = get_integer_value(element_handle, STRING_ID(global, image), frame);
         return result;
     }
     __forceinline bool bitmap_is_visible(long element_handle, long name)

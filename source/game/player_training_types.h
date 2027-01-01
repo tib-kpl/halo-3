@@ -79,7 +79,7 @@ struct s_player_training_zoom_state // 8 bytes
     long ticks;
 };
 
-struct s_player_training_entry_data // 532 bytes (March 460)
+struct s_player_training_entry_data
 {
     unsigned __int64 identifier;
     s_training_entry entries[k_player_training_count];

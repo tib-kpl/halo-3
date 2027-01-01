@@ -34,8 +34,7 @@ unsigned long c_remote_voice_ring_buffer_effect::Release()
 }
 
 // DSP filter procedure, initially null; the registered filter module sets it.
-// Other compilers: on the Xbox this cell is the Waves import view's slot 18 (bss 0x828c4424); the view has storage of
-// its own here, so the name is bound to the slot (sound_xaudio_xenon_imports.h).
+// Bound to slot 18 of the Waves import view (sound_xaudio_xenon_imports.h).
 #define g_state_variable_filter_proc \
     (reinterpret_cast<t_state_variable_filter_proc &>(sound_xaudio_waves_procedure_slot(18)))
 
@@ -104,12 +103,17 @@ long CStateVariableFilterEffect::GetParam(unsigned char id, unsigned char type, 
     XAUDIOFXPARAM value = {0.0f};
     long result = 0;
     XAudioLock((XAUDIOLOCKTYPE)0x10001);
+    enum
+    {
+        _state_variable_filter_param_mode = 0,
+        _state_variable_filter_param_frequency = 1
+    };
     switch (id)
     {
-    case 0:
+    case _state_variable_filter_param_mode:
         value.Value = (float)this->mode;
         break;
-    case 1:
+    case _state_variable_filter_param_frequency:
         value.Value = (float)this->frequency;
         break;
     default:
@@ -120,7 +124,7 @@ long CStateVariableFilterEffect::GetParam(unsigned char id, unsigned char type, 
     return result;
 }
 
-// the view's slots 7 and 6 (bss 0x828c43f8, 0x828c43f4 on the Xbox)
+// Waves import view slots 7 and 6
 #define svf_set_mode_proc (reinterpret_cast<svf_callback_entry &>(sound_xaudio_waves_procedure_slot(7)))
 #define svf_set_frequency_proc (reinterpret_cast<svf_callback_entry &>(sound_xaudio_waves_procedure_slot(6)))
 HRESULT QuerySizeStateVariableFilterEffect(const XAUDIOFXINIT *init, unsigned long *value)
@@ -357,14 +361,19 @@ extern "C" void *state_variable_filter_allocate(unsigned int count, const void *
 long CStateVariableFilterEffect::SetParam(unsigned char id, unsigned char type, const XAUDIOFXPARAM *param)
 {
     long result = 0;
+    enum
+    {
+        _state_variable_filter_param_mode = 0,
+        _state_variable_filter_param_frequency = 1
+    };
     switch (id)
     {
-    case 1:
+    case _state_variable_filter_param_frequency:
         this->frequency = param->Value;
         if (this->filter_state)
             svf_set_frequency_proc.frequency(this->filter_state, this->mode, this->frequency);
         break;
-    case 0:
+    case _state_variable_filter_param_mode:
     {
         unsigned long mode = (unsigned long)param->Value;
         this->mode = mode;
@@ -380,7 +389,7 @@ long CStateVariableFilterEffect::SetParam(unsigned char id, unsigned char type, 
 
 typedef void *(*voice_queue_create_filter_proc)(const char *, unsigned long, unsigned long);
 typedef long (*voice_queue_register_filter_proc)(void *, void *, unsigned long);
-// the view's slots 1 and 16 (bss 0x828c43e0, 0x828c441c on the Xbox)
+// Waves import view slots 1 and 16
 #define svf_new_filter_state_procedure \
     (reinterpret_cast<voice_queue_create_filter_proc &>(sound_xaudio_waves_procedure_slot(1)))
 #define svf_register_filter_state_proc \

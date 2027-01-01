@@ -9,7 +9,6 @@ struct phys_pair_agent_track
 {
     PHYS_DECLARE_NONVIRTUAL_ALLOCATOR(PHYS_MEM_COLLISION_INFO, phys_pair_agent_track);
 
-    // March 0x834d5be8 initializes the sector array before this store.
     phys_pair_agent_track() { m_last_sector_bytes = 512; }
     int get_sector_size(int track_sector_index) const
     {

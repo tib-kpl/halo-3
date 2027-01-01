@@ -18,7 +18,7 @@ void c_start_menu_settings_controls_thumbstick::post_initialize()
         c_gui_list_widget *list = (c_gui_list_widget *)get_child_widget(_gui_list_widget, STRING_ID(gui, sidebar));
         if (list)
             list->set_focused_datasource_element_from_value(
-                0x10a,
+                STRING_ID(global, value),
                 controller_get((e_controller_index)controller)->get_player_profile_interface()->get_joystick_preset(),
                 false);
     }

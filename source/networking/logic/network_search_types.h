@@ -9,7 +9,6 @@
 #include "networking/logic/logic_matchmaking_desirability.h"
 
 // Session status, shared by the search slots and UI readers.
-// local/types/catalog/s_network_squad_status_data.h and the accepted search/browser accesses.
 struct s_network_squad_status_player
 {
     s_player_identifier identifier;

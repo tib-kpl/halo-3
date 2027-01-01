@@ -7,15 +7,15 @@
 // Membership player shared by the session, memory pool, and simulation watcher.
 struct s_network_session_player
 {
-    long desired_configuration_version; // March set_player_properties' second argument
-    s_player_identifier identifier; // March get_player_identifier
-    long peer_index; // March is_player_established
+    long desired_configuration_version;
+    s_player_identifier identifier;
+    long peer_index;
     long peer_user_index;
     long player_sequence_number;
     bool left_game;
-    long controller_index; // March set_player_properties
-    s_player_configuration configuration; // March get_player_data
-    unsigned long voice_settings; // March set_player_properties' last argument
+    long controller_index;
+    s_player_configuration configuration;
+    unsigned long voice_settings;
 };
 
 static_assert(sizeof(s_network_session_player) == 0x138, "network_session_player_size");

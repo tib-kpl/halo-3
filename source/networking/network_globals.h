@@ -7,10 +7,10 @@ class c_network_message_handler;
 class c_network_message_type_collection;
 struct s_transport_security_globals;
 
-// Transport security storage owned by network_globals.obj at 0x827fc368.
+// Transport security storage owned by network_globals.cpp.
 extern "C" s_transport_security_globals g_transport_security_globals;
 
-// The message registry pointer stored by network_globals.cpp at 0x828c4450.
+// The message registry pointer stored by network_globals.cpp.
 extern "C" c_network_message_type_collection *g_network_message_type_collection;
 
 void network_receive(void);
@@ -29,7 +29,7 @@ c_network_message_gateway *&network_globals_gateway_storage();
 void network_initialize();
 void network_dispose();
 
-// Data defined in tu/networkinglibxbox/network_globals.cpp that other units use.
+// Data defined in source/networking/network_globals.cpp that other units use.
 
 struct s_network_globals;
 

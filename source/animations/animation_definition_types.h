@@ -175,7 +175,6 @@ public:
     }
     __forceinline short get_primary_key_frame_index() const { return find_first_key_of_type(0); }
     __forceinline short get_secondary_key_frame_index() const { return find_first_key_of_type(1); }
-    // March 82bfeeb8 reads the world-relative bit at +0x16.
     __forceinline bool animation_is_world_relative() const { return ((internal_flags >> 1) & 1) != 0; }
 
     long name;

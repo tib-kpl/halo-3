@@ -1,7 +1,7 @@
 #ifndef CAMERA_OBSERVER_PROXIMITY_H
 #define CAMERA_OBSERVER_PROXIMITY_H
 
-// Defined in tu/blamlibxbox/observer.cpp: is any active user's camera within a radius of a point (optionally
+// Defined in source/camera/observer.cpp: is any active user's camera within a radius of a point (optionally
 // scaled by the field of view).
 
 union real_point3d;

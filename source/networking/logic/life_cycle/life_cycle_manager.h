@@ -1,13 +1,7 @@
 #ifndef NETWORKING_LOGIC_LIFE_CYCLE_LIFE_CYCLE_MANAGER_H
 #define NETWORKING_LOGIC_LIFE_CYCLE_LIFE_CYCLE_MANAGER_H
 
-// The header March 2007's asserts name for c_life_cycle_state_manager (networking\logic\life_cycle\
-// life_cycle_manager.h:191..225: get_current_state() asserts "m_current_state>=0&&m_current_state<
-// k_life_cycle_state_count"). Holds only the state enum so far; the manager class is still private to its units.
-
-// One state per handler. Names: the handler classes March registers in network_life_cycle_initialize (each handler's
-// initialize passes its state). Values follow handler order, with joining
-// at 6 (c_life_cycle_state_handler_joining, "joining"), so from 6 on March's numbers are one lower.
+// Life-cycle manager state enumeration (ordered by handler registration).
 enum e_life_cycle_state
 {
     _life_cycle_state_none = 0,

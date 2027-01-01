@@ -155,7 +155,7 @@ s_network_session_find_host
 c_network_session::find_good_peer_to_be_host(e_bandwidth_configuration_host_preference host_preference,
                                              bool prefer_current_host, bool exclude_current_host, bool unused_flag,
                                              long maximum_peer_count, long excluded_peer_mask,
-                                             long ignored_connectivity_mask, bool unused_flag2)
+                                             long ignored_connectivity_mask, bool log_score_key)
 {
     const c_network_session_membership *membership = get_session_membership();
     const s_bandwidth_configuration *configuration = &g_network_configuration.bandwidth;
@@ -398,7 +398,7 @@ c_network_session::find_good_peer_to_be_host(e_bandwidth_configuration_host_pref
     if (host_peer_index != NONE)
         host_fully_connected = peer_connection_count[host_peer_index] == maximum_peer_count;
 
-    if (unused_flag2)
+    if (log_score_key)
         network_session_host_log_score_key(&configuration->host_preference_weights[host_preference], peer_scores);
 
     result.host_peer_index = host_peer_index;

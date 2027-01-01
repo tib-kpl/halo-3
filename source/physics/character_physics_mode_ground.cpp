@@ -1,4 +1,5 @@
 #include "memory/data.h"
+#include "objects/object_types.h"
 #include "physics/physics_constants_tls.h"
 #include "physics/character_physics_globals.h"
 #include <stddef.h>
@@ -91,8 +92,8 @@ namespace
 static __forceinline float character_physics_mode_ground_adhesion(const s_character_physics_update_input_datum *input,
                                                                   const real_vector3d *vector)
 {
-    float minimum = (input->flags & (1 << 3)) != 0 ? 0.12f : 0.24f;
-    float maximum = (input->flags & (1 << 3)) != 0 ? 0.234f : 0.468f;
+    float minimum = TEST_BIT(input->flags, _character_physics_input_dead_or_sliding_bit) ? 0.12f : 0.24f;
+    float maximum = TEST_BIT(input->flags, _character_physics_input_dead_or_sliding_bit) ? 0.234f : 0.468f;
     float speed = magnitude3d(vector);
     float adhesion = maximum * (speed * 0.45454544f);
     adhesion = PIN(adhesion, minimum, maximum);
@@ -177,7 +178,7 @@ void c_character_physics_mode_ground_datum::set_contact(long havok_component_ind
 void c_character_physics_mode_ground_datum::snap_facing(real_vector3d *forward, real_vector3d *up,
                                                         const s_character_physics_update_input_datum *input)
 {
-    bool snap_to_ground = (input->flags & (1 << 6)) != 0;
+    bool snap_to_ground = TEST_BIT(input->flags, _character_physics_input_snap_to_ground_bit);
     if (snap_to_ground)
     {
         bool aligned = false;
@@ -238,13 +239,12 @@ void c_character_physics_mode_ground_datum::update_internal(s_character_physics_
                                                             const s_character_physics_update_input_datum *input, bool,
                                                             const real_vector3d *vector)
 {
-    bool snap_to_ground = (input->flags & (1 << 6)) != 0;
-    bool airborne = (input->flags & (1 << 2)) != 0;
-    bool apply_friction = (input->flags & (1 << 5)) != 0;
-    bool limit_upward = (input->flags & (1 << 11)) != 0;
-    bool input_gravity = (input->flags & (1 << 4)) != 0;
+    bool snap_to_ground = TEST_BIT(input->flags, _character_physics_input_snap_to_ground_bit);
+    bool airborne = TEST_BIT(input->flags, _character_physics_input_disable_ground_bit);
+    bool apply_friction = TEST_BIT(input->flags, _character_physics_input_apply_friction_bit);
+    bool limit_upward = TEST_BIT(input->flags, _character_physics_input_limit_upward_velocity_bit);
+    bool input_gravity = TEST_BIT(input->flags, _character_physics_input_gravity_bit);
     bool apply_gravity = input_gravity;
-    // written but never read, as in the March source; c2 numbers these symbols
     float ground_i = 0.0f;
     float ground_j = 0.0f;
     bool started = false;
@@ -395,7 +395,8 @@ void c_character_physics_mode_ground_datum::update_internal(s_character_physics_
             result.k -= input->movement_scale * character_physics_mode_ground_game_tick_length();
         add_vectors3d(vector, &result, &output->velocity);
     }
-    bool update_limit = !character_physics_definition_test_flag(input->definition, 2) && (input->flags & (1 << 2)) == 0;
+    bool update_limit = !character_physics_definition_test_flag(input->definition, 2) &&
+                        !TEST_BIT(input->flags, _character_physics_input_disable_ground_bit);
     if (update_limit)
     {
         if (last_update_time != -1 && game_time_globals->time - 1 == last_update_time)
@@ -622,7 +623,7 @@ character_physics_mode_ground_actor_controls_support(long index, const c_havok_c
     if (index != -1 && ((1 << character_physics_mode_ground_object_type(index)) & 1) != 0)
     {
         s_object_header *own_header = character_physics_mode_ground_get_object_header(component->m_object_index);
-        if (((1 << own_header->object_type) & 1) != 0 && ((unit_datum *)own_header->datum)->unit.actor_index != -1)
+        if (((1 << own_header->object_type) & _object_mask_biped) != 0 && ((unit_datum *)own_header->datum)->unit.actor_index != -1)
             return true;
     }
     return false;
@@ -834,9 +835,9 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(
 {
     c_havok_component *havok_component =
         character_physics_mode_ground_get_component(physics_input->havok_component_index);
-    bool force_ground = (physics_input->flags & (1 << 5)) != 0;
-    bool snap_to_ground = (physics_input->flags & (1 << 6)) != 0;
-    bool airborne = (physics_input->flags & (1 << 1)) != 0;
+    bool force_ground = TEST_BIT(physics_input->flags, _character_physics_input_apply_friction_bit);
+    bool snap_to_ground = TEST_BIT(physics_input->flags, _character_physics_input_snap_to_ground_bit);
+    bool airborne = TEST_BIT(physics_input->flags, _character_physics_input_airborne_bit);
     s_havok_contact_point_reference plane_references[3];
     long plane_count = 0;
     real_vector3d linear_velocity = *linear_velocity_input;
@@ -856,7 +857,7 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(
     {
         if (!localized_physics_space)
         {
-            if ((physics_input->flags & (1 << 7)) != 0)
+            if (TEST_BIT(physics_input->flags, _character_physics_input_ignore_surface_slip_bit))
             {
                 subtract_vectors3d(&linear_velocity, &physics_input->early_velocity, &linear_velocity);
             }
@@ -873,7 +874,8 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(
         while (contact_point_iterator.valid())
         {
             const c_havok_contact_point *contact_point = contact_point_iterator.get_contact_point();
-            if ((contact_point->m_flags & (1 << 6)) != 0 || (m_contact_flags & (1 << 1)) != 0)
+            if (TEST_BIT(contact_point->m_flags, c_havok_contact_point::_contact_point_slip_surface_bit) ||
+                TEST_BIT(m_contact_flags, _ground_contact_in_slip_surface_volume_bit))
             {
                 real_vector3d surface_normal;
                 contact_point->get_surface_normal(&surface_normal);
@@ -911,7 +913,7 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(
                 {
                     if (character_physics_mode_ground_verify_contact_point(
                             &physics_input->position, physics_input->definition->radius, localized_physics_space, this,
-                            (physics_input->flags & (1 << 1)) != 0, contact_point))
+                            TEST_BIT(physics_input->flags, _character_physics_input_airborne_bit), contact_point))
                     {
                         scale_vector3d(&contact_normal, -1.0f, &original_desired_ground_plane);
                         break;
@@ -923,14 +925,14 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(
     }
     if (force_ground)
     {
-        if ((physics_input->flags & (1 << 1)) != 0)
+        if (TEST_BIT(physics_input->flags, _character_physics_input_airborne_bit))
         {
             subtract_vectors3d(&original_desired_ground_plane, &m_ground_plane, &original_desired_ground_plane);
         }
     }
     else
     {
-        if ((physics_input->flags & (1 << 1)) == 0)
+        if (!TEST_BIT(physics_input->flags, _character_physics_input_airborne_bit))
         {
             if (physics_input->accepted_physics != 0)
             {
@@ -941,7 +943,7 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(
                 original_desired_ground_plane.k *= k_character_physics_mode_ground_airborne_k_scale;
             }
         }
-        if ((physics_input->flags & (1 << 1)) != 0)
+        if (TEST_BIT(physics_input->flags, _character_physics_input_airborne_bit))
         {
             subtract_vectors3d(&original_desired_ground_plane, &m_ground_plane, &original_desired_ground_plane);
         }
@@ -964,14 +966,14 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(
                 const c_havok_contact_point *contact_point = contact_point_iterator.get_contact_point();
                 if (character_physics_mode_ground_verify_contact_point(
                         &physics_input->position, physics_input->definition->radius, localized_physics_space, this,
-                        (physics_input->flags & (1 << 1)) != 0, contact_point))
+                        TEST_BIT(physics_input->flags, _character_physics_input_airborne_bit), contact_point))
                 {
                     if (!character_physics_definition_test_flag(physics_input->definition, 7) ||
                         contact_point->m_other_object_index == -1 ||
                         ((1 << character_physics_mode_ground_object_type(contact_point->m_other_object_index)) & 1) ==
                             0)
                     {
-                        if ((physics_input->flags & (1 << 1)) == 0 ||
+                        if (!TEST_BIT(physics_input->flags, _character_physics_input_airborne_bit) ||
                             physics_input->ground_havok_component_index == -1 ||
                             physics_input->ground_havok_component_index == contact_point->m_other_havok_component_index)
                         {
@@ -1068,7 +1070,7 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(
                                      localized_physics_space, &original_desired_ground_plane, plane_references,
                                      plane_count, ground_plane);
     }
-    bool airborne_for_landing = (physics_input->flags & (1 << 1)) != 0;
+    bool airborne_for_landing = TEST_BIT(physics_input->flags, _character_physics_input_airborne_bit);
     float head_z = physics_input->position.z + physics_input->definition->radius;
     c_havok_contact_point_iterator contact_point_iterator(havok_component->m_object_index, false);
     while (contact_point_iterator.valid())
@@ -1076,7 +1078,7 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(
         const c_havok_contact_point *contact_point = contact_point_iterator.get_contact_point();
         if (character_physics_mode_ground_verify_contact_point(
                 &physics_input->position, physics_input->definition->radius, localized_physics_space, this,
-                (physics_input->flags & (1 << 1)) != 0, contact_point))
+                TEST_BIT(physics_input->flags, _character_physics_input_airborne_bit), contact_point))
         {
             real_vector3d contact_normal;
             character_physics_mode_ground_copy_contact_normal(contact_point, &contact_normal);
@@ -1108,14 +1110,17 @@ void c_character_physics_mode_ground_datum::move(s_character_physics_move_output
                                                  const s_character_physics_move_input_datum *input)
 {
     c_havok_component *havok_component = character_physics_mode_ground_get_component(input->havok_component_index);
-    bool disable_ground = (input->flags & (1 << 2)) != 0 || (input->flags_test(0) && (input->flags & (1 << 1)) == 0) ||
-                                  (input->flags & (1 << 3)) != 0 || (input->flags & (1 << 4)) != 0
+    bool disable_ground = TEST_BIT(input->flags, _character_physics_input_disable_ground_bit) ||
+                                  (input->flags_test(_character_physics_input_crouching_bit) &&
+                                   !TEST_BIT(input->flags, _character_physics_input_airborne_bit)) ||
+                                  TEST_BIT(input->flags, _character_physics_input_dead_or_sliding_bit) ||
+                                  TEST_BIT(input->flags, _character_physics_input_gravity_bit)
                               ? true
                               : false;
     bool localized_physics_space =
         magnitude3d(&m_localized_origin) != character_physics_mode_ground_zero ? true : false;
     bool touching_physics_only_surface = false;
-    output->flags &= ~(1 << 0);
+    output->flags &= ~FLAG(_character_physics_move_output_ground_contact_bit);
     if (!disable_ground)
     {
         const real_vector3d *linear_velocity = havok_component->get_rigid_body_pre_simulation_linear_velocity(0);
@@ -1222,8 +1227,9 @@ void c_character_physics_mode_ground_datum::move(s_character_physics_move_output
     }
     else
     {
-        bool reset_ground = (input->flags & (1 << 4)) != 0 || (input->flags & (1 << 3)) != 0;
-        if ((input->flags & (1 << 1)) != 0 || reset_ground)
+        bool reset_ground = TEST_BIT(input->flags, _character_physics_input_gravity_bit) ||
+                            TEST_BIT(input->flags, _character_physics_input_dead_or_sliding_bit);
+        if (TEST_BIT(input->flags, _character_physics_input_airborne_bit) || reset_ground)
             initialize_internal(false);
         if (reset_ground)
             output->set_flag(0, true);
@@ -1245,7 +1251,7 @@ void c_character_physics_mode_ground_datum::move(s_character_physics_move_output
     }
     if (touching_physics_only_surface)
         output->contact = k_invalid_contact_point_reference;
-    m_contact_flags &= ~(1 << 1);
+    m_contact_flags &= (unsigned char)~FLAG(_ground_contact_in_slip_surface_volume_bit);
 }
 
 #if !defined(_WIN64) && !defined(__LP64__)

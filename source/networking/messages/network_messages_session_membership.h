@@ -2,7 +2,7 @@
 #define NETWORKING_MESSAGES_NETWORK_MESSAGES_SESSION_MEMBERSHIP_H
 
 // The session membership messages (types 26..33 of the message type collection) and their encoders/decoders,
-// defined in tu/networkinglibxbox/network_messages_session_membership.cpp. The registration sizes in
+// defined in source/networking/messages/network_messages_session_membership.cpp. The registration sizes in
 // network_message_types_register_session_membership (10184, 240, 44, 48, 240, 24, 12, 232) fix each layout; the
 // 8-byte alignment of the player configuration and of the peer properties (they hold 64-bit fields) accounts for
 // every gap between the fields.

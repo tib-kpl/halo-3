@@ -112,7 +112,7 @@ void c_character_physics_mode_sentinel_datum::update_origin(s_character_physics_
     {
         if (distance_squared3d(&physics_input->position, &physics_input->previous_position) > 0.010000001f)
         {
-            physics_output->flags |= FLAG(2);
+            physics_output->flags |= FLAG(_character_physics_output_climbing_bit);
         }
     }
 

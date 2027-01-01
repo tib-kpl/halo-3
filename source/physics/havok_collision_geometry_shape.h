@@ -22,9 +22,8 @@ public:
     virtual unsigned int get_first_key() const;
     virtual unsigned int get_next_key(unsigned int old_key) const;
     virtual const phys_shape *get_child_shape(unsigned int key, char (&buffer)[512]) const;
-    // GAME-CHANGES F120: the Xbox hkShape vtable 0x820405e4 slot 6 (getAabbImpl) is 0x25feb0, the box AABB from
-    // m_aabbCenter / m_aabbHalfExtents that c_environment_surface_shape::getAabbImpl shares (one body in the image).
-    // Without it the PC kept hkShapeCollection::getAabbImpl, which walks every child key. Defined in havok_shapes.cpp.
+    // Override get_aabb_impl to compute the box AABB directly from m_aabb_center / m_aabb_half_extents
+    // instead of walking every child key in phys_shape_collection::get_aabb_impl. Defined in havok_shapes.cpp.
     virtual void get_aabb_impl(const phys_transform &local_to_world, float tolerance, phys_aabb &out) const;
 
 public:

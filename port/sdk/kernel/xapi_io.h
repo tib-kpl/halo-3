@@ -23,6 +23,18 @@ int port_apc_queue(void *routine, unsigned int error, unsigned int bytes, void *
 // another thread (the keyboard UI, port/sdk/online/keyboard_ui.cpp) queues the routine to the thread that issued it.
 int PORT_MS_ABI port_apc_queue_thread(unsigned int thread, void *routine, unsigned int error, unsigned int bytes, void *context);
 
+#ifndef _WIN32
+// POSIX async overlapped read for ReadFileEx (kernel_linux.c): dispatches to the background I/O worker pool and
+// invokes `on_complete(thread_id, routine, error, bytes, overlapped)` when pread finishes. Returns 1 if queued.
+typedef void (*port_apc_io_complete_fn)(unsigned int thread_id, void *routine, unsigned int error, unsigned int bytes,
+    void *overlapped);
+int port_file_read_async_apc(void *handle, void *buffer, unsigned int bytes, unsigned long long offset,
+    void *overlapped, void *routine, unsigned int thread_id, port_apc_io_complete_fn on_complete);
+unsigned int port_apc_seq(void);
+void port_apc_signal(void);
+void port_apc_wait(unsigned int milliseconds, unsigned int seen_seq);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

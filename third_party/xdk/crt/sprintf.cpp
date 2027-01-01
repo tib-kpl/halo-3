@@ -1,4 +1,4 @@
-// XDK CRT sprintf.c (sprintf_s); libcMT.lib builds it /O1 /Gy
+// CRT sprintf_s wrapper.
 #include <stdio.h>
 #include <stdarg.h>
 

@@ -48,7 +48,7 @@ public:
     long m_simulation_actor_index;
     long m_unit_index;
     c_simulation_world *m_world;
-    bool m_spare_flag; // March constructor initializes this byte to false; no semantic use found.
+    bool m_spare_flag;
     long m_control_time;
     unit_control_data m_control;
 };

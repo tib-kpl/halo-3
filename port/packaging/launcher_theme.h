@@ -26,10 +26,27 @@ enum {
 };
 
 typedef struct { int x, y, w, h; } UiRect;
-static const UiRect ui_primary = {44, 218, 382, 40}, ui_folder = {44, 266, 382, 40},
-    ui_change_iso = {44, 266, 185, 40}, ui_change_folder = {237, 266, 189, 40},
-    ui_odst = {44, 436, 382, 38}, ui_odst_narrow = {44, 436, 217, 38},
-    ui_rebuild = {269, 436, 157, 38}, ui_data = {480, 436, 276, 38},
+
+// Logical pixels at 96 DPI. Both desktop renderers use the same text boxes.
+enum UiTextAlign { UI_LEFT, UI_CENTER, UI_RIGHT };
+enum {
+    UI_FONT_TITLE = 28, UI_TITLE_SPACING = 3, UI_FONT_STAGE = 25,
+    UI_FONT_SECTION = 20, UI_FONT_ACTION = 16, UI_FONT_BODY = 15, UI_FONT_SMALL = 13
+};
+static const UiRect
+    ui_text_title = {88, 20, 280, 52}, ui_text_stage = {44, 101, 382, 38},
+    ui_text_detail = {44, 143, 382, 50}, ui_progress_bar = {44, 256, 382, 8},
+    ui_text_percent = {44, 268, 382, 28}, ui_text_profile = {480, 101, 276, 36},
+    ui_text_gamertag = {480, 137, 120, 27}, ui_text_limit = {600, 137, 156, 27},
+    ui_text_skip = {508, UI_CHK_Y - 5, 248, 29}, ui_text_reopen = {508, UI_CHK_Y + 20, 248, 26},
+    ui_text_shaders = {508, UI_ORIG_CHK_Y - 5, 248, 29}, ui_text_shader_hint = {508, UI_ORIG_CHK_Y + 24, 248, 36},
+    ui_text_extra = {44, 380, 382, 36}, ui_text_extra_detail = {44, 408, 382, 23},
+    ui_text_data = {480, 380, 276, 36}, ui_text_path = {480, 408, 276, 23};
+
+static const UiRect ui_primary = {44, 204, 382, 40}, ui_folder = {44, 252, 382, 40},
+    ui_change_iso = {44, 252, 185, 40}, ui_change_folder = {237, 252, 189, 40},
+    ui_odst = {44, 300, 382, 40},
+    ui_rebuild = {44, 436, 382, 38}, ui_data = {480, 436, 276, 38},
     ui_close = {668, 506, 108, 32}, ui_menu = {24, 506, 246, 32},
     ui_status = {40, 100, 390, 214};
 

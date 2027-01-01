@@ -23,6 +23,16 @@
 #include "game/game_engine_sandbox_state_types.h"
 typedef game_engine_sandbox_update_data s_sandbox_engine_state_data;
 
+enum e_simulation_sandbox_update_flag
+{
+    _simulation_sandbox_update_flag_player_roles_bit = 6,
+    _simulation_sandbox_update_flag_edited_object_ids_bit = 7,
+    _simulation_sandbox_update_flag_total_budget_bit = 8,
+    _simulation_sandbox_update_flag_variant_object_count_bit = 9,
+    _simulation_sandbox_update_flag_game_type_bit = 10,
+    k_simulation_sandbox_update_flag_count = 11
+};
+
 struct s_sandbox_map_variant_object_state
 {
     s_variant_multiplayer_object_properties_definition properties;
@@ -80,23 +90,28 @@ long c_simulation_sandbox_engine_globals_definition::update_minimum_required_bit
     pending_update_mask = (unsigned int)update_data->update_mask;
     required_bits = global_update_minimum_required_bits(update_data);
     required_bits = required_bits + 5;
-    if (((pending_update_mask & 0x40) != 0) && (0x1b <= (int)required_bits))
+    if (((pending_update_mask & (1u << _simulation_sandbox_update_flag_player_roles_bit)) != 0) &&
+        (0x1b <= (int)required_bits))
     {
         required_bits = 0x1b;
     }
-    if (((pending_update_mask & 0x80) != 0) && (0xab <= (int)required_bits))
+    if (((pending_update_mask & (1u << _simulation_sandbox_update_flag_edited_object_ids_bit)) != 0) &&
+        (0xab <= (int)required_bits))
     {
         required_bits = 0xab;
     }
-    if (((pending_update_mask & 0x100) != 0) && (0x1b <= (int)required_bits))
+    if (((pending_update_mask & (1u << _simulation_sandbox_update_flag_total_budget_bit)) != 0) &&
+        (0x1b <= (int)required_bits))
     {
         required_bits = 0x1b;
     }
-    if (((pending_update_mask & 0x200) != 0) && (0x2b <= (int)required_bits))
+    if (((pending_update_mask & (1u << _simulation_sandbox_update_flag_variant_object_count_bit)) != 0) &&
+        (0x2b <= (int)required_bits))
     {
         required_bits = 0x2b;
     }
-    if (((pending_update_mask & 0x400) != 0) && (0x2b <= (int)required_bits))
+    if (((pending_update_mask & (1u << _simulation_sandbox_update_flag_game_type_bit)) != 0) &&
+        (0x2b <= (int)required_bits))
     {
         required_bits = 0x2b;
     }
@@ -133,7 +148,7 @@ bool c_simulation_sandbox_engine_globals_definition::entity_update_decode(bool i
         if (stream->read_bool("player-roles-exist"))
         {
             state->player_roles = (unsigned short)stream->read_integer("player-roles", 16);
-            mask = decoded_mask | 64;
+            mask = decoded_mask | (1u << _simulation_sandbox_update_flag_player_roles_bit);
         }
         else
         {
@@ -154,22 +169,22 @@ bool c_simulation_sandbox_engine_globals_definition::entity_update_decode(bool i
                 }
                 ++i;
             } while (i < 16);
-            mask |= 128;
+            mask |= (1u << _simulation_sandbox_update_flag_edited_object_ids_bit);
         }
         if (stream->read_bool("total-budget-exists"))
         {
             state->total_budget = (unsigned short)stream->read_integer("total-budget", 16);
-            mask |= 256;
+            mask |= (1u << _simulation_sandbox_update_flag_total_budget_bit);
         }
         if (stream->read_bool("variant-object-count-exists"))
         {
             state->variant_object_count = stream->read_integer("variant-object-count", 32);
-            mask |= 512;
+            mask |= (1u << _simulation_sandbox_update_flag_variant_object_count_bit);
         }
         if (stream->read_bool("game-type-exists"))
         {
             state->game_type = stream->read_integer("game-type", 32);
-            mask |= 1024;
+            mask |= (1u << _simulation_sandbox_update_flag_game_type_bit);
         }
     }
     else
@@ -338,12 +353,12 @@ bool c_simulation_map_variant_group_entity_definition::entity_update_encode(
                     packet->write_integer("flags", object_state->flags, 16);
                     switch (object_state->properties.boundary_shape)
                     {
-                    case 1:
+                    case _multiplayer_object_boundary_shape_sphere:
                         packet->write_quantized_real("shape-boundary-width-radius",
                                                      object_state->properties.boundary_width, 0.0f, 60.0f, 16, false,
                                                      false);
                         break;
-                    case 2:
+                    case _multiplayer_object_boundary_shape_cylinder:
                         packet->write_quantized_real("shape-boundary-width-radius",
                                                      object_state->properties.boundary_width, 0.0f, 60.0f, 16, false,
                                                      false);
@@ -354,7 +369,7 @@ bool c_simulation_map_variant_group_entity_definition::entity_update_encode(
                                                      object_state->properties.boundary_negative_height, 0.0f, 60.0f, 16,
                                                      false, false);
                         break;
-                    case 3:
+                    case _multiplayer_object_boundary_shape_box:
                         packet->write_quantized_real("shape-boundary-width-radius",
                                                      object_state->properties.boundary_width, 0.0f, 60.0f, 16, false,
                                                      false);
@@ -506,11 +521,11 @@ bool c_simulation_map_variant_group_entity_definition::entity_update_decode(bool
             state->flags = (short)packet->read_integer("flags", 16);
             switch (state->properties.boundary_shape)
             {
-            case 1:
+            case _multiplayer_object_boundary_shape_sphere:
                 state->properties.boundary_width =
                     packet->read_quantized_real("shape-boundary-width-radius", 0.0f, 60.0f, 16, false);
                 break;
-            case 2:
+            case _multiplayer_object_boundary_shape_cylinder:
                 state->properties.boundary_width =
                     packet->read_quantized_real("shape-boundary-width-radius", 0.0f, 60.0f, 16, false);
                 state->properties.boundary_positive_height =
@@ -518,7 +533,7 @@ bool c_simulation_map_variant_group_entity_definition::entity_update_decode(bool
                 state->properties.boundary_negative_height =
                     packet->read_quantized_real("shape-boundary-negative-height", 0.0f, 60.0f, 16, false);
                 break;
-            case 3:
+            case _multiplayer_object_boundary_shape_box:
                 state->properties.boundary_width =
                     packet->read_quantized_real("shape-boundary-width-radius", 0.0f, 60.0f, 16, false);
                 state->properties.boundary_box_length =
@@ -586,7 +601,7 @@ static_assert(__builtin_offsetof(s_sandbox_map_variant_object_state, entity_inde
                   __builtin_offsetof(s_sandbox_map_variant_object_state, gamestate_index) == 76 &&
                   __builtin_offsetof(s_sandbox_map_variant_object_state, parent_entity_index) == 80 &&
                   __builtin_offsetof(s_sandbox_map_variant_object_state, parent_gamestate_index) == 84,
-              "retail 0x8242d5a8 record offsets");
+              "sandbox record offsets");
 #endif
 
 e_simulation_entity_type c_simulation_map_variant_group_entity_definition::entity_type()

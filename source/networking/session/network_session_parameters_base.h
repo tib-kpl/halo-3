@@ -1,20 +1,9 @@
 #ifndef NETWORKING_SESSION_NETWORK_SESSION_PARAMETERS_BASE_H
 #define NETWORKING_SESSION_NETWORK_SESSION_PARAMETERS_BASE_H
 
-// c_network_session_parameter_base: one replicated session parameter (the base of every member of
-// c_network_session_parameters). The header March 2007's asserts name for its methods
-// (networking\session\network_session_parameters_base.cpp:37..474); the class itself is declared here.
-//
-// Shape: a polymorphic base class; each parameter's data follows the base, with an 8-aligned
-// payload after it. Virtual slots in declaration order (the 16
-// slots of every parameter vtable, 0x82046770 = session mode). Fields named from the tree's owner unit
-// (network_session_parameters.cpp, whose register_parameters passes type, name, priority and access to
-// initialize()).
-//
-// Methods: three methods are defined out of line in network_session_parameters_base.cpp;
-// (set_allowed 0x3d8c30, change_request_allowed 0x3d8ca0, get_session_description 0x3d8d20, still FUN_ in
-// network_session_parameters_base.cpp). Bodies here only for the accessors with no
-// copy of; the rest are prototypes.
+// c_network_session_parameter_base: polymorphic base class for replicated session parameters.
+// Each derived parameter stores its 8-byte-aligned payload after the base. Out-of-line methods
+// are defined in source/networking/session/network_session_parameters_base.cpp.
 
 #include "memory/static_arrays.h"
 

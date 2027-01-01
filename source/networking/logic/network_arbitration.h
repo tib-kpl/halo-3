@@ -3,7 +3,7 @@
 
 bool network_arbitration_initiate(long index, unsigned __int64 nonce);
 
-// Data defined in tu/networkinglibxbox/network_arbitration.cpp that other units use.
+// Data defined in source/networking/logic/network_arbitration.cpp that other units use.
 
 struct s_network_arbitration_globals;
 

@@ -207,7 +207,7 @@ public:
     __declspec(align(32)) bool m_resources_changed;
     bool m_resources_valid;
     bool m_resize_policy_enabled;
-    bool m_flag303;
+    bool m_can_predict_optional;
     bool m_thread_access_locked;
     bool m_allow_optional;
     bool m_resize_succeeded;

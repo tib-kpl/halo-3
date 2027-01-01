@@ -87,7 +87,6 @@ private:
 
 static_assert(sizeof(void *) != 4 || sizeof(c_restricted_section) == 0x18, "restricted_section_size");
 
-// March's owner methods assert cache\restricted_memory.cpp. The plain s_* layouts in
 // restricted_memory_layout.h describe this storage without constructing its members.
 class c_restricted_memory
 {
@@ -242,8 +241,6 @@ private:
     c_synchronized_long m_mirror_valid;
     c_restricted_section *m_primary_section;
     unsigned long m_internal_flags;
-    // Padding gap: no March accessor touches this word (all 48 March methods swept)
-    // and no shipped-code reference or raw offset uses it.
     unsigned long m_pad;
     unsigned int m_subsection_size;
     unsigned int m_reserved_size;

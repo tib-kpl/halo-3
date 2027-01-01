@@ -4,7 +4,7 @@
 #include "networking/online_property_id_types.h"
 #include "shell/shell_types.h"
 
-// Data defined in tu/networkinglibxbox/logic_managed_user.cpp that other units use.
+// Data defined in source/networking/logic/logic_managed_user.cpp that other units use.
 
 struct s_managed_user_globals;
 

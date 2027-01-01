@@ -20,7 +20,6 @@ bool halo_managed_memory_address(const phys_ref_object *object)
 }
 
 #if defined(__clang__)
-// Port-only: March's body is ASSERT("havok breakpoint :-)") (physics\havok_halo_external.cpp:22),
 // empty in release builds; the linker folds it into the shared empty body at 0x5bec98. Xbox
 // callers (hkThreadMemory::constSizeToRow across ~45 native Havok objects) bind the
 // tag-absolute: a native definition would drop as a fold and strand them (LNK2001; wpl rebinds

@@ -94,11 +94,11 @@ void c_gui_screen_campaign_options::dispose()
 bool c_gui_screen_campaign_options::handle_controller_input_message(const c_controller_input_message *message)
 {
     bool handled = false;
-    if (message->get_event_type() == 13)
+    if (message->get_event_type() == _event_type_button_press)
     {
-        switch (message->get_component() - 1)
+        switch (message->get_component())
         {
-        case 4:
+        case _controller_component_button_left_bumper:
         {
             s_autosave_queue *list = m_queue;
             long count = 0;
@@ -117,7 +117,7 @@ bool c_gui_screen_campaign_options::handle_controller_input_message(const c_cont
             handled = true;
             break;
         }
-        case 3:
+        case _controller_component_button_right_bumper:
         {
             s_autosave_queue *list = m_queue;
             if (list && list->item_count > 0)
@@ -129,11 +129,11 @@ bool c_gui_screen_campaign_options::handle_controller_input_message(const c_cont
             handled = true;
             break;
         }
-        case 0:
+        case _controller_component_button_b:
             transition_out_with_transition_type(1, _screen_transition_normal);
             handled = true;
             break;
-        case 1:
+        case _controller_component_button_x:
         {
             long index = m_selected_index;
             void *storage =

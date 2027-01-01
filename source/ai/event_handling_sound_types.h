@@ -1,6 +1,7 @@
 #ifndef AI_EVENT_HANDLING_SOUND_TYPES_H
 #define AI_EVENT_HANDLING_SOUND_TYPES_H
 #include "ai/ai_information_data.h"
+#include "ai/sound_types.h"
 // Sound event packet: a two-short header followed by six words of type-specific information.
 struct ai_sound_data
 {

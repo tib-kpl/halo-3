@@ -8,7 +8,7 @@ struct s_unit_dialogue
 {
     long dialogue_index;
     long designator;
-    long playback_label; // mission_dialogue_play_line: March 82f9bddc reads +8
+    long playback_label;
     unit_speech_item current; // unit_dialogue.cpp: active request begins at +0xc
     short pain_time;
     short pain_count;

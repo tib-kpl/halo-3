@@ -2,9 +2,8 @@
 #include "cutscene/recorded_animation_initialize.h"
 // The per-version unit-control field lists: each entry is a {type, size, offset}
 // run terminated by {0, -1, -1}; versions 0..4 consume the entry prefix.
-// The four lists are the shipped .data at 0x8273e418 / 0x8273e4a8 / 0x8273e4c0 / 0x8273e4d8 (GAME-CHANGES F119);
-// the Xbox table holds those addresses. `type` is a byte-swap code pointer in the image (element size noted per
-// row); recorded_animation_initialize_unit_control reads only size and offset, so these lists leave it 0.
+// `type` is an unused byte-swap code pointer (element size noted per row);
+// recorded_animation_initialize_unit_control reads only size and offset, so these lists leave it 0.
 static const field_definition k_recorded_animation_unit_control_fields_v0[] = {
     {0, 4, 0},   {0, 2, 4}, // element size 1
     {0, 4, 16},  {0, 2, 6}, // element size 2

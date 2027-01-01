@@ -17,6 +17,17 @@ struct collision_bsp
     s_tag_block vertices;
 };
 
+enum e_collision_surface_flags
+{
+    _collision_surface_two_sided_bit = 0,
+    _collision_surface_invisible_bit = 1,
+    _collision_surface_climbable_bit = 2,
+    _collision_surface_breakable_bit = 3,
+    _collision_surface_invalid_bit = 4,
+    _collision_surface_conveyor_bit = 5,
+    _collision_surface_slip_bit = 6
+};
+
 struct collision_surface
 {
     short plane;

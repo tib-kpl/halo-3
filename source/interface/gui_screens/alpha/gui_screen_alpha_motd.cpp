@@ -247,8 +247,8 @@ static void motd_init_bitmap(s_bitmap_widget_block *dst, const s_bitmap_widget_b
 
 } // namespace
 
-// Bungie's procedural Halo 3 TU2 motd_popup screen (ported from Halo 3: ODST Disc 2 default.pe 0x825099c0):
-// borrows native mainmenu.map bitmaps and animations from existing screens so it renders with genuine Halo 3 chrome.
+// Procedural MOTD popup screen: borrows native mainmenu.map bitmaps and animations from
+// existing screens so it renders with native Halo 3 UI chrome.
 void c_gui_screen_alpha_motd::reload_assets()
 {
     delete_all_children();
@@ -475,11 +475,11 @@ bool c_gui_screen_alpha_locked_down::handle_controller_input_message(const c_con
 bool c_gui_screen_alpha_motd_editor::handle_controller_input_message(const c_controller_input_message *message)
 {
     bool handled = false;
-    if (message->get_event_type() == 13)
+    if (message->get_event_type() == _event_type_button_press)
     {
         switch (message->get_component())
         {
-        case 0:
+        case _controller_component_button_a:
             tls_game_engine_globals()->sandbox.variant_file_exists = true;
             if (m_save_as)
             {
@@ -495,7 +495,7 @@ bool c_gui_screen_alpha_motd_editor::handle_controller_input_message(const c_con
             transition_out_with_transition_type(0, _screen_transition_normal);
             handled = true;
             break;
-        case 1:
+        case _controller_component_button_b:
             transition_out_with_transition_type(0, _screen_transition_normal);
             handled = true;
             break;

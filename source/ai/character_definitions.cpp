@@ -625,7 +625,7 @@ s_character_charge_entry *character_definition_charge_entry_get(long player_inde
     if (charge && charge->entry_count > 0)
     {
         short difficulty =
-            tls_game_globals()->options.game_mode == 1 ? tls_game_globals()->options.campaign_difficulty : 1;
+            tls_game_globals()->options.game_mode == _game_mode_campaign ? tls_game_globals()->options.campaign_difficulty : 1;
         if (difficulty < charge->entry_count)
             return &charge->entries[difficulty];
         result = charge->entries;

@@ -4,7 +4,7 @@
 /*
  * Interface inside port/data between cache_swap.cpp, which owns the layout tables port/tools/mapswap generates
  * (cache_swap_tables.inc, compiled once), and the other byte-order converters that walk the same layouts
- * (resource_swap.cpp for paged resource data, tmp/ tests). Not for game code: the game calls cache_swap.h and
+ * (resource_swap.cpp for paged resource data and standalone tests). Not for game code: the game calls cache_swap.h and
  * resource_swap.h.
  *
  * A structure is a list of ops (s_tag_swap_struct::first_op .. + op_count) over its bytes in order; see the op kinds.

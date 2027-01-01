@@ -1,4 +1,5 @@
 #include <xtl.h>
+#include "tag_files/string_id_defines.h"
 #include "gpu_particle/shared_gpu_storage.h"
 #include "gpu_particle/target_table_types.h"
 #include "rasterizer/rasterizer_sampler_filter_state.h"
@@ -133,8 +134,8 @@ const bool c_particle_emitter_gpu::s_render_vertex_shader_constant_list::x_in_pl
                                                                                                    false, false};
 const int c_particle_emitter_gpu::s_update_vertex_shader_constant_list::x_keys[slot_count] = {
     0x80000, 0x80001, 0x80002, 0x80003, 0x80004, 0x80005};
-const int c_particle_emitter_gpu::s_render_vertex_shader_constant_list::x_keys[slot_count] = {0x80006, 0x80007, 0x80008,
-                                                                                              0x80009, 0x8000a};
+const int c_particle_emitter_gpu::s_render_vertex_shader_constant_list::x_keys[slot_count] = {STRING_ID(gpu, g_all_mesh_variants), STRING_ID(gpu, g_all_sprite_frames), STRING_ID(gpu, g_sprite),
+                                                                                              STRING_ID(gpu, g_render_state), STRING_ID(gpu, g_motion_blur_state)};
 
 #include "gpu_particle/spawn_shader_pair.h"
 #include "gpu_particle/vertex_shader.h"
@@ -195,12 +196,26 @@ public:
     {
         return TAG_GET('pmdf', const c_particle_model_definition, index);
     }
+#if !defined(_XBOX) || defined(__clang__)
+    __forceinline bool set_vertex_stream() const
+    {
+        if (m_geometry.meshes.address == 0 || m_geometry.meshes.count <= 0)
+            return false;
+        const c_rasterizer_vertex_buffer *vb = (const c_rasterizer_vertex_buffer *)render_geometry_get_vertex_buffer(
+            &m_geometry, (unsigned short)((const s_mesh *)m_geometry.meshes.address)->vertex_buffer_indices[0]);
+        if (!vb || !c_rasterizer::set_vertex_stream(vb))
+            return false;
+        render_mesh_submit_compression((const s_compression_info *)m_geometry.compression_info.address);
+        return true;
+    }
+#else
     __forceinline void set_vertex_stream() const
     {
         c_rasterizer::set_vertex_stream((const c_rasterizer_vertex_buffer *)render_geometry_get_vertex_buffer(
             &m_geometry, (unsigned short)((const s_mesh *)m_geometry.meshes.address)->vertex_buffer_indices[0]));
         render_mesh_submit_compression((const s_compression_info *)m_geometry.compression_info.address);
     }
+#endif
     __forceinline void get_gpu_variant_data(s_gpu_variant_data *variant_data) const;
 
 private:
@@ -569,10 +584,10 @@ void c_particle_emitter_gpu::spawn_all()
     if (c_contrail_gpu::x_queued_buffer_system.next->count > 0)
     {
         particle_block_emitter_set_spawn_gprs();
-        c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)0);
+        c_rasterizer::set_render_target(0, c_rasterizer::_surface_none);
         D3DDevice_SetRenderState_ColorWriteEnable(c_rasterizer::get_device(), 0);
-        c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)0);
-        c_rasterizer::set_render_target(2, (c_rasterizer::e_surface)0);
+        c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
+        c_rasterizer::set_render_target(2, c_rasterizer::_surface_none);
         c_rasterizer::get_device()->SetVertexShaderConstantF(32, g_gpu_particle_default_constants, 1);
         c_contrail_gpu::x_queued_buffer_system.swap();
         c_rasterizer::set_vertex_stream(&c_contrail_gpu::x_queued_buffer_system.current->first);
@@ -600,10 +615,10 @@ void c_particle_emitter_gpu::frame_advance_all(float elapsed_time)
 {
     if (((s_data_array *)g_contrail_gpu_data)->first_unallocated > 0)
     {
-        c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)0);
+        c_rasterizer::set_render_target(0, c_rasterizer::_surface_none);
         D3DDevice_SetRenderState_ColorWriteEnable(c_rasterizer::get_device(), 0);
-        c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)0);
-        c_rasterizer::set_render_target(2, (c_rasterizer::e_surface)0);
+        c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
+        c_rasterizer::set_render_target(2, c_rasterizer::_surface_none);
         c_rasterizer::set_vertex_stream(&g_contrail_gpu_vertex_buffer);
         ((s_gpu_constant_table_base *)&g_contrail_update_shaders.constants)->own_constants();
         c_rasterizer::set_vertex_shader(static_cast<const c_rasterizer_vertex_shader *>(
@@ -1128,6 +1143,21 @@ void c_particle_emitter_gpu::set_shader_variants<c_particle_emitter_gpu::s_rende
         ->set_constants(&desc, (void const *)(definition->m_frames_data));
     if ((_rotl(definition->flags2, 17) & 1) != 0)
     {
+#if !defined(_XBOX) || defined(__clang__)
+        if (definition->particle_model != -1)
+        {
+            const c_particle_model_definition *model_definition =
+                c_particle_model_definition::get(c_tag_index(definition->particle_model));
+            if (model_definition && model_definition->m_variants && model_definition->m_variant_count > 0)
+            {
+                desc = table->descs[0];
+                const void *frames = model_definition->m_variants;
+                desc.count = (unsigned char)model_definition->m_variant_count;
+                ((c_rasterizer_constant_table_ref const *)(s_gpu_constant_table_base *)table)
+                    ->set_constants(&desc, (void const *)(frames));
+            }
+        }
+#else
         const c_particle_model_definition *model_definition =
             c_particle_model_definition::get(c_tag_index(definition->particle_model));
         desc = table->descs[0];
@@ -1135,6 +1165,7 @@ void c_particle_emitter_gpu::set_shader_variants<c_particle_emitter_gpu::s_rende
         desc.count = (unsigned char)model_definition->m_variant_count;
         ((c_rasterizer_constant_table_ref const *)(s_gpu_constant_table_base *)table)
             ->set_constants(&desc, (void const *)(frames));
+#endif
     }
 }
 
@@ -1161,8 +1192,6 @@ void c_particle_emitter_gpu::set_shader_state<c_particle_emitter_gpu::s_update_v
     desc.count = 27;
     ((c_rasterizer_constant_table_ref const *)table)->set_constants(&desc, (void const *)(dest));
 }
-
-// ---- 0x461a08 frame_advance (CLEAN RECORD morph-0x461a08.cpp, KIT-adapted) ----
 
 struct s_state;
 struct s_object;
@@ -1317,10 +1346,10 @@ extern "C" void particle_block_frame_advance_all(float dt)
 {
     if (g_particle_gpu_block_data->first_unallocated > 0)
     {
-        c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)0);
+        c_rasterizer::set_render_target(0, c_rasterizer::_surface_none);
         D3DDevice_SetRenderState_ColorWriteEnable(c_rasterizer::get_device(), 0);
-        c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)0);
-        c_rasterizer::set_render_target(2, (c_rasterizer::e_surface)0);
+        c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
+        c_rasterizer::set_render_target(2, c_rasterizer::_surface_none);
         c_rasterizer::set_vertex_stream(&g_particle_gpu_vertex_buffer);
         if (g_effect_camera_active)
         {
@@ -1334,7 +1363,7 @@ extern "C" void particle_block_frame_advance_all(float dt)
                                                            c_rasterizer::_sampler_filter_mode_bilinear,
                                                            c_rasterizer::_sampler_filter_mode_bilinear);
             }
-            c_rasterizer::set_aliased_surface_as_texture(21, (c_rasterizer::e_surface)2);
+            c_rasterizer::set_aliased_surface_as_texture(21, c_rasterizer::_surface_shadow_1);
         }
         c_rasterizer::get_device()->SetVertexShaderConstantF(21, &dt, 1);
         c_particle_state_list states;
@@ -1365,7 +1394,7 @@ extern "C" void particle_block_frame_advance_all(float dt)
 }
 
 struct s_weighted_atmosphere_parameters;
-#include "effects/particle_system_globals.h" // tmp/probe (GAME-CHANGES F63): g_particle_render_model_vertex_shader (0x827be900)
+#include "effects/particle_system_globals.h" // g_particle_render_model_vertex_shader
 extern "C"
 {
     s_gpu_variant_data g_particle_model_gpu_variant = {
@@ -1482,10 +1511,23 @@ void c_particle_emitter_gpu::render() const
     if (flag_test_mask(particle->flags2, 15))
     {
         variant = &g_particle_model_gpu_variant;
+#if !defined(_XBOX) || defined(__clang__)
+        const c_particle_model_definition *model = particle->particle_model != -1
+            ? c_particle_model_definition::get(c_tag_index(particle->particle_model))
+            : 0;
+        if (!model || !model->m_variants || model->m_variant_count <= 0 || !model->set_vertex_stream())
+        {
+            if (flag_test_mask(particle->flags2, 9))
+                c_rasterizer::get_device()->SetRenderState(D3DRS_CULLMODE, cull_mode);
+            return;
+        }
+        model->get_gpu_variant_data(variant);
+#else
         const c_particle_model_definition *model =
             c_particle_model_definition::get(c_tag_index(particle->particle_model));
         model->set_vertex_stream();
         model->get_gpu_variant_data(variant);
+#endif
     }
     else
     {

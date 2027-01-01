@@ -498,6 +498,10 @@ gpu_view op_image_array_view(s_gpu_backend *gpu, s_gpu_image *image)
 {
     return handle_cast<gpu_view>(vulkan_image_array_view(vk(gpu), vk_image(image)));
 }
+gpu_view op_image_first_layer_view(s_gpu_backend *gpu, s_gpu_image *image)
+{
+    return handle_cast<gpu_view>(vulkan_image_first_layer_view(vk(gpu), vk_image(image)));
+}
 gpu_view op_image_swizzled_view(s_gpu_backend *gpu, s_gpu_image *image, uint32_t swizzle)
 {
     return handle_cast<gpu_view>(vulkan_image_swizzled_view(vk(gpu), vk_image(image), vk_swizzle(swizzle)));
@@ -986,6 +990,10 @@ void op_cmd_reinterpret_7e3(s_gpu_backend *gpu, s_gpu_image *source, s_gpu_image
 {
     vulkan_cmd_reinterpret_7e3(vk(gpu), vk_image(source), vk_image(destination));
 }
+uint32_t op_cmd_decode_7e3(s_gpu_backend *gpu, s_gpu_image *source, s_gpu_image *destination)
+{
+    return source && destination ? vulkan_cmd_decode_7e3(vk(gpu), vk_image(source), vk_image(destination)) : 0;
+}
 uint32_t op_cmd_convert_pwl(s_gpu_backend *gpu, s_gpu_image *source, s_gpu_image *destination, uint32_t encode)
 {
     return vulkan_cmd_convert_pwl(vk(gpu), vk_image(source), vk_image(destination), encode);
@@ -998,6 +1006,14 @@ uint32_t op_cmd_pack_depth_stencil(s_gpu_backend *gpu, s_gpu_image *source, s_gp
 {
     return vulkan_cmd_pack_depth_stencil(vk(gpu), vk_image(source), vk_image(destination), float_depth);
 }
+#ifdef HALO3_64BIT
+uint32_t op_cmd_gather_depth(s_gpu_backend *gpu, s_gpu_image *source, s_gpu_image *destination,
+                             s_gpu_buffer *parameters, uint32_t offset, uint32_t width, uint32_t height)
+{
+    return vulkan_cmd_gather_depth(vk(gpu), vk_image(source), vk_image(destination), vulkan_gpu_native_buffer(parameters),
+                                   offset, width, height);
+}
+#endif
 void op_cmd_apply_display_gamma(s_gpu_backend *gpu, s_gpu_image *source, s_gpu_image *destination, s_gpu_buffer *ramp,
                                 uint32_t ramp_offset)
 {
@@ -1011,6 +1027,16 @@ uint32_t op_cmd_scale_image_rect(s_gpu_backend *gpu, s_gpu_image *source, s_gpu_
     static_assert(GPU_SCALE_IMAGE_PARAMETERS_SIZE == k_vulkan_scale_image_parameters_size, "resolve_scale.hlsl's");
     return vulkan_cmd_scale_image_rect(vk(gpu), vk_image(source), vk_image(destination), vulkan_gpu_native_buffer(parameters),
                                        parameters_offset, width, height);
+}
+uint32_t op_cmd_antialias(s_gpu_backend *gpu, s_gpu_image *source, s_gpu_image *destination,
+                          s_gpu_image *edges, s_gpu_image *weights, s_gpu_buffer *parameters,
+                          uint32_t offset, int32_t x, int32_t y, uint32_t width, uint32_t height)
+{
+    auto *buffer = vulkan_gpu_native_buffer(parameters);
+    if (!edges && !weights)
+        return vulkan_cmd_fxaa(vk(gpu), vk_image(source), vk_image(destination), buffer, offset, x, y, width, height);
+    return vulkan_cmd_smaa(vk(gpu), vk_image(source), vk_image(edges), vk_image(weights), vk_image(destination),
+                           buffer, offset, x, y, width, height);
 }
 
 // occlusion queries
@@ -1090,6 +1116,7 @@ const s_gpu_backend_ops k_ops = {
     op_image_view,
     op_image_sampled_view,
     op_image_array_view,
+    op_image_first_layer_view,
     op_image_swizzled_view,
     op_image_upload,
     op_sampler_create,
@@ -1147,6 +1174,7 @@ const s_gpu_backend_ops k_ops = {
     op_cmd_draw,
     op_cmd_draw_indexed,
     op_cmd_dispatch,
+    nullptr, // Linear updates already use gpu_fp_dispatch_memexport.
     op_cmd_memory_barrier,
     op_cmd_copy_buffer,
     op_cmd_copy_buffer_to_image,
@@ -1154,11 +1182,16 @@ const s_gpu_backend_ops k_ops = {
     op_cmd_readback,
     op_cmd_checkpoint,
     op_cmd_reinterpret_7e3,
+    op_cmd_decode_7e3,
     op_cmd_convert_pwl,
     op_cmd_downscale_image,
     op_cmd_pack_depth_stencil,
+#ifdef HALO3_64BIT
+    op_cmd_gather_depth,
+#endif
     op_cmd_apply_display_gamma,
     op_cmd_scale_image_rect,
+    op_cmd_antialias,
     op_occlusion_begin,
     op_occlusion_end,
     op_occlusion_result,
@@ -1188,15 +1221,47 @@ void vulkan_gpu_translate_dynamic_state(const s_gpu_graphics_state *state, s_vul
     vk_dynamic_state(*state, out);
 }
 
-#ifdef HALO3_64BIT
-extern "C" uint32_t vulkan_gpu_gather_depth(s_gpu_backend *gpu, s_gpu_image *source, s_gpu_image *destination,
-                                             s_gpu_buffer *parameters, uint32_t offset, uint32_t width, uint32_t height)
+#ifdef HALO3_DEV_MODE
+extern "C" void vulkan_cmd_dev_postfx(s_vulkan_backend *backend, s_vulkan_render_target *target,
+                                      int prepare_glass, float tilt_shift_strength,
+                                      const uint8_t *outline_mask, uint32_t outline_w, uint32_t outline_h,
+                                      uint32_t outline_rgba);
+extern "C" void vulkan_cmd_draw_overlay(s_vulkan_backend *backend, s_vulkan_render_target *target,
+                                        const uint8_t *atlas_rgba, uint32_t atlas_w, uint32_t atlas_h,
+                                        uint32_t atlas_generation,
+                                        const uint8_t *thumb_rgba, uint32_t thumb_w, uint32_t thumb_h,
+                                        uint32_t thumb_generation,
+                                        const s_gpu_overlay_vertex *verts, uint32_t vertex_count,
+                                        const uint16_t *indices, uint32_t index_count,
+                                        const s_gpu_overlay_cmd *cmds, uint32_t cmd_count);
+
+extern "C" void vulkan_gpu_dev_postfx(s_gpu_backend *gpu, s_gpu_render_target *target,
+                                      int prepare_glass, float tilt_shift_strength,
+                                      const uint8_t *outline_mask, uint32_t outline_w, uint32_t outline_h,
+                                      uint32_t outline_rgba)
 {
     s_vulkan_backend *backend = vulkan_gpu_native_backend(gpu);
-    if (backend == 0)
-        return 0;
-    return vulkan_cmd_gather_depth(backend, vk_image(source), vk_image(destination), vulkan_gpu_native_buffer(parameters),
-                                   offset, width, height);
+    if (backend == 0 || target == 0)
+        return;
+    vulkan_cmd_dev_postfx(backend, vk_target(target), prepare_glass, tilt_shift_strength,
+                          outline_mask, outline_w, outline_h, outline_rgba);
+}
+
+extern "C" void vulkan_gpu_draw_overlay(s_gpu_backend *gpu, s_gpu_render_target *target,
+                                        const uint8_t *atlas_rgba, uint32_t atlas_w, uint32_t atlas_h,
+                                        uint32_t atlas_generation,
+                                        const uint8_t *thumb_rgba, uint32_t thumb_w, uint32_t thumb_h,
+                                        uint32_t thumb_generation,
+                                        const s_gpu_overlay_vertex *verts, uint32_t vertex_count,
+                                        const uint16_t *indices, uint32_t index_count,
+                                        const s_gpu_overlay_cmd *cmds, uint32_t cmd_count)
+{
+    s_vulkan_backend *backend = vulkan_gpu_native_backend(gpu);
+    if (backend == 0 || target == 0)
+        return;
+    vulkan_cmd_draw_overlay(backend, vk_target(target), atlas_rgba, atlas_w, atlas_h, atlas_generation,
+                            thumb_rgba, thumb_w, thumb_h, thumb_generation,
+                            verts, vertex_count, indices, index_count, cmds, cmd_count);
 }
 #endif
 

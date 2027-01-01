@@ -1,4 +1,5 @@
 #include "memory/datum_index.h"
+#include "objects/object_types.h"
 #include "tag_files/tag_groups.h"
 #include "objects/object_reference_types.h"
 #include "memory/tls_data_arrays.h"
@@ -13,6 +14,7 @@
 #include "objects/objects.h"
 #include "objects/object_early_movers.h"
 #include "objects/scenery.h"
+#include "objects/object_pathfinding_policy_types.h"
 #include "scenario/scenario_objects.h"
 #include "math/matrix_math.h"
 #include "cache/cache_files.h"
@@ -34,7 +36,7 @@ void scenery_preprocess_root_node_matrix(long scenery_index, real_matrix4x3 *mat
     s_object_header *headers = (s_object_header *)object_header_data->data;
     s_scenery_object *scenery = (s_scenery_object *)headers[datum_index_to_absolute_index(scenery_index)].datum;
     unsigned int linked_object_index = scenery->linked_object_index;
-    if (linked_object_index != 0xffffffff && object_try_and_get_and_verify_type(linked_object_index, 0xffffffff) != 0)
+    if (linked_object_index != 0xffffffff && object_try_and_get_and_verify_type(linked_object_index, _object_mask_all) != 0)
     {
         s_scenery_object *linked_object =
             (s_scenery_object *)headers[datum_index_to_absolute_index(linked_object_index)].datum;
@@ -62,7 +64,7 @@ void scenery_animation_clear_pending_index(long scenery_index)
 
 void scenery_place(long scenery_index, s_scenario_scenery *scenario_scenery)
 {
-    short pathfinding_policy = 3;
+    short pathfinding_policy = _object_pathfinding_policy_none;
     s_scenery_object *scenery = (s_scenery_object *)object_get_and_verify_type(scenery_index, _object_mask_scenery);
     scenery->object.flag_bits.set(_object_data_flag_22, false);
     scenery->object.flag_bits.set(_object_data_flag_23, false);
@@ -70,32 +72,32 @@ void scenery_place(long scenery_index, s_scenario_scenery *scenario_scenery)
     {
         switch (scenario_scenery->pathfinding_policy)
         {
-        case 0:
+        case _scenario_pathfinding_policy_tag_default:
             pathfinding_policy =
                 TAG_GET('scen', s_scenery_definition, scenery->object.definition_index)->pathfinding_policy;
             break;
-        case 1:
-            pathfinding_policy = 2;
+        case _scenario_pathfinding_policy_dynamic:
+            pathfinding_policy = _object_pathfinding_policy_dynamic;
             break;
-        case 2:
-            pathfinding_policy = 0;
+        case _scenario_pathfinding_policy_cut_out:
+            pathfinding_policy = _object_pathfinding_policy_cut_out;
             break;
-        case 3:
-            pathfinding_policy = 1;
+        case _scenario_pathfinding_policy_standard:
+            pathfinding_policy = _object_pathfinding_policy_static;
             break;
         default:
-            pathfinding_policy = 3;
+            pathfinding_policy = _object_pathfinding_policy_none;
             break;
         }
     }
     scenery->pathfinding_policy = pathfinding_policy;
     switch (pathfinding_policy)
     {
-    case 1:
+    case _object_pathfinding_policy_static:
         scenery->object.flag_bits.set(_object_data_flag_22, true);
         // fall through
-    case 0:
-    case 3:
+    case _object_pathfinding_policy_cut_out:
+    case _object_pathfinding_policy_none:
         scenery->object.flag_bits.set(_object_data_flag_23, true);
         break;
     }
@@ -142,7 +144,7 @@ short scenery_animation_get_ticks_remaining_for_scripting(long scenery_index)
     if (scenery_index != -1)
     {
         s_object_header *header = object_header_get(scenery_index);
-        if (header->object_type == 6)
+        if (header->object_type == _object_type_scenery)
         {
             s_scenery_object *scenery = (s_scenery_object *)header->datum;
             unsigned short animation_manager_offset = (unsigned short)scenery->object.animation.offset;
@@ -188,17 +190,22 @@ bool scenery_new(long scenery_index, object_placement_data *placement_data, bool
     scenery->pathfinding_policy = 3;
     ::object_set_at_rest(scenery_index, true);
     scenery_animation_start_idle(scenery_index);
+    enum e_scenery_flags
+    {
+        _scenery_created_from_scenario_bit = 2,
+        _scenery_has_physics_bit = 3
+    };
     scenery->flags = 0;
     if ((placement_data->flags & 64) != 0)
-        scenery->flags = scenery->flags | 4;
+        scenery->flags |= FLAG(_scenery_created_from_scenario_bit);
     else
-        scenery->flags = scenery->flags & 0xfffffffb;
+        scenery->flags &= ~FLAG(_scenery_created_from_scenario_bit);
     long linked_definition_index = definition->model.index;
     if (linked_definition_index != -1)
     {
         s_model_definition *linked_definition = (s_model_definition *)tag_get(0, linked_definition_index);
         if ((definition->scenery_flags & 1) != 0 || linked_definition->physics_model_index != -1)
-            scenery->flags = scenery->flags | 8;
+            scenery->flags |= FLAG(_scenery_has_physics_bit);
     }
     return true;
 }

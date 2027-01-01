@@ -1,4 +1,5 @@
 #include "objects/object_render_state_tls.h"
+#include "objects/object_types.h"
 #include "render/render_visibility_collection_imports.h"
 #include "rasterizer/rasterizer_main_runtime_globals.h"
 #include "visibility/visibility_globals.h"
@@ -116,7 +117,7 @@ extern "C" void render_visibility_compute_object_state(long object_index, s_rend
     s_object_definition *definition = TAG_GET('obje', s_object_definition, object->definition_index);
     if (info->shader_extern_info == 0)
         return;
-    if (((1 << header->object_type) & 0x1003) != 0)
+    if (((1 << header->object_type) & _object_mask_unit) != 0)
     {
         info->shader_extern_info->camouflage =
             (unsigned char)(PIN(((unit_datum *)object)->unit.active_camouflage, k_visibility_zero, k_visibility_one) *
@@ -300,7 +301,7 @@ extern "C" bool render_visibility_update_object(long object_index, float distanc
         long absolute_object_index = datum_index_to_absolute_index(object_index);
         short instance_index = -1;
         object_header_datum *header = object_header_get(object_index);
-        if (header->object_type == 6)
+        if (header->object_type == _object_type_scenery)
             instance_index = (short)((s_scenery_object *)header->datum)->instance_index;
         info->scenery_instance_index = instance_index;
         real_matrix4x3 *node_matrices;
@@ -427,10 +428,10 @@ long render_visibility_add_object_to_items(long object_index, long view_index, b
     {
         s_object_hierarchy *hierarchy = &c_visible_items::m_items.hierarchies.entries[hierarchy_index];
         hierarchy->region_cluster_bitvector_index = 0xffff;
-        SET_BIT(hierarchy->flags, 3, true);
-        SET_BIT(hierarchy->flags, 2, true);
-        SET_BIT(hierarchy->flags, 0, lit);
-        SET_BIT(hierarchy->flags, 1, shadow);
+        SET_BIT(hierarchy->flags, _object_hierarchy_render_bit, true);
+        SET_BIT(hierarchy->flags, _object_hierarchy_visible_bit, true);
+        SET_BIT(hierarchy->flags, _object_hierarchy_lit_bit, lit);
+        SET_BIT(hierarchy->flags, _object_hierarchy_casts_shadow_bit, shadow);
     }
     render_visibility_collection_object_marker_end();
     return hierarchy_index;

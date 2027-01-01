@@ -17,6 +17,14 @@ static_assert(sizeof(squads_area_zone_set_entry) == 0xa, "task_area_entry_size")
 static_assert(offsetof(squads_area_zone_set_entry, zone_index) == 0x6, "task_area_zone_offset");
 static_assert(offsetof(squads_area_zone_set_entry, area_index) == 0x8, "task_area_index_offset");
 
+enum e_task_follow_mode
+{
+    _task_follow_mode_none = 0,
+    _task_follow_mode_player = 1,
+    _task_follow_mode_squad = 2,
+    _task_follow_mode_lead_player = 3
+};
+
 // Scenario objective/tag task layouts shared by objectives.cpp and actors.cpp.
 struct s_task
 {

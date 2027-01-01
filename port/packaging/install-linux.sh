@@ -127,16 +127,84 @@ fetch_release() {
             json=$("${curl[@]}" --max-filesize 2097152 -H 'User-Agent: halo3-pc-updater' \
                 -H 'Accept: application/vnd.github+json' "$api_url") \
                 || die "Could not fetch Halo 3 releases."
-            tag=$(python3 -c '
-import json, sys
-for rel in json.load(sys.stdin):
-    if not isinstance(rel, dict) or rel.get("draft"):
-        continue
-    names = {a.get("name", "") for a in rel.get("assets", [])}
-    if "Halo3-x86_64.AppImage" in names:
-        print(rel.get("tag_name", ""))
-        break
-' <<< "$json")
+            tag=$(awk '
+function skip_ws() { while (p <= n && substr(s,p,1) ~ /[ \t\r\n]/) p++ }
+function read_str(   r,c) {
+    p++; r=""
+    while (p <= n) {
+        c = substr(s,p,1); p++
+        if (c == "\"") return r
+        if (c == "\\") { c = substr(s,p,1); p++; r = r c }
+        else r = r c
+    }
+    return r
+}
+function skip_val(   c,d) {
+    skip_ws(); c = substr(s,p,1)
+    if (c == "\"") { read_str(); return }
+    if (c == "{" || c == "[") {
+        d = 0
+        while (p <= n) {
+            c = substr(s,p,1)
+            if (c == "\"") { read_str(); continue }
+            if (c == "{" || c == "[") d++
+            else if (c == "}" || c == "]") { d--; if (d == 0) { p++; return } }
+            p++
+        }
+        return
+    }
+    while (p <= n && substr(s,p,1) !~ /[,}\][ \t\r\n]/) p++
+}
+function read_lit(   start) {
+    skip_ws(); start = p
+    while (p <= n && substr(s,p,1) !~ /[,}\][ \t\r\n]/) p++
+    return substr(s, start, p - start)
+}
+function parse_assets(   has_app,k,aname) {
+    has_app = 0
+    skip_ws(); if (substr(s,p,1) != "[") { skip_val(); return 0 }
+    p++
+    while (p <= n) {
+        skip_ws(); if (substr(s,p,1) == "]") { p++; break }
+        if (substr(s,p,1) == ",") { p++; continue }
+        if (substr(s,p,1) != "{") { skip_val(); continue }
+        p++; aname = ""
+        while (p <= n) {
+            skip_ws(); if (substr(s,p,1) == "}") { p++; break }
+            if (substr(s,p,1) == ",") { p++; continue }
+            if (substr(s,p,1) != "\"") { p++; continue }
+            k = read_str(); skip_ws(); if (substr(s,p,1) == ":") p++; skip_ws()
+            if (k == "name" && substr(s,p,1) == "\"") aname = read_str()
+            else skip_val()
+        }
+        if (aname == "Halo3-x86_64.AppImage") has_app = 1
+    }
+    return has_app
+}
+BEGIN { RS="\0" }
+{ s = s $0 }
+END {
+    n = length(s); p = 1; skip_ws()
+    if (substr(s,p,1) != "[") exit 1
+    p++
+    while (p <= n) {
+        skip_ws(); if (substr(s,p,1) == "]") break
+        if (substr(s,p,1) == ",") { p++; continue }
+        if (substr(s,p,1) != "{") { skip_val(); continue }
+        p++; tag = ""; draft = 0; has_app = 0
+        while (p <= n) {
+            skip_ws(); if (substr(s,p,1) == "}") { p++; break }
+            if (substr(s,p,1) == ",") { p++; continue }
+            if (substr(s,p,1) != "\"") { p++; continue }
+            k = read_str(); skip_ws(); if (substr(s,p,1) == ":") p++; skip_ws()
+            if (k == "tag_name" && substr(s,p,1) == "\"") tag = read_str()
+            else if (k == "draft") draft = (read_lit() == "true")
+            else if (k == "assets") has_app = parse_assets()
+            else skip_val()
+        }
+        if (!draft && has_app && tag != "") { print tag; exit 0 }
+    }
+}' <<< "$json")
             [[ -n $tag ]] || die "Could not find a Halo 3 release or pre-release."
         else
             latest=$("${curl[@]}" -fI -o /dev/null -w '%{url_effective}' "$releases/latest")

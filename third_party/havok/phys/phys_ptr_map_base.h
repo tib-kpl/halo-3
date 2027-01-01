@@ -18,7 +18,6 @@ public:
     K get_with_default(K key, K fallback_value) const;
     Iterator get_iterator() const;
     K get_bvh_key(Iterator iterator) const;
-    // March 0x834635b0 / 0x83464aa8: the values follow the key table.
     __forceinline K get_map_value(Iterator iterator) const
     {
         int index = static_cast<int>(reinterpret_cast<uintptr_t>(iterator));

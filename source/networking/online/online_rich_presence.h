@@ -3,7 +3,7 @@
 
 #include <stddef.h>
 
-// Data defined in tu/networkinglibxbox/online_rich_presence.cpp that other units use.
+// Data defined in source/networking/online/online_rich_presence.cpp that other units use.
 
 struct s_presence_contexts
 {

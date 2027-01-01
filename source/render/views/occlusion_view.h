@@ -3,7 +3,6 @@
 
 #include "render/views/lightmap_shadows_view.h"
 
-// March constructor 0x8243e120 constructs the lightmap-shadows base.
 // This view is embedded in the player-view state.
 class c_occlusion_view : public c_lightmap_shadows_view
 {

@@ -327,9 +327,15 @@ PORT_MS_ABI int guide_ingame_frame(guide_view *view, int drawable)
     if (__atomic_load_n(&g_ingame.live, __ATOMIC_RELAXED) != drawable)
         __atomic_store_n(&g_ingame.live, drawable, __ATOMIC_RELEASE);
     samples_run();
-    const unsigned long session = showing_session();
-    if (session == 0)
-        return 0;
+    unsigned long session = showing_session();
+    if (session == 0) {
+        if (drawable) {
+            guide_maybe_prompt_live_claim();
+            session = showing_session();
+        }
+        if (session == 0)
+            return 0;
+    }
     // the view the renderer keeps is rebuilt only when something shown changed
     if (!(view->open && view->session == session && view->revision == guide_revision())) {
         const char *grids[GUIDE_PANES] = { 0 };

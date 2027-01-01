@@ -1,4 +1,6 @@
 #include "interface/user_interface_networking.h"
+#include "interface/gui_game_mode_types.h"
+#include "interface/session_game_mode_types.h"
 #include "networking/online/online_cached_user.h"
 #include "networking/logic/network_search_types.h"
 #include "interface/gui_screens/game_details/load_game_details_screen_message.h"
@@ -109,17 +111,23 @@ e_render_data_size c_gui_game_details::get_render_data_size()
 bool c_gui_game_details_menu_datasource::get_string_id_value(long element_handle, long value_name, long *value)
 {
     bool result = false;
+    enum
+    {
+        _game_details_option_join = 0,
+        _game_details_option_invite = 1,
+        _game_details_option_cant_invite = 2,
+    };
     switch (element_handle)
     {
-    case 0:
+    case _game_details_option_join:
         *value = _game_details_string_option_join;
         result = true;
         break;
-    case 1:
+    case _game_details_option_invite:
         *value = _game_details_string_option_invite;
         result = true;
         break;
-    case 2:
+    case _game_details_option_cant_invite:
         *value = _game_details_string_option_cantinvite;
         result = true;
         break;
@@ -318,12 +326,12 @@ void c_gui_game_details_info_datasource::show_only_necessary_fields(const s_netw
     kind = config->details.kind;
     switch (kind)
     {
-    case 0:
+    case _gui_game_mode_campaign:
         flags[_game_details_info_row_level] = 1;
         flags[_game_details_info_row_difficulty] = 1;
         break;
-    case 1:
-        if (config->details.variant == 3)
+    case _gui_game_mode_matchmaking:
+        if (config->details.variant == _session_game_mode_in_game)
         {
             flags[_game_details_info_row_score_to_win] = 1;
             flags[_game_details_info_row_leading_score] = 1;
@@ -331,8 +339,8 @@ void c_gui_game_details_info_datasource::show_only_necessary_fields(const s_netw
         }
         flags[_game_details_info_row_playlist] = 1;
         break;
-    case 2:
-        if (config->details.variant == 3)
+    case _gui_game_mode_multiplayer:
+        if (config->details.variant == _session_game_mode_in_game)
         {
             flags[_game_details_info_row_score_to_win] = 1;
             flags[_game_details_info_row_leading_score] = 1;
@@ -344,11 +352,11 @@ void c_gui_game_details_info_datasource::show_only_necessary_fields(const s_netw
         flags[_game_details_info_row_map] = 1;
         flags[_game_details_info_row_map_variant] = 1;
         break;
-    case 3:
+    case _gui_game_mode_mapeditor:
         flags[_game_details_info_row_map] = 1;
         flags[_game_details_info_row_map_variant] = 1;
         break;
-    case 4:
+    case _gui_game_mode_theater:
         flags[_game_details_info_row_film] = 1;
         break;
     }
@@ -638,19 +646,19 @@ extern "C" bool parse_game_mode_name(c_gui_screen_widget *screen, wchar_t *desti
     c_static_wchar_string<1024> text;
     switch (static_cast<c_gui_game_details *>(screen)->m_game_details.details.kind)
     {
-    case 0:
+    case _gui_game_mode_campaign:
         gui_game_details_global_string_get(_game_details_string_campaign, &text);
         break;
-    case 2:
+    case _gui_game_mode_multiplayer:
         gui_game_details_global_string_get(_game_details_string_custom_game, &text);
         break;
-    case 1:
+    case _gui_game_mode_matchmaking:
         gui_game_details_global_string_get(_game_details_string_matchmaking, &text);
         break;
-    case 3:
+    case _gui_game_mode_mapeditor:
         gui_game_details_global_string_get(_game_details_string_mapeditor, &text);
         break;
-    case 4:
+    case _gui_game_mode_theater:
         gui_game_details_global_string_get(_game_details_string_theater, &text);
         break;
     default:
@@ -671,22 +679,22 @@ extern "C" bool parse_game_status_text(c_gui_screen_widget *screen, wchar_t *des
     bool success = false;
     switch (static_cast<short>(static_cast<c_gui_game_details *>(screen)->m_game_details.details.variant))
     {
-    case 0:
+    case _session_game_mode_none:
         screen->get_string_by_string_id(_game_details_string_status_info_leaving, &text);
         break;
-    case 2:
+    case _session_game_mode_pregame:
         screen->get_string_by_string_id(_game_details_string_status_info_in_pregame_lobby, &text);
         break;
-    case 1:
+    case _session_game_mode_matchmaking:
         screen->get_string_by_string_id(_game_details_string_status_info_matchmaking, &text);
         break;
-    case 3:
+    case _session_game_mode_in_game:
         switch (static_cast<c_gui_game_details *>(screen)->m_game_details.details.kind)
         {
-        case 3:
+        case _gui_game_mode_mapeditor:
             screen->get_string_by_string_id(_game_details_string_status_info_editing_map, &text);
             break;
-        case 4:
+        case _gui_game_mode_theater:
             screen->get_string_by_string_id(_game_details_string_status_info_watching_a_film, &text);
             break;
         default:
@@ -694,7 +702,7 @@ extern "C" bool parse_game_status_text(c_gui_screen_widget *screen, wchar_t *des
             break;
         }
         break;
-    case 4:
+    case _session_game_mode_postgame:
         screen->get_string_by_string_id(_game_details_string_status_info_in_postgame_lobby, &text);
         break;
     }
@@ -717,20 +725,20 @@ extern "C" bool parse_difficulty_name(c_gui_screen_widget *screen, wchar_t *dest
     bool success = false;
     switch (static_cast<c_gui_game_details *>(screen)->m_game_details.details.campaign_difficulty)
     {
-    case 0:
-        gui_game_details_global_string_get(281, &text);
+    case _campaign_difficulty_level_easy:
+        gui_game_details_global_string_get(STRING_ID(global, easy), &text);
         break;
-    case 1:
-        gui_game_details_global_string_get(173, &text);
+    case _campaign_difficulty_level_normal:
+        gui_game_details_global_string_get(STRING_ID(global, normal), &text);
         break;
-    case 2:
-        gui_game_details_global_string_get(282, &text);
+    case _campaign_difficulty_level_heroic:
+        gui_game_details_global_string_get(STRING_ID(global, heroic), &text);
         break;
-    case 3:
-        gui_game_details_global_string_get(283, &text);
+    case _campaign_difficulty_level_legendary:
+        gui_game_details_global_string_get(STRING_ID(global, legendary), &text);
         break;
     default:
-        gui_game_details_global_string_get(173, &text);
+        gui_game_details_global_string_get(STRING_ID(global, normal), &text);
         break;
     }
     if (text.length() > 0)
@@ -1037,7 +1045,7 @@ bool c_gui_game_details::handle_controller_input_message(const c_controller_inpu
                                                                     (char const *)(0), 0);
                     if (storage)
                     {
-                        long name = tls_game_globals()->options.game_mode == 3
+                        long name = tls_game_globals()->options.game_mode == _game_mode_mainmenu
                                         ? _game_details_string_player_select
                                         : _game_details_string_scoreboard_player_select;
                         long screen_name = get_name();

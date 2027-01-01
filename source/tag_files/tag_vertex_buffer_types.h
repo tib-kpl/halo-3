@@ -6,7 +6,6 @@
 #include "rasterizer/rasterizer_vertex_buffer.h"
 #include "rasterizer/rasterizer_index_buffer.h"
 
-// March tag_vertex_buffers.cpp:1727..1783 and the corresponding typed-interop getters.
 struct s_render_vertex_buffer_descriptor
 {
     long vertex_count;

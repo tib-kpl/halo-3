@@ -340,7 +340,5 @@ extern "C" void game_sound_transmission_update_sources(const game_sound_transmis
     }
 }
 
-// Address 0x5bec98 holds a bare blr shared by the folded empty tracker callbacks: the impulse channel
-// probe is an empty body (the March release map merges it with the other stubs; the four tracker-table
-// slots in game_sound.cpp all point at 0x825bec98).
+// Empty tracker callback stub for impulse channel slots.
 void object_impulse_playing_in_channel(long, long, long, void *) {}

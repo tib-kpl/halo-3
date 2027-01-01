@@ -190,12 +190,111 @@ static_assert(sizeof(actor_morph_data) == 0x18, "actor_morph_data_size");
 static_assert(sizeof(actor_situation) == 0xc, "actor_situation_size");
 static_assert(offsetof(actor_situation, close_enemy) == 8, "actor_situation_close_enemy_offset");
 
+enum e_actor_runtime_flags
+{
+    _actor_flag_moving_bit = 0,
+    _actor_flag_steering_to_look_bit = 1,
+    _actor_flag_crouching_bit = 2,
+    _actor_flag_stuck_bit = 3,
+    _actor_flag_moving_hint_bit = 4,
+    _actor_flag_persistent_override_bit = 5,
+    _actor_flag_moving_obstacle_avoidance_bit = 6,
+    _actor_flag_posing_bit = 7,
+    _actor_flag_weapon_lowered_bit = 8,
+    _actor_flag_allow_facing_override_bit = 9,
+    _actor_flag_exact_facing_bit = 10,
+    _actor_flag_aim_valid_bit = 11,
+    _actor_flag_special_fire_overcharge_bit = 12,
+    _actor_flag_secondary_trigger_bit = 13,
+    _actor_flag_special_fire_secondary_bit = 14,
+    _actor_flag_burst_moving_bit = 15,
+    _actor_flag_target_visible_bit = 16,
+    _actor_flag_target_occluded_bit = 17,
+    _actor_flag_high_arc_aim_bit = 18,
+    _actor_flag_bombardment_bit = 19,
+    _actor_flag_suppress_fire_bit = 20,
+    _actor_flag_grenade_uncover_bit = 21,
+    _actor_flag_grenade_ignore_los_bit = 22,
+    _actor_flag_wants_to_fire_bit = 23,
+    _actor_flag_ballistic_aim_bit = 24,
+    _actor_flag_sprinting_bit = 26,
+    _actor_flag_idle_stationary_bit = 27,
+    _actor_flag_short_path_bit = 28,
+    _actor_flag_equipment_target_valid_bit = 30,
+    _actor_flag_flood_tank_close_bit = 31
+};
+
+enum e_actor_runtime_flag_masks
+{
+    _actor_flag_moving = 1 << _actor_flag_moving_bit,
+    _actor_flag_steering_to_look = 1 << _actor_flag_steering_to_look_bit,
+    _actor_flag_crouching = 1 << _actor_flag_crouching_bit,
+    _actor_flag_stuck = 1 << _actor_flag_stuck_bit,
+    _actor_flag_moving_hint = 1 << _actor_flag_moving_hint_bit,
+    _actor_flag_persistent_override = 1 << _actor_flag_persistent_override_bit,
+    _actor_flag_moving_obstacle_avoidance = 1 << _actor_flag_moving_obstacle_avoidance_bit,
+    _actor_flag_posing = 1 << _actor_flag_posing_bit,
+    _actor_flag_weapon_lowered = 1 << _actor_flag_weapon_lowered_bit,
+    _actor_flag_allow_facing_override = 1 << _actor_flag_allow_facing_override_bit,
+    _actor_flag_exact_facing = 1 << _actor_flag_exact_facing_bit,
+    _actor_flag_aim_valid = 1 << _actor_flag_aim_valid_bit,
+    _actor_flag_special_fire_overcharge = 1 << _actor_flag_special_fire_overcharge_bit,
+    _actor_flag_secondary_trigger = 1 << _actor_flag_secondary_trigger_bit,
+    _actor_flag_special_fire_secondary = 1 << _actor_flag_special_fire_secondary_bit,
+    _actor_flag_burst_moving = 1 << _actor_flag_burst_moving_bit,
+    _actor_flag_target_visible = 1 << _actor_flag_target_visible_bit,
+    _actor_flag_target_occluded = 1 << _actor_flag_target_occluded_bit,
+    _actor_flag_high_arc_aim = 1 << _actor_flag_high_arc_aim_bit,
+    _actor_flag_bombardment = 1 << _actor_flag_bombardment_bit,
+    _actor_flag_suppress_fire = 1 << _actor_flag_suppress_fire_bit,
+    _actor_flag_grenade_uncover = 1 << _actor_flag_grenade_uncover_bit,
+    _actor_flag_grenade_ignore_los = 1 << _actor_flag_grenade_ignore_los_bit,
+    _actor_flag_wants_to_fire = 1 << _actor_flag_wants_to_fire_bit,
+    _actor_flag_ballistic_aim = 1 << _actor_flag_ballistic_aim_bit,
+    _actor_flag_sprinting = 1 << _actor_flag_sprinting_bit,
+    _actor_flag_idle_stationary = 1 << _actor_flag_idle_stationary_bit,
+    _actor_flag_short_path = 1 << _actor_flag_short_path_bit,
+    _actor_flag_equipment_target_valid = 1 << _actor_flag_equipment_target_valid_bit
+};
+
+enum e_actor_target_flags
+{
+    _actor_target_flag_threatening_bit = 0,
+    _actor_target_flag_marker_chosen_bit = 1,
+    _actor_target_flag_locked_bit = 2,
+    _actor_target_flag_forced_bit = 3,
+
+    _actor_target_flag_threatening = 1 << _actor_target_flag_threatening_bit,
+    _actor_target_flag_marker_chosen = 1 << _actor_target_flag_marker_chosen_bit,
+    _actor_target_flag_locked = 1 << _actor_target_flag_locked_bit,
+    _actor_target_flag_forced = 1 << _actor_target_flag_forced_bit
+};
+
+enum e_actor_vehicle_entry_flags
+{
+    _actor_vehicle_entry_flag_ready_bit = 1,
+    _actor_vehicle_entry_flag_seat_reserved_bit = 2,
+
+    _actor_vehicle_entry_flag_ready = 1 << _actor_vehicle_entry_flag_ready_bit,
+    _actor_vehicle_entry_flag_seat_reserved = 1 << _actor_vehicle_entry_flag_seat_reserved_bit
+};
+
+enum e_actor_cover_flags
+{
+    _actor_cover_flag_covered_bit = 0,
+    _actor_cover_flag_announced_bit = 1,
+
+    _actor_cover_flag_covered = 1 << _actor_cover_flag_covered_bit,
+    _actor_cover_flag_announced = 1 << _actor_cover_flag_announced_bit,
+    _actor_cover_flag_mask = _actor_cover_flag_covered | _actor_cover_flag_announced
+};
+
 // Actor state stored in the actor_data pool.
 struct actor_datum
 {
     short identifier; // datum salt
     struct
-    { // March actor->meta
+    {
         short type;
         bool update_valid;
         bool swarm;
@@ -270,11 +369,7 @@ struct actor_datum
     unsigned char search_active;
     bool blind;
     unsigned char deaf;
-    union
-    {
-        bool use_object;
-        bool combat_flag339;
-    };
+    bool use_object;
     bool deployed_turret;
     bool combat_active; // actor_combat_status_update latches combat status >= 7
     bool weapon_lowered;
@@ -282,7 +377,7 @@ struct actor_datum
     {
         bool weapon_up;
         bool lower_weapon_blocked_a;
-    }; // ai_scripting_set_weapon_up (March stb 818)
+    };
     bool avoidance_disabled;
     bool searching;
     union
@@ -295,7 +390,7 @@ struct actor_datum
     union
     {
         signed char cover_flags;
-        // covered is the low two bits (actor_set_covered: cover_flags |= 1, &= ~2; retail 0x825308e0 rlwimi r6,r7,0,30,31);
+        // covered occupies the low two bits (set via cover_flags |= 1, &= ~2);
         // the console allocates bit-fields from the most significant bit, x86 from the least.
         struct
         {
@@ -309,23 +404,11 @@ struct actor_datum
     short berserk_ticks;
     short cover_index;
     actor_position_data position;
-    union
-    {
-        bool airborne;
-        bool combat_flag380;
-    };
-    union
-    {
-        bool underwater;
-        bool combat_flag381;
-    };
+    bool airborne;
+    bool underwater;
     bool variable_up;
     bool driver;
-    union
-    {
-        bool passenger;
-        bool combat_flag384;
-    };
+    bool passenger;
     union
     {
         bool controlling_other_unit;
@@ -432,9 +515,9 @@ struct actor_datum
     long cover_friend_actor_index;
     unsigned short cover_friend_behavior;
     short cover_friend_timer;
-    long danger_zone_tracking_start_time; // (March 0x534)
-    long danger_zone_tracking_last_time; // (March 0x538)
-    short activity_index; // March assert actor->activity.activity_index
+    long danger_zone_tracking_start_time;
+    long danger_zone_tracking_last_time;
+    short activity_index;
     short activity_variant;
     short activity_parameter;
     bool activity_flag;
@@ -479,7 +562,7 @@ struct actor_datum
     bool pathfinding_type;
     long charge_deactivate_time;
     struct
-    { // March actor->firing_positions
+    {
         bool firing_position_locked;
         bool flying;
         bool goal_area_valid;
@@ -548,7 +631,7 @@ struct actor_datum
         bool throttle_override_valid; // scripted vehicle throttle (ai_vehicles, actor_moving, vehicle movement)
         float throttle_override;
         bool lower_weapon_blocked_b;
-        bool combat_flag665;
+        bool bombardment_requested;
         bool suppress_burst_aiming;
         bool ready;
         union
@@ -577,7 +660,7 @@ struct actor_datum
     };
     c_ai_action action;
     long flags;
-    c_destination_orders destination_orders; // March actor->control.path.destination_orders
+    c_destination_orders destination_orders;
     union
     {
         short path_state;
@@ -643,7 +726,7 @@ struct actor_datum
             real_vector3d vehicle_throttle;
             real_vector3d previous_throttle;
         };
-        turn_info vehicle_turn; // directional ground vehicles (March debug_warthog_turn_info)
+        turn_info vehicle_turn;
         ground_steering_state ground_steering; // nondirectional ground vehicles and the giant scarab
     };
     short attention_level;
@@ -664,11 +747,7 @@ struct actor_datum
         short zigzag_timer;
     };
     short emotion_type; // ai_dialogue sets it with the emotion of a dialogue event
-    union
-    {
-        short weapon_flags;
-        short weapon_flag908;
-    };
+    short weapon_flags;
     union
     {
         short target_state;
@@ -724,7 +803,7 @@ struct actor_datum
     {
         short current_fire_target_type;
         unsigned short firing_type;
-    }; // March actor->control.current_fire_target_type
+    };
     union
     {
         long current_fire_target_prop_index;

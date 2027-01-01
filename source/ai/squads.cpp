@@ -1,4 +1,5 @@
 #include "ai/ai_tls_data.h"
+#include "objects/object_types.h"
 #include "ai/squad_data.h"
 #include "objects/object_header.h"
 #include "ai/actor_type_flood_types.h"
@@ -182,7 +183,6 @@ struct s_squads_update_iterator
     long index;
 };
 
-// March 2007 calls this out of line from squad_update_style; it is static there with no map row.
 inline void style_flags_inhibit_behaviors(s_style_flags *flags, short inhibit)
 {
     flags->set_all();
@@ -603,9 +603,9 @@ void squad_new(squad_definition *definition)
     squad->flags = 0;
     squad->flags = (definition->flags >> 1) & 1;
     if ((long)definition->flags & 4)
-        squad->flags |= 2;
+        squad->flags |= _squad_flag_deaf;
     else
-        squad->flags &= ~2;
+        squad->flags &= ~_squad_flag_deaf;
     squad->first_actor_index = -1;
     squad->inactive_ticks = 0;
     squad->status_level = 0;
@@ -742,32 +742,32 @@ short squad_placement_find_seat(long unit_index, short seat_type, long *selected
                 {
                     switch (seat_type)
                     {
-                    case 0:
+                    case _ai_seat_type_default:
                         if (type != 3 && type != 4)
                             usable = true;
                         break;
-                    case 1:
+                    case _ai_seat_type_passenger:
                         if (type == 1)
                             usable = true;
                         break;
-                    case 2:
+                    case _ai_seat_type_gunner:
                         if (type == 2)
                             usable = true;
                         break;
-                    case 3:
+                    case _ai_seat_type_driver:
                         if (type == 5)
                             usable = true;
                         break;
-                    case 4:
+                    case _ai_seat_type_small_cargo:
                         if (type == 3)
                             usable = true;
                         break;
-                    case 5:
+                    case _ai_seat_type_large_cargo:
                         if (type == 4)
                             usable = true;
                         break;
-                    case 6:
-                    case 7:
+                    case _ai_seat_type_no_driver:
+                    case _ai_seat_type_no_vehicle:
                         ASSERT(false);
                         break;
                     default:
@@ -811,7 +811,7 @@ long squad_placement_find_vehicle(short vehicle_type, short seat_type, long firs
                 &scenario_data->vehicle_palette, vehicle_type, sizeof(scenario_object_palette_entry));
         while (vehicle_index != -1)
         {
-            vehicle_datum *vehicle = ((vehicle_datum *)object_get_and_verify_type(vehicle_index, 2));
+            vehicle_datum *vehicle = ((vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle));
             if (vehicle_type_definition->object.index == vehicle->object.definition_index)
             {
                 short preference = 0;
@@ -870,11 +870,11 @@ void ai_handle_squad_placement(long squad_index)
     squad_definition *definition = (squad_definition *)tag_block_get_element_with_size(
         &(global_scenario_get())->squads, datum_index_to_absolute_index(squad_index), sizeof(squad_definition));
     scenario *scenario_data = global_scenario_get();
-    if (!(squad->flags & 4))
+    if (!(squad->flags & _squad_flag_placed))
     {
         c_static_flags<160> flags;
         flags.clear();
-        squad->flags |= 4;
+        squad->flags |= _squad_flag_placed;
         if (definition->parent_index != -1)
         {
             squad_group_datum *group =
@@ -1139,7 +1139,7 @@ void squad_group_test_activation(long squad_group_index)
     for (long squad_index = group->first_squad_index; squad_index != NONE;)
     {
         squad_datum *squad = DATUM_GET_ABSOLUTE(squad_data, squad_datum, squad_index);
-        activate |= (squad->flags & 0x80) != 0;
+        activate |= (squad->flags & _squad_flag_active) != 0;
         squad_index = squad->next_squad_index;
     }
     if (activate && !group->active)
@@ -1174,7 +1174,7 @@ void squad_group_update_status(long squad_group_index)
         squad_datum *squad = DATUM_GET_ABSOLUTE(squad_data, squad_datum, squad_index);
         strength += squad->strength;
         reserved_count += squad->reserved_count;
-        alerted |= (squad->flags & 32) != 0;
+        alerted |= (squad->flags & _squad_flag_in_combat) != 0;
         group->active_count += squad->active_count;
         if (squad->active_count > 0.0f)
             weighted_status += squad->status * squad->active_count;
@@ -1257,7 +1257,7 @@ static __forceinline placement_properties *squads_character_placement_properties
 static __forceinline unsigned long squads_game_skull_flags()
 {
     unsigned long flags;
-    if (game_globals->options.game_mode == 1)
+    if (game_globals->options.game_mode == _game_mode_campaign)
         flags = game_globals->options.active_skulls;
     else
         flags = 0;
@@ -1269,14 +1269,14 @@ extern "C" void major_upgrade_chance(long character_index, short type, bool *__r
     placement_properties *properties = squads_character_placement_properties_get(character_index);
     if (properties)
     {
-        short difficulty = game_globals->options.game_mode == 1 ? game_globals->options.campaign_difficulty : 1;
+        short difficulty = game_globals->options.game_mode == _game_mode_campaign ? game_globals->options.campaign_difficulty : 1;
         switch (type)
         {
-        case 3:
+        case _squad_major_upgrade_none:
             *is_random = false;
             *force_major = false;
             break;
-        case 4:
+        case _squad_major_upgrade_all:
             if (properties->high[difficulty] > 0.0f)
             {
                 *is_random = false;
@@ -1288,11 +1288,11 @@ extern "C" void major_upgrade_chance(long character_index, short type, bool *__r
                 *random_chance = 0.0f;
             }
             break;
-        case 1:
+        case _squad_major_upgrade_few:
             *is_random = true;
             *random_chance = properties->low[difficulty];
             break;
-        case 2:
+        case _squad_major_upgrade_many:
             *is_random = true;
             *random_chance = properties->high[difficulty];
             break;
@@ -1493,16 +1493,16 @@ bool squad_force_activate(long squad_index)
 {
     squad_datum *squad = DATUM_GET_ABSOLUTE(squad_data, squad_datum, squad_index);
     squad->activation_ticks = (short)game_seconds_to_ticks_round(5.0f);
-    squad->flags &= ~0x80;
+    squad->flags &= ~_squad_flag_active;
     return squad_activate(squad_index);
 }
 bool squad_activate(long squad_index)
 {
     squad_datum *squad = DATUM_GET_ABSOLUTE(squad_data, squad_datum, squad_index);
-    if (!(squad->flags & 0x80))
+    if (!(squad->flags & _squad_flag_active))
     {
         bool any_active = false;
-        squad->flags |= 0x80;
+        squad->flags |= _squad_flag_active;
         squad_actor_iterator iterator;
         squad_actor_iterator_new(&iterator, squad_index, false);
         actor_datum *actor = ::squad_actor_iterator_next(&iterator);
@@ -1514,19 +1514,19 @@ bool squad_activate(long squad_index)
         if (any_active)
             squad->last_activation_time = game_time_globals->time;
         else
-            squad->flags &= ~0x80;
+            squad->flags &= ~_squad_flag_active;
         unsigned short objective_index = squad->objective;
         short objective = (short)objective_index;
         if (objective >= 0 && objective < ((scenario *)global_scenario_get())->objectives.count)
             ((s_objective_record *)g_objectives_data->data)[objective_index].changed = 1;
     }
-    return (squad->flags & 0x80) != 0;
+    return (squad->flags & _squad_flag_active) != 0;
 }
 
 void squad_deactivate(long squad_index)
 {
     squad_datum *squad = DATUM_GET_ABSOLUTE(squad_data, squad_datum, squad_index);
-    squad->flags &= ~0x80;
+    squad->flags &= ~_squad_flag_active;
     squad_actor_iterator iterator;
     squad_actor_iterator_new(&iterator, squad_index, true);
     actor_datum *actor = ::squad_actor_iterator_next(&iterator);
@@ -1544,7 +1544,7 @@ void squad_attach_actor(long actor_index, short squad_index, bool preserve_team)
     {
         actor_datum *actor = &((actor_datum *)actor_data->data)[datum_index_to_absolute_index(actor_index)];
         squad_datum *squad = &((squad_datum *)squad_data->data)[datum_index_to_absolute_index(squad_index)];
-        if (actor->active && !(squad->flags & 0x80))
+        if (actor->active && !(squad->flags & _squad_flag_active))
             squad_activate(squad_index);
         actor->next_squad_actor_index = squad->first_actor_index;
         squad->first_actor_index = actor_index;
@@ -1556,7 +1556,7 @@ void squad_attach_actor(long actor_index, short squad_index, bool preserve_team)
         if (actor->unit_index != -1)
             squad->active_count = actor->weight + squad->active_count;
         squad->original_count = squad->original_count + real_constant_pool_one();
-        squad->flags |= 0x100;
+        squad->flags |= _squad_flag_status_dirty;
         short rank = ::actor_get_rank(actor_index);
         if (squad->highest_rank < rank)
             squad->highest_rank = rank;
@@ -1593,7 +1593,7 @@ void squad_detach_actor(long actor_index, bool died)
                 objective_update_leadership(squad->objective, squad->task, (died != 0) + 1, actor_index);
             actor->next_squad_actor_index = -1;
             actor->squad_index = -1;
-            squad->flags |= 0x100;
+            squad->flags |= _squad_flag_status_dirty;
             if (rank >= squad->highest_rank)
             {
                 short refresh_index = (short)squad_index;
@@ -1659,7 +1659,7 @@ float squad_adoption_distance_to_actor(long squad_index, long actor_index, short
     actor_datum *actor = &((actor_datum *)actor_data->data)[datum_index_to_absolute_index(actor_index)];
     squad_datum *squad = DATUM_GET_ABSOLUTE(squad_data, squad_datum, squad_index);
     float result = FLT_MAX;
-    if ((squad->flags & 128) &&
+    if ((squad->flags & _squad_flag_active) &&
         !game_team_is_enemy(
             (e_game_team)actor->team,
             (e_game_team)(signed char)((squad_datum *)squad_data->data)[datum_index_to_absolute_index(squad_index)]
@@ -1815,7 +1815,7 @@ void squads_update_dirty_status(void)
     squad_datum *squad;
     while ((squad = squads_dirty_iterator_next(&iterator)) != 0)
     {
-        if (squad->flags & 0x100)
+        if (squad->flags & _squad_flag_status_dirty)
             ::squad_update_status(iterator.index);
     }
 }
@@ -2024,7 +2024,7 @@ long squad_actor_adopt_squad(long actor_index, short area_type)
     squad_datum *squad;
     while ((squad = squads_adopt_iterator_next(&squads)) != 0)
     {
-        if (!(squad->flags & 128))
+        if (!(squad->flags & _squad_flag_active))
             continue;
         if (objective_task_is_vehicle_task(squad->objective, squad->task) && actor->attached_vehicle_index == -1)
             continue;
@@ -2299,7 +2299,7 @@ void calculate_dynamic_areas(long squad_index, s_tag_block *tag_block, float fal
         float dy = squad->centroid.y - position.y;
         float dz = squad->centroid.z - position.z;
         float distance = sqrtf(dx * dx + dy * dy + dz * dz);
-        if ((squad->flags & 0x800) != 0)
+        if ((squad->flags & _squad_flag_vehicle_task) != 0)
         {
             bool active = ai_player_has_no_nearby_vehicle(i);
             if ((active && !best_active) || (distance < best_distance && active == best_active))
@@ -2533,7 +2533,7 @@ void squads_update(void)
     squad_datum *squad;
     while ((squad = (squad_datum *)squads_update_squads_next(&iterator)) != 0)
     {
-        if (((unsigned short)iterator.index + time) % squad_interval == 0 && (squad->flags & 0x80))
+        if (((unsigned short)iterator.index + time) % squad_interval == 0 && (squad->flags & _squad_flag_active))
             squad_update_status(iterator.index);
     }
     squads_update_dirty_status();
@@ -2546,14 +2546,14 @@ static __forceinline long squads_create_root_object(long object_index)
     {
         root = object_index;
         object_index =
-            ((vehicle_datum *)object_get_and_verify_type(object_index, 0xffffffff))->object.parent_object_index;
+            ((vehicle_datum *)object_get_and_verify_type(object_index, _object_mask_all))->object.parent_object_index;
     }
     return root;
 }
 static __forceinline void squads_create_add_vehicle(long squad_index, long vehicle_index)
 {
     squad_datum *squad = &((squad_datum *)squad_data->data)[datum_index_to_absolute_index(squad_index)];
-    vehicle_datum *vehicle = ((vehicle_datum *)object_get_and_verify_type(vehicle_index, 2));
+    vehicle_datum *vehicle = ((vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle));
     vehicle->vehicle.next_vehicle_index = squad->first_vehicle_index;
     squad->first_vehicle_index = vehicle_index;
 }
@@ -2575,7 +2575,7 @@ short fire_team_create(long squad_index, short fire_team_index, short location_i
         *all_actors_from_emitters = true;
     if (location_index != -1)
         count = 1;
-    if (squad->flags & 4)
+    if (squad->flags & _squad_flag_placed)
     {
         objective_index = squad->objective_index;
         task_index = squad->task_index;
@@ -2647,7 +2647,7 @@ short fire_team_create(long squad_index, short fire_team_index, short location_i
                         vehicle_seat_index = -1;
                         if (vehicle_index != -1)
                         {
-                            vehicle_datum *vehicle = ((vehicle_datum *)object_get_and_verify_type(vehicle_index, 2));
+                            vehicle_datum *vehicle = ((vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle));
                             vehicle->vehicle.squad_index = squad_index;
                             vehicle->vehicle.next_vehicle_index = first_vehicle_index;
                             vehicle->vehicle.starting_location_name = location->starting_location_name;
@@ -2678,15 +2678,15 @@ short fire_team_create(long squad_index, short fire_team_index, short location_i
                     }
                     if (vehicle_index != -1)
                     {
-                        vehicle_datum *vehicle = ((vehicle_datum *)object_get_and_verify_type(vehicle_index, 2));
+                        vehicle_datum *vehicle = ((vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle));
                         if (location->initial_movement_mode & (1 << 4))
                         {
                             long root_index = squads_create_root_object(vehicle_index);
                             if (root_index != -1 && ((1 << ((s_object_header *)object_header_data
                                                                 ->data)[datum_index_to_absolute_index(root_index)]
                                                                .object_type) &
-                                                     0x1003))
-                                ((vehicle_datum *)object_get_and_verify_type(root_index, 0x1003))->unit.flags400 |= 2;
+                                                     _object_mask_unit))
+                                ((vehicle_datum *)object_get_and_verify_type(root_index, _object_mask_unit))->unit.flags400 |= 2;
                             else
                                 vehicle->unit.flags400 |= 2;
                         }
@@ -2728,7 +2728,7 @@ short fire_team_create(long squad_index, short fire_team_index, short location_i
                             if (action_submit(actor->unit_index, &request))
                             {
                                 vehicle_datum *vehicle =
-                                    ((vehicle_datum *)object_get_and_verify_type(vehicle_index, 2));
+                                    ((vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle));
                                 long root_vehicle_index = ai_get_root_vehicle(vehicle_index);
                                 vehicle->unit.team = static_cast<e_game_team>(actor->team);
                                 actor_attach_to_vehicle(actor_index, root_vehicle_index, true);
@@ -2748,7 +2748,7 @@ short fire_team_create(long squad_index, short fire_team_index, short location_i
         while (vehicle_index != -1)
         {
             long index = vehicle_index;
-            vehicle_datum *vehicle = ((vehicle_datum *)object_get_and_verify_type(index, 2));
+            vehicle_datum *vehicle = ((vehicle_datum *)object_get_and_verify_type(index, _object_mask_vehicle));
             vehicle_index = vehicle->vehicle.next_vehicle_index;
             squads_create_add_vehicle(squad_index, index);
         }

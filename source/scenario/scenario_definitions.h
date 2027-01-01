@@ -6,7 +6,6 @@
 #include "objects/object_types.h"
 
 // Sky scenery references: 20-byte entries, one per sky object;
-// March 82be6de0 reads the tag reference and the object name at +0x10.
 struct scenario_sky_reference
 {
     s_tag_reference object;
@@ -30,7 +29,6 @@ struct s_scenario_bsp_pvs
     s_tag_block cluster_pvs_doors_closed;
     s_tag_block cluster_attached_sky_indices; // (one signed char per cluster; read by scenario_sky.cpp)
     s_tag_block cluster_visible_sky_indices;
-    // March old_render_debug.cpp: BIT_VECTOR_SIZE_IN_LONGS(structure->clusters.count)
     // == structure_bsp_pvs->cluster_multiple_skies_visible_bit_vector.count.
     s_tag_block cluster_multiple_skies_visible_bit_vector;
     s_tag_block cluster_visibility;
@@ -47,7 +45,6 @@ struct s_scenario_machine_door_reference
 };
 static_assert(sizeof(s_scenario_machine_door_reference) == 12, "scenario_machine_door_reference_size");
 
-// March game_get_machine_door_portal_reference (82c47c78) reads the second
 // block (+0xc) in this 24-byte per-BSP mapping.
 struct s_scenario_bsp_machine_door_mapping
 {

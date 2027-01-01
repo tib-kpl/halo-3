@@ -83,7 +83,6 @@ static_assert(sizeof(void *) != 4 || ((sizeof(c_tag_resource_interop_verifier) =
 static_assert(sizeof(void *) != 4 || ((sizeof(c_tag_resource_fixup_aligned_allocator) == 0x10)),
               "tag_resource_fixup_aligned_allocator_size");
 
-// Fixup/teardown routines owned by tag_vertex_buffers.obj and bitmap_group_xenon_interop.obj (March).
 bool tag_d3d_texture_fixup(s_tag_interop *, c_tag_interop_verifier *);
 extern "C" bool tag_d3d_texture_interleaved_fixup(s_tag_interop *, c_tag_interop_verifier *);
 bool tag_d3d_vertex_buffer_teardown(s_tag_interop *);

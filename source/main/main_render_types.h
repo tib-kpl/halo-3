@@ -37,7 +37,6 @@ enum e_main_pregame_frame
     _main_pregame_frame_crash_upload_succeeded = 5
 };
 
-// March main_render.cpp: render camera and PVS iteration interfaces.
 class c_player_render_camera_iterator
 {
 public:

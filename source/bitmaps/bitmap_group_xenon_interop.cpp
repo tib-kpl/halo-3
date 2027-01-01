@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include "tag_files/tag_types.h"
 #include "tag_files/tag_api_interop.h"
+#include "bitmaps/bitmap_data.h"
 
 struct s_render_texture_format
 {
@@ -55,21 +56,21 @@ void initialize_xenon_texture_header_internal(const s_render_texture_format *tex
     UINT mip_size = 0;
     switch (texture->type)
     {
-    case 0:
+    case _bitmap_type_2d:
         XGSetTextureHeader(texture->width >> first_level, texture->height >> first_level, texture->levels - first_level,
                            4, format, D3DPOOL_DEFAULT, 0, mip_offset, 0, (D3DTexture *)header, &base_size, &mip_size);
         break;
-    case 1:
+    case _bitmap_type_3d:
         XGSetVolumeTextureHeader(texture->width >> first_level, texture->height >> first_level,
                                  (texture->depth >> first_level) > 1 ? (texture->depth >> first_level) : 1,
                                  texture->levels - first_level, 4, format, D3DPOOL_DEFAULT, 0, mip_offset,
                                  (D3DVolumeTexture *)header, &base_size, &mip_size);
         break;
-    case 2:
+    case _bitmap_type_cube_map:
         XGSetCubeTextureHeader(texture->width >> first_level, texture->levels - first_level, 4, format, D3DPOOL_DEFAULT,
                                0, mip_offset, (D3DCubeTexture *)header, &base_size, &mip_size);
         break;
-    case 3:
+    case _bitmap_type_array:
         XGSetArrayTextureHeader(texture->width >> first_level, texture->height >> first_level, texture->depth,
                                 texture->levels - first_level, 4, format, D3DPOOL_DEFAULT, 0, mip_offset, 0,
                                 (D3DArrayTexture *)header, &base_size, &mip_size);

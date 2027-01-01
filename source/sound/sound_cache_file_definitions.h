@@ -59,7 +59,7 @@ sound_definition_try_and_get_platform_playback(s_cache_file_sound_definition *de
 
 // One bit of a pitch range's 32-bit played-permutation flags. A pitch range has up to 63 permutations: PowerPC slw
 // gives 0 for a shift count of 32..63, x86 shl takes the count mod 32 (1 << 32 is 1), so the PC build spells out the
-// Xbox result (GAME-CHANGES F111).
+// Xbox result.
 #define SOUND_PERMUTATION_BIT(n) ((unsigned long)(n) < 32 ? (1UL << (n)) : 0UL)
 #define GAME_SOUND_PERMUTATION_BIT(n) ((unsigned long)(n) < 32 ? (int)(1UL << (n)) : 0)
 

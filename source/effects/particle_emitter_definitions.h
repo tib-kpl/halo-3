@@ -39,11 +39,17 @@ public:
         _particle_axis_random_direction,
         k_number_of_particle_axes
     };
+    enum e_flags
+    {
+        _flag_cpu_bit = 1,
+        _flag_gpu_bit = 2,
+        _flag_gpu_when_at_rest_bit = 3,
+    };
     void initialize_particle(const c_particle_state_list *state_list, c_particle *particle, c_particle_emitter *emitter,
                              const c_particle_system *system) const;
-    __forceinline bool is_cpu() const { return (m_flags & 2) != 0; }
-    __forceinline bool is_gpu() const { return (m_flags & 4) != 0; }
-    __forceinline bool is_gpu_when_at_rest() const { return (m_flags & 8) != 0; }
+    __forceinline bool is_cpu() const { return (m_flags & (1 << _flag_cpu_bit)) != 0; }
+    __forceinline bool is_gpu() const { return (m_flags & (1 << _flag_gpu_bit)) != 0; }
+    __forceinline bool is_gpu_when_at_rest() const { return (m_flags & (1 << _flag_gpu_when_at_rest_bit)) != 0; }
     __forceinline unsigned char get_emission_shape() const { return m_emission_shape; }
     const real_point3d evaluate_emitter_offset(const c_particle_state_list *states) const
     {

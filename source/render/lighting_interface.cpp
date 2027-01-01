@@ -1,4 +1,5 @@
 #include <xtl.h>
+#include "objects/object_types.h"
 #include <xboxmath.h>
 #include "rasterizer/rasterizer.h"
 #include <math.h>
@@ -223,7 +224,7 @@ extern "C" unsigned char lighting_interface_get_visible_sky_lighting(long *dst0,
         long sky_index = c_visible_items::m_items.skies.entries[0];
         if (sky_index != -1)
         {
-            void *obj = object_try_and_get_and_verify_type(sky_index, -1);
+            void *obj = object_try_and_get_and_verify_type(sky_index, _object_mask_all);
             if (obj != 0)
             {
                 long object_definition_index = ((const object_datum *)obj)->definition_index;

@@ -3,7 +3,6 @@
 
 #include "memory/data.h"
 
-// March cseries.obj: the allocator used for storage which cannot grow or be freed.
 class c_no_allocation : public c_allocation_base
 {
 public:

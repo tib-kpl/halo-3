@@ -17,7 +17,6 @@ public:
     };
     char type;
 
-    // March 8287acf8: checks the complete first word, for either target type.
     __forceinline bool valid() { return object_index != 0xffff; }
 
     // Resets the target to the empty (invalid hint) value.
@@ -28,14 +27,12 @@ public:
         type = 0;
     }
 
-    // March 82ed0708: copies the two hint halfwords, then the discriminator.
     __forceinline void set_hint(c_hint_ref reference)
     {
         hint = reference;
         type = 0;
     }
 
-    // March 82f85940.
     __forceinline void set_object(long index)
     {
         object_index = index;

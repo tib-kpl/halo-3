@@ -6,7 +6,6 @@
 #include "rasterizer/rasterizer_vertex_buffer.h"
 
 // s_gpu_buffer: the common vertex buffer plus write-lock state.
-// March emits the same lock operations, with its earlier, smaller buffer layout.
 struct s_gpu_buffer : common_gpu_vertex_buffer
 {
     bool locked;

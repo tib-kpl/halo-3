@@ -65,7 +65,7 @@ bool simulation_queue_entity_update_allocate(s_simulation_queue_entity_data *dat
 void simulation_queue_entity_deletion_insert(s_simulation_entity *entity, bool force_cleanup);
 void simulation_queue_entity_deletion_apply(struct s_simulation_queue_element const *element);
 void simulation_queue_entity_promotion_insert(s_simulation_entity *entity);
-void simulation_queue_entity_promotion_apply(struct s_simulation_queue_element const *_sym_p0);
+void simulation_queue_entity_promotion_apply(struct s_simulation_queue_element const *element);
 
 extern "C" unsigned char decode_simulation_queue_update_from_buffer(unsigned char *buffer, long buffer_size,
                                                                     s_simulation_queue_decoded_update_data *update);

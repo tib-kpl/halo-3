@@ -16,7 +16,6 @@ bool player_is_vip(long player_index, e_multiplayer_team_designator *team_design
 void randomly_choose_vip(e_multiplayer_team_designator team_designator);
 void set_team_vip(e_multiplayer_team_designator team_designator, long player_index);
 
-// March game_engine_vip.cpp: VIP overrides the shared default-engine interface.
 class c_vip_engine : public c_game_engine
 {
 public:

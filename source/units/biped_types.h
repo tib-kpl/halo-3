@@ -14,10 +14,13 @@ enum e_biped_flag
     _biped_kill_volume_damaged = 4,
     _biped_out_of_map = 5,
     _biped_moving_turn_constraints = 6,
+    _biped_camera_offset_initialized_bit = 8,
+    _biped_airborne_bit = 10,
     // Set by the climb program before a hard ping and by an interrupted custom animation; the dead program reads
     // them: 11 lets relaxation start without a relaxable contact, 12 resets the airborne state on activation.
     _biped_dead_relax_without_contact = 11,
-    _biped_dead_reset_airborne_state = 12
+    _biped_dead_reset_airborne_state = 12,
+    _biped_accelerated_bit = 14
 };
 
 struct _biped_datum
@@ -32,7 +35,7 @@ struct _biped_datum
     long pathfinding_time;
     long pathfinding_surface_index;
     c_sector_ref pathfinding_sector;
-    long pathfinding_instanced_geometry_index; // (March biped_verify_surface_reference assert)
+    long pathfinding_instanced_geometry_index;
     long pathfinding_object_index;
     unsigned long pathfinding_bsp_reference; // (same assert)
     real_point3d position;

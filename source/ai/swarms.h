@@ -9,6 +9,38 @@ struct actor_starting_location_definition;
 union real_point3d;
 struct swarms_spawner_definition;
 
+enum e_creature_link_type
+{
+    _creature_link_swarm = 0,
+    _creature_link_flock = 1
+};
+
+enum e_swarm_target_type
+{
+    _swarm_target_none = 0,
+    _swarm_target_object = 1,
+    _swarm_target_prop_ref = 2,
+    _swarm_target_actor = 3
+};
+
+enum e_swarm_movement_mode
+{
+    _swarm_movement_idle = 0,
+    _swarm_movement_attack = 1,
+    _swarm_movement_pursue = 2,
+    _swarm_movement_hound = 3,
+    _swarm_movement_attached = 4,
+    _swarm_movement_infect = 5,
+    _swarm_movement_scatter = 6,
+    _swarm_movement_command_script = 7
+};
+
+enum e_swarm_resurrect_marker
+{
+    _swarm_resurrect_marker_biped = 3,
+    _swarm_resurrect_marker_combat_form = 4
+};
+
 void __tls_set_g_spawner_globals_allocator(void *allocator);
 void swarms_dispose_from_old_map();
 void actor_detach_swarm(long actor_index);
@@ -74,7 +106,6 @@ struct swarm_datum
     bool spawning;
 };
 
-// A swarm creature's object header block (creature_datum::creature.creature_reference); March swarm_creature_update_timers.
 struct swarm_creature_state
 {
     short flags;

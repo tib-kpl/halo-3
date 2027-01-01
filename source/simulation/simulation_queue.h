@@ -5,7 +5,6 @@
 
 class c_bitstream;
 
-// Methods and layout from simulation\simulation_queue.cpp in the March build;
 // allocation and serialization bodies remain in their defining translation units.
 class c_simulation_queue
 {

@@ -1,6 +1,26 @@
 #ifndef AI_AI_SCRIPT_H
 #define AI_AI_SCRIPT_H
 
+enum e_ai_index_type
+{
+    _ai_index_type_none = 0,
+    _ai_index_type_squad = 1,
+    _ai_index_type_squad_group = 2,
+    _ai_index_type_actor = 3,
+    _ai_index_type_starting_location = 4,
+    _ai_index_type_objective = 5,
+    k_ai_index_type_count = 6
+};
+
+enum e_ai_count_type
+{
+    _ai_count_type_living = 0,
+    _ai_count_type_swarm = 1,
+    _ai_count_type_non_swarm = 2,
+    _ai_count_type_in_vehicle = 3,
+    k_ai_count_type_count = 4
+};
+
 struct actor_datum;
 struct ai_index_actor_iterator;
 struct ai_index_squad_iterator;

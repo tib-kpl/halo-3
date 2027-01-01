@@ -64,7 +64,7 @@ real_vector2d interface_get_authoring_aspect_conversion_scaling(e_authored_ui_as
 e_authored_ui_aspect_ratio interface_get_closest_authored_ui_aspect_ratio(void)
 {
     e_authored_ui_aspect_ratio result = _authored_ui_aspect_ratio_four_by_three;
-    // PC (port/GAME-CHANGES.md, "Custom resolutions"): a widescreen display's menus are the ones authored at 1152x640
+    // PC: a widescreen display's menus are the ones authored at 1152x640
     // (k_authored_ui_dimensions[0], this enum's first value) at every render size: the 360 always renders 1152x640 there,
     // and a custom resolution scales that layout (calculate_authoring_to_target_dimensions_scaling). A 640x480 custom
     // size is not the 360's 4:3 SD frame, whose layouts (k_authored_ui_dimensions[1]) the test below would pick.
@@ -143,7 +143,7 @@ void calculate_aspect_ratio_scaling(void)
 
 void calculate_authoring_to_target_dimensions_scaling(void)
 {
-    // PC (port/GAME-CHANGES.md, "Custom resolutions"): the menus are laid out in pixels of their authored 1152x640 (the
+    // PC: the menus are laid out in pixels of their authored 1152x640 (the
     // 360's render size, the same on every HD display), so this scale stays 1 there. At a custom resolution the render
     // target is another size: the layout is scaled by the same uniform fit the 4:3 path below makes (the smaller of the
     // two ratios), about the window's centre, so 16:9 sizes fill the frame and 21:9 ones keep the 16:9 menus centred
@@ -171,27 +171,27 @@ void calculate_authoring_to_target_dimensions_scaling(void)
     }
     if (rasterizer_main_get_video_mode()->fIsWideScreen == 0)
     {
-        short tr10;
-        short tr9;
+        short target_dimension;
+        short target_height;
         if (rasterizer_main_get_video_mode()->fIsWideScreen != 0)
         {
-            tr10 = (short)c_rasterizer::render_globals.width;
-            tr9 = (short)c_rasterizer::render_globals.height;
+            target_dimension = (short)c_rasterizer::render_globals.width;
+            target_height = (short)c_rasterizer::render_globals.height;
         }
         else
         {
-            tr10 = 640;
-            tr9 = 480;
+            target_dimension = 640;
+            target_height = 480;
         }
-        short tr11;
-        tr11 = tr10;
-        if (tr11 != g_interface_authoring_target_width || tr9 != g_interface_authoring_target_height)
+        short target_width;
+        target_width = target_dimension;
+        if (target_width != g_interface_authoring_target_width || target_height != g_interface_authoring_target_height)
         {
-            tr10 = tr9;
-            g_interface_authoring_target_width = tr11;
-            g_interface_authoring_target_height = tr10;
+            target_dimension = target_height;
+            g_interface_authoring_target_width = target_width;
+            g_interface_authoring_target_height = target_dimension;
             float tf0;
-            if (tr11 != 0 && tr10 != 0)
+            if (target_width != 0 && target_dimension != 0)
             {
                 int aspect = interface_get_closest_authored_ui_aspect_ratio();
                 float width = (float)g_interface_authoring_target_width;

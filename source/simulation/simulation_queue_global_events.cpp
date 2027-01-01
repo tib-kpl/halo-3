@@ -34,6 +34,19 @@
 #include "main/main_flag_state.h"
 #include "game/game_engine_sandbox_dependencies.h"
 #include "memory/data_absolute_index.h"
+
+enum e_sandbox_editor_action_type
+{
+    _sandbox_editor_action_spawn_object = 0,
+    _sandbox_editor_action_delete_object = 1,
+    _sandbox_editor_action_toggle_player_mode = 2,
+    _sandbox_editor_action_start_editing_object = 3,
+    _sandbox_editor_action_stop_editing_object = 4,
+    _sandbox_editor_action_set_variant_object_properties = 5,
+    _sandbox_editor_action_update_budget_quotas = 6,
+    _sandbox_editor_action_end_round = 7,
+    k_sandbox_editor_action_type_count = 8
+};
 static __forceinline bool simulation_queue_global_events_is_distributed(const game_globals_storage *options)
 {
     bool result = false;
@@ -44,13 +57,13 @@ static __forceinline bool simulation_queue_global_events_is_distributed(const ga
 static __forceinline bool simulation_queue_global_events_is_authority(const game_globals_storage *options)
 {
     bool result = true;
-    if (options->options.simulation_type == 2 || options->options.simulation_type == 4)
+    if (options->options.simulation_type == _game_simulation_synchronous_client || options->options.simulation_type == _game_simulation_distributed_client)
         result = false;
     return result;
 }
 void simulation_queue_game_global_event_insert(e_simulation_queue_game_global_event_type event_type)
 {
-    if (!game_is_cooperative())
+    if (!game_is_playback())
     {
         const game_globals_storage *options = tls_game_globals();
         if (simulation_queue_global_events_is_distributed(options) &&
@@ -93,31 +106,31 @@ extern "C" void simulation_queue_game_global_event_apply(const s_simulation_queu
     {
         switch (event_type)
         {
-        case 0:
+        case _simulation_queue_game_global_event_claim_authority:
             c_simulation_world::claim_authority_gameworld();
             break;
-        case 1:
+        case _simulation_queue_game_global_event_set_simulation_to_distributed_server:
             game_simulation_set(_game_simulation_distributed_server);
             break;
-        case 2:
+        case _simulation_queue_game_global_event_main_game_won:
             game_won();
             break;
-        case 3:
+        case _simulation_queue_game_global_event_main_revert_map:
             main_globals.revert_requested = true;
             break;
-        case 4:
+        case _simulation_queue_game_global_event_main_save_map:
             main_globals.save_requested = true;
             main_globals.reset_map_parameter = false;
             break;
-        case 5:
+        case _simulation_queue_game_global_event_main_game_lost:
             if (!simulation_globals_get()->shutdown_requested)
             {
                 simulation_globals_get()->shutdown_requested = true;
                 main_globals.shutdown_requested = true;
             }
             break;
-        case 6:
-            if (!game_is_cooperative())
+        case _simulation_queue_game_global_event_main_reset_map_complete:
+            if (!game_is_playback())
             {
                 c_simulation_world *world = simulation_get_world();
                 if (!simulation_queue_global_events_world_is_local(world))
@@ -125,11 +138,11 @@ extern "C" void simulation_queue_game_global_event_apply(const s_simulation_queu
             }
             simulation_globals_get()->reset_in_progress = false;
             break;
-        case 7:
+        case _simulation_queue_game_global_event_main_reset_map_begin:
             simulation_globals_get()->reset_in_progress = true;
             break;
-        case 8:
-            if (tls_game_globals()->options.game_mode == 1 && game_campaign_is_multiplayer())
+        case _simulation_queue_game_global_event_players_update_for_checkpoint:
+            if (tls_game_globals()->options.game_mode == _game_mode_campaign && game_is_cooperative())
                 players_update_for_checkpoint();
             break;
         }
@@ -137,7 +150,7 @@ extern "C" void simulation_queue_game_global_event_apply(const s_simulation_queu
 }
 void simulation_queue_game_simulation_insert(void)
 {
-    if (!game_is_cooperative())
+    if (!game_is_playback())
     {
         const game_globals_storage *options = tls_game_globals();
         if (simulation_queue_global_events_is_distributed(options) &&
@@ -169,7 +182,7 @@ void simulation_queue_game_simulation_insert(void)
 void simulation_queue_player_event_insert(e_simulation_queue_player_event_type type, long player_index,
                                           const s_simulation_queue_player_event_data *data)
 {
-    if (!game_is_cooperative())
+    if (!game_is_playback())
     {
         if (simulation_queue_global_events_is_distributed(tls_game_globals()) &&
             !simulation_queue_global_events_is_authority(tls_game_globals()))
@@ -255,7 +268,7 @@ void simulation_queue_player_event_apply(const s_simulation_queue_element *eleme
 }
 void simulation_queue_player_update_insert(const simulation_player_update *player_update)
 {
-    if (!game_is_cooperative())
+    if (!game_is_playback())
     {
         const game_globals_storage *options = tls_game_globals();
         if (simulation_queue_global_events_is_distributed(options) &&
@@ -296,19 +309,19 @@ void simulation_queue_player_update_apply(const s_simulation_queue_element *elem
     {
         switch (player_update.update_type)
         {
-        case 0:
+        case _simulation_player_update_type_left_game:
             simulation_player_update_apply_left_game(&player_update);
             break;
-        case 1:
+        case _simulation_player_update_type_swap:
             simulation_player_update_apply_swap(&player_update);
             break;
-        case 2:
+        case _simulation_player_update_type_remove:
             simulation_player_update_apply_remove(&player_update);
             break;
-        case 3:
+        case _simulation_player_update_type_added:
             simulation_player_update_apply_added(&player_update);
             break;
-        case 4:
+        case _simulation_player_update_type_configuration:
             simulation_player_update_apply_configuration(&player_update);
             break;
         }
@@ -317,7 +330,7 @@ void simulation_queue_player_update_apply(const s_simulation_queue_element *elem
 }
 void simulation_queue_gamestates_delete_insert(const s_simulation_queue_gamestate_clear_data *clear_data)
 {
-    if (!game_is_cooperative())
+    if (!game_is_playback())
     {
         const game_globals_storage *options = tls_game_globals();
         if (simulation_queue_global_events_is_distributed(options) &&
@@ -378,7 +391,7 @@ void simulation_queue_gamestates_delete_apply(const s_simulation_queue_element *
 
 extern "C" void simulation_queue_editor_action_insert(game_engine_sandbox_editor_action *action)
 {
-    if (!game_is_cooperative())
+    if (!game_is_playback())
     {
         const game_globals_storage *options = tls_game_globals();
         if (simulation_queue_global_events_is_distributed(options) &&
@@ -391,36 +404,36 @@ extern "C" void simulation_queue_editor_action_insert(game_engine_sandbox_editor
         packet.write_integer("editor-action-type", action->action, 4);
         switch (action->action)
         {
-        case 0:
+        case _sandbox_editor_action_spawn_object:
             packet.write_integer("player-index", action->player_index + 1, 5);
             simulation_write_definition_index("object-definition-index", &packet, action->definition_index);
             simulation_write_quantized_position(&packet, &action->position, 16, false, 0);
             break;
-        case 6:
+        case _sandbox_editor_action_update_budget_quotas:
             packet.write_integer("player-index", action->player_index + 1, 5);
             simulation_write_definition_index("object-definition-index", &packet, action->definition_index);
             packet.write_integer("maximum-count", action->maximum_count, 8);
             packet.write_integer("minimum-count", action->minimum_count, 8);
             break;
-        case 1:
-        case 3:
+        case _sandbox_editor_action_delete_object:
+        case _sandbox_editor_action_start_editing_object:
             packet.write_integer("player-index", action->player_index + 1, 5);
             packet.write_integer("owner-index", action->owner_index, 32);
             break;
-        case 4:
+        case _sandbox_editor_action_stop_editing_object:
         {
             packet.write_integer("owner-index", action->owner_index, 32);
             packet.write_quantized_real("editing-progress", action->value, 0.0f, 1.0f, 8, false, false);
             break;
         }
-        case 2:
+        case _sandbox_editor_action_toggle_player_mode:
             packet.write_integer("player-index", action->player_index + 1, 5);
             break;
-        case 7:
+        case _sandbox_editor_action_end_round:
             packet.write_integer("player-index", action->player_index + 1, 5);
             packet.write_integer("subtype", action->subtype, 32);
             break;
-        case 5:
+        case _sandbox_editor_action_set_variant_object_properties:
             packet.write_integer("player-index", action->player_index + 1, 5);
             packet.write_integer("owner-index", action->owner_index, 16);
             packet.write_integer("game-engine-flags", action->properties.game_engine_flags, 16);
@@ -466,40 +479,40 @@ static __forceinline void simulation_queue_sandbox_event_decode(c_bitstream *pac
     action->action = packet->read_integer("editor-action-type", 4);
     switch (action->action)
     {
-    case 0:
+    case _sandbox_editor_action_spawn_object:
         encoded_player_index = packet->read_integer("player-index", 5);
         action->player_index = encoded_player_index - 1;
         action->definition_index = simulation_read_definition_index("object-definition-index", packet);
         simulation_read_quantized_position(packet, &action->position, 16, 0);
         break;
-    case 6:
+    case _sandbox_editor_action_update_budget_quotas:
         encoded_player_index = packet->read_integer("player-index", 5);
         action->player_index = encoded_player_index - 1;
         action->definition_index = simulation_read_definition_index("object-definition-index", packet);
         action->maximum_count = (unsigned char)packet->read_integer("maximum-count", 8);
         action->minimum_count = (unsigned char)packet->read_integer("minimum-count", 8);
         break;
-    case 1:
-    case 3:
+    case _sandbox_editor_action_delete_object:
+    case _sandbox_editor_action_start_editing_object:
         encoded_player_index = packet->read_integer("player-index", 5);
         action->player_index = encoded_player_index - 1;
         action->owner_index = packet->read_integer("owner-index", 32);
         break;
-    case 4:
+    case _sandbox_editor_action_stop_editing_object:
         action->owner_index = packet->read_integer("owner-index", 32);
         action->value =
             simulation_queue_global_events_read_quantized_real(packet, "editing-progress", 0.0f, 1.0f, 8, false);
         break;
-    case 2:
+    case _sandbox_editor_action_toggle_player_mode:
         encoded_player_index = packet->read_integer("player-index", 5);
         action->player_index = encoded_player_index - 1;
         break;
-    case 7:
+    case _sandbox_editor_action_end_round:
         encoded_player_index = packet->read_integer("player-index", 5);
         action->player_index = encoded_player_index - 1;
         action->subtype = packet->read_integer("subtype", 32);
         break;
-    case 5:
+    case _sandbox_editor_action_set_variant_object_properties:
         encoded_player_index = packet->read_integer("player-index", 5);
         action->player_index = encoded_player_index - 1;
         action->owner_index = packet->read_integer("owner-index", 16);
@@ -526,11 +539,11 @@ static __forceinline void simulation_queue_sandbox_event_execute(const game_engi
             {
                 switch (action->action)
                 {
-                case 0:
+                case _sandbox_editor_action_spawn_object:
                     game_engine_sandbox_spawn_object_for_player(action->definition_index, player_index,
                                                                 &action->position);
                     break;
-                case 1:
+                case _sandbox_editor_action_delete_object:
                     if (game_engine_sandbox_is_active())
                     {
                         tls_game_engine_globals()->sandbox.handle_slots[datum_index_to_absolute_index(player_index)] =
@@ -538,33 +551,33 @@ static __forceinline void simulation_queue_sandbox_event_execute(const game_engi
                         c_sandbox_engine::player_delete_object(player_index, action->owner_index);
                     }
                     break;
-                case 3:
+                case _sandbox_editor_action_start_editing_object:
                     game_engine_sandbox_start_editing_object(player_index, action->owner_index);
                     break;
-                case 2:
+                case _sandbox_editor_action_toggle_player_mode:
                     game_engine_sandbox_toggle_player_mode(player_index);
                     break;
-                case 5:
+                case _sandbox_editor_action_set_variant_object_properties:
                     game_engine_sandbox_set_variant_object_properties(player_index, action->owner_index,
                                                                       &action->properties);
                     break;
-                case 6:
+                case _sandbox_editor_action_update_budget_quotas:
                     game_engine_sandbox_update_budget_quotas(player_index, action->definition_index,
                                                              action->maximum_count, action->minimum_count);
                     break;
-                case 7:
+                case _sandbox_editor_action_end_round:
                     break;
-                case 4:
+                case _sandbox_editor_action_stop_editing_object:
                     break;
                 default:
                     __assume(0);
                 }
             }
-            if (action->action == 7)
+            if (action->action == _sandbox_editor_action_end_round)
                 game_engine_sandbox_end_round_with_value(player_index, action->subtype);
         }
     }
-    if (action->action == 4)
+    if (action->action == _sandbox_editor_action_stop_editing_object)
         game_engine_sandbox_stop_editing_object(action->owner_index, action->value, 0);
 }
 void simulation_queue_sandbox_event_apply(const s_simulation_queue_element *element)

@@ -2,6 +2,16 @@
 #define SOUND_SOUND_DATUM_H
 #include "sound/sound_source_types.h"
 #include "sound/sound_event_callbacks.h"
+enum e_sound_datum_flags
+{
+    _sound_datum_inaudible_bit = 2,
+    _sound_datum_next_chunk_queued_bit = 3,
+    _sound_datum_finished_bit = 6,
+    _sound_datum_fading_bit = 7,
+    _sound_datum_started_bit = 9,
+    _sound_datum_stop_pending_bit = 11,
+};
+
 class c_sound_datum_flags
 {
 public:

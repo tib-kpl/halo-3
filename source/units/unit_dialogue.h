@@ -7,7 +7,6 @@ struct unit_dialogue_information_packet;
 struct unit_dialogue_sound_permutation;
 struct unit_speech_item;
 
-// Speech priority of a unit's current and queued dialogue (March asserts name _dialogue_priority_none).
 enum e_dialogue_priority
 {
     _dialogue_priority_none = 0,
@@ -34,9 +33,9 @@ bool unit_test_speech(long unit_index, short speech_type, short marker_index, lo
 void unit_dialogue_interrupt(long unit_index);
 short unit_dialogue_get_speech_duration(short speech_type, long sound_index,
                                         const s_game_sound_deterministic_permutation *permutation);
-void unit_speak(long unit_index, struct unit_speech_item *_sym_p1);
+void unit_speak(long unit_index, struct unit_speech_item *speech_item);
 bool unit_scream(long unit_index, short scream_type, short vocalization, short speech_type,
-                 struct unit_dialogue_information_packet *information, struct ai_information_packet *_sym_p5);
+                 struct unit_dialogue_information_packet *information, struct ai_information_packet *sound_permutation);
 void unit_dialogue_update(long unit_index);
 bool unit_make_damage_sound(long unit_index, long damage_index, bool killed, bool violent, float body_damage,
                             float shield_damage);

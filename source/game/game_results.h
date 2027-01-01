@@ -62,7 +62,7 @@ void game_results_player_vs_player_statistic_increment(long player_absolute_inde
 long game_results_count_damage_statistic(long player_absolute_index, e_game_results_damage_statistic statistic,
                                          e_game_results_damage_breakdown_type category);
 
-// Data defined in tu/blamlibxbox/game_results.cpp that other units use.
+// Data defined in source/game/game_results.cpp that other units use.
 struct g_game_results_globals
 {
     bool active;

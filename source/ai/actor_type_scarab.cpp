@@ -209,7 +209,7 @@ short behavior_scarab_combat_next(long actor_index, c_behavior_state *, c_behavi
 bool behavior_scarab_combat_activate(long actor_index, c_behavior_state *)
 {
     actor_datum *actor = datum_get<actor_datum>(actor_data, actor_index);
-    actor->target_flags |= 4;
+    actor->target_flags |= _actor_target_flag_locked;
     return true;
 }
 
@@ -294,7 +294,7 @@ short scarab_target_lock_get_impulse(long actor_index, c_behavior_state *)
                 prop_view *view = &prop->tracking_view;
                 result = -1;
                 if (view != 0 && view->status >= 9)
-                    actor->target_flags |= 8;
+                    actor->target_flags |= _actor_target_flag_forced;
             }
             else
             {
@@ -308,7 +308,7 @@ short scarab_target_lock_get_impulse(long actor_index, c_behavior_state *)
     }
     else
     {
-        actor->target_flags &= ~8;
+        actor->target_flags &= ~_actor_target_flag_forced;
         result = -1;
     }
     return result;
@@ -323,12 +323,12 @@ short behavior_scarab_search_next(long actor_index, c_behavior_state *state, c_b
     if (prop_ref->status >= 3)
     {
         prop_view *view = prop_view_get(prop_ref);
-        if (view && !(view->flags & 16))
+        if (view && !(view->flags & _prop_view_flag_search_abandoned))
         {
             if (search->search_start + search->search_duration < TLS_GAME_TIME_GLOBALS->time)
             {
                 actor_prop_abandon_search(actor_index, actor->target_prop_index, 1);
-                actor->target_flags &= ~8;
+                actor->target_flags &= ~_actor_target_flag_forced;
             }
             else
             {
@@ -390,7 +390,7 @@ short behavior_scarab_pause_next(long actor_index, c_behavior_state *state, c_be
     if (result == -1 && actor->target_prop_index != -1)
     {
         actor_prop_abandon_search(actor_index, actor->target_prop_index, 0);
-        actor->target_flags &= ~8;
+        actor->target_flags &= ~_actor_target_flag_forced;
     }
     return result;
 }

@@ -33,7 +33,7 @@ bool object_scripting_get_function_variable(long object_index, long function_nam
 {
     bool result = false;
     object_datum *object = object_scripting_get_and_verify_type(object_index, ~0UL);
-    if ((bool)((object->physics_flags >> 11) & 1))
+    if (TEST_BIT(object->physics_flags, _object_physics_has_script_function_variables_bit))
     {
         long variable_index;
         result = object_scripting_get_function_variable(object_index, function_name, value, &variable_index);
@@ -46,14 +46,14 @@ void object_scripting_clear_all_function_variables(long object_index)
     if (object_index != -1)
     {
         object_datum *object = object_scripting_get_and_verify_type(object_index, ~0UL);
-        if ((bool)((object->physics_flags >> 11) & 1))
+        if (TEST_BIT(object->physics_flags, _object_physics_has_script_function_variables_bit))
         {
             for (unsigned long variable_index = 0; variable_index < 32; variable_index++)
             {
                 if (g_object_scripting_state->variable_object_indices[variable_index] == object_index)
                     g_object_scripting_state->variable_object_indices[variable_index] = -1;
             }
-            object->m_physics_flags.set(static_cast<e_object_physics_flags>(11), false);
+            object->m_physics_flags.set(_object_physics_has_script_function_variables_bit, false);
         }
     }
 }
@@ -177,7 +177,7 @@ void object_scripting_set_function_variable(long object_index, long function_nam
         g_object_scripting_state->function_variables[working_variable_index].start_time = game_time_get();
         g_object_scripting_state->function_variables[working_variable_index].duration =
             game_seconds_to_ticks_round(duration_seconds > 0.0f ? duration_seconds : 0.0f);
-        object->m_physics_flags.set(static_cast<e_object_physics_flags>(11), true);
+        object->m_physics_flags.set(_object_physics_has_script_function_variables_bit, true);
     }
 }
 
@@ -187,7 +187,7 @@ float object_scripting_get_health(long object_index)
     float result = -1.0f;
     if (object)
     {
-        result = (bool)((object->damage_flags >> 2) & 1) ? 0.0f : object->body_vitality;
+        result = (bool)((object->damage_flags >> _object_damage_body_depleted_bit) & 1) ? 0.0f : object->body_vitality;
     }
     return result;
 }
@@ -198,7 +198,7 @@ float object_scripting_get_shield(long object_index)
     float result = -1.0f;
     if (object)
     {
-        result = (bool)((object->damage_flags >> 2) & 1) ? 0.0f : object->shield_vitality;
+        result = (bool)((object->damage_flags >> _object_damage_body_depleted_bit) & 1) ? 0.0f : object->shield_vitality;
     }
     return result;
 }

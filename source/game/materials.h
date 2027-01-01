@@ -5,11 +5,9 @@ struct s_game_globals;
 struct s_global_material_definition;
 
 // Material types are identified by a signed 16-bit index.
-// Inline bodies read from March 82448030, 82695cc8, 82795fd8 and 827929d0.
 class c_global_material_type
 {
 public:
-    // March 82b6cca8: base type 0 is invalid; base type 1 is the default material.
     enum e_base_types
     {
         _invalid,
@@ -54,7 +52,7 @@ c_global_material_type global_material_resolve_underwater_material_proxy(c_globa
                                                                          const real_point3d *position);
 c_global_material_type object_get_default_material(long object_index);
 
-// Data defined in tu/blamlibxbox/materials.cpp that other units use.
+// Data defined in source/game/materials.cpp that other units use.
 
 #include "game/material_constants.h"
 

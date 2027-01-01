@@ -53,6 +53,7 @@
 #include "networking/logic/logic_matchmaking_seeker_search_types.h"
 #include "networking/session/network_session_parameter_matchmaking_types.h"
 #include "networking/logic/life_cycle/life_cycle_matchmaking_progress.h"
+#include "networking/logic/matchmaking_hopper_types.h"
 #include "networking/session/network_session_parameters_base.h"
 #include "game/hopper_configuration.h"
 #include "networking/session/network_session_parameters.h"
@@ -74,7 +75,7 @@ enum e_matchmaking_search_stage
 #define max(a, b) ((a) > (b) ? (a) : (b))
 #define min(a, b) ((a) < (b) ? (a) : (b))
 
-// Values are the 59 longs at 0x8273a6b0..0x8273a79b. Each entry is an XUSER_DATA_TYPE_* code: the map feeds
+// 59-entry table of XUSER_DATA_TYPE_* codes: the map feeds
 // XUSER_DATA.type directly (network_leaderboard_build_property_from_statistic_and_results writes it into XUSER_PROPERTY).
 e_online_data_type k_online_property_data_type_map[] = {
     (e_online_data_type)XUSER_DATA_TYPE_INT32,   (e_online_data_type)XUSER_DATA_TYPE_INT32,
@@ -273,11 +274,11 @@ long c_hopper_configuration::get_maximum_team_imbalance() const
     long result = 0;
     switch (get_hopper_type())
     {
-    case 2:
+    case _hopper_type_team_unranked:
         if (m_configuration.team_configuration.configuration.unranked.allow_uneven_teams)
             result = 15;
         break;
-    case 3:
+    case _hopper_type_team_ranked:
         result = m_configuration.team_configuration.configuration.ranked.maximum_team_imbalance;
         break;
     }
@@ -289,12 +290,12 @@ long c_hopper_configuration::get_maximum_player_count() const
     int result = 0;
     switch (m_configuration.hopper_type)
     {
-    case 0:
-    case 1:
+    case _hopper_type_ffa_unranked:
+    case _hopper_type_ffa_ranked:
         result = m_configuration.team_configuration.minimum_team_size;
         break;
-    case 2:
-    case 3:
+    case _hopper_type_team_unranked:
+    case _hopper_type_team_ranked:
         result = m_configuration.team_configuration.maximum_team_size * m_configuration.team_configuration.team_count;
         break;
     }
@@ -308,14 +309,14 @@ long c_hopper_configuration::get_team_count() const
     long result = 0;
     switch (get_hopper_type())
     {
-    case 0:
-    case 1:
+    case _hopper_type_ffa_unranked:
+    case _hopper_type_ffa_ranked:
         result = m_configuration.team_configuration.minimum_team_size;
         break;
-    case 2:
+    case _hopper_type_team_unranked:
         result = m_configuration.team_configuration.team_count;
         break;
-    case 3:
+    case _hopper_type_team_ranked:
         result = m_configuration.team_configuration.team_count;
         break;
     }
@@ -327,10 +328,10 @@ long c_hopper_configuration::get_maximum_team_size() const
     long result = 1;
     switch (get_hopper_type())
     {
-    case 2:
+    case _hopper_type_team_unranked:
         result = m_configuration.team_configuration.maximum_team_size;
         break;
-    case 3:
+    case _hopper_type_team_ranked:
         result = m_configuration.team_configuration.maximum_team_size;
         break;
     }
@@ -751,7 +752,7 @@ extern "C" void life_cycle_precache_mainmenu_after_game(void)
     char path[128];
     if (globals != 0 && globals->game_in_progress && !globals->initializing && globals->map_active)
         active = true;
-    if (active && globals->options.game_mode == 2 && globals->game_finished_state != 0)
+    if (active && globals->options.game_mode == _game_mode_multiplayer && globals->game_finished_state != 0)
     {
         internal_critical_section_enter(22);
         path[0] = 0;
@@ -823,12 +824,12 @@ static __forceinline bool life_cycle_manager_keep_parties(const c_hopper_configu
     bool result = false;
     switch (hopper->m_configuration.hopper_type)
     {
-    case 1:
-    case 3:
+    case _hopper_type_ffa_ranked:
+    case _hopper_type_team_ranked:
         result = false;
         break;
-    case 0:
-    case 2:
+    case _hopper_type_ffa_unranked:
+    case _hopper_type_team_unranked:
         result = true;
         break;
     }
@@ -840,12 +841,12 @@ static __forceinline long life_cycle_manager_team_count(const c_hopper_configura
     long result = 0;
     switch (hopper->m_configuration.hopper_type)
     {
-    case 0:
-    case 1:
+    case _hopper_type_ffa_unranked:
+    case _hopper_type_ffa_ranked:
         result = hopper->m_configuration.team_configuration.minimum_team_size;
         break;
-    case 2:
-    case 3:
+    case _hopper_type_team_unranked:
+    case _hopper_type_team_ranked:
         result = hopper->m_configuration.team_configuration.team_count;
         break;
     }
@@ -854,7 +855,8 @@ static __forceinline long life_cycle_manager_team_count(const c_hopper_configura
 static __forceinline long life_cycle_manager_maximum_team_size(const c_hopper_configuration *hopper)
 {
     long result = 1;
-    if (hopper->m_configuration.hopper_type == 2 || hopper->m_configuration.hopper_type == 3)
+    if (hopper->m_configuration.hopper_type == _hopper_type_team_unranked ||
+        hopper->m_configuration.hopper_type == _hopper_type_team_ranked)
         result = hopper->m_configuration.team_configuration.maximum_team_size;
     return result;
 }
@@ -863,11 +865,11 @@ static __forceinline long life_cycle_manager_team_imbalance(const c_hopper_confi
     long result = 0;
     switch (hopper->m_configuration.hopper_type)
     {
-    case 2:
+    case _hopper_type_team_unranked:
         if (hopper->m_configuration.team_configuration.configuration.unranked.allow_uneven_teams)
             result = 15;
         break;
-    case 3:
+    case _hopper_type_team_ranked:
         result = hopper->m_configuration.team_configuration.configuration.ranked.maximum_team_imbalance;
         break;
     }
@@ -1179,8 +1181,8 @@ void c_life_cycle_state_handler::matchmaking_update_required_files_for_hopper()
 extern "C" void life_cycle_manager_handle_game_end_errors(c_life_cycle_state_manager *manager)
 {
     c_network_session *squad = manager->get_active_squad_session();
-    if (life_cycle_manager_states_established(squad) && simulation_starting_up() &&
-        tls_game_globals()->options.game_mode == 3)
+    if (life_cycle_manager_states_established(squad) && game_in_progress() &&
+        tls_game_globals()->options.game_mode == _game_mode_mainmenu)
     {
         c_network_session_parameters *parameters = squad->get_session_parameters();
         s_transport_secure_identifier identifier;
@@ -1208,25 +1210,33 @@ extern "C" void life_cycle_manager_handle_game_end_errors(c_life_cycle_state_man
                 if (game_end->display_cookie != manager->m_last_game_end_sequence &&
                     player_sequence < game_end->message_data)
                 {
+                    enum e_life_cycle_game_end_message_type
+                    {
+                        _life_cycle_game_end_message_party_leader_idle = 0,
+                        _life_cycle_game_end_message_matchmaking_search_timed_out = 1,
+                        _life_cycle_game_end_message_restarting_search = 2,
+                        _life_cycle_game_end_message_rematch_error = 3,
+                        _life_cycle_game_end_message_campaign_quit = 4
+                    };
                     switch (game_end->message_type)
                     {
-                    case 0:
+                    case _life_cycle_game_end_message_party_leader_idle:
                         g_gui_error_manager.post_error_with_custom_message(
                             STRING_ID(gui_alert, party_leader_idle_controller), 0, 0, k_any_controller, false, true);
                         break;
-                    case 1:
+                    case _life_cycle_game_end_message_matchmaking_search_timed_out:
                         g_gui_error_manager.post_error_with_custom_message(
                             STRING_ID(gui_alert, matchmaking_search_timed_out), 0, 0, k_any_controller, false, true);
                         break;
-                    case 2:
+                    case _life_cycle_game_end_message_restarting_search:
                         g_gui_error_manager.post_error_with_custom_message(
                             STRING_ID(gui_alert, toast_restarting_search), 0, 0, k_any_controller, false, false);
                         break;
-                    case 3:
+                    case _life_cycle_game_end_message_rematch_error:
                         g_gui_error_manager.post_error_with_custom_message(
                             STRING_ID(gui_alert, rematch_error_encountered), 0, 0, k_any_controller, false, false);
                         break;
-                    case 4:
+                    case _life_cycle_game_end_message_campaign_quit:
                         if (parameters->m_parameters.request_campaign_quit.get_allowed())
                         {
                             const s_network_session_parameter_request_campaign_quit *campaign_quit =

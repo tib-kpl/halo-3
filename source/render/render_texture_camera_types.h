@@ -3,7 +3,6 @@
 #include <stddef.h>
 #include "render/render_camera_types.h"
 
-// March's frame_texture_get_source passes the leading render_camera to render_camera_mirror.
 struct s_render_texture_camera : render_camera
 {
     // The frame texture stores its own angles after the render camera.

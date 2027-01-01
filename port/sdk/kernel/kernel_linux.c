@@ -14,6 +14,7 @@
 #include "xapi_io.h"
 #include "../runtime/port_runtime.h"
 #include "../runtime/port_cpu.h"
+#include "../runtime/port_thread_policy.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -34,6 +35,7 @@
 #include <sys/sysctl.h>
 #else
 #include <linux/futex.h>
+#include <sys/resource.h>
 #include <sys/syscall.h>
 #include <sys/sysinfo.h>
 #endif
@@ -151,19 +153,24 @@ void PORT_MS_ABI RtlLeaveCriticalSection(void *section)
 }
 #elif defined(__x86_64__) || defined(__aarch64__)
 typedef struct port_cs64 {
-    unsigned int state;      // 0 = unlocked, 1 = locked (no waiters), 2 = locked (waiters)
-    unsigned int owner;      // linux tid of owner
-    unsigned int recursion;  // nesting depth
-    unsigned int spin_count; // user-mode spin iterations before futex sleep
+    unsigned int state;       // 0 = unlocked, 1 = locked (no waiters), 2 = locked (waiters)
+    unsigned int recursion;   // nesting depth
+    unsigned int spin_count;  // user-mode spin iterations before futex sleep
+    unsigned int _pad;
+    unsigned long long owner; // unique per-thread owner token (tpidr_el0 on Android ARM64, gettid elsewhere)
 } port_cs64;
 _Static_assert(sizeof(port_cs64) <= 28, "port_cs64 fits inside Xbox 28-byte RTL_CRITICAL_SECTION");
 
-static unsigned int port_cs64_tid(void)
+static inline unsigned long long port_cs64_tid(void)
 {
+#if PORT_HAS_FAST_THREAD_TOKEN
+    return (unsigned long long)port_fast_thread_token();
+#else
     static __thread unsigned int cached_tid;
     if (!cached_tid)
         cached_tid = (unsigned int)syscall(SYS_gettid);
-    return cached_tid;
+    return (unsigned long long)cached_tid;
+#endif
 }
 
 void PORT_MS_ABI RtlInitializeCriticalSection(void *section)
@@ -180,12 +187,12 @@ void PORT_MS_ABI RtlInitializeCriticalSectionAndSpinCount(void *section, port_dw
     cs->state = 0;
     cs->owner = 0;
     cs->recursion = 0;
-    cs->spin_count = spin_count;
+    cs->spin_count = PORT_LOCK_ALLOW_USER_SPIN ? spin_count : 0u;
 }
 void PORT_MS_ABI RtlEnterCriticalSection(void *section)
 {
     port_cs64 *cs = (port_cs64 *)section;
-    unsigned int self = port_cs64_tid();
+    unsigned long long self = port_cs64_tid();
     if (__atomic_load_n(&cs->owner, __ATOMIC_RELAXED) == self) {
         cs->recursion++;
         return;
@@ -228,7 +235,7 @@ void PORT_MS_ABI RtlLeaveCriticalSection(void *section)
 port_dword PORT_MS_ABI RtlTryEnterCriticalSection(void *section)
 {
     port_cs64 *cs = (port_cs64 *)section;
-    unsigned int self = port_cs64_tid();
+    unsigned long long self = port_cs64_tid();
     if (__atomic_load_n(&cs->owner, __ATOMIC_RELAXED) == self) {
         cs->recursion++;
         return 1;
@@ -884,6 +891,8 @@ typedef struct port_object {
     long owner, recursion;
     // files and find searches
     int fd;
+    int inflight_io;
+    int closing;
     dev_t file_device;
     ino_t file_inode;
     port_dword file_access, file_share;
@@ -900,6 +909,9 @@ typedef struct port_object {
     int started;                // past CREATE_SUSPENDED: running its start routine
     volatile int park, parked;  // SuspendThread of a running thread: futex words (xdk_suspend_thread)
     port_dword processor;       // XSetThreadProcessor's choice
+    int linux_tid;
+    int desired_priority;
+    int has_desired_priority;
     struct port_object *target; // a thread alias: the thread
     long aliases;               // a thread: its open aliases (it is freed when exited, closed and unaliased)
     // completion ports
@@ -909,11 +921,12 @@ typedef struct port_object {
 #define PORT_HANDLE_CAPACITY 4096
 #define PORT_HANDLE_BASE 0x10000ul
 static port_object port_objects[PORT_HANDLE_CAPACITY];
+static pthread_mutex_t port_object_locks[PORT_HANDLE_CAPACITY];
 static pthread_cond_t port_object_conds[PORT_HANDLE_CAPACITY];
 static unsigned char port_object_cond_ready[PORT_HANDLE_CAPACITY];
 static pthread_mutex_t port_kernel_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t port_kernel_changed;
-static int port_global_waiters;
+static volatile int port_global_waiters;
 static pthread_once_t port_kernel_once = PTHREAD_ONCE_INIT;
 static __thread port_object *port_current_thread;
 
@@ -926,8 +939,20 @@ static void port_kernel_initialize(void)
 #endif
     pthread_cond_init(&port_kernel_changed, &attributes);
     pthread_condattr_destroy(&attributes);
+    for (int i = 0; i < PORT_HANDLE_CAPACITY; i++)
+        pthread_mutex_init(&port_object_locks[i], 0);
 }
 
+static void port_obj_lock(port_object *object)
+{
+    pthread_mutex_lock(&port_object_locks[object - port_objects]);
+}
+static void port_obj_unlock(port_object *object)
+{
+    pthread_mutex_unlock(&port_object_locks[object - port_objects]);
+}
+
+// Under port_obj_lock(object).
 static pthread_cond_t *port_object_cond(port_object *object)
 {
     port_size idx = (port_size)(object - port_objects);
@@ -935,7 +960,7 @@ static pthread_cond_t *port_object_cond(port_object *object)
         pthread_condattr_t attributes;
         pthread_condattr_init(&attributes);
 #ifndef __APPLE__
-    pthread_condattr_setclock(&attributes, CLOCK_MONOTONIC);
+        pthread_condattr_setclock(&attributes, CLOCK_MONOTONIC);
 #endif
         pthread_cond_init(&port_object_conds[idx], &attributes);
         pthread_condattr_destroy(&attributes);
@@ -952,10 +977,20 @@ static void port_lock(void)
 static void port_unlock(void) { pthread_mutex_unlock(&port_kernel_lock); }
 static void port_changed(void)
 {
-    if (port_global_waiters > 0)
+    if (__atomic_load_n(&port_global_waiters, __ATOMIC_ACQUIRE) > 0)
         pthread_cond_broadcast(&port_kernel_changed);
 }
-static void port_wake_object(port_object *object, int wake_all)
+static void port_wake_global_if_needed(void)
+{
+    if (__builtin_expect(__atomic_load_n(&port_global_waiters, __ATOMIC_ACQUIRE) > 0, 0)) {
+        port_lock();
+        if (__atomic_load_n(&port_global_waiters, __ATOMIC_RELAXED) > 0)
+            pthread_cond_broadcast(&port_kernel_changed);
+        port_unlock();
+    }
+}
+// Under port_obj_lock(object).
+static void port_wake_object_locked(port_object *object, int wake_all)
 {
     if (object != 0 && object->waiters > 0) {
         pthread_cond_t *cond = &port_object_conds[object - port_objects];
@@ -964,18 +999,18 @@ static void port_wake_object(port_object *object, int wake_all)
         else
             pthread_cond_signal(cond);
     }
-    if (port_global_waiters > 0)
-        pthread_cond_broadcast(&port_kernel_changed);
 }
 
-// Under the lock.
+// Under port_kernel_lock.
 static port_object *port_new_object(port_kind kind, void **handle)
 {
     for (int i = 0; i < PORT_HANDLE_CAPACITY; i++) {
         if (port_objects[i].kind == PORT_FREE) {
+            port_obj_lock(&port_objects[i]);
             memset(&port_objects[i], 0, sizeof(port_objects[i]));
-            port_objects[i].kind = kind;
             port_objects[i].fd = -1;
+            __atomic_store_n(&port_objects[i].kind, kind, __ATOMIC_RELEASE);
+            port_obj_unlock(&port_objects[i]);
             *handle = (void *)(PORT_HANDLE_BASE + (port_size)i * 4);
             return &port_objects[i];
         }
@@ -1000,6 +1035,29 @@ static port_object *port_object_of(void *handle)
     return &port_objects[index];
 }
 
+// Lock-free handle lookup for hot single-object sync operations (caller must still lock port_obj_lock and re-verify kind).
+static port_object *port_obj_direct(void *handle)
+{
+    if (handle == PORT_CURRENT_THREAD)
+        return port_current_thread;
+    port_size value = (port_size)handle;
+    if (value < PORT_HANDLE_BASE || (value - PORT_HANDLE_BASE) % 4 != 0)
+        return 0;
+    port_size index = (value - PORT_HANDLE_BASE) / 4;
+    if (index >= PORT_HANDLE_CAPACITY)
+        return 0;
+    port_kind kind = __atomic_load_n(&port_objects[index].kind, __ATOMIC_ACQUIRE);
+    if (kind == PORT_FREE)
+        return 0;
+    if (kind == PORT_THREAD_ALIAS) {
+        port_lock();
+        port_object *target = port_object_of(handle);
+        port_unlock();
+        return target;
+    }
+    return &port_objects[index];
+}
+
 // The object a handle names itself (a thread alias, not its thread). Under the lock.
 static port_object *port_handle_object(void *handle)
 {
@@ -1016,6 +1074,8 @@ static long port_thread_token(void)
 {
 #ifdef __APPLE__
     return pthread_mach_thread_np(pthread_self());
+#elif PORT_HAS_FAST_THREAD_TOKEN
+    return (long)port_fast_thread_token();
 #else
     static __thread long cached_tid;
     if (!cached_tid)
@@ -1072,12 +1132,11 @@ static struct timespec port_deadline(port_dword milliseconds)
     return when;
 }
 
-// Under the lock: 0 when the deadline passed.
+// Under port_kernel_lock: 0 when the deadline passed.
 static int port_wait_changed(port_dword milliseconds, const struct timespec *deadline)
 {
     if (milliseconds == 0)
         return 0;
-    port_global_waiters++;
     int res;
     if (milliseconds == PORT_INFINITE) {
         pthread_cond_wait(&port_kernel_changed, &port_kernel_lock);
@@ -1085,36 +1144,42 @@ static int port_wait_changed(port_dword milliseconds, const struct timespec *dea
     } else {
         res = pthread_cond_timedwait(&port_kernel_changed, &port_kernel_lock, deadline) != ETIMEDOUT;
     }
-    port_global_waiters--;
     return res;
 }
 
-// Under the lock: single-object wait on the object's own condvar.
-static int port_wait_object(port_object *object, port_dword milliseconds, const struct timespec *deadline)
+// Under port_obj_lock(object): single-object wait on the object's own condvar and mutex.
+static int port_wait_object_locked(port_object *object, port_dword milliseconds, const struct timespec *deadline)
 {
     if (milliseconds == 0)
         return 0;
     pthread_cond_t *cond = port_object_cond(object);
+    pthread_mutex_t *mtx = &port_object_locks[object - port_objects];
     object->waiters++;
     int res;
     if (milliseconds == PORT_INFINITE) {
-        pthread_cond_wait(cond, &port_kernel_lock);
+        pthread_cond_wait(cond, mtx);
         res = 1;
     } else {
-        res = pthread_cond_timedwait(cond, &port_kernel_lock, deadline) != ETIMEDOUT;
+        res = pthread_cond_timedwait(cond, mtx, deadline) != ETIMEDOUT;
     }
     object->waiters--;
     return res;
 }
 
+port_dword PORT_MS_ABI WaitForSingleObject(void *handle, port_dword milliseconds);
+
 port_dword PORT_MS_ABI WaitForMultipleObjects(port_dword count, void *const *handles, int wait_all, port_dword milliseconds)
 {
     port_object *objects[64];
+    port_object *sorted[64];
     if (count == 0 || count > 64) {
         port_last_error = PORT_ERROR_INVALID_PARAMETER;
         return PORT_WAIT_FAILED;
     }
+    if (count == 1)
+        return WaitForSingleObject(handles[0], milliseconds);
     port_lock();
+    port_dword unique = 0;
     for (port_dword i = 0; i < count; i++) {
         objects[i] = port_object_of(handles[i]);
         if (objects[i] == 0) {
@@ -1122,10 +1187,28 @@ port_dword PORT_MS_ABI WaitForMultipleObjects(port_dword count, void *const *han
             port_last_error = PORT_ERROR_INVALID_HANDLE;
             return PORT_WAIT_FAILED;
         }
+        int dup = 0;
+        for (port_dword j = 0; j < unique; j++) {
+            if (sorted[j] == objects[i]) {
+                dup = 1;
+                break;
+            }
+        }
+        if (!dup) {
+            port_dword pos = unique++;
+            while (pos > 0 && sorted[pos - 1] > objects[i]) {
+                sorted[pos] = sorted[pos - 1];
+                pos--;
+            }
+            sorted[pos] = objects[i];
+        }
     }
+    __atomic_fetch_add(&port_global_waiters, 1, __ATOMIC_ACQ_REL);
     struct timespec deadline;
     int have_deadline = 0;
     for (;;) {
+        for (port_dword k = 0; k < unique; k++)
+            port_obj_lock(sorted[k]);
         if (wait_all) {
             port_dword ready = 0;
             while (ready < count && port_ready(objects[ready]))
@@ -1133,6 +1216,9 @@ port_dword PORT_MS_ABI WaitForMultipleObjects(port_dword count, void *const *han
             if (ready == count) {
                 for (port_dword i = 0; i < count; i++)
                     port_acquire(objects[i]);
+                for (port_dword k = unique; k > 0; k--)
+                    port_obj_unlock(sorted[k - 1]);
+                __atomic_fetch_sub(&port_global_waiters, 1, __ATOMIC_ACQ_REL);
                 port_unlock();
                 return PORT_WAIT_OBJECT_0;
             }
@@ -1140,12 +1226,18 @@ port_dword PORT_MS_ABI WaitForMultipleObjects(port_dword count, void *const *han
             for (port_dword i = 0; i < count; i++) {
                 if (port_ready(objects[i])) {
                     port_acquire(objects[i]);
+                    for (port_dword k = unique; k > 0; k--)
+                        port_obj_unlock(sorted[k - 1]);
+                    __atomic_fetch_sub(&port_global_waiters, 1, __ATOMIC_ACQ_REL);
                     port_unlock();
                     return PORT_WAIT_OBJECT_0 + i;
                 }
             }
         }
+        for (port_dword k = unique; k > 0; k--)
+            port_obj_unlock(sorted[k - 1]);
         if (milliseconds == 0) {
+            __atomic_fetch_sub(&port_global_waiters, 1, __ATOMIC_ACQ_REL);
             port_unlock();
             return PORT_WAIT_TIMEOUT;
         }
@@ -1153,9 +1245,8 @@ port_dword PORT_MS_ABI WaitForMultipleObjects(port_dword count, void *const *han
             deadline = port_deadline(milliseconds);
             have_deadline = 1;
         }
-        int ok = count == 1 ? port_wait_object(objects[0], milliseconds, &deadline)
-                            : port_wait_changed(milliseconds, &deadline);
-        if (!ok) {
+        if (!port_wait_changed(milliseconds, &deadline)) {
+            __atomic_fetch_sub(&port_global_waiters, 1, __ATOMIC_ACQ_REL);
             port_unlock();
             return PORT_WAIT_TIMEOUT;
         }
@@ -1164,33 +1255,42 @@ port_dword PORT_MS_ABI WaitForMultipleObjects(port_dword count, void *const *han
 
 port_dword PORT_MS_ABI WaitForSingleObject(void *handle, port_dword milliseconds)
 {
-    port_lock();
-    port_object *object = port_object_of(handle);
+    port_object *object = port_obj_direct(handle);
     if (object == 0) {
-        port_unlock();
+        port_last_error = PORT_ERROR_INVALID_HANDLE;
+        return PORT_WAIT_FAILED;
+    }
+    port_obj_lock(object);
+    if (object->kind == PORT_FREE) {
+        port_obj_unlock(object);
         port_last_error = PORT_ERROR_INVALID_HANDLE;
         return PORT_WAIT_FAILED;
     }
     if (port_ready(object)) {
         port_acquire(object);
-        port_unlock();
+        port_obj_unlock(object);
         return PORT_WAIT_OBJECT_0;
     }
     if (milliseconds == 0) {
-        port_unlock();
+        port_obj_unlock(object);
         return PORT_WAIT_TIMEOUT;
     }
     struct timespec deadline;
     if (milliseconds != PORT_INFINITE)
         deadline = port_deadline(milliseconds);
     for (;;) {
-        if (!port_wait_object(object, milliseconds, &deadline)) {
-            port_unlock();
+        if (!port_wait_object_locked(object, milliseconds, &deadline)) {
+            port_obj_unlock(object);
             return PORT_WAIT_TIMEOUT;
+        }
+        if (object->kind == PORT_FREE) {
+            port_obj_unlock(object);
+            port_last_error = PORT_ERROR_INVALID_HANDLE;
+            return PORT_WAIT_FAILED;
         }
         if (port_ready(object)) {
             port_acquire(object);
-            port_unlock();
+            port_obj_unlock(object);
             return PORT_WAIT_OBJECT_0;
         }
     }
@@ -1208,25 +1308,33 @@ void *PORT_MS_ABI CreateEventA(void *security, int manual_reset, int initial_sta
     void *handle;
     port_lock();
     port_object *event = port_new_object(PORT_EVENT, &handle);
+    port_obj_lock(event);
     event->manual_reset = manual_reset != 0;
     event->signaled = initial_state != 0;
+    port_obj_unlock(event);
     port_unlock();
     return handle;
 }
 
 static int port_set_event(void *handle, int signaled)
 {
-    port_lock();
-    port_object *event = port_object_of(handle);
-    if (event == 0 || event->kind != PORT_EVENT) {
-        port_unlock();
+    port_object *event = port_obj_direct(handle);
+    if (event == 0) {
+        port_last_error = PORT_ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    port_obj_lock(event);
+    if (event->kind != PORT_EVENT) {
+        port_obj_unlock(event);
         port_last_error = PORT_ERROR_INVALID_HANDLE;
         return 0;
     }
     event->signaled = signaled;
     if (signaled)
-        port_wake_object(event, event->manual_reset);
-    port_unlock();
+        port_wake_object_locked(event, event->manual_reset);
+    port_obj_unlock(event);
+    if (signaled)
+        port_wake_global_if_needed();
     return 1;
 }
 int PORT_MS_ABI SetEvent(void *handle) { return port_set_event(handle, 1); }
@@ -1238,31 +1346,38 @@ void *PORT_MS_ABI CreateSemaphoreA(void *security, long initial_count, long maxi
     void *handle;
     port_lock();
     port_object *semaphore = port_new_object(PORT_SEMAPHORE, &handle);
+    port_obj_lock(semaphore);
     semaphore->count = initial_count;
     semaphore->maximum = maximum_count;
+    port_obj_unlock(semaphore);
     port_unlock();
     return handle;
 }
 
 int PORT_MS_ABI ReleaseSemaphore(void *handle, int release_count, int *previous_count)
 {
-    port_lock();
-    port_object *semaphore = port_object_of(handle);
-    if (semaphore == 0 || semaphore->kind != PORT_SEMAPHORE) {
-        port_unlock();
+    port_object *semaphore = port_obj_direct(handle);
+    if (semaphore == 0) {
+        port_last_error = PORT_ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    port_obj_lock(semaphore);
+    if (semaphore->kind != PORT_SEMAPHORE) {
+        port_obj_unlock(semaphore);
         port_last_error = PORT_ERROR_INVALID_HANDLE;
         return 0;
     }
     if (release_count <= 0 || semaphore->count + release_count > semaphore->maximum) {
-        port_unlock();
+        port_obj_unlock(semaphore);
         port_last_error = PORT_ERROR_TOO_MANY_POSTS;
         return 0;
     }
     if (previous_count != 0)
         *previous_count = semaphore->count;
     semaphore->count += release_count;
-    port_wake_object(semaphore, release_count > 1);
-    port_unlock();
+    port_wake_object_locked(semaphore, release_count > 1);
+    port_obj_unlock(semaphore);
+    port_wake_global_if_needed();
     return 1;
 }
 
@@ -1273,8 +1388,10 @@ void *PORT_MS_ABI CreateMutexA(void *security, int initial_owner, const char *na
     port_lock();
     port_object *mutex = port_new_object(PORT_MUTEX, &handle);
     if (initial_owner) {
+        port_obj_lock(mutex);
         mutex->owner = port_thread_token();
         mutex->recursion = 1;
+        port_obj_unlock(mutex);
     }
     port_unlock();
     return handle;
@@ -1282,18 +1399,27 @@ void *PORT_MS_ABI CreateMutexA(void *security, int initial_owner, const char *na
 
 int PORT_MS_ABI ReleaseMutex(void *handle)
 {
-    port_lock();
-    port_object *mutex = port_object_of(handle);
-    if (mutex == 0 || mutex->kind != PORT_MUTEX || mutex->owner != port_thread_token()) {
-        port_unlock();
-        port_last_error = mutex == 0 ? PORT_ERROR_INVALID_HANDLE : PORT_ERROR_NOT_OWNER;
+    port_object *mutex = port_obj_direct(handle);
+    if (mutex == 0) {
+        port_last_error = PORT_ERROR_INVALID_HANDLE;
         return 0;
     }
+    port_obj_lock(mutex);
+    if (mutex->kind != PORT_MUTEX || mutex->owner != port_thread_token()) {
+        int invalid = mutex->kind != PORT_MUTEX;
+        port_obj_unlock(mutex);
+        port_last_error = invalid ? PORT_ERROR_INVALID_HANDLE : PORT_ERROR_NOT_OWNER;
+        return 0;
+    }
+    int wake = 0;
     if (--mutex->recursion == 0) {
         mutex->owner = 0;
-        port_wake_object(mutex, 0);
+        port_wake_object_locked(mutex, 0);
+        wake = 1;
     }
-    port_unlock();
+    port_obj_unlock(mutex);
+    if (wake)
+        port_wake_global_if_needed();
     return 1;
 }
 
@@ -1302,25 +1428,52 @@ int PORT_MS_ABI ReleaseMutex(void *handle)
 
 static port_dword port_next_thread_id = 1;
 
+static void port_apply_thread_priority(int linux_tid, int priority)
+{
+#ifndef __APPLE__
+    int nice_val = 0;
+    if (priority >= 15) nice_val = -8;
+    else if (priority >= 2) nice_val = -4;
+    else if (priority == 1) nice_val = -2;
+    else if (priority == 0) nice_val = 0;
+    else if (priority == -1) nice_val = 4;
+    else if (priority <= -15) nice_val = 15;
+    else nice_val = 8;
+    setpriority(PRIO_PROCESS, (id_t)linux_tid, nice_val);
+#else
+    (void)linux_tid;
+    (void)priority;
+#endif
+}
+
 static void *port_thread_main(void *parameter)
 {
     port_object *thread = (port_object *)parameter;
     port_current_thread = thread;
+    const int tid = (int)port_thread_token();
     port_lock();
+    thread->linux_tid = tid;
+    const int apply_prio = thread->has_desired_priority;
+    const int prio = thread->desired_priority;
     while (thread->suspend_count > 0) {
-        port_global_waiters++;
+        __atomic_fetch_add(&port_global_waiters, 1, __ATOMIC_ACQ_REL);
         pthread_cond_wait(&port_kernel_changed, &port_kernel_lock);
-        port_global_waiters--;
+        __atomic_fetch_sub(&port_global_waiters, 1, __ATOMIC_ACQ_REL);
     }
     thread->started = 1;
     port_unlock();
+    if (apply_prio)
+        port_apply_thread_priority(tid, prio);
     port_dword code = thread->start(thread->parameter);
     port_lock();
+    port_obj_lock(thread);
     thread->exit_code = code;
     thread->signaled = 1;
-    port_wake_object(thread, 1);
+    port_wake_object_locked(thread, 1);
     if (thread->closed && thread->aliases == 0)
-        thread->kind = PORT_FREE;
+        __atomic_store_n(&thread->kind, PORT_FREE, __ATOMIC_RELEASE);
+    port_obj_unlock(thread);
+    port_changed();
     port_unlock();
     return 0;
 }
@@ -1522,7 +1675,25 @@ port_dword PORT_MS_ABI GetCurrentThreadId(void)
     return port_current_thread != 0 ? port_current_thread->thread_id : 0x10000ul + (port_dword)port_thread_token();
 }
 
-int PORT_MS_ABI SetThreadPriority(void *thread, int priority) { (void)thread; (void)priority; return 1; }
+int PORT_MS_ABI SetThreadPriority(void *handle, int priority)
+{
+    int tid = 0;
+    if (handle == PORT_CURRENT_THREAD) {
+        tid = (int)port_thread_token();
+    } else {
+        port_lock();
+        port_object *thread = port_object_of(handle);
+        if (thread != 0 && thread->kind == PORT_THREAD) {
+            thread->desired_priority = priority;
+            thread->has_desired_priority = 1;
+            tid = thread->linux_tid;
+        }
+        port_unlock();
+    }
+    if (tid > 0)
+        port_apply_thread_priority(tid, priority);
+    return 1;
+}
 
 // The Xbox runs each thread on the hardware thread the game names (0 to 5). The host scheduler places threads
 // itself, so the choice is recorded and the previous one returned; no thread is pinned.
@@ -1585,7 +1756,7 @@ void *PORT_MS_ABI CreateIoCompletionPort(void *file, void *existing_port, port_s
     return handle;
 }
 
-// Under the lock.
+// Posts a packet to a completion port using only the port's own per-object lock.
 static void port_post(port_object *completion, port_dword bytes, port_size key, void *overlapped)
 {
     port_packet *packet = (port_packet *)malloc(sizeof(port_packet));
@@ -1593,20 +1764,34 @@ static void port_post(port_object *completion, port_dword bytes, port_size key, 
     packet->key = key;
     packet->overlapped = overlapped;
     packet->next = 0;
-    if (completion->tail != 0)
-        completion->tail->next = packet;
+    port_obj_lock(completion);
+    if (completion->kind == PORT_COMPLETION) {
+        if (completion->tail != 0)
+            completion->tail->next = packet;
+        else
+            completion->head = packet;
+        completion->tail = packet;
+        port_wake_object_locked(completion, 0);
+        packet = 0;
+    }
+    port_obj_unlock(completion);
+    if (packet != 0)
+        free(packet);
     else
-        completion->head = packet;
-    completion->tail = packet;
-    port_wake_object(completion, 0);
+        port_wake_global_if_needed();
 }
 
 int PORT_MS_ABI GetQueuedCompletionStatus(void *port, port_dword *bytes, port_size *key, void **overlapped, port_dword milliseconds)
 {
-    port_lock();
-    port_object *completion = port_object_of(port);
-    if (completion == 0 || completion->kind != PORT_COMPLETION) {
-        port_unlock();
+    port_object *completion = port_obj_direct(port);
+    if (completion == 0) {
+        port_last_error = PORT_ERROR_INVALID_HANDLE;
+        *overlapped = 0;
+        return 0;
+    }
+    port_obj_lock(completion);
+    if (completion->kind != PORT_COMPLETION) {
+        port_obj_unlock(completion);
         port_last_error = PORT_ERROR_INVALID_HANDLE;
         *overlapped = 0;
         return 0;
@@ -1615,7 +1800,7 @@ int PORT_MS_ABI GetQueuedCompletionStatus(void *port, port_dword *bytes, port_si
     int have_deadline = 0;
     while (completion->head == 0) {
         if (milliseconds == 0) {
-            port_unlock();
+            port_obj_unlock(completion);
             *overlapped = 0;
             port_last_error = PORT_WAIT_TIMEOUT;
             return 0;
@@ -1624,8 +1809,8 @@ int PORT_MS_ABI GetQueuedCompletionStatus(void *port, port_dword *bytes, port_si
             deadline = port_deadline(milliseconds);
             have_deadline = 1;
         }
-        if (!port_wait_object(completion, milliseconds, &deadline)) {
-            port_unlock();
+        if (!port_wait_object_locked(completion, milliseconds, &deadline) || completion->kind != PORT_COMPLETION) {
+            port_obj_unlock(completion);
             *overlapped = 0;
             port_last_error = PORT_WAIT_TIMEOUT;
             return 0;
@@ -1635,7 +1820,7 @@ int PORT_MS_ABI GetQueuedCompletionStatus(void *port, port_dword *bytes, port_si
     completion->head = packet->next;
     if (completion->head == 0)
         completion->tail = 0;
-    port_unlock();
+    port_obj_unlock(completion);
     *bytes = packet->bytes;
     *key = packet->key;
     *overlapped = packet->overlapped;
@@ -1751,23 +1936,219 @@ void *PORT_MS_ABI CreateFileA(const char *name, port_dword access, port_dword sh
 
 static port_object *port_file_of(void *handle)
 {
-    port_lock();
-    port_object *file = port_object_of(handle);
-    port_unlock();
-    if (file == 0 || file->kind != PORT_FILE) {
+    port_size value = (port_size)handle;
+    if (value < PORT_HANDLE_BASE || (value - PORT_HANDLE_BASE) % 4 != 0) {
         port_last_error = PORT_ERROR_INVALID_HANDLE;
         return 0;
     }
-    return file;
+    port_size index = (value - PORT_HANDLE_BASE) / 4;
+    if (index >= PORT_HANDLE_CAPACITY ||
+        __atomic_load_n(&port_objects[index].kind, __ATOMIC_ACQUIRE) != PORT_FILE) {
+        port_last_error = PORT_ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    return &port_objects[index];
 }
 
-// OVERLAPPED: Internal, InternalHigh, Offset, OffsetHigh, hEvent. The transfer happens now; completion is reported
-// the Win32 way: the status and count in the structure, the event set, a packet on the file's completion port.
+// OVERLAPPED: Internal, InternalHigh, Offset, OffsetHigh, hEvent.
 typedef struct port_overlapped {
     port_size internal, internal_high;
     port_dword offset, offset_high;
     void *event;
 } port_overlapped;
+
+// ---- Background overlapped I/O worker pool & alertable APC sleep ----
+#define PORT_IO_WORKERS 2
+#define PORT_IO_QUEUE_CAP 64
+
+typedef struct port_io_job {
+    port_object *file;
+    int fd;
+    void *buffer;
+    port_dword bytes;
+    unsigned long long offset;
+    void *overlapped;
+    port_object *completion;
+    port_size key;
+    int is_apc;
+    unsigned int apc_thread;
+    void *apc_routine;
+    port_apc_io_complete_fn apc_complete;
+} port_io_job;
+
+static pthread_mutex_t port_io_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t port_io_cv = PTHREAD_COND_INITIALIZER;
+static pthread_cond_t port_io_drain_cv = PTHREAD_COND_INITIALIZER;
+static port_io_job port_io_queue[PORT_IO_QUEUE_CAP];
+static unsigned int port_io_head, port_io_tail;
+static int port_io_started;
+
+static pthread_mutex_t port_apc_wait_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t port_apc_wait_cv;
+static pthread_once_t port_apc_wait_once = PTHREAD_ONCE_INIT;
+static unsigned int port_apc_gen;
+
+static void port_apc_wait_init(void)
+{
+    pthread_condattr_t attributes;
+    pthread_condattr_init(&attributes);
+#ifndef __APPLE__
+    pthread_condattr_setclock(&attributes, CLOCK_MONOTONIC);
+#endif
+    pthread_cond_init(&port_apc_wait_cv, &attributes);
+    pthread_condattr_destroy(&attributes);
+}
+
+unsigned int port_apc_seq(void)
+{
+    return __atomic_load_n(&port_apc_gen, __ATOMIC_ACQUIRE);
+}
+
+void port_apc_signal(void)
+{
+    pthread_once(&port_apc_wait_once, port_apc_wait_init);
+    pthread_mutex_lock(&port_apc_wait_lock);
+    __atomic_fetch_add(&port_apc_gen, 1u, __ATOMIC_RELEASE);
+    pthread_cond_broadcast(&port_apc_wait_cv);
+    pthread_mutex_unlock(&port_apc_wait_lock);
+}
+
+void port_apc_wait(unsigned int milliseconds, unsigned int seen_seq)
+{
+    pthread_once(&port_apc_wait_once, port_apc_wait_init);
+    struct timespec deadline;
+    if (milliseconds != PORT_INFINITE)
+        deadline = port_deadline(milliseconds);
+    pthread_mutex_lock(&port_apc_wait_lock);
+    if (__atomic_load_n(&port_apc_gen, __ATOMIC_ACQUIRE) == seen_seq) {
+        if (milliseconds == PORT_INFINITE)
+            pthread_cond_wait(&port_apc_wait_cv, &port_apc_wait_lock);
+        else
+            pthread_cond_timedwait(&port_apc_wait_cv, &port_apc_wait_lock, &deadline);
+    }
+    pthread_mutex_unlock(&port_apc_wait_lock);
+}
+
+static void *port_io_worker_main(void *unused)
+{
+    (void)unused;
+    for (;;) {
+        pthread_mutex_lock(&port_io_lock);
+        while (port_io_head == port_io_tail)
+            pthread_cond_wait(&port_io_cv, &port_io_lock);
+        port_io_job job = port_io_queue[port_io_tail & (PORT_IO_QUEUE_CAP - 1u)];
+        port_io_tail++;
+        pthread_mutex_unlock(&port_io_lock);
+
+        ssize_t count = pread(job.fd, job.buffer, job.bytes, (off_t)job.offset);
+        if (count > 0)
+            port_map_swap_after_read(job.buffer, job.bytes, (port_dword)count, job.offset);
+
+        if (job.is_apc) {
+            unsigned int err = 0;
+            unsigned int done = 0;
+            if (count < 0)
+                err = PORT_ERROR_GEN_FAILURE;
+            else if (count == 0 && job.bytes > 0)
+                err = PORT_ERROR_HANDLE_EOF;
+            else
+                done = (unsigned int)count;
+            if (job.apc_complete != 0)
+                job.apc_complete(job.apc_thread, job.apc_routine, err, done, job.overlapped);
+        } else {
+            port_overlapped *request = (port_overlapped *)job.overlapped;
+            int at_end = count == 0 && job.bytes > 0;
+            port_dword done = count > 0 ? (port_dword)count : 0;
+            request->internal = count < 0 ? 0xc0000001ul : at_end ? 0xc0000011ul : 0;
+            request->internal_high = (port_size)done;
+            if (request->event != 0)
+                SetEvent(request->event);
+            if (job.completion != 0)
+                port_post(job.completion, done, job.key, job.overlapped);
+        }
+
+        pthread_mutex_lock(&port_io_lock);
+        if (--job.file->inflight_io == 0 && job.file->closing)
+            pthread_cond_broadcast(&port_io_drain_cv);
+        pthread_mutex_unlock(&port_io_lock);
+    }
+    return 0;
+}
+
+static void port_io_ensure_started(void)
+{
+    if (__builtin_expect(__atomic_load_n(&port_io_started, __ATOMIC_ACQUIRE) != 0, 1))
+        return;
+    pthread_mutex_lock(&port_io_lock);
+    if (!port_io_started) {
+        pthread_attr_t attr;
+        pthread_attr_init(&attr);
+        pthread_attr_setstacksize(&attr, 256u * 1024u);
+        pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+        int ok = 1;
+        for (int i = 0; i < PORT_IO_WORKERS; i++) {
+            pthread_t tid;
+            if (pthread_create(&tid, &attr, port_io_worker_main, 0) != 0)
+                ok = 0;
+        }
+        pthread_attr_destroy(&attr);
+        if (ok)
+            __atomic_store_n(&port_io_started, 1, __ATOMIC_RELEASE);
+    }
+    pthread_mutex_unlock(&port_io_lock);
+}
+
+// Called from CloseHandle under port_kernel_lock before closing a PORT_FILE's fd.
+static void port_io_drain_file(port_object *file)
+{
+    if (!__atomic_load_n(&port_io_started, __ATOMIC_ACQUIRE))
+        return;
+    pthread_mutex_lock(&port_io_lock);
+    file->closing = 1;
+    if (file->inflight_io > 0) {
+        port_unlock();
+        while (file->inflight_io > 0)
+            pthread_cond_wait(&port_io_drain_cv, &port_io_lock);
+        pthread_mutex_unlock(&port_io_lock);
+        port_lock();
+        return;
+    }
+    pthread_mutex_unlock(&port_io_lock);
+}
+
+int port_file_read_async_apc(void *handle, void *buffer, unsigned int bytes, unsigned long long offset,
+    void *overlapped, void *routine, unsigned int thread_id, port_apc_io_complete_fn on_complete)
+{
+    port_object *file = port_file_of(handle);
+    if (file == 0 || on_complete == 0)
+        return 0;
+    port_io_ensure_started();
+    if (!__atomic_load_n(&port_io_started, __ATOMIC_ACQUIRE))
+        return 0;
+    pthread_mutex_lock(&port_io_lock);
+    if (file->closing || file->kind != PORT_FILE || (port_io_head - port_io_tail) >= PORT_IO_QUEUE_CAP) {
+        pthread_mutex_unlock(&port_io_lock);
+        return 0;
+    }
+    file->inflight_io++;
+    port_io_job *job = &port_io_queue[port_io_head & (PORT_IO_QUEUE_CAP - 1u)];
+    job->file = file;
+    job->fd = file->fd;
+    job->buffer = buffer;
+    job->bytes = bytes;
+    job->offset = offset;
+    job->overlapped = overlapped;
+    job->completion = 0;
+    job->key = 0;
+    job->is_apc = 1;
+    job->apc_thread = thread_id;
+    job->apc_routine = routine;
+    job->apc_complete = on_complete;
+    port_io_head++;
+    pthread_cond_signal(&port_io_cv);
+    pthread_mutex_unlock(&port_io_lock);
+    return 1;
+}
 
 // A write of PORT_MAP_SWAP_HEADER_SIZE bytes: a cache-file header in host order is written in disk order (map_swap.h).
 static ssize_t port_write_header_size(int fd, const void *buffer, off_t position, int positioned)
@@ -1784,8 +2165,42 @@ static int port_transfer(void *handle, void *buffer, port_dword bytes, port_dwor
     port_object *file = port_file_of(handle);
     if (file == 0)
         return 0;
-    ssize_t count;
     port_overlapped *request = (port_overlapped *)overlapped;
+    // True asynchronous IOCP overlapped read: dispatch pread() onto the background I/O worker pool so the
+    // bulk reader's double-buffered read + inflate pipeline overlaps disk I/O with decompression and rendering.
+    if (request != 0 && !write_to && file->completion != 0 && bytes > 0) {
+        port_io_ensure_started();
+        if (__atomic_load_n(&port_io_started, __ATOMIC_ACQUIRE)) {
+            pthread_mutex_lock(&port_io_lock);
+            if (!file->closing && file->kind == PORT_FILE && (port_io_head - port_io_tail) < PORT_IO_QUEUE_CAP) {
+                request->internal = 0x103ul; // STATUS_PENDING
+                request->internal_high = 0;
+                if (done != 0)
+                    *done = 0;
+                file->inflight_io++;
+                port_io_job *job = &port_io_queue[port_io_head & (PORT_IO_QUEUE_CAP - 1u)];
+                job->file = file;
+                job->fd = file->fd;
+                job->buffer = buffer;
+                job->bytes = bytes;
+                job->offset = ((unsigned long long)request->offset_high << 32) | request->offset;
+                job->overlapped = overlapped;
+                job->completion = file->completion;
+                job->key = file->key;
+                job->is_apc = 0;
+                job->apc_thread = 0;
+                job->apc_routine = 0;
+                job->apc_complete = 0;
+                port_io_head++;
+                pthread_cond_signal(&port_io_cv);
+                pthread_mutex_unlock(&port_io_lock);
+                port_last_error = 997ul; // ERROR_IO_PENDING
+                return 0;
+            }
+            pthread_mutex_unlock(&port_io_lock);
+        }
+    }
+    ssize_t count;
     // the file offset (only asked of the host for header-sized transfers, the only ones map_swap.h looks at)
     off_t position = request != 0 ? (off_t)(((unsigned long long)request->offset_high << 32) | request->offset)
         : bytes == PORT_MAP_SWAP_HEADER_SIZE ? lseek(file->fd, 0, SEEK_CUR) : -1;
@@ -1812,10 +2227,8 @@ static int port_transfer(void *handle, void *buffer, port_dword bytes, port_dwor
     request->internal_high = (port_size)count;
     if (request->event != 0)
         SetEvent(request->event);
-    port_lock();
     if (file->completion != 0 && !at_end)
         port_post(file->completion, (port_dword)count, file->key, overlapped);
-    port_unlock();
     if (at_end) {
         port_last_error = PORT_ERROR_HANDLE_EOF;
         return 0;
@@ -2185,11 +2598,15 @@ int PORT_MS_ABI CloseHandle(void *handle)
     case PORT_THREAD_ALIAS: {
         port_object *thread = object->target;
         thread->aliases--;
-        if (thread->closed && thread->signaled && thread->aliases == 0)
-            thread->kind = PORT_FREE;
+        if (thread->closed && thread->signaled && thread->aliases == 0) {
+            port_obj_lock(thread);
+            __atomic_store_n(&thread->kind, PORT_FREE, __ATOMIC_RELEASE);
+            port_obj_unlock(thread);
+        }
         break;
     }
     case PORT_FILE:
+        port_io_drain_file(object);
         close(object->fd);
         break;
     case PORT_FIND:
@@ -2203,16 +2620,26 @@ int PORT_MS_ABI CloseHandle(void *handle)
         }
         break;
     case PORT_COMPLETION:
+        port_obj_lock(object);
         while (object->head != 0) {
             port_packet *next = object->head->next;
             free(object->head);
             object->head = next;
         }
-        break;
+        object->tail = 0;
+        __atomic_store_n(&object->kind, PORT_FREE, __ATOMIC_RELEASE);
+        port_wake_object_locked(object, 1);
+        port_obj_unlock(object);
+        port_changed();
+        port_unlock();
+        return 1;
     default:
         break;
     }
-    object->kind = PORT_FREE;
+    port_obj_lock(object);
+    __atomic_store_n(&object->kind, PORT_FREE, __ATOMIC_RELEASE);
+    port_wake_object_locked(object, 1);
+    port_obj_unlock(object);
     port_changed();
     port_unlock();
     return 1;

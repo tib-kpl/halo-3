@@ -7,7 +7,7 @@ extern "C" int water_interaction_ripples_find_best_offset(int current_offset, in
 extern "C" void water_renderer_draw_composite();
 extern "C" void water_renderer_handle_interaction_events(unsigned long event_count);
 
-// Data defined in tu/graphicslibxbox/render_water.cpp that other units use.
+// Data defined in source/render/render_water.cpp that other units use.
 extern long g_water_interaction_event_count;
 extern long g_water_render_structure_part_indices[];
 

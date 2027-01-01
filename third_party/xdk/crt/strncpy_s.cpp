@@ -1,4 +1,4 @@
-/* XDK CRT strncpy_s.c (strncpy_s); libcMT.lib builds it /O1 /Gy */
+/* CRT strncpy_s implementation. */
 #include <stdlib.h>
 #include "cseries/crt_internal.h"
 __forceinline void _invoke_watson_if_error(errno_t _ExpressionError, const wchar_t *_Expression,

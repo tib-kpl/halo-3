@@ -29,7 +29,7 @@ public:
     }
     c_gui_screenshot_selected_item &operator=(const c_gui_screenshot_selected_item &other);
     virtual bool get_file_path(char *buffer, long size) const;
-    void mark_bitmap_load_failed() { m_flag15 = true; }
+    void mark_bitmap_load_failed() { m_corrupt = true; }
 
     long controller_index;
     s_file_reference file_reference;
@@ -75,7 +75,7 @@ struct s_autosave_queue
 
 static_assert(sizeof(void *) != 4 || ((offsetof(c_gui_screenshot_selected_item, bitmap_list_item_index) == 0x2c8)),
               "autosave_queue_bitmap_index_offset");
-static_assert(sizeof(void *) != 4 || ((offsetof(c_gui_screenshot_selected_item, m_flag15) == 0x15)),
+static_assert(sizeof(void *) != 4 || ((offsetof(c_gui_screenshot_selected_item, m_corrupt) == 0x15)),
               "autosave_queue_bitmap_failed_offset");
 static_assert(sizeof(void *) != 4 || ((offsetof(c_gui_screenshot_selected_item, m_type) == 8)),
               "autosave_queue_entry_type_offset");

@@ -804,12 +804,12 @@ void c_lightmap_shadows_view::submit_visibility_and_render(float shadow_fade, fl
                 c_rasterizer::set_pixel_shader_constant(114, 40, &capsules[0][0]);
             }
         }
-        c_rasterizer::set_aliased_surface_as_texture(0, (c_rasterizer::e_surface)3);
+        c_rasterizer::set_aliased_surface_as_texture(0, c_rasterizer::_surface_depth_stencil);
         c_rasterizer::set_sampler_address_mode(0, c_rasterizer::_sampler_address_clamp,
                                                c_rasterizer::_sampler_address_clamp,
                                                c_rasterizer::_sampler_address_clamp);
         c_rasterizer::set_sampler_filter_mode(0, c_rasterizer::_sampler_filter_mode_point);
-        c_rasterizer::set_aliased_surface_as_texture(2, (c_rasterizer::e_surface)19);
+        c_rasterizer::set_aliased_surface_as_texture(2, c_rasterizer::_surface_normal);
         c_rasterizer::set_sampler_address_mode(2, c_rasterizer::_sampler_address_clamp,
                                                c_rasterizer::_sampler_address_clamp,
                                                c_rasterizer::_sampler_address_clamp);
@@ -853,47 +853,20 @@ static __forceinline void render_lightmap_shadows_set_alpha_blend(long mode)
     }
 }
 
-void c_lightmap_shadows_view::submit_visibility_and_render(float shadow_fade, float scale)
+static void render_lightmap_shadow_project_tile(const s_oriented_bounding_box &box,
+                                                const render_projection &shadow_proj, float shadow_fade, long size,
+                                                long quality, long tile_x, long tile_y)
 {
     real_vector4d front_color, back_color;
-    long quality;
-    if (inl_cinematic_in_progress() || rasterizer_tiling_get_state()->enabled)
-        quality = 3;
-    else if (scale >= 1.0f)
-        quality = 2;
-    else if (scale > 0.18f)
-        quality = 1;
-    else
-        quality = 0;
-    long size = (long)((float)c_rasterizer::render_globals.shadow_size * scale);
-    size = PIN(size, 16, c_rasterizer::render_globals.shadow_size);
-    long resolve_size = (long)((float)ceil((float)(size + 1) * 0.125f) * 8.0f);
-    resolve_size = PIN(resolve_size, 16, c_rasterizer::render_globals.shadow_size);
-    setup_camera(size, size);
-    render_setup_internal();
-    render_lightmap_shadows_push_structure_marker();
-    render_lightmap_shadows_push_object_marker();
-    render_submit_visibility();
-    D3DDevice_FlushHiZStencil(c_rasterizer::get_device(), (D3DFHZS_FLUSHTYPE)1);
-    c_view::begin(this);
-    render_occlusions_setup_depth_target(1, resolve_size, resolve_size);
-    c_object_renderer::render_static_lighting(c_rasterizer::_z_buffer_mode_decal);
-    rectangle2d bounds;
-    bounds.x0 = bounds.y0 = 0;
-    bounds.x1 = bounds.y1 = (short)resolve_size;
-    c_rasterizer::resolve_surface((c_rasterizer::e_surface)2, 4, &bounds, 0, 0);
-    c_rasterizer::setup_targets_dynamic_light();
-    c_view::end();
-    rasterizer_main_setup_hdr_render_targets(true, true);
     D3DDevice_SetRenderState_ColorWriteEnable(c_rasterizer::get_device(), 7);
     D3DDevice_SetRenderState_ColorWriteEnable1(c_rasterizer::get_device(), 7);
     if (c_rasterizer::set_explicit_shaders(52, _vertex_type_tiny_position, _transfer_vector_vertex_none,
                                            _entry_point_default))
     {
-        render_mesh_submit_rigid_matrix(&m_object_bounding_box.matrix);
+        render_mesh_submit_rigid_matrix(&box.matrix);
         real_vector4d constants[2];
-        render_lightmap_shadows_set_vector4d(&constants[0], m_object_bounding_box.half_extents.i,
-                                             m_object_bounding_box.half_extents.j, m_object_bounding_box.half_extents.k,
+        render_lightmap_shadows_set_vector4d(&constants[0], box.half_extents.i,
+                                             box.half_extents.j, box.half_extents.k,
                                              1.0f);
         render_lightmap_shadows_set_vector4d(&constants[1], 0.0f, 0.0f, 0.0f, 0.0f);
         c_rasterizer::inl_set_vertex_shader_constant(12, 2, constants);
@@ -969,7 +942,7 @@ void c_lightmap_shadows_view::submit_visibility_and_render(float shadow_fade, fl
         inverse_view._33 = player_projection->view_to_world.rotation.up.k;
         inverse_view._34 = player_projection->view_to_world.position.z;
         XMMATRIX screen_to_shadow = XMMatrixMultiply(inverse_view, inverse_projection);
-        const render_projection *const &shadow_projection = &rasterizer_projection;
+        const render_projection *const shadow_projection = &shadow_proj;
         XMMATRIX shadow_view = XMMatrixIdentity();
         shadow_view._11 = shadow_projection->world_to_view.rotation.forward.i;
         shadow_view._12 = shadow_projection->world_to_view.rotation.left.i;
@@ -991,11 +964,14 @@ void c_lightmap_shadows_view::submit_visibility_and_render(float shadow_fade, fl
         shadow_matrix._24 = 0.0f;
         screen_to_shadow = XMMatrixMultiply(shadow_matrix, screen_to_shadow);
         XMMATRIX texture_transform = XMMatrixIdentity();
-        float texture_scale = (float)size / (float)c_rasterizer::render_globals.shadow_size;
+        float inv_atlas = 1.0f / (float)c_rasterizer::render_globals.shadow_size;
+        float texture_scale = (float)size * inv_atlas;
+        float u_offset = (float)tile_x * inv_atlas;
+        float v_offset = (float)tile_y * inv_atlas;
         texture_transform._11 = 0.5f * texture_scale;
-        texture_transform._14 = 0.5f * texture_scale;
+        texture_transform._14 = 0.5f * texture_scale + u_offset;
         texture_transform._22 = -0.5f * texture_scale;
-        texture_transform._24 = 0.5f * texture_scale;
+        texture_transform._24 = 0.5f * texture_scale + v_offset;
         screen_to_shadow = XMMatrixMultiply(texture_transform, screen_to_shadow);
         c_rasterizer::set_pixel_shader_constant(1, 3, (const real_vector4d *)&screen_to_shadow);
         real_vector4d direction;
@@ -1004,8 +980,6 @@ void c_lightmap_shadows_view::submit_visibility_and_render(float shadow_fade, fl
         direction.k = -shadow_projection->view_to_world.rotation.up.k;
         direction.l = 0.0f;
         c_rasterizer::set_pixel_shader_constant(10, 1, &direction);
-        if (false)
-            c_rasterizer::set_pixel_shader_constant(11, 4, (const real_vector4d *)&shadow_matrix);
         real_vector4d texel;
         texel.i = 1.0f / (float)(g_rasterizer_viewport_bounds.x1 - g_rasterizer_viewport_bounds.x0);
         texel.j = 1.0f / (float)(g_rasterizer_viewport_bounds.y1 - g_rasterizer_viewport_bounds.y0);
@@ -1022,11 +996,11 @@ void c_lightmap_shadows_view::submit_visibility_and_render(float shadow_fade, fl
         const real_point3d *eye = &player_projection->view_to_world.position;
         float pixel_size =
             2.0f / player_projection->projection_matrix[1][1] / (float)c_rasterizer::render_globals.height;
-        const render_projection *fog_projection = &rasterizer_projection;
+        const render_projection *fog_projection = shadow_projection;
         real_point3d center;
         point_from_line3d(&fog_projection->view_to_world.position, &fog_projection->view_to_world.rotation.up,
-                          m_object_bounding_box.half_extents.k, &center);
-        float radius = sqrtf(magnitude_squared3d(&m_object_bounding_box.half_extents));
+                          box.half_extents.k, &center);
+        float radius = sqrtf(magnitude_squared3d(&box.half_extents));
         float distance = sqrtf(distance_squared3d(&center, eye));
         real_linear_rgb_color transmittance, near_inscattering, far_inscattering;
         render_lightmap_shadows_compute_scattering(&c_atmosphere_fog_interface::m_default_parameters, eye, &center,
@@ -1035,24 +1009,20 @@ void c_lightmap_shadows_view::submit_visibility_and_render(float shadow_fade, fl
                                                    radius, &transmittance, &far_inscattering);
         float near_distance = MAX(distance - radius, 0.0f);
         real_linear_rgb_color inscattering_difference;
-        inscattering_difference.green = 0.0f;
-        inscattering_difference.blue = 0.0f;
-        float inverse_distance = 0.0f;
         inscattering_difference.red = far_inscattering.red - near_inscattering.red;
         inscattering_difference.green = far_inscattering.green - near_inscattering.green;
         inscattering_difference.blue = far_inscattering.blue - near_inscattering.blue;
-        inverse_distance = 1.0f / MAX(distance + radius - near_distance, 0.0001f);
+        float inverse_distance = 1.0f / MAX(distance + radius - near_distance, 0.0001f);
         real_vector4d fog[2];
-        fog[0].j = 0.0f;
-        fog[0].k = 0.0f;
-        float near_offset = 0.0f;
         fog[0].i = inscattering_difference.red * inverse_distance;
         fog[0].j = inscattering_difference.green * inverse_distance;
         fog[0].k = inscattering_difference.blue * inverse_distance;
-        near_offset = -MAX(distance - radius, 0.0f);
+        fog[0].l = 0.0f;
+        float near_offset = -MAX(distance - radius, 0.0f);
         fog[1].i = fog[0].i * near_offset + near_inscattering.red;
         fog[1].j = fog[0].j * near_offset + near_inscattering.green;
         fog[1].k = fog[0].k * near_offset + near_inscattering.blue;
+        fog[1].l = 0.0f;
         c_rasterizer::set_pixel_shader_constant(4, 2, fog);
         real_vector4d depth;
         depth.i = -1.0f / player_projection->projection_matrix[3][2];
@@ -1060,17 +1030,17 @@ void c_lightmap_shadows_view::submit_visibility_and_render(float shadow_fade, fl
         depth.k = (float)sqrt(2.0) / (float)size;
         depth.l = -pixel_size;
         c_rasterizer::set_pixel_shader_constant(9, 1, &depth);
-        c_rasterizer::set_aliased_surface_as_texture(1, (c_rasterizer::e_surface)2);
+        c_rasterizer::set_aliased_surface_as_texture(1, c_rasterizer::_surface_shadow_1);
         c_rasterizer::set_sampler_address_mode(1, c_rasterizer::_sampler_address_clamp,
                                                c_rasterizer::_sampler_address_clamp,
                                                c_rasterizer::_sampler_address_clamp);
         c_rasterizer::set_sampler_filter_mode(1, c_rasterizer::_sampler_filter_mode_point);
-        c_rasterizer::set_aliased_surface_as_texture(0, (c_rasterizer::e_surface)3);
+        c_rasterizer::set_aliased_surface_as_texture(0, c_rasterizer::_surface_depth_stencil);
         c_rasterizer::set_sampler_address_mode(0, c_rasterizer::_sampler_address_clamp,
                                                c_rasterizer::_sampler_address_clamp,
                                                c_rasterizer::_sampler_address_clamp);
         c_rasterizer::set_sampler_filter_mode(0, c_rasterizer::_sampler_filter_mode_point);
-        c_rasterizer::set_aliased_surface_as_texture(2, (c_rasterizer::e_surface)19);
+        c_rasterizer::set_aliased_surface_as_texture(2, c_rasterizer::_surface_normal);
         c_rasterizer::set_sampler_address_mode(2, c_rasterizer::_sampler_address_clamp,
                                                c_rasterizer::_sampler_address_clamp,
                                                c_rasterizer::_sampler_address_clamp);
@@ -1083,6 +1053,40 @@ void c_lightmap_shadows_view::submit_visibility_and_render(float shadow_fade, fl
     render_lightmap_shadows_set_alpha_blend(0);
     D3DDevice_SetRenderState_ColorWriteEnable(c_rasterizer::get_device(), 15);
     D3DDevice_SetRenderState_ColorWriteEnable1(c_rasterizer::get_device(), 15);
+}
+
+void c_lightmap_shadows_view::submit_visibility_and_render(float shadow_fade, float scale)
+{
+    long quality;
+    if (inl_cinematic_in_progress() || rasterizer_tiling_get_state()->enabled)
+        quality = 3;
+    else if (scale >= 1.0f)
+        quality = 2;
+    else if (scale > 0.18f)
+        quality = 1;
+    else
+        quality = 0;
+    long size = (long)((float)c_rasterizer::render_globals.shadow_size * scale);
+    size = PIN(size, 16, c_rasterizer::render_globals.shadow_size);
+    long resolve_size = (long)((float)ceil((float)(size + 1) * 0.125f) * 8.0f);
+    resolve_size = PIN(resolve_size, 16, c_rasterizer::render_globals.shadow_size);
+    setup_camera(size, size);
+    render_setup_internal();
+    render_lightmap_shadows_push_structure_marker();
+    render_lightmap_shadows_push_object_marker();
+    render_submit_visibility();
+    D3DDevice_FlushHiZStencil(c_rasterizer::get_device(), (D3DFHZS_FLUSHTYPE)1);
+    c_view::begin(this);
+    render_occlusions_setup_depth_target(1, resolve_size, resolve_size);
+    c_object_renderer::render_static_lighting(c_rasterizer::_z_buffer_mode_decal);
+    rectangle2d bounds;
+    bounds.x0 = bounds.y0 = 0;
+    bounds.x1 = bounds.y1 = (short)resolve_size;
+    c_rasterizer::resolve_surface(c_rasterizer::_surface_shadow_1, 4, &bounds, 0, 0);
+    c_rasterizer::setup_targets_dynamic_light();
+    c_view::end();
+    rasterizer_main_setup_hdr_render_targets(true, true);
+    render_lightmap_shadow_project_tile(m_object_bounding_box, rasterizer_projection, shadow_fade, size, quality, 0, 0);
     c_structure_renderer::pop_marker();
     c_object_renderer::pop_marker();
 }
@@ -1095,6 +1099,48 @@ extern "C"
 
 void c_lightmap_shadows_view::render(long ignored_object_index)
 {
+    struct s_batched_shadow
+    {
+        float shadow_fade;
+        long size;
+        long quality;
+        long tile_x;
+        long tile_y;
+        s_oriented_bounding_box box;
+        render_projection shadow_proj;
+    };
+    const long k_max_batch = 32;
+    const long k_gutter = 4;
+    s_batched_shadow batch[k_max_batch];
+    long batch_count = 0;
+    long cur_x = 0, cur_y = 0, shelf_h = 0, max_x = 0, max_y = 0;
+    bool shadow_pass_open = false;
+    const long atlas_dim = c_rasterizer::render_globals.shadow_size;
+
+    auto flush_batch = [&]() {
+        if (batch_count == 0)
+            return;
+        long resolve_w = (long)((float)ceil((float)max_x * 0.125f) * 8.0f);
+        long resolve_h = (long)((float)ceil((float)max_y * 0.125f) * 8.0f);
+        resolve_w = PIN(resolve_w, 16, atlas_dim);
+        resolve_h = PIN(resolve_h, 16, atlas_dim);
+        rectangle2d bounds;
+        bounds.x0 = bounds.y0 = 0;
+        bounds.x1 = (short)resolve_w;
+        bounds.y1 = (short)resolve_h;
+        c_rasterizer::resolve_surface(c_rasterizer::_surface_shadow_1, 4, &bounds, 0, 0);
+        c_rasterizer::setup_targets_dynamic_light();
+        rasterizer_main_setup_hdr_render_targets(true, true);
+        for (long i = 0; i < batch_count; ++i)
+        {
+            render_lightmap_shadow_project_tile(batch[i].box, batch[i].shadow_proj, batch[i].shadow_fade,
+                                                batch[i].size, batch[i].quality, batch[i].tile_x, batch[i].tile_y);
+        }
+        batch_count = 0;
+        cur_x = cur_y = shelf_h = max_x = max_y = 0;
+        shadow_pass_open = false;
+    };
+
     long shadow_count = 0;
     if (g_player_render_tuning.maximum_shadow_count > 0)
     {
@@ -1102,7 +1148,8 @@ void c_lightmap_shadows_view::render(long ignored_object_index)
         for (long root_index = 0; root_index < root_object_count; root_index++)
         {
             s_object_hierarchy *hierarchy = &c_visible_items::m_items.hierarchies.entries[root_index];
-            if (((short)hierarchy->flags & FLAG(1)) != 0 && hierarchy->object_count != 0)
+            if (((short)hierarchy->flags & FLAG(_object_hierarchy_casts_shadow_bit)) != 0 &&
+                hierarchy->object_count != 0)
             {
                 long object_index =
                     c_visible_items::m_items.objects.entries[hierarchy->first_object].render_setup.object_index;
@@ -1135,18 +1182,92 @@ void c_lightmap_shadows_view::render(long ignored_object_index)
                                     .definition;
                         if (definition->lightmap_shadow_mode == 3 && definition->model.index != -1)
                         {
+                            flush_batch();
                             submit_visibility_and_render((float)hierarchy->levels.values[2] * (1.0f / 255.0f), scale,
                                                          object_index, definition->model.index);
                             rendered = true;
                         }
                     }
                     if (!rendered)
-                        submit_visibility_and_render((float)hierarchy->levels.values[2] * (1.0f / 255.0f), scale);
+                    {
+                        // Pack multiple shadow casters into non-overlapping tiles of surface 2 so their depth maps
+                        // render in one pass, resolve once, and project onto the HDR MRT without splitting passes.
+                        float shadow_fade = (float)hierarchy->levels.values[2] * (1.0f / 255.0f);
+                        long quality;
+                        if (inl_cinematic_in_progress() || rasterizer_tiling_get_state()->enabled)
+                            quality = 3;
+                        else if (scale >= 1.0f)
+                            quality = 2;
+                        else if (scale > 0.18f)
+                            quality = 1;
+                        else
+                            quality = 0;
+                        long size = (long)((float)atlas_dim * scale);
+                        size = PIN(size, 16, atlas_dim);
+                        long slot = (size + k_gutter <= atlas_dim) ? (size + k_gutter) : atlas_dim;
+                        if (cur_x + slot > atlas_dim)
+                        {
+                            cur_x = 0;
+                            cur_y += shelf_h;
+                            shelf_h = 0;
+                        }
+                        if (batch_count >= k_max_batch || cur_y + slot > atlas_dim)
+                            flush_batch();
+                        long tile_x = cur_x;
+                        long tile_y = cur_y;
+                        cur_x += slot;
+                        if (slot > shelf_h)
+                            shelf_h = slot;
+                        if (tile_x + size + 1 > max_x)
+                            max_x = tile_x + size + 1;
+                        if (tile_y + size + 1 > max_y)
+                            max_y = tile_y + size + 1;
+
+                        setup_camera(size, size);
+                        render_setup_internal();
+                        render_lightmap_shadows_push_structure_marker();
+                        render_lightmap_shadows_push_object_marker();
+                        render_submit_visibility();
+                        D3DDevice_FlushHiZStencil(c_rasterizer::get_device(), (D3DFHZS_FLUSHTYPE)1);
+                        c_view::begin(this);
+                        if (!shadow_pass_open)
+                        {
+                            render_occlusions_setup_depth_target(1, atlas_dim, atlas_dim);
+                            shadow_pass_open = true;
+                        }
+                        else
+                        {
+                            g_render_method_submit_cache = k_default_render_method_submit_cache;
+                            D3DDevice_SetPixelShader(c_rasterizer::get_device(), 0);
+                            c_rasterizer::end_high_quality_blend();
+                        }
+                        rectangle2d tile_rect;
+                        tile_rect.x0 = (short)tile_x;
+                        tile_rect.y0 = (short)tile_y;
+                        tile_rect.x1 = (short)(tile_x + size);
+                        tile_rect.y1 = (short)(tile_y + size);
+                        c_rasterizer::set_viewport(tile_rect, 0.0f, 1.0f);
+                        c_rasterizer::set_scissor_rect(&tile_rect);
+                        c_object_renderer::render_static_lighting(c_rasterizer::_z_buffer_mode_decal);
+                        c_view::end();
+                        c_structure_renderer::pop_marker();
+                        c_object_renderer::pop_marker();
+
+                        s_batched_shadow &entry = batch[batch_count++];
+                        entry.shadow_fade = shadow_fade;
+                        entry.size = size;
+                        entry.quality = quality;
+                        entry.tile_x = tile_x;
+                        entry.tile_y = tile_y;
+                        entry.box = m_object_bounding_box;
+                        entry.shadow_proj = rasterizer_projection;
+                    }
                     c_visible_items::pop_marker();
                     shadow_count++;
                 }
             }
         }
+        flush_batch();
         if (!inl_cinematic_in_progress())
         {
             float reduce = g_shadow_reduce_distance_scale;

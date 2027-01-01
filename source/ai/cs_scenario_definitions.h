@@ -1,12 +1,7 @@
 #ifndef AI_CS_SCENARIO_DEFINITIONS_H
 #define AI_CS_SCENARIO_DEFINITIONS_H
 
-// Command-script points in the scenario tag (ai\cs_scenario_definitions.cpp in the March 2007 debug build:
-// cs_point_set_index_by_name, cs_point_index_by_name).
-//
-// March cs_point_index_by_name walks point_set->points with tag_block_get_element_with_size(&points, i, 60) and
-// compares the name at +0; cl_engine.obj cs_scenario_get_script_data reads element 0 (132 bytes) of
-// scenario->script_data and cs_get_point_set reads point_sets with an element size of 52.
+// Command-script scenario point and point-set definitions (elements of scenario->script_data).
 
 #include "tag_files/tag_types.h"
 #include "math/real_math_types.h"

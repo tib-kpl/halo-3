@@ -167,7 +167,6 @@ struct s_chud_widget_collection;
 #include "multithreading/thread_tls.h"
 #include "interface/chud/chud_external_input_types.h"
 
-// March 2007 TLS: ?x_persistent_user_data@c_chud_manager@@2PAVc_chud_persistent_user_data@@A.
 __declspec(thread) c_chud_persistent_user_data *c_chud_manager::x_persistent_user_data;
 __declspec(thread) s_data_array *g_chud_widget_data[4];
 
@@ -346,18 +345,27 @@ extern "C" long chud_get_user_skin_key(long id)
     long result = 0;
     if (player_index != -1)
     {
+        enum
+        {
+            _player_character_masterchief = 0,
+            _player_character_dervish = 1,
+            _player_character_spartan = 2,
+            _player_character_elite = 3,
+            _player_character_coop_elite = 4,
+            _player_character_monitor = 5,
+        };
         switch (game_get_player_character_type(player_index))
         {
-        case 0:
-        case 2:
+        case _player_character_masterchief:
+        case _player_character_spartan:
             result = 0;
             break;
-        case 1:
-        case 3:
-        case 4:
+        case _player_character_dervish:
+        case _player_character_elite:
+        case _player_character_coop_elite:
             result = 1;
             break;
-        case 5:
+        case _player_character_monitor:
             result = 2;
             break;
         }
@@ -368,22 +376,22 @@ extern "C" long chud_get_user_skin_key(long id)
 static __forceinline bool chud_player_is_immune_to_headshot(long player_index)
 {
     bool immune = false;
-    if (game_globals->options.game_mode == 1)
+    if (game_globals->options.game_mode == _game_mode_campaign)
         immune = true;
-    else if (game_globals->options.game_mode == 2)
+    else if (game_globals->options.game_mode == _game_mode_multiplayer)
         immune = player_get(player_index)->traits.get_shield_vitality_traits()->get_headshot_immunity_setting() == 1;
     return immune;
 }
 
 void c_chud_update_user_data::study_autoaim(long unit_index)
 {
-    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, 4099);
+    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
     autoaim_flags = 0;
     autoaim_target_index = -1;
     long target_object_index = unit->unit.targeting.target_object_index;
     if (target_object_index != -1 && (unit->unit.targeting.flags & 1) == 0)
     {
-        unit_datum *target = (unit_datum *)object_try_and_get_and_verify_type(target_object_index, 0xffffffff);
+        unit_datum *target = (unit_datum *)object_try_and_get_and_verify_type(target_object_index, _object_mask_all);
         if (target)
         {
             s_object_material_definition *definition =
@@ -400,7 +408,7 @@ void c_chud_update_user_data::study_autoaim(long unit_index)
                 if (target->object.parent_object_index != -1 && target->unit.parent_seat_index != -1)
                 {
                     unit_datum *parent =
-                        (unit_datum *)object_get_and_verify_type(target->object.parent_object_index, 4099);
+                        (unit_datum *)object_get_and_verify_type(target->object.parent_object_index, _object_mask_unit);
                     unit_definition *parent_definition =
                         (unit_definition *)tag_get(1970170228, parent->object.definition_index);
                     unit_seat *seat = &parent_definition->seats.begin()[target->unit.parent_seat_index];
@@ -441,11 +449,11 @@ void c_chud_update_user_data::study_autoaim(long unit_index)
 
 long chud_compute_unit_backpack_weapon_index(long unit_index)
 {
-    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, 8195);
+    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
     long readied_weapon = ::unit_inventory_get_must_be_readied_weapon(unit_index);
     long backpack_weapon = ::unit_get_current_backpack_weapon(unit_index);
     long current_weapon = unit_inventory_get_weapon_or_none(
-        unit_index, ((unit_datum *)object_get_and_verify_type(unit_index, 8195))->unit.current_weapon_index);
+        unit_index, ((unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit))->unit.current_weapon_index);
     if (current_weapon != -1 && weapon_is_support_weapon(current_weapon))
     {
         readied_weapon = unit->unit.current_weapon_index;
@@ -655,7 +663,7 @@ __forceinline long c_chud_impulse_manager::get_ammo_pickup_count(long object_ind
     long count = 0;
     if (object_index != -1 && ammo.count > 0)
     {
-        unit_datum *object = (unit_datum *)object_try_and_get_and_verify_type(object_index, 4);
+        unit_datum *object = (unit_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_weapon);
         if (object)
         {
             for (long index = 0; index < ammo.count; ++index)
@@ -736,7 +744,7 @@ extern "C" float chud_get_scoreboard_fade(long user_index)
     bool game_active = false;
     if (globals != 0 && globals->in_progress && !globals->initializing && globals->map_active)
         game_active = true;
-    if (game_active && globals->options.game_mode != 3)
+    if (game_active && globals->options.game_mode != _game_mode_mainmenu)
     {
         long rumble_index = user_interface_controller_get_rumble_enabled(user_index);
         if (rumble_index != -1)
@@ -785,16 +793,23 @@ void __tls_set_g_chud_scripting_globals_allocator(void *value)
 extern "C" int chud_get_external_type_value(int type)
 {
     int result = -1;
+    enum
+    {
+        _chud_external_type_none = 0,
+        _chud_external_type_invalid = 1,
+        _chud_external_type_secondary = 2,
+        _chud_external_type_primary = 3,
+    };
     switch (type)
     {
-    case 0:
-    case 1:
+    case _chud_external_type_none:
+    case _chud_external_type_invalid:
         result = -1;
         break;
-    case 2:
+    case _chud_external_type_secondary:
         result = 1;
         break;
-    case 3:
+    case _chud_external_type_primary:
         result = 0;
         break;
     }
@@ -1031,13 +1046,13 @@ extern "C" void chud_draw_composite(int width, int height)
     c_rasterizer::set_z_buffer_mode(c_rasterizer::_z_buffer_mode_off);
     D3DDevice_SetRenderState_CullMode(g_rasterizer_device, 0);
     D3DDevice_SetRenderState_ColorWriteEnable(g_rasterizer_device, 15);
-    c_rasterizer::set_aliased_surface_as_texture(3, (c_rasterizer::e_surface)58);
+    c_rasterizer::set_aliased_surface_as_texture(3, c_rasterizer::_surface_chud_turbulence);
     c_rasterizer::draw_fullscreen_quad(width, height);
 }
 
 extern "C" void chud_post_grenade_pickup(long user_index, long grenade_index)
 {
-    if (user_index >= 0 && user_index < 4 && !game_is_cooperative())
+    if (user_index >= 0 && user_index < 4 && !game_is_playback())
     {
         c_chud_impulse_manager::get(user_index)->picked_up_grenade(grenade_index);
     }
@@ -1899,7 +1914,7 @@ void c_chud_cortana_effect::update(long user_index)
     }
     object_marker marker;
     if (active && object_index != -1 && global_scenario != 0 &&
-        object_try_and_get_and_verify_type(object_index, -1) != 0 &&
+        object_try_and_get_and_verify_type(object_index, _object_mask_all) != 0 &&
         internal_object_get_markers_by_string_id(object_index, marker_name, &marker, 1, false) != 0)
     {
         m_position = marker.matrix.position;
@@ -2126,7 +2141,7 @@ extern "C" void chud_set_cutscene_title(const wchar_t *text, float seconds)
 
 extern "C" void chud_post_ammo_pickup(long user_index, long definition_index, short count)
 {
-    if (user_index >= 0 && user_index < 4 && !game_is_cooperative())
+    if (user_index >= 0 && user_index < 4 && !game_is_playback())
     {
         chud_ammo_impulses *ammo = &c_chud_manager::x_persistent_user_data[user_index].m_impulse_manager.ammo;
         for (long i = 0; i < 3; ++i)
@@ -2336,12 +2351,18 @@ void c_chud_persistent_user_data::update(long user_index, float dt)
                 }
             }
 
+            enum
+            {
+                _chud_runtime_widget_hidden_bit = 0,
+                _chud_widget_definition_freeze_inputs_unless_active_bit = 1,
+            };
             if (hidden)
-                widget->flags |= FLAG(0);
+                widget->flags |= FLAG(_chud_runtime_widget_hidden_bit);
             else
-                widget->flags &= ~FLAG(0);
+                widget->flags &= ~FLAG(_chud_runtime_widget_hidden_bit);
 
-            if ((widget_definition->flags & FLAG(1)) == 0 || widget->state == 2)
+            if ((widget_definition->flags & FLAG(_chud_widget_definition_freeze_inputs_unless_active_bit)) == 0 ||
+                widget->state == 2)
                 update_widget_external_inputs(user_index, widget, &update_data);
 
             long list_index = (text ? 1 : 0) + 2 * anchor;
@@ -2441,11 +2462,17 @@ void c_chud_persistent_user_data::update(long user_index, float dt)
                             widget->definition_index = (signed char)widget_index;
                             widget->state = (short)state;
                             widget->state_time = 0;
+                            enum
+                            {
+                                _chud_runtime_widget_hidden_bit = 0,
+                                _chud_widget_definition_skip_enter_on_reset_bit = 4,
+                            };
                             if (hidden)
-                                widget->flags |= FLAG(0);
+                                widget->flags |= FLAG(_chud_runtime_widget_hidden_bit);
                             else
-                                widget->flags &= ~FLAG(0);
-                            if ((widget_definition->flags & FLAG(4)) != 0 && update_data.hud_reset)
+                                widget->flags &= ~FLAG(_chud_runtime_widget_hidden_bit);
+                            if ((widget_definition->flags & FLAG(_chud_widget_definition_skip_enter_on_reset_bit)) != 0 &&
+                                update_data.hud_reset)
                                 widget->state_time = 10000;
                             for (long input_index = 0; input_index < 2; input_index++)
                                 widget->external_inputs[input_index] = 0.0f;
@@ -2774,7 +2801,7 @@ void c_chud_persistent_user_data::update_from_update_data(long user_index, c_chu
         display->equipment_opacity = 0.0f;
         if (equipment_index != -1)
         {
-            unit_datum *equipment = (unit_datum *)object_get_and_verify_type(equipment_index, 0x800);
+            unit_datum *equipment = (unit_datum *)object_get_and_verify_type(equipment_index, _object_mask_creature);
             s_equipment_definition *definition =
                 (s_equipment_definition *)tag_get('eqip', equipment->object.definition_index);
             if (definition->equipment_types[7].count != 0)
@@ -2832,7 +2859,7 @@ void c_chud_persistent_user_data::update_from_update_data(long user_index, c_chu
 static __forceinline unsigned long chud_game_campaign_skulls()
 {
     game_options *options = &game_globals->options;
-    return options->game_mode == 1 ? options->campaign_skulls : 0;
+    return options->game_mode == _game_mode_campaign ? options->campaign_skulls : 0;
 }
 
 static __forceinline bool chud_game_skull_is_active(long skull)
@@ -2843,7 +2870,7 @@ static __forceinline bool chud_game_skull_is_active(long skull)
 static __forceinline const c_game_variant *chud_game_multiplayer_variant()
 {
     game_options *options = &game_globals->options;
-    return options->game_mode == 2 ? &options->game_variant : 0;
+    return options->game_mode == _game_mode_multiplayer ? &options->game_variant : 0;
 }
 
 static __forceinline const void *chud_game_variant_get_engine_variant(const c_game_variant *variant, long engine_type)
@@ -2881,7 +2908,7 @@ unsigned long c_chud_update_user_data::get_sound_flags()
             }
         }
         long weapon_index = unit_inventory_get_weapon_or_none(
-            unit_index, ((unit_datum *)object_get_and_verify_type(unit_index, 8195))->unit.current_weapon_index);
+            unit_index, ((unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit))->unit.current_weapon_index);
         if (weapon_index != -1)
         {
             weapon_state *weapon = &definitions[weapon_is_support_weapon(weapon_index) ? 3 : 0].weapon;
@@ -2980,7 +3007,7 @@ extern "C" bool chud_get_metagame_state(long user_index, chud_metagame_state *st
     if (chud_campaign_metagame_enabled() && player_index != -1)
     {
         state->player_count = 1;
-        if (game_globals->options.game_mode == 1 && definition && definition->style_multipliers.count() == 8)
+        if (game_globals->options.game_mode == _game_mode_campaign && definition && definition->style_multipliers.count() == 8)
         {
             c_chud_data_iterator<player_datum> iterator;
             iterator.begin(player_data);
@@ -3452,36 +3479,36 @@ long c_chud_update_user_data::compute_actual_widget_state(long tag, long collect
     {
         switch (desired)
         {
-        case 0:
+        case _chud_widget_state_off:
             switch (previous)
             {
-            case 2:
-            case 3:
-                if (get_widget_animation_duration(base, 5))
-                    result = 5;
+            case _chud_widget_state_active:
+            case _chud_widget_state_flashing:
+                if (get_widget_animation_duration(base, _chud_widget_state_turning_off))
+                    result = _chud_widget_state_turning_off;
                 break;
-            case 1:
-            case 4:
-            case 5:
-            case 6:
+            case _chud_widget_state_initializing:
+            case _chud_widget_state_turning_on:
+            case _chud_widget_state_turning_off:
+            case _chud_widget_state_disabled:
                 if (elapsed < base->compute_state_duration_msec(previous, false))
                     result = previous;
                 break;
             }
             break;
-        case 2:
+        case _chud_widget_state_active:
             switch (previous)
             {
-            case 0:
-                if (unit_changed && get_widget_animation_duration(base, 1))
-                    result = 1;
-                else if (get_widget_animation_duration(base, 4))
-                    result = 4;
+            case _chud_widget_state_off:
+                if (unit_changed && get_widget_animation_duration(base, _chud_widget_state_initializing))
+                    result = _chud_widget_state_initializing;
+                else if (get_widget_animation_duration(base, _chud_widget_state_turning_on))
+                    result = _chud_widget_state_turning_on;
                 break;
-            case 1:
-            case 4:
-            case 5:
-            case 6:
+            case _chud_widget_state_initializing:
+            case _chud_widget_state_turning_on:
+            case _chud_widget_state_turning_off:
+            case _chud_widget_state_disabled:
             {
                 long duration = base->compute_state_duration_msec(previous, false);
                 if (elapsed < duration && duration != -1)
@@ -3493,16 +3520,16 @@ long c_chud_update_user_data::compute_actual_widget_state(long tag, long collect
         }
         if ((base->flags & 8) && hud_changed)
         {
-            if (result == 4)
-                result = 2;
-            else if (result == 5)
-                result = 0;
+            if (result == _chud_widget_state_turning_on)
+                result = _chud_widget_state_active;
+            else if (result == _chud_widget_state_turning_off)
+                result = _chud_widget_state_off;
         }
     }
-    if (result == 2)
+    if (result == _chud_widget_state_active)
     {
         if ((base && (base->flags & 1)) || (collection && (collection->flags & 1)))
-            result = 0;
+            result = _chud_widget_state_off;
     }
     return result;
 }
@@ -3592,11 +3619,11 @@ extern "C" void chud_set_cinematic_shader_constants(void)
 
 extern "C" void chud_set_cinematic_textures(void)
 {
-    c_rasterizer::set_aliased_surface_as_texture(0, (c_rasterizer::e_surface)67);
-    c_rasterizer::set_aliased_surface_as_texture(1, (c_rasterizer::e_surface)17);
-    c_rasterizer::set_sampler_address_mode(1, (c_rasterizer::e_sampler_address_mode)(3),
-                                           (c_rasterizer::e_sampler_address_mode)(3),
-                                           (c_rasterizer::e_sampler_address_mode)(3));
+    c_rasterizer::set_aliased_surface_as_texture(0, c_rasterizer::_surface_display_post_hud);
+    c_rasterizer::set_aliased_surface_as_texture(1, c_rasterizer::_surface_albedo);
+    c_rasterizer::set_sampler_address_mode(1, c_rasterizer::_sampler_address_border,
+                                           c_rasterizer::_sampler_address_border,
+                                           c_rasterizer::_sampler_address_border);
     long tag_index = chud_globals->cinematic_strip_bitmap.index;
     if (tag_index != -1)
     {
@@ -3605,9 +3632,9 @@ extern "C" void chud_set_cinematic_textures(void)
         texture_ref.clear();
         ::bitmap_group_get_xenon_hardware_format(tag_index, 0, &texture_ref, (bitmap_data const **)((void **)&entry),
                                                  (__int64 *)(0));
-        c_rasterizer::set_sampler_address_mode(2, (c_rasterizer::e_sampler_address_mode)(0),
-                                               (c_rasterizer::e_sampler_address_mode)(0),
-                                               (c_rasterizer::e_sampler_address_mode)(0));
+        c_rasterizer::set_sampler_address_mode(2, c_rasterizer::_sampler_address_wrap,
+                                               c_rasterizer::_sampler_address_wrap,
+                                               c_rasterizer::_sampler_address_wrap);
         long texture_value = texture_ref.get_datum_ref();
         void __cdecl _ReadWriteBarrier(void);
         _ReadWriteBarrier();
@@ -3657,7 +3684,7 @@ extern "C" void chud_render_cinematic_effect(void)
     real_vector3d left = *global_left3d;
     s_cortana_effect_definition *definition =
         (s_cortana_effect_definition *)tag_get('crte', g_chud_cinematic_state->index);
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)67);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_display_post_hud);
     if (g_rasterizer_alpha_blend_mode != 0)
     {
         g_rasterizer_alpha_blend_mode = 0;
@@ -3707,13 +3734,13 @@ extern "C" void chud_render_cinematic_effect(void)
     chud_screen_texture_bounds(&texture_bounds, &wave, &texture_scale);
     chud_draw_cortana_effect_background(&bounds, &position, &up, &left, &texture_bounds, chud_set_cinematic_textures,
                                         22);
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)1);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_display);
 }
 
 void c_chud_update_user_data::compute_weapon_update(long weapon_index, long slot,
                                                     const s_aim_assist_targeting_result *targeting)
 {
-    unit_datum *weapon = (unit_datum *)object_get_and_verify_type(weapon_index, 8195);
+    unit_datum *weapon = (unit_datum *)object_get_and_verify_type(weapon_index, _object_mask_unit);
     weapon_state *update = &definitions[slot].weapon;
     weapon_interface_state interface_state;
     weapon_build_weapon_interface_state(weapon_index, &interface_state);
@@ -3741,21 +3768,29 @@ void c_chud_update_user_data::compute_weapon_update(long weapon_index, long slot
     update->active_flags_0 = 0;
     update->active_flags_2 = 0;
     update->active_flags_4 = 0;
+    enum
+    {
+        _chud_weapon_slot_primary = 0,
+        _chud_weapon_slot_dual = 1,
+        _chud_weapon_slot_backpack = 2,
+        _chud_weapon_slot_support = 3,
+        _chud_weapon_slot_turret = 4,
+    };
     switch (slot)
     {
-    case 0:
+    case _chud_weapon_slot_primary:
         update->active_flags_2 |= (1 << 0);
         break;
-    case 1:
+    case _chud_weapon_slot_dual:
         update->active_flags_2 |= (1 << 1);
         break;
-    case 2:
+    case _chud_weapon_slot_backpack:
         update->active_flags_2 |= (1 << 2);
         break;
-    case 3:
+    case _chud_weapon_slot_support:
         update->active_flags_2 |= (1 << 0);
         break;
-    case 4:
+    case _chud_weapon_slot_turret:
         update->active_flags_2 |= (1 << 0);
         break;
     }
@@ -3894,8 +3929,8 @@ extern "C" void chud_draw_text_widgets(long user_index)
     if (!chud_initialize_draw_state(user_index, chud_scaled_fade(user_index, scale), 1, 0))
         return;
 
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)58);
-    c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)0);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_chud_turbulence);
+    c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_none);
 
     real_vector4d color;
     color.i = 0.5f;
@@ -3954,7 +3989,7 @@ extern "C" void chud_draw_text_widgets(long user_index)
     }
 
     if (g_chud_text_render_target_dirty)
-        c_rasterizer::resolve_surface((c_rasterizer::e_surface)58, 0, 0, 0, 0);
+        c_rasterizer::resolve_surface(c_rasterizer::_surface_chud_turbulence, 0, 0, 0, 0);
 }
 
 extern "C" void chud_draw_curved_hud(int user_index)
@@ -4232,7 +4267,7 @@ extern "C" c_chud_update_user_data *chud_update_user_data_build(c_chud_update_us
                 update_data->compute_weapon_update(backpack_weapon_index, 2, targeting);
         }
 
-        if (game_globals->options.game_mode == 2)
+        if (game_globals->options.game_mode == _game_mode_multiplayer)
         {
             game_engine_get_hud_interface_state(user_index, &update_data->hud_state);
             update_data->definitions[8].definition_index = row->interface_references[0].index;
@@ -4247,7 +4282,7 @@ extern "C" c_chud_update_user_data *chud_update_user_data_build(c_chud_update_us
                 simulation_world_build_network_status(network_status);
             }
         }
-        else if (game_globals->options.game_mode == 1 &&
+        else if (game_globals->options.game_mode == _game_mode_campaign &&
                  chud_get_metagame_state(user_index, &update_data->metagame_state))
         {
             chud_definition_set(&update_data->definitions[8], row->interface_references[1].index);
@@ -4258,7 +4293,7 @@ extern "C" c_chud_update_user_data *chud_update_user_data_build(c_chud_update_us
         chud_get_saved_film_progress(saved_film_progress);
         chud_update_progress_timer(saved_film_progress);
         chud_definition_set(&update_data->definitions[10], row->interface_references[2].index);
-        if (game_globals->options.game_mode == 2)
+        if (game_globals->options.game_mode == _game_mode_multiplayer)
         {
             c_game_engine *game_engine = chud_game_engine_get_validated();
             update_data->definitions[11].definition_index =
@@ -4266,7 +4301,7 @@ extern "C" c_chud_update_user_data *chud_update_user_data_build(c_chud_update_us
             update_data->definitions[11].index = -1;
         }
 
-        if (game_globals->options.game_mode == 2)
+        if (game_globals->options.game_mode == _game_mode_multiplayer)
         {
             long game_engine_index = game_engine_globals->game_engine_index;
             const bool has_teams = !chud_game_engine_index_out_of_range(game_engine_index) &&
@@ -4277,34 +4312,34 @@ extern "C" c_chud_update_user_data *chud_update_user_data_build(c_chud_update_us
                 update_data->active_flags[0] |= 4;
             switch (update_data->hud_state.game_type)
             {
-            case 1:
+            case _game_engine_ctf:
                 update_data->active_flags[0] |= 0x10;
                 break;
-            case 2:
+            case _game_engine_slayer:
                 update_data->active_flags[0] |= 0x20;
                 break;
-            case 3:
+            case _game_engine_oddball:
                 update_data->active_flags[0] |= 0x40;
                 break;
-            case 4:
+            case _game_engine_king:
                 update_data->active_flags[0] |= 0x80;
                 break;
-            case 6:
+            case _game_engine_vip:
                 update_data->active_flags[0] |= 0x800;
                 break;
-            case 7:
+            case _game_engine_juggernaut:
                 update_data->active_flags[0] |= 0x100;
                 break;
-            case 8:
+            case _game_engine_territories:
                 update_data->active_flags[0] |= 0x200;
                 break;
-            case 9:
+            case _game_engine_assault:
                 update_data->active_flags[0] |= 0x400;
                 break;
             case _game_engine_infection:
                 update_data->active_flags[0] |= 0x1000;
                 break;
-            case 5:
+            case _game_engine_sandbox:
                 update_data->active_flags[0] |= 0x4000;
                 break;
             }
@@ -4317,9 +4352,9 @@ extern "C" c_chud_update_user_data *chud_update_user_data_build(c_chud_update_us
                     game_engine_team_index_to_team_designator((e_game_team)player->configuration.host.team_index);
             const c_game_variant *variant = current_game_variant();
             bool symmetric = variant ? variant->get_rules_are_symmetric() : false;
-            const void *vip_variant = chud_game_variant_get_engine_variant(variant, 6);
-            const void *juggernaut_variant = chud_game_variant_get_engine_variant(variant, 7);
-            const void *infection_variant = chud_game_variant_get_engine_variant(variant, 10);
+            const void *vip_variant = chud_game_variant_get_engine_variant(variant, _game_engine_vip);
+            const void *juggernaut_variant = chud_game_variant_get_engine_variant(variant, _game_engine_juggernaut);
+            const void *infection_variant = chud_game_variant_get_engine_variant(variant, _game_engine_infection);
             bool vip = vip_variant && (bool)((update_data->hud_state.ctf_flags >> 0) & 1);
             bool juggernaut = juggernaut_variant && (bool)((update_data->hud_state.ctf_flags >> 0) & 1);
             bool infection = infection_variant && (bool)((update_data->hud_state.ctf_flags >> 0) & 1);
@@ -4346,7 +4381,7 @@ extern "C" c_chud_update_user_data *chud_update_user_data_build(c_chud_update_us
         else
         {
             bool multiple_players = false;
-            if (game_globals->options.game_mode == 1)
+            if (game_globals->options.game_mode == _game_mode_campaign)
                 multiple_players = players_get_active_and_in_game_count(true) > 1;
             if (multiple_players)
                 update_data->active_flags[0] |= 2;
@@ -4363,20 +4398,26 @@ extern "C" c_chud_update_user_data *chud_update_user_data_build(c_chud_update_us
         SET_BIT(update_data->active_flags[2], 8, voice_state == 3 && voice_talking == 1);
         SET_BIT(update_data->active_flags[2], 9, voice_state == 4 && voice_talking == 0);
         SET_BIT(update_data->active_flags[2], 10, voice_state == 4 && voice_talking == 2);
+        enum
+        {
+            _chud_skin_spartan = 0,
+            _chud_skin_elite = 1,
+            _chud_skin_monitor = 2,
+        };
         switch ((unsigned long)chud_get_user_skin_key(user_index))
         {
-        case 0:
+        case _chud_skin_spartan:
             update_data->active_flags[1] |= 1;
             break;
-        case 1:
+        case _chud_skin_elite:
             update_data->active_flags[1] |= 2;
             break;
-        case 2:
+        case _chud_skin_monitor:
             update_data->active_flags[1] |= 4;
             break;
         }
         chud_bit_flag_set(update_data->active_flags[0], 15,
-                          chud_game_session_active() && game_globals->options.game_playback != 0);
+                          chud_game_session_active() && game_globals->options.game_playback != _game_playback_none);
         update_data->active_flags[3] |= FLAG(chud_get_layout_index(user_index));
         if (player->unit_index != -1 && game_engine_is_player_in_edit_mode(update_data->player_index, 0, 0))
             update_data->active_flags[6] |= FLAG(update_data->hud_state.editing_state) | 0x10;
@@ -4414,7 +4455,7 @@ extern "C" c_chud_update_user_data *chud_update_user_data_build(c_chud_update_us
 
         game_globals_storage *game = game_globals;
         float motion_tracker_range;
-        if (game->options.game_mode == 2)
+        if (game->options.game_mode == _game_mode_multiplayer)
             motion_tracker_range = player->traits.m_sensor_traits.get_motion_tracker_range();
         else
             motion_tracker_range = 25.0f;
@@ -4423,7 +4464,7 @@ extern "C" c_chud_update_user_data *chud_update_user_data_build(c_chud_update_us
         SET_BIT(update_data->active_flags[7], 1, fabsf(motion_tracker_range - 25.0f) < 0.0001f);
         SET_BIT(update_data->active_flags[7], 2, fabsf(motion_tracker_range - 75.0f) < 0.0001f);
         SET_BIT(update_data->active_flags[7], 3, fabsf(motion_tracker_range - 150.0f) < 0.0001f);
-        if (game->options.game_mode == 1)
+        if (game->options.game_mode == _game_mode_campaign)
         {
             long player_count = update_data->metagame_state.player_count;
             if (player_count > 0)
@@ -4444,15 +4485,21 @@ extern "C" c_chud_update_user_data *chud_update_user_data_build(c_chud_update_us
         if (update_data->unit_index != -1)
         {
             bool has_maximum_shield = player->traits.m_shield_vitality_traits.get_maximum_shield_vitality() > 0.0f;
+            enum
+            {
+                _chud_autoaim_target_none = -1,
+                _chud_autoaim_target_friendly = 0,
+                _chud_autoaim_target_enemy = 1,
+            };
             switch (update_data->autoaim_target_type)
             {
-            case -1:
+            case _chud_autoaim_target_none:
                 update_data->active_flags[9] |= 1;
                 break;
-            case 0:
+            case _chud_autoaim_target_friendly:
                 update_data->active_flags[9] |= 2;
                 break;
-            case 1:
+            case _chud_autoaim_target_enemy:
                 update_data->active_flags[9] |= 4;
                 break;
             }
@@ -4543,9 +4590,9 @@ extern "C" bool chud_draw_damage_indicators(long user_index)
         float base_scale = user.m_cinematic_fade.get_fade();
         if (chud_initialize_draw_state((int)user_index, chud_scaled_fade(user_index, base_scale), 0, 0) != 0)
         {
-            c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)0);
-            c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)25);
-            c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)0);
+            c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_none);
+            c_rasterizer::set_render_target(0, c_rasterizer::_surface_chud_directional_damage);
+            c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
             if (g_rasterizer_alpha_blend_mode != 0)
             {
                 g_rasterizer_alpha_blend_mode = 0;
@@ -4553,8 +4600,8 @@ extern "C" bool chud_draw_damage_indicators(long user_index)
             }
             result = chud_draw_directional_damage_overlay(user.m_directional_damage.entries, user_index);
             if (result)
-                c_rasterizer::resolve_surface((c_rasterizer::e_surface)25, 0, 0, 0, 0);
-            c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)3);
+                c_rasterizer::resolve_surface(c_rasterizer::_surface_chud_directional_damage, 0, 0, 0, 0);
+            c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_depth_stencil);
         }
     }
     return result;
@@ -4600,11 +4647,11 @@ void chud_draw_screen(long user_index)
         g_chud_cinematic_state->index != -1)
     {
         chud_set_cinematic_shader_constants();
-        c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)67);
-        c_rasterizer::resolve_surface((c_rasterizer::e_surface)67, 0, 0, 0, 0);
+        c_rasterizer::set_render_target(0, c_rasterizer::_surface_display_post_hud);
+        c_rasterizer::resolve_surface(c_rasterizer::_surface_display_post_hud, 0, 0, 0, 0);
         c_chud_cortana_effect::begin_frame();
         chud_draw_cinematic_strips();
-        c_rasterizer::resolve_surface((c_rasterizer::e_surface)17, 0, 0, 0, 0);
+        c_rasterizer::resolve_surface(c_rasterizer::_surface_albedo, 0, 0, 0, 0);
         chud_render_cinematic_effect();
     }
 }
@@ -4626,8 +4673,8 @@ extern "C" void chud_cortana_effect_render(c_chud_cortana_effect *effect, long u
         screen_position = effect->m_tracker.m_screen_position;
         curved_hud.inverse_transform(&screen_position, &x, &y);
         effect->set_constants(effect->m_effect_blend, x, y);
-        c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)17);
-        c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)0);
+        c_rasterizer::set_render_target(0, c_rasterizer::_surface_albedo);
+        c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_none);
         c_rasterizer::clear(15, 0, 1.0f, 0);
         if (g_rasterizer_alpha_blend_mode != 3)
         {

@@ -1,7 +1,6 @@
 #ifndef MEMORY_HASHTABLE_H
 #define MEMORY_HASHTABLE_H
 
-// plus the March inlines release callers expand: hash_table_new and hash_table_dispose.
 
 #include "memory/hashtable_types.h"
 #include "memory/hashtable_reset.h"
@@ -10,7 +9,7 @@
 
 struct s_hash_table;
 
-bool hash_table_remove(struct s_hash_table *_sym_p0, void const *key);
+bool hash_table_remove(struct s_hash_table *table, void const *key);
 extern "C" void hash_table_add(s_hash_table *table);
 
 struct s_hash_table_bucket;
@@ -25,7 +24,6 @@ static __forceinline void hash_table_dispose(s_hash_table *table)
         table->allocation->deallocate(table);
 }
 
-// March hash_table_new (82c780f0); release inlines it into every caller.
 static __forceinline s_hash_table *hash_table_new(const char *name, unsigned int entry_size, long count,
                                                   long entry_count, unsigned long (*hash)(void *),
                                                   unsigned char (*equal)(void *, void *), c_allocation_base *allocation)
@@ -48,7 +46,6 @@ static __forceinline s_hash_table *hash_table_new(const char *name, unsigned int
     return table;
 }
 
-// March c_hash_table<t_value, t_key>: the typed owner of one s_hash_table.
 template <typename t_value, typename t_key> class c_hash_table
 {
 public:

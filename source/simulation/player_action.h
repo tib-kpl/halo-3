@@ -5,6 +5,62 @@
 #include "game/player_interaction.h"
 #include "game/player_types.h"
 
+// PC KBM: Action ([E]) without Reload ([R]) carries a reload-suppression bit in the unused
+// tertiary-trigger rising-edge slot (bit 10) of the 14-bit lockstep-serialized action_flags.
+enum { k_player_action_flag_suppress_reload = 10 };
+
+enum e_player_action_control_flags
+{
+    _player_action_control_crouch_bit = 0,
+    _player_action_control_jump_bit = 1,
+    _player_action_control_user1_bit = 2,
+    _player_action_control_use_equipment_bit = 4,
+    _player_action_control_melee_bit = 5,
+    _player_action_control_fire_primary_bit = 6,
+    _player_action_control_camo_bit = 7,
+    _player_action_control_equipment_secondary_bit = 8,
+    _player_action_control_throw_grenade_bit = 9,
+    _player_action_control_vehicle_boost_bit = 11,
+    _player_action_control_lower_weapon_bit = 14,
+    _player_action_control_fire_primary_trigger_bit = 18,
+    _player_action_control_fire_secondary_trigger_bit = 19,
+    _player_action_control_fire_0_bit = 20,
+    _player_action_control_fire_1_bit = 21,
+    _player_action_control_user2_bit = 22,
+    _player_action_control_fire_left_trigger_bit = 23,
+    _player_action_control_fire_right_trigger_bit = 24,
+    _player_action_control_fire_2_bit = 25,
+    _player_action_control_fire_3_bit = 26,
+    _player_action_control_user3_bit = 27,
+    _player_action_control_action_bit = 28,
+    _player_action_control_reload_primary_bit = 29,
+    _player_action_control_reload_secondary_bit = 30,
+    _player_action_control_seat_melee_bit = 31
+};
+
+enum e_player_action_button_flags
+{
+    _player_action_button_primary_down_bit = 0,
+    _player_action_button_primary_held_bit = 1,
+    _player_action_button_primary_pressed_bit = 2,
+    _player_action_button_primary_released_bit = 3,
+    _player_action_button_secondary_down_bit = 4,
+    _player_action_button_secondary_held_bit = 5,
+    _player_action_button_secondary_pressed_bit = 6,
+    _player_action_button_secondary_released_bit = 7,
+    _player_action_button_tertiary_down_bit = 8,
+    _player_action_button_tertiary_held_bit = 9,
+    _player_action_button_tertiary_released_bit = 11,
+    _player_action_button_skip_cinematic_bit = 12,
+    _player_action_button_toggle_scoreboard_bit = 13
+};
+
+enum e_player_action_vertical_throttle_flags
+{
+    _player_action_vertical_throttle_up_bit = 0,
+    _player_action_vertical_throttle_down_bit = 1
+};
+
 struct player_action
 {
     long unit_valid;

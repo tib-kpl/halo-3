@@ -232,22 +232,31 @@ void c_platform_source_datum::flush_xaudio_source_internal()
 
 void c_platform_source_datum::queue_sound(s_sound_permutation_chunk *sound_permutation_chunk)
 {
+    enum
+    {
+        _xaudio_source_state_uninitialized = 0,
+        _xaudio_source_state_idle = 1,
+        _xaudio_source_state_ready = 2,
+        _xaudio_source_state_started = 3,
+        _xaudio_source_state_one_packet_queued = 4,
+        _xaudio_source_state_two_packets_queued = 5,
+    };
     switch (state)
     {
-    case 0:
-    case 1:
+    case _xaudio_source_state_uninitialized:
+    case _xaudio_source_state_idle:
         sound_xaudio_xenon_source_assert(false);
         break;
-    case 2:
+    case _xaudio_source_state_ready:
         sound_xaudio_xenon_source_flags_set(
             &flags, 8, (unsigned char)sound_xaudio_xenon_source_uses_xma2(sound_permutation_chunk) != 0);
-    case 3:
-        state = 4;
+    case _xaudio_source_state_started:
+        state = _xaudio_source_state_one_packet_queued;
         break;
-    case 4:
-        state = 5;
+    case _xaudio_source_state_one_packet_queued:
+        state = _xaudio_source_state_two_packets_queued;
         break;
-    case 5:
+    case _xaudio_source_state_two_packets_queued:
         sound_xaudio_xenon_source_assert(false);
         break;
     }

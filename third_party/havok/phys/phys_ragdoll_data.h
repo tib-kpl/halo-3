@@ -5,7 +5,6 @@
 
 class phys_constraint;
 
-// March 0x83545820 forwards the load flag to the base and every atom.
 // Ragdoll constraint atoms contain the body frames, motors and angular limits.
 class phys_ragdoll_data : public phys_constraint_data
 {

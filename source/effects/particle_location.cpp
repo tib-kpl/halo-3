@@ -123,7 +123,12 @@ extern "C" int particle_location_update(s_particle_location_datum *location, flo
     const c_particle_system_definition *definition = get_location_system_definition(system);
     bool flag =
         particle_location_test_long_flag(location->state, 2) || !particle_location_test_long_flag(location->state, 3);
-    bool update_emitters = location->scale > 0.0f && (flag || flag_test(definition->flags, 1));
+    enum
+    {
+        _particle_system_flag_always_update_emitters_bit = 1
+    };
+    bool update_emitters =
+        location->scale > 0.0f && (flag || flag_test(definition->flags, _particle_system_flag_always_update_emitters_bit));
     bool remove_emitters = location->scale == 0.0f || (!flag && (definition->flags & 1) == 0);
     long emitter_index = location->first_emitter_index;
     if (emitter_index != -1)

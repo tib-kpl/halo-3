@@ -7,7 +7,7 @@ struct s_data_array;
 extern "C" __declspec(thread) s_data_array *g_contrail_chain_data;
 
 // Shared by particle_block's allocation path and contrail_gpu's destruction path.
-// Both traverse the same TLS data arrays (0x831df7e4 and g_contrail_gpu_link_data).
+// Both traverse the same TLS data arrays (g_contrail_chain_data and g_contrail_gpu_link_data).
 struct s_contrail_chain_element
 {
     short identifier;

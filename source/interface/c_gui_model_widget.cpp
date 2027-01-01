@@ -100,13 +100,13 @@ void c_gui_model_widget::add_definition_fields(const s_model_widget_definition *
     }
 }
 
-// tmp/probe/tu/interfacelibxbox/user_interface.cpp (GAME-CHANGES "High-Hz camera"): this main-loop pass's time in the
+// Defined in source/interface/user_interface.cpp: this main-loop pass's time in the
 // console's 60 Hz frames; 1 up to HALO3_FPS=60.
 float user_interface_pass_console_frames();
 
 bool c_gui_model_widget::handle_camera_input(float angle_delta, float position_factor)
 {
-    // tmp/probe (GAME-CHANGES "High-Hz camera"): gui_screen_widget_spin_models_with_dpad steps the model one degree
+    // PC port: gui_screen_widget_spin_models_with_dpad steps the model one degree
     // (one zoom step) for each alt-stick event, and the event manager posts one every main-loop pass the right stick is
     // held: one a console frame, so 60 degrees a second. Above 60 Hz a pass is part of a console frame; it steps that
     // part, so the model turns 60 degrees a second at any frame rate and by an even step every frame. Up to 60 Hz the

@@ -3,7 +3,6 @@
 
 #include <stddef.h>
 
-// March hkShape_get_primitive (82a67720): the shared serialized prefix is
 // exactly 32 bytes before its shape. The collector reads phantom_index at +30.
 // Character sphere/capsule definitions retain the same prefix.
 struct s_physics_model_primitive

@@ -69,7 +69,6 @@ static_assert(offsetof(game_globals_storage, in_progress) == 0xf820, "game_globa
 static_assert(offsetof(game_globals_storage, game_finished_state) == 0xf828, "game_globals_storage_off_finished_state");
 static_assert(offsetof(game_globals_storage, cluster_activation) == 0xfc38, "game_globals_storage_off_clusters");
 
-// Thread-local runtime game state (TLS slot 0x831df680), owned by game.cpp (March 2007 debug name and type).
 extern __declspec(thread) game_globals_storage *game_globals;
 
 #endif // GAME_GAME_GLOBALS_STORAGE_H

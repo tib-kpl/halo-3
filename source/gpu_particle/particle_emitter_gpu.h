@@ -53,7 +53,7 @@ public:
     void render() const;
 
 public:
-    long m_identifier; // March create fills offsets 4-20, never 0: datum salt (cf. c_contrail_gpu::identifier).
+    long m_identifier;
     long m_system_index;
     long m_definition_index;
     long m_emitter_index;

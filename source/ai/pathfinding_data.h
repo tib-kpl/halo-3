@@ -28,10 +28,8 @@ struct pathfinding_data
     s_tag_block object_refs;
     s_tag_block hints;
     s_tag_block instanced_geometry_refs;
-    // March pathfinding_data_valid (82e98028) compares this word against
     // structure_bsp->import_info_checksum: the import stamp this pathfinding was generated from.
     long import_info_checksum;
-    // Bytes 0x64-0x70 are read by no March pathfinding_data consumer and no in-tree user.
     int : 32;
     int : 32;
     int : 32;

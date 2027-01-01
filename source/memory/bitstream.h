@@ -85,7 +85,7 @@ public:
 
     long read_signed_integer(const char *name, long size_in_bits)
     {
-        long range = 1 << (size_in_bits - 1); // March: feeds ASSERT("value >= -range && value < range") only
+        long range = 1 << (size_in_bits - 1);
         unsigned long value = read_value_internal(size_in_bits);
         if (size_in_bits < 32 && (value & (1 << (size_in_bits - 1))))
             value |= ~((1i64 << size_in_bits) - 1);

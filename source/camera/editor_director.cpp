@@ -12,7 +12,6 @@
 #include "scenario/scenario_player_starting_location.h"
 #include "scenario/scenario.h"
 
-// March editor_director_save_position and the constructor use three separate
 // statics.
 static bool g_editor_saved_camera_valid;
 static real_point3d g_editor_saved_position;

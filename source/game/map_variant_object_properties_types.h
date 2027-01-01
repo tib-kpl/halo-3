@@ -6,13 +6,23 @@
 
 enum e_scenario_game_engine
 {
+    _scenario_game_engine_ctf = 0,
+    _scenario_game_engine_slayer = 1,
+    _scenario_game_engine_oddball = 2,
+    _scenario_game_engine_king = 3,
+    _scenario_game_engine_juggernaut = 4,
+    _scenario_game_engine_territories = 5,
+    _scenario_game_engine_assault = 6,
+    _scenario_game_engine_vip = 7,
+    _scenario_game_engine_infection = 8,
+    _scenario_game_engine_sandbox = 9,
     k_scenario_game_engine_count = 10
 };
 
 enum e_variant_placement_flags
 {
-    _variant_placement_flag0_bit = 0,
-    _variant_placement_flag1_bit = 1,
+    _variant_placement_spawn_at_start_bit = 0,
+    _variant_placement_spawn_on_disturbance_bit = 1,
     _variant_placement_symmetric_bit = 2,
     _variant_placement_asymmetric_bit = 3,
     k_variant_placement_flags_count = 6

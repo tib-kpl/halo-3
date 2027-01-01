@@ -9,7 +9,26 @@ struct real_matrix4x3;
 union real_point3d;
 union real_vector3d;
 struct special_movement;
-enum e_action_hoist;
+
+enum e_pathfinding_hint_type
+{
+    _pathfinding_hint_intersection_link = 0,
+    _pathfinding_hint_jump_link = 1,
+    _pathfinding_hint_climb_link = 2,
+    _pathfinding_hint_vault_link = 3,
+    _pathfinding_hint_mount_link = 4,
+    _pathfinding_hint_hoist_link = 5,
+    _pathfinding_hint_point_jump_link = 6,
+    _pathfinding_hint_attach_link = 8,
+    _pathfinding_hint_seam_link = 9
+};
+
+enum e_action_hoist
+{
+    _action_hoist_step = 0,
+    _action_hoist_crouch = 1,
+    _action_hoist_stand = 2
+};
 
 bool ai_link_hint_traversable(pathfinding_data *scenario, long trigger_index);
 short ai_hint_get_vault_markers(long object_index, object_marker *markers, short maximum_marker_count, short flags);

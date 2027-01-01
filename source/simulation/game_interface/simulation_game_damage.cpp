@@ -701,8 +701,13 @@ static __forceinline void simulation_game_damage_section_response_fire_from_simu
             s_damage_section *section = &((s_damage_section *)damage_info->sections.address)[damage_section_index];
             s_instantaneous_damage_response *response =
                 &((s_instantaneous_damage_response *)section->responses.address)[response_index];
-            damage_spawn_effect_from_marker_name(response->delay_effect.index, object_index, &damage_owner,
-                                                 response->delay_effect_marker, TEST_BIT(response->flags, 20), false);
+            enum
+            {
+                _instantaneous_damage_response_delay_effect_detached_bit = 20
+            };
+            damage_spawn_effect_from_marker_name(
+                response->delay_effect.index, object_index, &damage_owner, response->delay_effect_marker,
+                TEST_BIT(response->flags, _instantaneous_damage_response_delay_effect_detached_bit), false);
         }
         else
         {

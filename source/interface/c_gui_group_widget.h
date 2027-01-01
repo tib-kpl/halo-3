@@ -1,20 +1,9 @@
 #ifndef INTERFACE_C_GUI_GROUP_WIDGET_H
 #define INTERFACE_C_GUI_GROUP_WIDGET_H
 
-// The group widget (Bungie's interface\c_gui_group_widget.cpp: the March 2007 debug build asserts there at lines
-// 98-312; the same file holds c_gui_button_key_widget). Methods, const qualifiers and access from the March debug
-// map (21 methods). The layout extends the base widget with the group's own fields;
-// a group widget occupies 0x138 bytes (allocated by c_gui_widget::create_group_widget,
-// 0x8248ae38; March 0x110).
-//
-// The vtable has 33 slots: c_gui_widget's 32 plus
-// initialize(const s_group_widget_block *, bool) at slot 32. It overrides slot 9 get_core_definition (folded with
-// the model widget's, 0x824e8138) and slots 16-22, the create_*_widget factories (folded with the list item
-// widget's, 0x824e7890..0x824e79d0, except slot 21 create_list_item_widget, 0x824e1628, in this unit).
-//
-// This class declares no get_name override; the vtable has no slot for it (as
-// for c_gui_list_widget), so it is not declared here (c_gui_widget::get_name is used).
-// Field names marked "use:" are named from what the code does with them; March has no names for data members.
+// Group widget extending c_gui_widget (0x138 bytes, allocated by c_gui_widget::create_group_widget).
+// Adds initialize(const s_group_widget_block *, bool) and overrides get_core_definition and the
+// create_*_widget factories. Uses c_gui_widget::get_name directly (no override).
 
 #include "math/real_math_types.h"
 #include "tag_files/tag_types.h"
@@ -67,11 +56,11 @@ public:
     void add_definition_fields(const s_group_widget_definition *group_widget_definition, bool create_children);
     bool contains_submenu_control_definition(long submenu_name, s_list_widget_block *submenu_definition);
     static bool group_widget_loaded_on_initialization(const s_group_widget_block *group_widget_block);
-    bool get_dispose_as_display_group() { return m_dispose_as_display_group; } // March: inline
+    bool get_dispose_as_display_group() { return m_dispose_as_display_group; }
     void set_dispose_as_display_group(bool dispose_as_display_group)
     {
         m_dispose_as_display_group = dispose_as_display_group;
-    } // March: inline
+    }
 
 protected:
     void create_and_add_children_from_definition();
@@ -79,7 +68,7 @@ protected:
 public:
     // Units still read these directly; Bungie's access for data members is not attested.
     s_runtime_group_widget_definition m_definition;
-    bool m_dispose_as_display_group; // March get/set_dispose_as_display_group; the constructor clears it
+    bool m_dispose_as_display_group;
 };
 
 static_assert(sizeof(void *) != 4 || ((sizeof(c_gui_group_widget) == 0x138)), "gui_group_widget_size");

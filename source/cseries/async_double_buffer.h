@@ -131,16 +131,7 @@ __forceinline bool c_async_double_buffer::handle_write_state()
 __forceinline bool c_async_double_buffer::handle_write_state(const c_interlocked_long *crashed)
 {
     bool result = false;
-    bool usable;
-    switch (crashed[3].peek())
-    {
-    case 1:
-        usable = false;
-        break;
-    default:
-        usable = true;
-        break;
-    }
+    bool usable = crashed[3].peek() != 1;
     if (usable)
     {
         unsigned long current_state = state;

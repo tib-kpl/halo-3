@@ -103,17 +103,23 @@ extern "C"
 
 e_online_nat_type online_get_nat_type(void)
 {
+    enum e_xonline_nat_type
+    {
+        _xonline_nat_open = 1,
+        _xonline_nat_moderate = 2,
+        _xonline_nat_strict = 3
+    };
     long platformType = XOnlineGetNatType();
     e_online_nat_type type = _online_nat_type_unknown;
     switch (platformType)
     {
-    case 1:
+    case _xonline_nat_open:
         type = _online_nat_type_open;
         break;
-    case 2:
+    case _xonline_nat_moderate:
         type = _online_nat_type_moderate;
         break;
-    case 3:
+    case _xonline_nat_strict:
         type = _online_nat_type_strict;
         break;
     default:

@@ -34,10 +34,10 @@ template <> float c_editable_property_base::evaluate<c_particle_state_list>(cons
         {
             switch (m_modifier)
             {
-            case 1:
+            case _property_modifier_add:
                 value += states->get_state_value(modifier_input);
                 break;
-            case 2:
+            case _property_modifier_multiply:
                 value *= states->get_state_value(modifier_input);
                 break;
             }
@@ -279,9 +279,15 @@ void c_particle_emitter_definition::initialize_particle(const c_particle_state_l
             break;
         }
 
+        enum
+        {
+            _particle_reference_axis_x = 0,
+            _particle_reference_axis_y = 1,
+            _particle_reference_axis_z = 2,
+        };
         switch (m_particle_reference_axis)
         {
-        case 1:
+        case _particle_reference_axis_y:
         {
             real_vector3d axis;
             axis.i = particle->m_axis.k;
@@ -290,7 +296,7 @@ void c_particle_emitter_definition::initialize_particle(const c_particle_state_l
             particle->m_axis = axis;
         }
         break;
-        case 2:
+        case _particle_reference_axis_z:
         {
             real_vector3d axis;
             axis.i = particle->m_axis.j;

@@ -1,7 +1,7 @@
 #ifndef PORT_ZLIB_HEAP_H
 #define PORT_ZLIB_HEAP_H
 
-#if defined(__linux__) && !defined(_WIN32)
+#if (defined(__linux__) || defined(__APPLE__)) && !defined(_WIN32)
 #include <stddef.h>
 #include "port_abi.h"
 

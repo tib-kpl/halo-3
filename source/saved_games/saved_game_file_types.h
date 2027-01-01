@@ -20,4 +20,12 @@ enum e_saved_game_file_type
     _saved_game_file_type_shot = 13,
 };
 
+enum e_saved_film_metadata_type
+{
+    _saved_film_metadata_type_campaign = 0,
+    _saved_film_metadata_type_matchmaking = 1,
+    _saved_film_metadata_type_custom_game = 2,
+    _saved_film_metadata_type_editor = 3,
+};
+
 #endif // SAVED_GAMES_SAVED_GAME_FILE_TYPES_H

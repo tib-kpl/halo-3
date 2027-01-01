@@ -233,14 +233,19 @@ void network_storage_queue_update(void)
             bool postponed = false;
             if (entry->item_index != -1)
                 continue;
+            enum e_network_storage_queue_type
+            {
+                _network_storage_queue_type_local = 0,
+                _network_storage_queue_type_online = 1
+            };
             long result = 0;
             long task = -1;
             switch (queue_index)
             {
-            case 0:
+            case _network_storage_queue_type_local:
                 result = 1;
                 break;
-            case 1:
+            case _network_storage_queue_type_online:
             {
                 short status = entry->active->get_type();
                 if (status == 3)
@@ -268,18 +273,18 @@ void network_storage_queue_update(void)
                 continue;
             }
             e_network_storage_queue_task_result task_result;
-            switch (result - 2)
+            switch (result)
             {
-            case 0:
+            case _network_storage_queue_task_result_value_2:
                 task_result = _network_storage_queue_task_result_value_3;
                 break;
-            case 1:
+            case _network_storage_queue_task_result_value_3:
                 task_result = _network_storage_queue_task_result_value_4;
                 break;
-            case 2:
+            case _network_storage_queue_task_result_value_4:
                 task_result = _network_storage_queue_task_result_value_5;
                 break;
-            case 3:
+            case _network_storage_queue_task_result_value_5:
                 task_result = _network_storage_queue_task_result_value_6;
                 break;
             default:

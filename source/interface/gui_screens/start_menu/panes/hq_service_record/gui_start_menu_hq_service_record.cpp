@@ -331,9 +331,9 @@ void c_gui_start_menu_hq_service_record::update(unsigned long current_millisecon
                 user->controller_index = user_index;
                 if (!controller->is_signed_in_to_live() || !user->pending || user->consume_pending ||
                     user->offer_id == 0)
-                    datasource->set_disabled_element(0x29c, STRING_ID(gui, bnet_pro));
+                    datasource->set_disabled_element(STRING_ID(global, name), STRING_ID(gui, bnet_pro));
                 if (!controller->is_signed_in_to_live())
-                    datasource->set_disabled_element(0x29c, STRING_ID(gui, marketplace));
+                    datasource->set_disabled_element(STRING_ID(global, name), STRING_ID(gui, marketplace));
             }
             break;
         }
@@ -400,7 +400,7 @@ void c_gui_start_menu_hq_service_record_pane::update(unsigned long current_milli
 {
     c_start_menu_pane_screen_widget::update(current_milliseconds);
     const s_service_record_identity *dynamic_identity = &m_service_record_identity;
-    set_named_text_widget(this, 0x2ae, dynamic_identity->name);
+    set_named_text_widget(this, STRING_ID(global, player_name), dynamic_identity->name);
 
     bool model_name_valid = false;
     c_static_wchar_string<1024> model_name;
@@ -528,7 +528,7 @@ void c_gui_start_menu_hq_service_record_pane::update(unsigned long current_milli
                     if (visible)
                     {
                         long frame = -1;
-                        if (data->get_integer_value(item->get_element_handle(), 0x3f5, &frame))
+                        if (data->get_integer_value(item->get_element_handle(), STRING_ID(global, image), &frame))
                             bitmap->set_sprite_frame(frame);
                     }
                 }

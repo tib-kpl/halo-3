@@ -1,4 +1,5 @@
 #include "saved_games/saved_game_collect_files.h"
+#include "tag_files/string_id_defines.h"
 #include "text/text_group.h"
 #include "saved_games/saved_film_work_types.h"
 #include "interface/user_interface_time.h"
@@ -287,10 +288,8 @@ static __forceinline void saved_films_dispose()
 }
 } // namespace
 
-// The image's 27 after-load procs in slot order (0x74b150..0x74b1bc). The eight 0x5bec98 slots are
-// the shared empty body: procs compiled empty in release whose names did not survive (March 2007's
-// debug table has 20 entries in a different order). The void(void) and unsigned-int callees sit in
-// the (long) table as converted function pointers, with no adapter between.
+// The 27 game-state after-load callbacks in slot order. Some void(void) and unsigned-int
+// callees sit in the (long) table as converted function pointers without an adapter.
 static void game_state_after_load_proc_empty(long) {}
 
 void (*g_game_state_after_load_handlers[27])(long) = {main_time_restore,
@@ -437,21 +436,21 @@ void saved_game_files_reset_film_state(void)
     unsigned long map_digest_size;
     const void *map_digest_data;
     int map_digest_unused[2];
-    if (tls_game_globals()->options.game_mode == 3)
+    if (tls_game_globals()->options.game_mode == _game_mode_mainmenu)
         return;
     if (main_game_reset_in_progress() != 0)
         return;
     saved_film_reset_playback_state();
-    if (((unsigned char)game_is_cooperative()) == 0)
+    if (((unsigned char)game_is_playback()) == 0)
         return;
-    if (((unsigned char)game_is_film_playback_active()) != 0)
+    if (((unsigned char)game_is_playback_authority()) != 0)
     {
         map_digest_size = 0;
         map_digest_data = 0;
         map_digest_valid = 0;
         if (((unsigned char)cache_file_try_and_get_map_digest(&map_digest_size, &map_digest_data)) != 0)
         {
-            if (game_is_map_active() && tls_game_globals()->options.game_mode == 1)
+            if (game_options_valid() && tls_game_globals()->options.game_mode == _game_mode_campaign)
                 compare_full_digest = 0;
             else
                 compare_full_digest = 1;
@@ -1041,16 +1040,16 @@ bool saved_game_files_get_film_name(long controller_index, unsigned long type, c
     long string_id;
     switch (type)
     {
-    case 2:
+    case _saved_film_metadata_type_custom_game:
         string_id = _string_id_default_film_save_name_format_custom_game;
         break;
-    case 1:
+    case _saved_film_metadata_type_matchmaking:
         string_id = _string_id_default_film_save_name_format_matchmaking;
         break;
-    case 0:
+    case _saved_film_metadata_type_campaign:
         string_id = _string_id_default_film_save_name_format_campaign;
         break;
-    case 3:
+    case _saved_film_metadata_type_editor:
         string_id = _string_id_default_film_save_name_format_editor;
         break;
     default:
@@ -1079,16 +1078,16 @@ bool saved_game_files_get_film_description(long controller_index, unsigned long 
     long string_id;
     switch (type)
     {
-    case 2:
+    case _saved_film_metadata_type_custom_game:
         string_id = _string_id_default_film_save_description_format_custom_game;
         break;
-    case 1:
+    case _saved_film_metadata_type_matchmaking:
         string_id = _string_id_default_film_save_description_format_matchmaking;
         break;
-    case 0:
+    case _saved_film_metadata_type_campaign:
         string_id = _string_id_default_film_save_description_format_campaign;
         break;
-    case 3:
+    case _saved_film_metadata_type_editor:
         string_id = _string_id_default_film_save_description_format_editor;
         break;
     default:
@@ -1580,16 +1579,16 @@ bool saved_game_files_parse_difficulty_string(void *context, wchar_t *output, lo
     long string_id;
     switch (files_context->campaign_difficulty)
     {
-    case 0:
+    case _campaign_difficulty_level_easy:
         string_id = _string_id_easy;
         break;
-    case 1:
+    case _campaign_difficulty_level_normal:
         string_id = _string_id_normal;
         break;
-    case 2:
+    case _campaign_difficulty_level_heroic:
         string_id = _string_id_heroic;
         break;
-    case 3:
+    case _campaign_difficulty_level_legendary:
         string_id = _string_id_legendary;
         break;
     default:
@@ -1659,7 +1658,7 @@ bool saved_game_files_try_and_get_metadata_string(
     {
         if (string_id == _string_id_metadata_line_1_label)
         {
-            result = saved_game_files_global_string_get(0x1020f, string);
+            result = saved_game_files_global_string_get(STRING_ID(gui, metadata_author), string);
         }
         else if (string_id == _string_id_metadata_line_1)
         {
@@ -2122,7 +2121,7 @@ static long saved_game_files_count_game_options_players(const game_options *opti
 static long saved_game_files_get_active_player_count(void)
 {
     const long max_coop_players = saved_game_files_get_max_coop_players();
-    if (game_in_progress() && tls_game_globals() && tls_game_globals()->options.game_mode == 1)
+    if (game_in_progress() && tls_game_globals() && tls_game_globals()->options.game_mode == _game_mode_campaign)
     {
         long active_players = saved_game_files_count_game_options_players(&tls_game_globals()->options);
         if (active_players >= 1 && active_players <= max_coop_players)
@@ -2564,7 +2563,7 @@ extern "C" void saved_game_files_delete_personal_storage_for_player_count(long c
 
 extern "C" void saved_game_files_delete_campaign_session_saved_game_state(const game_options *options)
 {
-    if (!options || options->game_mode != 1 || options->game_playback)
+    if (!options || options->game_mode != _game_mode_campaign || options->game_playback)
         return;
     const long max_coop_players = saved_game_files_get_max_coop_players();
     const long session_player_count = saved_game_files_count_game_options_players(options);
@@ -3170,7 +3169,7 @@ extern "C" long saved_game_files_handle_marketplace_assets(s_player_marketplace_
             {
                 if (g_marketplace_asset_enumeration_overlapped_task.m_assets[index].quantity > 0)
                 {
-                    g_gui_error_manager.clear_error(0x2008c, g_marketplace_asset_consume_task.controller_index, 0);
+                    g_gui_error_manager.clear_error(STRING_ID(gui_alert, bnet_bought_subscription_wait_for_download), g_marketplace_asset_consume_task.controller_index, 0);
                     user->owns_asset = true;
                     user->asset = g_marketplace_asset_enumeration_overlapped_task.m_assets[index];
                     break;
@@ -3348,7 +3347,17 @@ extern "C"
     long g_marketplace_active_controller_count;
 }
 
-static __forceinline long saved_game_files_poll_2(s_controller_update *update, long pending)
+enum e_saved_game_files_marketplace_update_state
+{
+    _saved_game_files_marketplace_idle = 0,
+    _saved_game_files_marketplace_handle_assets = 1,
+    _saved_game_files_marketplace_poll_manifest = 2,
+    _saved_game_files_marketplace_poll_enumeration = 3,
+    _saved_game_files_marketplace_poll_asset_download = 4,
+    _saved_game_files_marketplace_parse_subscription = 5,
+};
+
+static __forceinline long saved_game_files_poll_marketplace_manifest(s_controller_update *update, long pending)
 {
     struct s_download_output
     {
@@ -3360,24 +3369,24 @@ static __forceinline long saved_game_files_poll_2(s_controller_update *update, l
 
     long result = g_marketplace_http_downloader.get_data(&output.data, &output.size);
     if (result == 2)
-        pending = 3;
+        pending = _saved_game_files_marketplace_poll_enumeration;
     else if (result != 1)
-        pending = 0;
+        pending = _saved_game_files_marketplace_idle;
     return pending;
 }
 
-static __forceinline long saved_game_files_poll_3(s_controller_update *update, long pending)
+static __forceinline long saved_game_files_poll_marketplace_enumeration(s_controller_update *update, long pending)
 {
 
     short task_state = g_marketplace_asset_enumeration_overlapped_task.get_task_state();
     if (task_state == _overlapped_task_state_success)
-        pending = 4;
+        pending = _saved_game_files_marketplace_poll_asset_download;
     else if (task_state == _overlapped_task_state_failure)
-        pending = 0;
+        pending = _saved_game_files_marketplace_idle;
     return pending;
 }
 
-static __forceinline long saved_game_files_poll_4(s_controller_update *update, long pending)
+static __forceinline long saved_game_files_poll_marketplace_asset_download(s_controller_update *update, long pending)
 {
     struct s_download_output
     {
@@ -3392,10 +3401,10 @@ static __forceinline long saved_game_files_poll_4(s_controller_update *update, l
     {
         update->owns_asset = false;
         update->active_14 = false;
-        pending = 0;
+        pending = _saved_game_files_marketplace_idle;
     }
     else if (result != 1)
-        pending = 0;
+        pending = _saved_game_files_marketplace_idle;
     return pending;
 }
 
@@ -3407,30 +3416,33 @@ int saved_game_files_update_controller(s_controller_update *update, c_controller
     {
         switch (state)
         {
-        case 0:
+        case _saved_game_files_marketplace_idle:
             if (g_marketplace_active_controller_count == 0)
             {
                 if (update->marketplace_state == 0)
-                    next_state = 1;
+                    next_state = _saved_game_files_marketplace_handle_assets;
                 else if (update->state_10 == 0)
-                    next_state = 5;
+                    next_state = _saved_game_files_marketplace_parse_subscription;
             }
             break;
-        case 1:
+        case _saved_game_files_marketplace_handle_assets:
             next_state = saved_game_files_handle_marketplace_assets((s_player_marketplace_user *)update, controller,
-                                                                    signed_in, 1);
+                                                                    signed_in, _saved_game_files_marketplace_handle_assets);
             break;
-        case 2:
-            next_state = saved_game_files_poll_2(update, 2);
+        case _saved_game_files_marketplace_poll_manifest:
+            next_state = saved_game_files_poll_marketplace_manifest(update, _saved_game_files_marketplace_poll_manifest);
             break;
-        case 3:
-            next_state = saved_game_files_poll_3(update, 3);
+        case _saved_game_files_marketplace_poll_enumeration:
+            next_state =
+                saved_game_files_poll_marketplace_enumeration(update, _saved_game_files_marketplace_poll_enumeration);
             break;
-        case 4:
-            next_state = saved_game_files_poll_4(update, 4);
+        case _saved_game_files_marketplace_poll_asset_download:
+            next_state = saved_game_files_poll_marketplace_asset_download(
+                update, _saved_game_files_marketplace_poll_asset_download);
             break;
-        case 5:
-            next_state = saved_game_files_parse_subscription_response(update, controller, signed_in, 5);
+        case _saved_game_files_marketplace_parse_subscription:
+            next_state = saved_game_files_parse_subscription_response(
+                update, controller, signed_in, _saved_game_files_marketplace_parse_subscription);
             break;
         }
     }

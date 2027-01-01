@@ -6844,9 +6844,9 @@ bool bot_has_machine(const s_machine_identifier &id) {
     return false;
 }
 
-extern "C" bool simulation_get_machine_bandwidth_events(const s_machine_identifier *);
+extern "C" bool simulation_get_machine_active_in_game(const s_machine_identifier *);
 extern "C" bool bot_machine_is_active(const s_machine_identifier *id) {
-    return bot_has_machine(*id) || simulation_get_machine_bandwidth_events(id);
+    return bot_has_machine(*id) || simulation_get_machine_active_in_game(id);
 }
 
 void bot_append_machines(simulation_machine_update *update) {

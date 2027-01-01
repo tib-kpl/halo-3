@@ -326,10 +326,23 @@ extern "C" void update_queue_delete_ready_head(c_simulation_world *world)
 
 struct s_owner;
 
+#if defined(HALO3_64BIT)
+#include "cseries/cseries.h"
+extern "C" void port_write_error(const char *text);
+#endif
+
 extern "C" void simulation_world_set_out_of_sync(c_simulation_world *world, bool determinism_failure)
 {
     if (!world->m_out_of_sync)
     {
+#if defined(HALO3_64BIT)
+        char buf[160];
+        csnzprintf(buf, sizeof(buf),
+                   "port: simulation out_of_sync: determinism_failure=%d next_update=%ld applied=%ld world_type=%ld\n",
+                   (int)determinism_failure, world->next_update_number, world->update_queue_applied_number,
+                   world->m_world_type);
+        port_write_error(buf);
+#endif
         s_network_session_parameter_synchronous_out_of_sync out_of_sync;
         out_of_sync.report_out_of_sync = true;
         out_of_sync.out_of_sync = determinism_failure;
@@ -420,17 +433,19 @@ void c_simulation_world::create_player(long player_index, e_game_simulation_type
     switch (simulation_type)
     {
     case _game_simulation_local:
-        player_type = 0;
+        player_type = _simulation_player_type_local_authority;
         break;
     case _game_simulation_synchronous_client:
     case _game_simulation_synchronous_server:
-        player_type = local_player ? 0 : 3;
+        player_type = local_player ? _simulation_player_type_local_authority : _simulation_player_type_synchronous_remote;
         break;
     case _game_simulation_distributed_client:
-        player_type = local_player ? 1 : 5;
+        player_type = local_player ? _simulation_player_type_distributed_client_local
+                                   : _simulation_player_type_distributed_client_remote;
         break;
     case _game_simulation_distributed_server:
-        player_type = local_player ? 0 : 4;
+        player_type = local_player ? _simulation_player_type_local_authority
+                                   : _simulation_player_type_distributed_server_remote;
         break;
     default:
         __assume(0);
@@ -497,17 +512,17 @@ extern "C" long simulation_world_get_max_unacknowledged_updates(c_simulation_wor
 
 extern "C" long simulation_world_compute_available_update_count(c_simulation_world *world)
 {
-    long tr31 = world->m_maximum_updates;
+    long available_updates = world->m_maximum_updates;
     long unacknowledged_updates = simulation_world_get_max_unacknowledged_updates(world);
-    long tr3;
-    if (tr31 - unacknowledged_updates < 0)
+    long result;
+    if (available_updates - unacknowledged_updates < 0)
     {
-        tr3 = 0;
+        result = 0;
     }
     else
     {
-        tr31 -= unacknowledged_updates;
-        if (tr31 != 0)
+        available_updates -= unacknowledged_updates;
+        if (available_updates != 0)
         {
             s_simulation_world_view_iterator l58;
             l58.type_mask = 4;
@@ -515,17 +530,17 @@ extern "C" long simulation_world_compute_available_update_count(c_simulation_wor
             c_simulation_view *l50;
             if ((unsigned char)world->iterator_next(&l58, &l50) != 0)
             {
-                __int64 tr10;
-                long tr11;
+                __int64 message_type_flags;
+                long backlogged_channel_index;
                 for (;;)
                 {
-                    c_simulation_view *tr7 = l50;
+                    c_simulation_view *view = l50;
                     bool backlogged;
-                    long tr5 = tr7->m_observer_channel_index;
-                    if (tr5 != -1)
+                    long channel_index = view->m_observer_channel_index;
+                    if (channel_index != -1)
                     {
-                        backlogged = tr7->m_observer->observer_channel_backlogged(
-                            _network_observer_owner_simulation, tr5, _network_message_type_synchronous_update);
+                        backlogged = view->m_observer->observer_channel_backlogged(
+                            _network_observer_owner_simulation, channel_index, _network_message_type_synchronous_update);
                     }
                     else
                     {
@@ -544,29 +559,29 @@ extern "C" long simulation_world_compute_available_update_count(c_simulation_wor
                     }
                     else
                     {
-                        tr11 = tr7->m_observer_channel_index;
-                        tr3 = 0;
-                        if (tr11 != -1)
+                        backlogged_channel_index = view->m_observer_channel_index;
+                        result = 0;
+                        if (backlogged_channel_index != -1)
                         {
                             c_network_observer::s_channel_observer *channel =
-                                &tr7->m_observer->m_channel_observers[tr11];
+                                &view->m_observer->m_channel_observers[backlogged_channel_index];
                             if (channel->channel.get_state() == _network_channel_state_connected)
                             {
-                                tr10 = channel->message_type_flags;
-                                if ((tr10 & (1ui64 << _network_message_type_synchronous_update)) == 0)
+                                message_type_flags = channel->message_type_flags;
+                                if ((message_type_flags & (1ui64 << _network_message_type_synchronous_update)) == 0)
                                 {
                                     channel->message_type_flags =
-                                        tr10 | (1i64 << _network_message_type_synchronous_update);
+                                        message_type_flags | (1i64 << _network_message_type_synchronous_update);
                                 }
                             }
                         }
                     }
                 L10:;
-                    return tr3;
+                    return result;
                 }
             }
         }
-        tr3 = tr31;
+        result = available_updates;
     }
     goto L10;
     return 0;
@@ -640,14 +655,14 @@ void simulation_world_update_synchronous_views(c_simulation_world *world, const 
 {
     c_simulation_view *view;
     s_simulation_update_metadata update_metadata;
-    if ((bool)((metadata->flags >> 2) & 1))
+    if ((bool)((metadata->flags >> _simulation_update_metadata_flag_film_update_bit) & 1))
     {
         update_metadata = *metadata;
     }
     else
     {
         csmemset(&update_metadata, 0, sizeof(update_metadata));
-        update_metadata.flags |= FLAG(1);
+        update_metadata.flags |= FLAG(_simulation_update_metadata_flag_synchronous_client_update_bit);
     }
     s_simulation_world_view_iterator iterator;
     world->iterator_begin(&iterator, 4);
@@ -677,7 +692,7 @@ extern "C" int simulation_world_handle_synchronous_update_ack(c_simulation_world
             game_globals_storage *game = tls_game_globals();
             if (game != 0 && game->in_progress != 0 && game->initializing == 0 && game->map_active != 0)
                 game_ready = true;
-            if (game_ready && game_is_cooperative() && !game_is_film_playback_active())
+            if (game_ready && game_is_playback() && !game_is_playback_authority())
                 saved_film_initialize_timer();
             result = 1;
         }
@@ -1138,7 +1153,7 @@ void c_simulation_world::claim_authority_gameworld()
         distributed = true;
     if (distributed)
     {
-        multiplayer_engine = (tls_game_globals()->options.game_mode == 2 && (unsigned char)game_engine_running() != 0);
+        multiplayer_engine = (tls_game_globals()->options.game_mode == _game_mode_multiplayer && (unsigned char)game_engine_running() != 0);
         hs_runtime_dispose_from_old_map();
         hs_runtime_initialize_for_new_map();
         ::object_placement_create_global_objects(tls_game_globals()->options.game_mode, 1);
@@ -1150,7 +1165,7 @@ void c_simulation_world::claim_authority_gameworld()
         }
         if ((unsigned char)game_engine_running() != 0)
             game_engine_promote_to_simulation_authority();
-        if ((unsigned char)game_engine_running() != 0 && (unsigned char)game_is_cooperative() == 0)
+        if ((unsigned char)game_engine_running() != 0 && (unsigned char)game_is_playback() == 0)
         {
             g_game_results_globals.active = 1;
             g_game_results_globals.finished = 0;
@@ -1385,7 +1400,7 @@ void c_simulation_world::update()
             simulation_world_update_active(this);
         if (m_world_state == _simulation_world_state_handoff)
             simulation_world_update_all_view_establishments(this);
-        unsigned long left_game_mask = simulation_player_left_game(this);
+        unsigned long left_game_mask = simulation_world_get_acknowledged_player_mask(this);
         s_player_identifier identifier;
         for (long player_index = 0; player_index < 16; player_index++)
         {
@@ -2305,7 +2320,7 @@ extern "C" void simulation_world_update_active(c_simulation_world *world)
         if (simulation_world_is_synchronous(world))
         {
             if (!world->is_playback() && !aborted && layout->m_world_state == _simulation_world_state_active &&
-                game_campaign_is_multiplayer())
+                game_is_cooperative())
             {
                 bool distributed_client = false;
                 if (tls_game_globals()->options.simulation_type == _game_simulation_distributed_client)
@@ -2321,45 +2336,52 @@ extern "C" void simulation_world_update_active(c_simulation_world *world)
 
         if (simulation_world_is_synchronous(world))
         {
+            enum e_simulation_world_handoff_state
+            {
+                _simulation_world_handoff_state_normal = 0,
+                _simulation_world_handoff_state_lag_detected = 1,
+                _simulation_world_handoff_state_stalling = 2,
+                _simulation_world_handoff_state_recovering = 3
+            };
             const long k_handoff_lag_threshold = 16;
             long update_number = simulation_world_get_max_unacknowledged_updates(world);
             switch (layout->m_handoff_state)
             {
-            case 0:
+            case _simulation_world_handoff_state_normal:
                 maximum_updates = 32;
                 if (update_number > k_handoff_lag_threshold)
                 {
-                    layout->m_handoff_state = 1;
+                    layout->m_handoff_state = _simulation_world_handoff_state_lag_detected;
                     layout->m_handoff_time = network_time_get();
                 }
                 break;
-            case 1:
+            case _simulation_world_handoff_state_lag_detected:
                 maximum_updates = 32;
                 if (update_number > k_handoff_lag_threshold)
                 {
                     if (network_time_since(layout->m_handoff_time) > 1000)
                     {
-                        layout->m_handoff_state = 2;
+                        layout->m_handoff_state = _simulation_world_handoff_state_stalling;
                         maximum_updates = update_number;
                         layout->m_handoff_time = network_time_get();
                     }
                 }
                 else
                 {
-                    layout->m_handoff_state = 0;
+                    layout->m_handoff_state = _simulation_world_handoff_state_normal;
                     layout->m_handoff_time = -1;
                 }
                 break;
-            case 2:
+            case _simulation_world_handoff_state_stalling:
                 maximum_updates = 0;
                 if (update_number == 0)
                 {
-                    layout->m_handoff_state = 3;
+                    layout->m_handoff_state = _simulation_world_handoff_state_recovering;
                     layout->m_handoff_time = -1;
                     maximum_updates = k_handoff_lag_threshold;
                 }
                 break;
-            case 3:
+            case _simulation_world_handoff_state_recovering:
                 maximum_updates = k_handoff_lag_threshold;
                 if (update_number < k_handoff_lag_threshold)
                 {
@@ -2369,7 +2391,7 @@ extern "C" void simulation_world_update_active(c_simulation_world *world)
                     }
                     else if (network_time_since(layout->m_handoff_time) >= 1000)
                     {
-                        layout->m_handoff_state = 0;
+                        layout->m_handoff_state = _simulation_world_handoff_state_normal;
                         layout->m_handoff_time = -1;
                     }
                 }
@@ -2409,7 +2431,7 @@ extern "C" bool simulation_world_handle_synchronous_update(c_simulation_world *w
         {
             if (world->m_immediate_update)
             {
-                if (simulation_starting_up())
+                if (game_in_progress())
                 {
                     do
                     {
@@ -2420,7 +2442,7 @@ extern "C" bool simulation_world_handle_synchronous_update(c_simulation_world *w
                         if (simulation_world_get_available_updates(world, 0, 0) <= 0)
                             break;
                         game_tick();
-                    } while (simulation_starting_up());
+                    } while (game_in_progress());
                 }
             }
             accepted = true;

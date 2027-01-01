@@ -173,7 +173,7 @@ struct s_cache_file_sound_pitch_range
     {
         unsigned long permutation_info;
         // Other compilers on little-endian hosts allocate bit-fields from the low bit: the fields are listed low to
-        // high so each keeps its Xbox bit position in the swapped word (GAME-CHANGES F38).
+        // high so each keeps its Xbox bit position in the swapped word.
         struct
         {
             long first_permutation_index : 20;

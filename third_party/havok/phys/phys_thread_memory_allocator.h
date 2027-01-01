@@ -4,7 +4,6 @@
 #include "phys/phys_thread_memory.h"
 
 // Allocation templates from the thread-memory interface, separated from its type declarations.
-// March 8345ae20/8345ade8 and 835157d8: element counts are converted to byte counts at the call.
 template <typename T> __forceinline T *phys_alloc(int alloc_object_count, phys_memory_class mem_class)
 {
     return static_cast<T *>(

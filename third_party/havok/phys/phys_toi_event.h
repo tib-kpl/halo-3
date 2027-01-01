@@ -30,7 +30,7 @@ static_assert(sizeof(void *) != 4 || (offsetof(phys_toi_event, m_contact_point) 
 static_assert(sizeof(void *) != 4 || (sizeof(phys_toi_event) == 0x40), "phys_toi_event_size");
 #endif
 
-// Defined in tu/hkinternal/hkContinuousSimulation.cpp: the simple collision response the contact managers apply to
+// Defined in third_party/havok/hkinternal/hkContinuousSimulation.cpp: the simple collision response the contact managers apply to
 // a time-of-impact event whose bodies are not both fixed or keyframed.
 void phys_toi_simple_collision_response(phys_world *world, const phys_toi_event &event, float rotate_normal,
                                         phys_array<phys_entity *> &to_be_activated);

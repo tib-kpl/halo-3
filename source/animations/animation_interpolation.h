@@ -1,25 +1,24 @@
 #ifndef ANIMATIONS_ANIMATION_INTERPOLATION_H
 #define ANIMATIONS_ANIMATION_INTERPOLATION_H
 
-// Blends node orientations in or out over a duration. Methods read from the March 2007 debug build
-// (`local/odin-bin/marchbody class c_interpolator_control`): every method but the constructor and destructor
-// is out of line in tu/blamlibxbox/animation_interpolation.cpp. This keeps
-// update 0xd63f8, get_ratio 0x10fb00 and set_status 0x11a2e8 out of line and inlines the rest everywhere, so
-// those are written here.
+// Animation interpolation state; update, get_ratio, and set_status are defined out of line
+// in source/animations/animation_interpolation.cpp.
 
 template <long k_maximum_count> class c_static_flags;
 struct real_orientation;
 
 enum e_interpolation_type
 {
-    _interpolation_type_linear,
-    _interpolation_type_ease_in_ease_out = 1, // March get_ratio calls ease_in_ease_out for 1
+    _interpolation_type_linear = 0,
+    _interpolation_type_ease_in_ease_out = 1,
+    _interpolation_type_ease_in_ease_out_heavy = 2,
+    _interpolation_type_ease_out_quadratic = 3,
+    _interpolation_type_ease_out_cubic = 4
 };
 
 class c_interpolator_control
 {
 public:
-    // March 82bc1fa0 (inline)
     __forceinline c_interpolator_control() : m_time(0.0f), m_duration(0.0f), m_interpolation_type(0), m_flags(0) {}
 
     bool update();
@@ -61,7 +60,7 @@ public:
 };
 static_assert(sizeof(c_interpolator_control) == 12, "interpolator_control_size");
 
-// Data defined in tu/blamlibxbox/animation_interpolation.cpp that other units use.
+// Data defined in source/animations/animation_interpolation.cpp that other units use.
 
 extern const float k_standard_interpolation_time;
 

@@ -28,8 +28,8 @@ struct path_node;
 union real_point3d;
 
 bool path_state_traverse(path_state *state);
-void path_heap_bubble_up(struct path_state *_sym_p0, short heap_location);
-void path_heap_bubble_down(struct path_state *_sym_p0, short heap_location);
+void path_heap_bubble_up(struct path_state *state, short heap_location);
+void path_heap_bubble_down(struct path_state *state, short heap_location);
 void closest_point_to_attractor(const real_point3d *start, const real_point3d *end, const real_point3d *attractor,
                                 real_point3d *result);
 bool path_state_begin(path_state *state);

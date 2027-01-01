@@ -51,7 +51,6 @@ struct s_main_render_loading_globals
     bool initialized;
     bool started;
     // Genuine gap: no lifted function in the image references globals+4, while every
-    // other header offset (+0..+52) has references; March has no loading-screen system.
     char alignment[4];
     long owner_thread;
     unsigned long start_time;

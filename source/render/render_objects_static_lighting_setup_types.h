@@ -5,6 +5,16 @@
 
 struct s_shader_extern_info;
 
+enum e_render_object_setup_flag_masks
+{
+    _render_object_setup_visible = 1 << 0,
+    _render_object_setup_has_widgets = 1 << 1,
+    _render_object_setup_active_camo_disabled = 1 << 2,
+    _render_object_setup_shield_impact_on_damage = 1 << 3,
+    _render_object_setup_has_transparents = 1 << 4,
+    _render_object_setup_has_distortions = 1 << 5
+};
+
 struct s_render_objects_static_lighting_setup
 {
     long region_count;

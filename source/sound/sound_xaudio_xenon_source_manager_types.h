@@ -75,7 +75,6 @@ public:
     void queue_sound(s_sound_permutation_chunk *sound_permutation_chunk);
     void dequeue_sound(s_sound_permutation_chunk *finished_sound);
 
-    // March 82e4e048: stop(), then flush_xaudio_source_internal().
     __forceinline void stop_immediately()
     {
         stop();
@@ -181,7 +180,6 @@ public:
             sound_status->peak[index] = source_counts[index];
         }
     }
-    // March 82d1e418/82d1e468: indexed source and the active source count.
     __forceinline c_platform_source_datum *get_source(long source_index) { return &sources[source_index]; }
     __forceinline long get_source_count() const { return source_count; }
     void initialize(c_xenon_audio_dsp_manager *dsp_manager, const s_sound_preferences *preferences,

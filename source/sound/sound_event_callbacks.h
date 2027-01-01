@@ -1,7 +1,6 @@
 #ifndef SOUND_SOUND_EVENT_CALLBACKS_H
 #define SOUND_SOUND_EVENT_CALLBACKS_H
 #include <stddef.h>
-// Order and names from the March 2007 debug table k_stopped_sound_reasons (sound_manager_events.obj).
 // The sound manager also stops sounds with reasons 19 and 20, which that table does not name.
 enum e_sound_event_stop_reason
 {
@@ -31,7 +30,6 @@ struct s_cache_file_sound_permutation;
 struct s_sound_output_parameters;
 struct s_sound_source;
 
-// Eight callback slots; the signatures are the March 2007 sound_effect_manager.obj callbacks that fill them.
 struct s_sound_event_callbacks
 {
     bool (*tracking_proc)(long object_index, long definition_index, const void *parameters, s_sound_source *source);

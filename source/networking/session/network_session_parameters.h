@@ -4,30 +4,9 @@
 #include "networking/logic/network_game_privacy_types.h"
 #include "networking/session/network_session_parameter_payload_types.h"
 
-// c_network_session_parameters: the replicated parameters of one c_network_session (0x62af0 bytes at +0x4f08):
-// 47 parameter objects, then the session, the observer, a table of the 47 as their base, and two words of state.
-// The header March 2007's asserts name (networking\session\network_session_parameters.cpp:263..1140 for the
-// methods; the class is declared here).
-//
-// Layout: the parameter block (s_network_session_parameters_internal, the rest grouped with
-// c_network_session's constructor 0x3b61b8 in network_memory.cpp) and the owner unit network_session_parameters.cpp,
-// which holds all 47 parameters, including language, determinism
-// version, the campaign skulls, metagame scoring and insertion point, saved film game options, matchmaking suppress
-// progress, synchronous out of sync, matchmaking messaging, host frame quality, request campaign quit and leader
-// properties (names from register_parameters' strings). Each offset is checked below.
-//
-// Parameter types: a parameter class of its own where March has one (session mode, session size, ui game mode,
-// initial participants, game and map variant, game start status, countdown timer, the two remote join data,
-// matchmaking hopper list, hopper, rematch data, hopper statistics), else c_generic_network_session_parameter<T>.
-// The payload structs have fixed sizes; their fields are named where a unit's use or an
-// accessor attests them, else they are storage. Their true headers (network_session_parameters_session.h, _game.h,
-// _ui.h, _matchmaking.h, network_session_parameters_game_variant.h, ...) are declaration-only today and their own
-// units still hold private copies of these classes: the classes sit here until those units switch (location
-// dispute, recorded).
-//
-// Methods: March emits all 23 of c_network_session_parameters out of line in network_session_parameters.cpp;
-// declared here as prototypes. The parameter classes' set/request_change are defined
-// in their owner units: prototypes here; get() bodies are given inline.
+// c_network_session_parameters: replicated parameters for a c_network_session (47 parameter
+// objects, session/observer pointers, base-pointer table, and state flags). Parameter get()
+// accessors are inline; set/request_change methods are defined out of line in their owner units.
 
 #include "networking/session/network_session_parameters_chunked.h"
 #include "networking/session/network_session_types.h"

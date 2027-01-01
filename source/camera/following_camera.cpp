@@ -1,4 +1,5 @@
 #include "units/biped_types.h"
+#include "objects/object_types.h"
 #include "units/biped_definitions.h"
 #include "game/player_control_globals.h"
 #include "game/game_globals_storage.h"
@@ -248,10 +249,10 @@ static __forceinline bool following_camera_vehicle_has_fixed_camera_yaw(long veh
 static __forceinline bool following_camera_unit_desires_tight_camera_track(long unit_index)
 {
     bool tight = false;
-    unit_datum *unit = (unit_datum *)object_try_and_get_and_verify_type(unit_index, 0x1003);
+    unit_datum *unit = (unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit);
     if (unit != 0)
         tight = unit->unit.m_unit_flags.test(_unit_flag_prefer_tight_camera_track);
-    return tight || game_is_cooperative();
+    return tight || game_is_playback();
 }
 
 // PC (port/sdk/d3d/null_device.cpp): whether the frames between two ticks are drawn interpolated (HALO3_FPS above 30).
@@ -259,7 +260,7 @@ extern "C" unsigned long port_d3d_frame_interpolation(void);
 
 namespace
 {
-// tmp/probe (GAME-CHANGES "High-Hz camera"): per user, the velocity of the unit the camera follows at the last two
+// PC port: per user, the velocity of the unit the camera follows at the last two
 // ticks (following_camera_display_velocity).
 struct s_following_camera_velocity
 {
@@ -272,7 +273,7 @@ struct s_following_camera_velocity
 s_following_camera_velocity g_following_camera_velocities[4]; // zero (.bss): nothing recorded
 } // namespace
 
-// tmp/probe (GAME-CHANGES "High-Hz camera"): the velocity the acceleration offset follows (camera_acceleration). update
+// PC port: the velocity the acceleration offset follows (camera_acceleration). update
 // runs every main-loop pass and moves m_acceleration_offset toward a target made from the unit's velocity, which
 // changes only on ticks: with frames drawn between ticks the target jumps at every tick and the offset, chasing it at
 // its rate, zigzags 3-5 mm about its path once a tick (a 30 Hz shake of a Banshee's or Chopper's camera at 240 Hz).
@@ -312,9 +313,9 @@ static void following_camera_display_velocity(long user_index, long unit_index, 
     result->k = entry->previous.k + (entry->current.k - entry->previous.k) * t;
 }
 
-// tmp/probe (GAME-CHANGES "High-Hz camera"): the offset the following camera of a user's director added to its
+// PC port: the offset the following camera of a user's director added to its
 // command's position (world space; update moves it every main-loop pass), for the render-side interpolation
-// (tmp/probe/extra/high_hz_interpolation.cpp, camera_anchor), which blends only the tick-driven rest. False when the
+// (port/app/features/high_hz_interpolation.cpp, camera_anchor), which blends only the tick-driven rest. False when the
 // director's camera is another. The observer has a valid result for a user only from the commands of that user's
 // director's camera, so the director has made its camera.
 bool following_camera_get_user_acceleration_offset(long user_index, real_vector3d *offset)
@@ -333,7 +334,7 @@ bool following_camera_get_user_acceleration_offset(long user_index, real_vector3
 // the unit the user's unit rides (unit_get_camera_info: a vehicle seat) has a pitch range and not flag 1, the look is
 // clamped to it in that unit's frame (object_get_orientation) every main-loop pass. That unit and the range, for the
 // first-person or following camera of the user's director (whose forward is the look); false otherwise. Render-side
-// (tmp/probe/extra/high_hz_interpolation.cpp, vehicle_pitch_range_turn): the frame is a tick pose, so a look held at
+// (port/app/features/high_hz_interpolation.cpp, vehicle_pitch_range_turn): the frame is a tick pose, so a look held at
 // the limit of a tilting vehicle follows it once a tick.
 bool player_look_get_user_vehicle_pitch_range(long user_index, long *vehicle_index, real_bounds *range)
 {
@@ -345,7 +346,7 @@ bool player_look_get_user_vehicle_pitch_range(long user_index, long *vehicle_ind
         (camera->get_type() != _camera_mode_following && camera->get_type() != _camera_mode_first_person))
         return false;
     const long unit_index = camera->get_target();
-    if (unit_index == -1 || object_try_and_get_and_verify_type(unit_index, 0x1003) == 0)
+    if (unit_index == -1 || object_try_and_get_and_verify_type(unit_index, _object_mask_unit) == 0)
         return false;
     s_unit_camera_info info;
     unit_get_camera_info(unit_index, &info);
@@ -378,7 +379,7 @@ void c_following_camera::update(long user_index, float seconds, s_observer_comma
         unit_get_camera_info(following_camera_player_state(user_index)->unit_index, &camera_info);
         angles = following_camera_player_state(user_index)->action.look;
         object_header_datum *header = object_header_get(m_target);
-        if (header->object_type == 0)
+        if (header->object_type == _object_type_biped)
         {
             biped_datum *biped = OBJECT_GET(m_target, biped_datum, _object_mask_unit);
             float scale = TAG_GET('bipd', biped_definition, biped->object.definition_index)->following_camera_scale;
@@ -432,7 +433,7 @@ void c_following_camera::update(long user_index, float seconds, s_observer_comma
         unit_datum *unit = OBJECT_GET(camera_info.unit_index, unit_datum, _object_mask_unit);
         if (mover_has_variable_camera_up(camera_info.unit_index))
             variable_up = true;
-        if (TEST_BIT(1 << object_header_get(camera_info.unit_index)->object_type, 1))
+        if (object_header_get(camera_info.unit_index)->object_type == _object_type_vehicle)
             fixed_yaw = following_camera_vehicle_has_fixed_camera_yaw(camera_info.unit_index);
         bool crouching = (unit->unit.control_flags & 1) != 0 || (unit->unit.control_flags & 2) != 0;
         if (crouching != m_crouching)
@@ -511,7 +512,7 @@ void c_following_camera::update(long user_index, float seconds, s_observer_comma
         } while (object_index != -1);
         object_get_center_of_mass(ultimate, &result->parent_position);
         result->flags |= 0x400;
-        if (game_is_cooperative() && tls_game_globals()->options.game_mode == 2 &&
+        if (game_is_playback() && tls_game_globals()->options.game_mode == _game_mode_multiplayer &&
             g_saved_film_timer_globals.playback_speed == 1.0f)
         {
             if (m_target != -1 && ((1 << object_header_get(m_target)->object_type) & 0x1003) != 0 &&

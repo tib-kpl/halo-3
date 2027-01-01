@@ -3,7 +3,7 @@
 
 #include "math/real_math_types.h"
 
-// The gamma lookup-table control and the functions defined in tu/graphicslibxbox/rasterizer_LUT_control.cpp.
+// The gamma lookup-table control and the functions defined in source/rasterizer/rasterizer_LUT_control.cpp.
 
 struct _D3DGAMMARAMP;
 struct _D3DPWLGAMMA;

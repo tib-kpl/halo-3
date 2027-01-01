@@ -1,4 +1,5 @@
 #include "units/vehicles.h"
+#include "objects/object_types.h"
 #include "physics/collision_test_vector.h"
 #include "units/vehicle_type_alien_scout.h"
 #include "math/real_math_types.h"
@@ -71,7 +72,7 @@ void c_vehicle_type_alien_scout::process_animation_channels(long object_index,
 
 void c_vehicle_type_alien_scout::compute_throttle(long object_index, real_vector3d *throttle)
 {
-    vehicle_datum *object = (vehicle_datum *)object_get_and_verify_type(object_index, 2);
+    vehicle_datum *object = (vehicle_datum *)object_get_and_verify_type(object_index, _object_mask_vehicle);
     vehicle_definition *definition = TAG_GET('vehi', vehicle_definition, object->object.definition_index);
     vehicle_type_alien_scout_handling *alien_scout =
         (vehicle_type_alien_scout_handling *)definition->alien_scout.address;
@@ -200,7 +201,7 @@ vehicle_type_alien_scout_create_effect(c_tag_index definition_index, const s_dam
 
 void c_vehicle_type_alien_scout::create_effects(long vehicle_index)
 {
-    unit_datum *vehicle = (unit_datum *)object_get_and_verify_type(vehicle_index, 2);
+    unit_datum *vehicle = (unit_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
     const vehicle_definition *definition =
         (const vehicle_definition *)tag_get('vehi', vehicle->object.definition_index);
     if (definition->effect.index != -1 && vehicle->unit.seat_acceleration_fractions[0] > 0.0f)
@@ -250,7 +251,7 @@ void c_vehicle_type_alien_scout::create_effects(long vehicle_index)
 
 bool c_vehicle_type_alien_scout::compute_function_value(long vehicle_index, long function, float *value, bool *active)
 {
-    vehicle_datum *object = (vehicle_datum *)object_get_and_verify_type(vehicle_index, 2);
+    vehicle_datum *object = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
     vehicle_definition *definition = TAG_GET('vehi', vehicle_definition, object->object.definition_index);
     vehicle_type_alien_scout_handling *scout = (vehicle_type_alien_scout_handling *)definition->alien_scout.address;
     bool result = true;
@@ -355,7 +356,7 @@ static const float vehicle_type_alien_scout_effect_epsilon = 0.0001f;
 void c_vehicle_type_alien_scout::update_physics(long vehicle_index, s_havok_vehicle_physics_instance *instance)
 {
     float tick_length = vehicle_type_alien_scout_tick_length();
-    vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, 2);
+    vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
     bool boosted = unit_compute_boost_fraction(vehicle_index) != 0.0f ? true : false;
     const vehicle_definition *definition = TAG_GET('vehi', vehicle_definition, vehicle->object.definition_index);
     const vehicle_type_alien_scout_handling *handling =
@@ -572,7 +573,8 @@ void c_vehicle_type_alien_scout::update_physics(long vehicle_index, s_havok_vehi
         const s_havok_vehicle_anti_gravity_point_definition *point =
             TAG_BLOCK_GET_ELEMENT(&physics->anti_gravity_points, index, s_havok_vehicle_anti_gravity_point_definition);
         instance->anti_gravity_points[index].strength = physics_scale;
-        if (TEST_BIT(point->flags, 0) && point->damage_source_region_index >= 0 &&
+        if (TEST_BIT(point->flags, _anti_gravity_point_definition_gets_damage_from_region_bit) &&
+            point->damage_source_region_index >= 0 &&
             point->damage_source_region_index < region_count)
             instance->anti_gravity_points[index].oscillation =
                 point->runtime_damage_state_errors[region_information[point->damage_source_region_index].state];

@@ -1,7 +1,7 @@
 // port/sdk/bink (both hosts): the XAudio calls of the Bink sound driver (bink_xaudio.cpp, binkxa.obj), made with the
 // SDK's own types (xaudio.h), which the driver's unit cannot include: include/bink/binkxa.h declares its own
-// XAUDIOPACKETPOSITION and handle-typed XAudio prototypes for the decompiled half of binkxa.obj
-// (tu/binkxenon/binkxa.cpp). A voice is an IXAudioSourceVoice pointer, the driver's SNDCHANNEL::voice handle.
+// XAUDIOPACKETPOSITION and handle-typed XAudio prototypes for the engine Bink layer of binkxa.obj
+// (third_party/bink/binkxa.cpp). A voice is an IXAudioSourceVoice pointer, the driver's SNDCHANNEL::voice handle.
 //
 // Units: the port's engine (port/sdk/audio/xaudio_engine.cpp) counts a PCM packet's positions in samples (frames of
 // all channels); the driver's ring arithmetic is in bytes, as the retail driver reads them. The conversion is here.

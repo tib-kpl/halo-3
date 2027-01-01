@@ -1,9 +1,8 @@
 // Single source of truth for the current PC release version and its launch MOTD popup card.
-// Shown once per version on interactive main-menu launch (set HALO3_SHOW_UPDATE_TOAST=1 to preview again,
-// or 0 to suppress).
+// Leave the first heading empty for a hotfix without a launch popup.
 #pragma once
 
-#define PORT_RELEASE_VERSION "v0.13.2"
+#define PORT_RELEASE_VERSION "v0.14.1"
 #define PORT_RELEASE_MOTD_HEADER "HALO 3 UPDATED"
 #define PORT_RELEASE_MOTD_SUBTITLE "TITLE UPDATE " PORT_RELEASE_VERSION
 
@@ -13,12 +12,8 @@ typedef struct {
 } port_release_note_item;
 
 static const port_release_note_item k_port_release_notes[] = {
-    { "Faster Loads",
-      "Cut loading hitches between level areas (2x-3x faster transitions) and sped up map decompression." },
-    { "Cooler Android Play",
-      "Improved frame pacing, lower heat and reduced memory pressure on mobile." },
-    { "Lower GPU Overhead",
-      "Moved FXAA and SMAA onto the graphics pass and skipped unneeded depth copies on Vulkan." },
-    { "Controller Zoom Fix",
-      "Fixed thumbstick click zoom sensitivity at 60 FPS and higher." },
+    { "ANDROID GPU FIXES", "Fixed Adreno 740 culling and Z-fighting, Mali-G57 missing geometry, and Adreno 6xx black screens." },
+    { "CUSTOM VULKAN DRIVERS", "Import custom Turnip or Vulkan GPU drivers directly in the Android launcher with automatic fallback." },
+    { "SMOOTHER 30 FPS & INPUT", "Fixed Android 30 FPS stalls, added USB/Bluetooth keyboard and mouse support, and added .zip save backups." },
+    { "", "" },
 };

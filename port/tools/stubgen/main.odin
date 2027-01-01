@@ -2,7 +2,7 @@
 // the host link leaves undefined, so the binary links before port/sdk implements the SDK and before the game's
 // missing definitions land:
 //   function  pushes its own name and calls port_stub_called (port/sdk/runtime), which reports it and stops;
-//   data      zeroed storage in .bss, sized from metadata/matching/data-owners.tsv (gap to the next owned address,
+//   data      zeroed storage in .bss, sized from port/build/symbols/data-owners.tsv (gap to the next owned address,
 //             at most 64 KiB), else 4 KiB or the retail survey's size (RETAIL_DATA.tsv) if larger;
 //   import    COFF only: `__imp_X`, the import slot through which code reads what the game declares
 //             __declspec(dllimport) (the Xbox kernel's exported data: XboxKrnlVersion, KeDebugMonitorData). ELF drops
@@ -18,7 +18,7 @@
 //   RELOCS.txt     `llvm-objdump -r` over the objects
 //   DEFINED.txt    external symbols the objects define, one per line (`llvm-nm --defined-only --extern-only`). A data
 //                  name becomes an alternate name for a definition when its datum has exactly one global C++
-//                  definition, or when it names the same retail address (data-owners.tsv, `// @address` lines in tu/)
+//                  definition, or when it names the same retail address (data-owners.tsv, `// @address` lines in source/)
 //                  as exactly one defined datum; otherwise it is a stub.
 //   ALIASES.ld     ELF only: the alternate names, as linker-script assignments (`"name" = "definition";`). COFF
 //                  puts them in the stubs' .drectve section (/alternatename) instead.
@@ -154,7 +154,7 @@ main :: proc() {
 
 	// One datum, two spellings: a unit declares it `extern "C"` (`_name` in COFF) while its owner defines the C++ name
 	// (`?name@@3<type>`). The Xbox build binds both spellings to the retail address; here the C name becomes an
-	// alternate name for the one definition (GAME-CHANGES B9), instead of a stub of its own.
+	// alternate name for the one definition, instead of a stub of its own.
 	cpp_by_base := make(map[string][dynamic]string)
 	if have_defined {
 		for name in read_lines(os.args[5]) {

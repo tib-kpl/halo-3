@@ -20,7 +20,6 @@ template <> struct s_raw_storage_alignment_bits<1>
     };
 };
 
-// March wrapped_arrays.h:697..750. Kept in a leaf while other users carry copies.
 class c_raw_storage_buffer_iterator
 {
 public:

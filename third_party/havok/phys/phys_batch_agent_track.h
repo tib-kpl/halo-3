@@ -30,7 +30,6 @@ struct phys_batch_agent_sector
 static_assert(sizeof(phys_batch_agent_sector) == phys_batch_agent_sector::SECTOR_BYTE_SIZE,
               "phys_batch_agent_sector_size");
 
-// March 0x834953e0/0x834953b8 construct and destroy this sector array at offset zero.
 struct phys_batch_agent_track
 {
     static __forceinline void *operator new(size_t, void *storage) { return storage; }

@@ -155,7 +155,7 @@ void obstacle_profile_set_actor(long actor_index, union real_point3d const *posi
     {
         float dot = dot_product3d(&profile->forward, direction);
         profile->direction = *direction;
-        if (actor->flags & 2)
+        if (actor->flags & _actor_flag_steering_to_look)
         {
             profile->vault_allowed = dot > 0.95f;
             profile->mount_allowed = dot > 0.8660254f;
@@ -190,9 +190,9 @@ bool obstacles_add_disc(obstacles *list, long object_index, short flags, const r
     obstacle_disc *entry = &list->discs[count];
     list->disc_count = count + 1;
     if (flags & 1)
-        list->flag1_count++;
+        list->ignorable_disc_count++;
     if (flags & 8)
-        list->flag8_count++;
+        list->destroyable_disc_count++;
     entry->flags = flags;
     entry->object_index = object_index;
     entry->obstacle_index = -1;
@@ -488,20 +488,19 @@ extern "C" void obstacles_add_nearby_discs(long p0, long p1, short p2, bool p3, 
     }
 }
 
-// sector.h inline (COMDAT, `f i` in the March map): out-of-line copy, register-opaque to every caller
 void get_sector_flags_normal(long flags, real_vector3d *normal)
 {
-    if (flags & 16)
+    if (flags & _sector_flag_floor)
         set_real_vector3d(normal, 0.0f, 0.0f, 1.0f);
-    else if (flags & 32)
+    else if (flags & _sector_flag_ceiling)
         set_real_vector3d(normal, 0.0f, 0.0f, -1.0f);
-    else if (flags & 64)
+    else if (flags & _sector_flag_wall_plus_y)
         set_real_vector3d(normal, 0.0f, 1.0f, 0.0f);
-    else if (flags & 128)
+    else if (flags & _sector_flag_wall_minus_y)
         set_real_vector3d(normal, 0.0f, -1.0f, 0.0f);
-    else if (flags & 256)
+    else if (flags & _sector_flag_wall_plus_x)
         set_real_vector3d(normal, 1.0f, 0.0f, 0.0f);
-    else if (flags & 512)
+    else if (flags & _sector_flag_wall_minus_x)
         set_real_vector3d(normal, -1.0f, 0.0f, 0.0f);
 }
 
@@ -509,8 +508,8 @@ static __forceinline void path_obstacles_new(obstacles *list)
 {
     list->obstacle_count = 0;
     list->disc_count = 0;
-    list->flag1_count = 0;
-    list->flag8_count = 0;
+    list->ignorable_disc_count = 0;
+    list->destroyable_disc_count = 0;
     list->unused = 0;
 }
 // Inline expansion of normalize3d; the out-of-line copy lives in real_math.obj.
@@ -742,11 +741,12 @@ extern "C" bool obstacles_find_avoidance_path(long actor_index, const path_state
         {
             bool found = path_find(state, path, state->input.allow_broken_sectors, obstacle_list, radius, &start,
                                    start_sector, &goal, goal_sector, projection, projection_sign, final_segment, false);
-            if (!found && !allow_partial && obstacle_list->flag1_count > 0)
+            if (!found && !allow_partial && obstacle_list->ignorable_disc_count > 0)
                 found = path_find(state, path, state->input.allow_broken_sectors, obstacle_list, radius, &start,
                                   start_sector, &goal, goal_sector, projection, projection_sign, final_segment, true);
             if (!found && allow_partial &&
-                ((obstacle_list->flag8_count > 0 && path->partial != 0xffff) || obstacle_list->flag1_count > 0))
+                ((obstacle_list->destroyable_disc_count > 0 && path->partial != 0xffff) ||
+                 obstacle_list->ignorable_disc_count > 0))
             {
                 for (short disc_index = 0; disc_index < obstacle_list->disc_count; disc_index++)
                 {

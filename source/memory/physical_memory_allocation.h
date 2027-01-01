@@ -5,8 +5,7 @@
 
 enum memory_stage;
 
-// Allocator that hands out physical memory from one memory stage (release layout: the
-// March 2007 debug build also keeps the allocation name after m_stage).
+// Allocator that hands out physical memory from one memory stage.
 class c_physical_memory_allocation : public c_allocation_base
 {
 public:

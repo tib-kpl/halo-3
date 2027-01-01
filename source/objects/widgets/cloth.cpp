@@ -1,4 +1,5 @@
 #include "objects/object_render_state_tls.h"
+#include "objects/object_type_enums.h"
 #include "devices/devices.h"
 #include "multithreading/thread_tls.h"
 #include "objects/cloth_tuning.h"
@@ -66,7 +67,7 @@ struct s_cloth_datum
     s_datum_header header;
     long tag_index;
     long object_index;
-    float field_c;
+    float accumulated_time;
     real_point3d sorting_position;
     float speed;
     s_cloth_sim_vertex vertices[121];
@@ -216,7 +217,7 @@ void cloth_check_for_delete(long cloth_index)
     {
         s_object_header *header = datum_get<s_object_header>(object_header_data, object_index);
         object_datum *object = header->datum;
-        if (header->object_type == 0 && cloth_object_flag_test(object->damage_flags, 2))
+        if (header->object_type == _object_type_biped && cloth_object_flag_test(object->damage_flags, 2))
         {
             if (game_ticks_to_seconds(game_time_globals->time - object->last_motion_time) > 10.0f)
             {
@@ -621,7 +622,7 @@ long __cdecl cloth_new(long tag_index, long object_index, real_matrix4x3 *)
         {
             s_cloth_datum *cloth = datum_get<s_cloth_datum>(g_cloth_data, cloth_index);
             cloth->tag_index = tag_index;
-            cloth->field_c = 0.0f;
+            cloth->accumulated_time = 0.0f;
             cloth->object_index = object_index;
             cloth->attached_edges_initialized = 0;
             cloth->last_update = -1;

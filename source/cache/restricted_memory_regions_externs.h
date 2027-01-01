@@ -4,13 +4,12 @@
 #include "render/render_player_view_globals.h"
 
 // Region alias flags occupy the five TLS bytes immediately after the base table.
-// Per-region alias flags (TLS 0x831df644), owned by restricted_memory_regions.cpp:
-// March 2007 debug name and type (restricted_region_add_alias stores a byte per region).
+// Per-region alias flags, owned by restricted_memory_regions.cpp:
 extern __declspec(thread) bool g_restricted_alias[];
 
 // These region allocations publish their address through shared TLS slots.
 // Region 2 hosts the "render game globals" allocation, which render code views as the camera settings array.
-static __forceinline void *restricted_region2_address()
+static __forceinline void *restricted_render_game_globals_address()
 {
     return g_player_view_camera_settings;
 }
@@ -19,7 +18,7 @@ static __forceinline void *restricted_camera_fx_address()
     return camera_fx_globals;
 }
 
-static __forceinline void restricted_region2_set_address(void *address)
+static __forceinline void restricted_render_game_globals_set_address(void *address)
 {
     g_player_view_camera_settings = (render_player_view_camera_settings *)address;
 }

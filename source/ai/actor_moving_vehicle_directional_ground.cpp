@@ -1,4 +1,5 @@
 #include "memory/data.h"
+#include "objects/object_types.h"
 #include "objects/object_header.h"
 #include "math/real_math_types.h"
 #include "math/real_math.h"
@@ -23,8 +24,8 @@
 
 struct character_vehicle_properties;
 
-void rate_turn(long a, long b, character_vehicle_properties *properties, turn_info *turn, float f1, real_point2d *point,
-               real_vector2d *vector, float speed, real_vector2d *facing)
+void rate_turn(long a, long b, character_vehicle_properties *properties, turn_info *turn, float angular_delta,
+               real_point2d *point, real_vector2d *vector, float speed, real_vector2d *facing)
 {
     bool backwards = turn->angle < 0.0f;
     bool moving = speed > 0.0f;
@@ -35,7 +36,7 @@ void rate_turn(long a, long b, character_vehicle_properties *properties, turn_in
         rating = rating / (1.0f + 0.5f * scaled_speed);
     }
     if (backwards ^ turn->reverse)
-        rating = rating / (1.0f + f1 * 0.1f);
+        rating = rating / (1.0f + angular_delta * 0.1f);
     if (turn->reverse)
         rating *= 0.8f;
     rating = rating / (1.0f + (float)fabs(turn->angle) * 0.1f);
@@ -69,7 +70,7 @@ short generate_turns(long actor_index, long object_index, character_vehicle_prop
                      real_point3d *position, real_vector2d *forward, real_vector2d *right, real_vector2d *facing,
                      float radius, const real_vector3d *displacement, turn_info *turns, short maximum_turn_count)
 {
-    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, 8195);
+    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_unit);
     short turn_count = 0;
     real_point2d target;
     point_from_line2d(&position->xy, &displacement->xy, 1.0f, &target);
@@ -495,8 +496,8 @@ static __forceinline void directional_ground_obstacles_new(obstacles *list)
 {
     list->obstacle_count = 0;
     list->disc_count = 0;
-    list->flag1_count = 0;
-    list->flag8_count = 0;
+    list->ignorable_disc_count = 0;
+    list->destroyable_disc_count = 0;
     list->unused = 0;
 }
 
@@ -528,7 +529,7 @@ e_movement_result actor_move_calculate_directional_ground_movement(long actor_in
         actor->vehicle_turn.previous_throttle = actor->vehicle_turn.throttle;
         actor->vehicle_turn.previous_steering = actor->vehicle_turn.steering;
     }
-    actor->flags &= ~FLAG(9);
+    actor->flags &= ~FLAG(_actor_flag_allow_facing_override_bit);
     real_vector3d forward = actor->facing_vector;
     forward.k = 0.0f;
     normalize3d(&forward);
@@ -740,8 +741,8 @@ e_movement_result actor_move_calculate_directional_ground_movement(long actor_in
             }
             else
             {
-                actor->flags &= ~FLAG(0);
-                actor->flags &= ~FLAG(9);
+                actor->flags &= ~FLAG(_actor_flag_moving_bit);
+                actor->flags &= ~FLAG(_actor_flag_allow_facing_override_bit);
                 result = _movement_result_done;
             }
         }

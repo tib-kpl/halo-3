@@ -4,7 +4,7 @@
 #include "camera/camera_types.h"
 #include "game/director_perspective_types.h"
 
-// Functions and types defined in tu/blamlibxbox/dead_camera.cpp.
+// Functions and types defined in source/camera/dead_camera.cpp.
 
 class c_dead_camera : public c_camera
 {

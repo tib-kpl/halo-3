@@ -1,4 +1,5 @@
 #include "objects/objects.h"
+#include "objects/object_types.h"
 #include "models/render_model_definitions.h"
 #include "tag_files/tag_groups.h"
 #include "objects/object_header.h"
@@ -50,9 +51,9 @@ struct vehicle_type_vtol_definition
 };
 static __forceinline bool vehicle_type_vtol_driven_by_ai(long object_index)
 {
-    unit_datum *unit = (unit_datum *)object_get_and_verify_type(object_index, 8195);
+    unit_datum *unit = (unit_datum *)object_get_and_verify_type(object_index, _object_mask_unit);
     if (unit->unit.driver_object_index != -1)
-        unit = (unit_datum *)object_get_and_verify_type(unit->unit.driver_object_index, 8195);
+        unit = (unit_datum *)object_get_and_verify_type(unit->unit.driver_object_index, _object_mask_unit);
     return unit->unit.actor_index != -1;
 }
 static __forceinline float vehicle_type_vtol_desired_acceleration(float velocity, float minimum, float maximum,
@@ -67,7 +68,7 @@ static __forceinline float vehicle_type_vtol_desired_acceleration(float velocity
 
 void c_vehicle_type_vtol::compute_throttle(long vehicle_index, real_vector3d *__restrict throttle)
 {
-    vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, 2);
+    vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
     const vehicle_type_vtol_definition *definition =
         (const vehicle_type_vtol_definition *)TAG_GET('vehi', vehicle_definition, vehicle->object.definition_index)
             ->vtol.address;
@@ -130,7 +131,7 @@ static const float k_vehicle_type_vtol_turn_max_velocity = FLT_MAX;
 
 extern "C" float vehicle_type_vtol_compute_turn_output(long object_index, const s_havok_vehicle_physics_instance *input)
 {
-    vehicle_datum *unit = (vehicle_datum *)object_get_and_verify_type(object_index, 2);
+    vehicle_datum *unit = (vehicle_datum *)object_get_and_verify_type(object_index, _object_mask_vehicle);
     const vehicle_type_vtol_definition *definition =
         (const vehicle_type_vtol_definition *)TAG_GET('vehi', vehicle_definition, unit->object.definition_index)
             ->vtol.address;
@@ -173,7 +174,7 @@ extern "C" float vehicle_type_vtol_compute_turn_output(long object_index, const 
 
 void c_vehicle_type_vtol::update_rotor_damping(long object_index)
 {
-    vehicle_datum *unit = (vehicle_datum *)object_get_and_verify_type(object_index, 2);
+    vehicle_datum *unit = (vehicle_datum *)object_get_and_verify_type(object_index, _object_mask_vehicle);
     const vehicle_type_vtol_definition *definition =
         (const vehicle_type_vtol_definition *)TAG_GET('vehi', vehicle_definition, unit->object.definition_index)
             ->vtol.address;
@@ -355,7 +356,7 @@ void c_vehicle_type_vtol::update_lift_vector(long object_index, const s_havok_ve
                                              real_euler_angles2d *angles, real_euler_angles2d *angles2,
                                              real_vector2d *velocity, real_vector2d *velocity2, float *out_value)
 {
-    vehicle_datum *unit = (vehicle_datum *)object_get_and_verify_type(object_index, 2);
+    vehicle_datum *unit = (vehicle_datum *)object_get_and_verify_type(object_index, _object_mask_vehicle);
     const vehicle_type_vtol_definition *definition =
         (const vehicle_type_vtol_definition *)TAG_GET('vehi', vehicle_definition, unit->object.definition_index)
             ->vtol.address;
@@ -480,7 +481,7 @@ static __forceinline void vehicle_type_vtol_apply_upright_torque(const vehicle_t
 
 void c_vehicle_type_vtol::update_physics(long object_index, s_havok_vehicle_physics_instance *instance)
 {
-    vehicle_datum *unit = (vehicle_datum *)object_get_and_verify_type(object_index, 2);
+    vehicle_datum *unit = (vehicle_datum *)object_get_and_verify_type(object_index, _object_mask_vehicle);
     const vehicle_type_vtol_definition *definition =
         (const vehicle_type_vtol_definition *)TAG_GET('vehi', vehicle_definition, unit->object.definition_index)
             ->vtol.address;

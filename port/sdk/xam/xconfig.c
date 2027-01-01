@@ -7,7 +7,7 @@
 // Video mode: 1280x720, progressive, widescreen, high definition, 60 Hz: the HD mode the game was made for. The port
 // presents the game's frames in a host window of any size, so the game renders its own 1152x640 for this mode. With a
 // custom resolution ([display] resolution = WxH, port_config_resolution) the display is that size instead, in square
-// pixels: the game renders at the display's size (port/GAME-CHANGES.md, "Custom resolutions"), and its cameras take
+// pixels: the game renders at the display's size, and its cameras take
 // their aspect ratio from it (Hor+ on 21:9).
 #include "xam_host.h"
 #include "../runtime/port_config.h"

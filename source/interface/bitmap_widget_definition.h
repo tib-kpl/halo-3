@@ -4,7 +4,6 @@
 #include "interface/core_widget_definition.h"
 #include <stddef.h>
 
-// Tag references at +0x2c and +0x3c; March constructor 0x8369c1b8.
 struct s_bitmap_widget_definition
 {
     s_bitmap_widget_definition();

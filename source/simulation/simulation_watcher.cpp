@@ -183,6 +183,7 @@ void c_simulation_watcher::setup_connection()
         for (long peer_index = 0; peer_index < 16; peer_index++)
         {
             if (membership->is_peer_valid(peer_index))
+            {
 #ifdef HALO3_BOTS_ENABLED
                 if (bot_is_virtual_peer(*membership->get_peer_address(peer_index)))
                 {
@@ -190,8 +191,9 @@ void c_simulation_watcher::setup_connection()
                     continue;
                 }
 #endif
-            watcher_transport_secure_address_extract_identifier(membership->get_peer_address(peer_index),
-                                                                &machine_identifiers[peer_index]);
+                watcher_transport_secure_address_extract_identifier(membership->get_peer_address(peer_index),
+                                                                    &machine_identifiers[peer_index]);
+            }
         }
         m_local_session_membership_update_number = m_session->get_local_session_membership_update_number();
         m_session_membership_update_number = membership->update_number();
@@ -281,8 +283,8 @@ void c_simulation_watcher::handle_new_gamestate(unsigned long flags)
             s_machine_identifier local_machine_identifier;
             bool local_machine_valid = watcher_players_get_local_machine(&local_machine_identifier);
 
-            m_machine_valid_mask = FLAG(0);
             m_local_machine_index = 0;
+            m_machine_valid_mask = FLAG(m_local_machine_index);
             memset(m_machine_identifiers, 0, sizeof(m_machine_identifiers));
             if (local_machine_valid)
                 m_machine_identifiers[m_local_machine_index] = local_machine_identifier;

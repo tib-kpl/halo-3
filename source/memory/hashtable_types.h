@@ -13,7 +13,6 @@ struct s_hash_table_bucket
     s_hash_table_bucket *next;
 };
 
-// March hash_table_new (82c780f0) sets the name at +0 and allocator at +0x34.
 struct s_hash_table
 {
     c_static_string<32> name;

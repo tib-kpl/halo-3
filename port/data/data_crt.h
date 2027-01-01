@@ -4,7 +4,7 @@
 /*
  * The C library functions port/data uses. The Windows build compiles against no C library headers (msvcrt.dll is
  * linked through MinGW's import library, as for port/sdk/runtime), so the declarations are spelled out there; hosted
- * builds (Linux, the tmp/ tests) take them from the system headers.
+ * builds (Linux and standalone tests) take them from the system headers.
  */
 #include <stddef.h>
 

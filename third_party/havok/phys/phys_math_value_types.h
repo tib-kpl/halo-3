@@ -175,7 +175,6 @@ __forceinline int phys_to_int_fast(float r)
     return static_cast<int>(r);
 }
 
-// March 2007 (0x834685f8): false for an infinity or NaN (exponent bits all set).
 __forceinline phys_bool is_finite(float r)
 {
     union
@@ -321,7 +320,6 @@ class phys_quat;
 class phys_transform;
 class phys_qs_transform;
 
-// hkVector4: four floats in one VMX register. The methods are the ones the March 2007 debug build emits for the
 // class. The type also provides an array
 // allocator (operator new[] / delete[] through hkThreadMemory); its bodies are in hk_math_allocator.h.
 class phys_vec4
@@ -463,7 +461,6 @@ public:
         m_simd_quad = __vmaddfp(x.m_simd_quad, y.m_simd_quad, a.m_simd_quad);
     }
 
-    // March 2007 (0x82ba5dc8): two named permutation constants and two reused permute temporaries.
     __forceinline void set_cross(const phys_vec4 &x, const phys_vec4 &y)
     {
         const unsigned int mask_lo_yzx = 0x63;
@@ -768,7 +765,6 @@ public:
         m_column1 = other.m_column1;
         m_column2 = other.m_column2;
     }
-    // March 2007 (0x82ba6720): column by column, returns nothing.
     inline void operator=(const phys_mat3 &other)
     {
         m_column0 = other.get_column(0);
@@ -819,7 +815,6 @@ public:
         d(2, 1) = s(1, 2);
         d(1, 2) = s(2, 1);
     }
-    // March 2007 (0x82ba67a0, 0x82ba7408): one zero vector stored to each column; one named 1.0f.
     __forceinline void set_zero()
     {
         phys_vec4 zero;
@@ -865,16 +860,13 @@ public:
     void mul(const phys_mat3 &a);
     void mul(const phys_simd_scalar &scale);
 
-    // March 2007 (0x8378ef98): the product through the C helper hkMatrix3.obj exports (0x612218).
     __forceinline void set_mat3_product(const phys_mat3 &a, const phys_mat3 &b);
-    // Not in March: the inline form of setMul(scale, a) (March 0x8346ad20), column by column.
     __forceinline void set_mat3_product(const phys_simd_scalar &scale, const phys_mat3 &a)
     {
         get_column(0).set_mul4(scale, a.get_column(0));
         get_column(1).set_mul4(scale, a.get_column(1));
         get_column(2).set_mul4(scale, a.get_column(2));
     }
-    // March 2007 (0x8378efd0, 0x8378f068): column by column.
     __forceinline void accumulate_mat3(const phys_mat3 &a)
     {
         get_column(0).add4(a.get_column(0));
@@ -900,7 +892,6 @@ __forceinline void phys_mat3::set_mat3_product(const phys_mat3 &a, const phys_ma
     phys_mat3_set_mul_mat3(this, a, b);
 }
 
-// A 4x4 matrix as four columns. March 2007 emits only the constructor and setCols (0x837901c0).
 class phys_mat4
 {
 public:
@@ -934,7 +925,6 @@ public:
     __forceinline phys_quat(float x, float y, float z, float w) { m_quat_vec.set(x, y, z, w); }
     __forceinline phys_quat(const phys_rotation &r) { set(r); }
     inline phys_quat(const phys_vec4 &axis, float angle) { set_axis_angle(axis, angle); }
-    // March 2007 (0x82ba68c0): returns nothing.
     inline void operator=(const phys_quat &q) { m_quat_vec = q.m_quat_vec; }
 
     __forceinline const phys_vec4 &get_imag() const { return m_quat_vec; }
@@ -1024,7 +1014,6 @@ public:
     void decompose_rest_axis(const phys_vec4 &axis, phys_quat &rest_out, float &angle_out) const;
     void set_slerp(const phys_quat &q0, const phys_quat &q1, float t);
     phys_bool is_stream_ok() const;
-    // March 2007 (0x834e50d8): the global identity quaternion.
     static __forceinline const phys_quat &get_identity()
     {
         extern const phys_quat phys_quat_identity;

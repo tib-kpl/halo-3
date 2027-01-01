@@ -1,7 +1,7 @@
 #ifndef INCLUDE_PHYS_SYMMETRIC_AGENT_LINEAR_CAST_H
 #define INCLUDE_PHYS_SYMMETRIC_AGENT_LINEAR_CAST_H
 
-// The collectors that swap bodies A and B for a symmetric agent, defined in tu/hkcollide/hkSymmetricAgentLinearCast.cpp.
+// The collectors that swap bodies A and B for a symmetric agent, defined in third_party/havok/hkcollide/hkSymmetricAgentLinearCast.cpp.
 
 #include "phys/phys_collectors.h"
 #include "phys/phys_collide.h"

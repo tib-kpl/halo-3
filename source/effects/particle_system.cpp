@@ -71,8 +71,7 @@ __declspec(thread) s_data_array *g_particle_system_data_array;
 __declspec(thread) void *g_particle_gpu_storage_address;
 __declspec(thread) s_data_array *g_particle_data;
 __declspec(thread) s_data_array *g_particle_gpu_block_data;
-// Port-only definitions: shipped bytes at 0x828368d0 are 0x38 zeros and at 0x82042918 "particle_emitter"
-// (console build binds the tags absolute).
+// Global player render tuning storage and particle emitter data-array name.
 extern "C"
 {
     s_player_tuning g_player_render_tuning = {};
@@ -158,7 +157,7 @@ long c_particle_system::create(const c_particle_system_definition *definition, l
             system->set_flag(0x20, true);
             system->set_flag(8, true);
             system->set_flag(0x10, true);
-            if (definition->get_bit12() || definition->get_cinematics())
+            if (definition->get_release_on_orphan() || definition->get_cinematics())
                 system->set_flag(4, true);
             else
                 system->set_flag(4, false);
@@ -500,7 +499,7 @@ extern "C" long particle_system_compute_visibility(const c_particle_system *syst
         *out_first_person = 0;
     }
 
-    if (tls_game_globals()->options.game_mode == 3)
+    if (tls_game_globals()->options.game_mode == _game_mode_mainmenu)
         in_player_mask = 0;
 
     bool visible_final = visible;
@@ -510,7 +509,7 @@ extern "C" long particle_system_compute_visibility(const c_particle_system *syst
         if (player_index != -1)
             zoom_level = player_control_globals->states[player_index].action.zoom;
         if (zoom_level != -1)
-            visible_final = definition->get_bit8() & 1;
+            visible_final = definition->get_visible_in_zoom() & 1;
     }
 
     if (!visible_final)
@@ -528,11 +527,11 @@ static __forceinline bool particle_system_cinematic_active()
 extern "C" void particle_system_render(c_particle_system *system, long user_index, bool first_person, long pass)
 {
     const c_particle_system_definition *definition = system->get_particle_system_definition();
-    bool should_render = bit_test(system->m_flags, 6) && (short)system->m_count > 0 && !definition->get_bit7() &&
+    bool should_render = bit_test(system->m_flags, 6) && (short)system->m_count > 0 && !definition->get_render_disabled() &&
                          (system->m_location.cluster_reference.bsp_index != -1 || particle_system_cinematic_active());
     if (should_render)
     {
-        if (definition->get_bit13())
+        if (definition->get_has_camera_info())
             effect_set_camera_info((const s_effect_camera_source *)definition);
         long location_index = system->m_first_location;
         if (location_index != -1)

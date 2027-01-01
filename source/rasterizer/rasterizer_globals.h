@@ -11,7 +11,7 @@ float rasterizer_get_average_frame_delta(void);
 // The vertical blank rate exposed by the PC D3D device.
 extern "C" unsigned long port_d3d_vertical_blank_rate(void);
 
-// Data defined in tu/graphicslibxbox/rasterizer_globals.cpp that other units use.
+// Data defined in source/rasterizer/rasterizer_globals.cpp that other units use.
 
 extern float global_z_near;
 
@@ -20,7 +20,6 @@ enum
     k_frame_delta_count = 15
 };
 
-// The vblank state the vblank callback keeps. March 2007 rasterizer_globals_initialize clears 120 bytes, sets the
 // vblank index, stores the presentation interval at +0x5c (rasterizer_set_presentation_interval) and sets +0x60.
 struct s_rasterizer_globals
 {

@@ -6,8 +6,6 @@
 #include "ai/ai_point3d.h"
 #include "tag_files/tag_types.h"
 
-// A reference to one area of one zone (ai\Zone.cpp; ZONE_AREA_REF_NONE lives there in the March 2007
-// debug build). Copied and compared by value as one word.
 #pragma pack(push, 2)
 struct zone_area_ref
 {

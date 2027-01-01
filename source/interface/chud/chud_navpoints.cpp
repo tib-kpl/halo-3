@@ -1,4 +1,5 @@
 #include "camera/observer_globals_types.h"
+#include "objects/object_types.h"
 #include "text/font_cache_types.h"
 #include "game/player_mapping_types.h"
 #include "units/unit_types.h"
@@ -168,7 +169,6 @@ long c_chud_navpoint_manager::determine_distanced_navpoint(long user_index)
     return closestIndex;
 }
 
-// The direct debug body is 82e0d8e0; the automatic campaign-navpoints pairing is a false lead.
 
 extern "C"
 {
@@ -296,11 +296,11 @@ extern "C" void chud_navpoint_manager_submit_player_navpoints(c_chud_navpoint_ma
                                                               long target_player_index)
 {
     long player_index = player_index_from_user_index_render(user_index);
-    if (tls_game_globals()->options.game_mode == 1 && !game_campaign_is_multiplayer() &&
+    if (tls_game_globals()->options.game_mode == _game_mode_campaign && !game_is_cooperative() &&
         manager->campaign_navpoints_enabled)
     {
         long object_index = manager->campaign_object_index;
-        if (object_index == -1 || !object_try_and_get_and_verify_type(object_index, 0x1003) ||
+        if (object_index == -1 || !object_try_and_get_and_verify_type(object_index, _object_mask_unit) ||
             !players_is_object_campaign_companion(object_index))
             manager->campaign_object_index = -1;
         if (manager->campaign_object_index == -1)
@@ -369,15 +369,21 @@ extern "C" void chud_navpoint_manager_submit_player_navpoints(c_chud_navpoint_ma
                         }
                         else
                         {
+                            enum
+                            {
+                                _waypoint_state_taking_damage = 1,
+                                _waypoint_state_talking = 2,
+                                _waypoint_state_firing = 3,
+                            };
                             switch ((signed char)waypoint->state)
                             {
-                            case 1:
+                            case _waypoint_state_taking_damage:
                                 navpoint.flags |= 4;
                                 break;
-                            case 2:
+                            case _waypoint_state_talking:
                                 navpoint.flags |= 16;
                                 break;
-                            case 3:
+                            case _waypoint_state_firing:
                                 navpoint.flags |= 8;
                                 break;
                             }
@@ -466,7 +472,7 @@ void c_chud_navpoint_manager::update(long user_index)
     if (!invalid_engine_index && game_engines[engine_index] && player_index_from_user_index_render(user_index) != -1)
         current_game_engine()->submit_nav_points(user_index, target);
     submit_scripted_navpoints(user_index);
-    if (tls_game_globals()->options.game_mode == 1)
+    if (tls_game_globals()->options.game_mode == _game_mode_campaign)
         chud_navpoint_manager_submit_player_navpoints(this, user_index, target);
     long distanced = determine_distanced_navpoint(user_index);
     long first = -1;

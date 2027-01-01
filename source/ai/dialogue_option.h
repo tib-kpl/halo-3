@@ -3,7 +3,6 @@
 #include <stddef.h>
 #include "ai/dialogue_event.h"
 
-// March 82eb9ce0 copies the complete 80-byte event at +20.
 class c_dialogue_option
 {
 public:

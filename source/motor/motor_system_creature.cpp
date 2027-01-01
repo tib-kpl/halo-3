@@ -1,4 +1,5 @@
 #include "math/real_math_types.h"
+#include "objects/object_types.h"
 #include "math/real_math.h"
 #include "physics/character_physics_component.h"
 #include "physics/character_physics_input.h"
@@ -51,14 +52,14 @@ static __forceinline void motor_system_creature_input_initialize_dead(s_characte
 static __forceinline void object_set_desired_velocities(long object_index, const real_vector3d *linear_velocity,
                                                         const real_vector3d *angular_velocity, bool unknown)
 {
-    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, 4096);
+    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_giant);
     if (linear_velocity)
         object->linear_velocity = *linear_velocity;
     havok_object_set_velocities(object_index, linear_velocity, angular_velocity, unknown);
 }
 static __forceinline bool motor_system_creature_velocities_unknown(long object_index)
 {
-    creature_datum *creature = (creature_datum *)object_get_and_verify_type(object_index, 4096);
+    creature_datum *creature = (creature_datum *)object_get_and_verify_type(object_index, _object_mask_giant);
     bool result = false;
     if (!test_bit(creature->object.damage_flags, 2))
     {
@@ -70,7 +71,7 @@ static __forceinline bool motor_system_creature_velocities_unknown(long object_i
 bool motor_system_creature_physics_update(long object_index, s_character_physics_update_input_datum *input,
                                           s_character_physics_update_output_datum *output)
 {
-    creature_datum *creature = (creature_datum *)object_get_and_verify_type(object_index, 4096);
+    creature_datum *creature = (creature_datum *)object_get_and_verify_type(object_index, _object_mask_giant);
     creature_definition *definition = TAG_GET('crea', creature_definition, creature->object.definition_index);
     const c_animation_manager *animation_manager =
         (const c_animation_manager *)object_header_block_get(creature, &creature->object.animation);
@@ -137,7 +138,7 @@ bool motor_system_creature_physics_update(long object_index, s_character_physics
 }
 bool motor_system_creature_move(long object_index, s_character_physics_move_output_datum *output)
 {
-    creature_datum *creature = (creature_datum *)object_get_and_verify_type(object_index, 4096);
+    creature_datum *creature = (creature_datum *)object_get_and_verify_type(object_index, _object_mask_giant);
     bool result = false;
     creature_definition *definition = TAG_GET('crea', creature_definition, creature->object.definition_index);
     if (creature->object.havok_component_index != -1)

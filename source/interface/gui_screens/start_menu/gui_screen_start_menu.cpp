@@ -160,7 +160,7 @@ void c_start_menu_screen_widget::initialize_datasource()
 void c_start_menu_screen_widget::post_initialize()
 {
     c_controller_interface *controller = controller_get(get_any_responding_controller());
-    c_gui_text_widget *text = get_child_text_widget(0x2ae);
+    c_gui_text_widget *text = get_child_text_widget(STRING_ID(global, player_name));
     c_gui_bitmap_widget *bitmap =
         (c_gui_bitmap_widget *)get_child_widget(_gui_bitmap_widget, STRING_ID(gui, ring_of_light));
     c_gui_screen_widget::post_initialize();
@@ -375,7 +375,7 @@ extern "C" long start_menu_get_game_screen_name(void)
     long name = -1;
     if (game_in_progress())
     {
-        if (game_is_cooperative())
+        if (game_is_playback())
             name = _start_menu_string_start_menu_game_cooperative;
         else
         {
@@ -398,7 +398,7 @@ bool c_start_menu_screen_widget_sidebar_items_datasource::get_string_id_value(lo
     if (element_handle != -1 &&
         (value_name == _start_menu_string_screen_name || value_name == _start_menu_string_display_name))
     {
-        if ((unsigned char)simulation_starting_up() != 0 && tls_game_globals()->options.game_mode == 3)
+        if ((unsigned char)game_in_progress() != 0 && tls_game_globals()->options.game_mode == _game_mode_mainmenu)
         {
             switch (element_handle)
             {
@@ -530,13 +530,13 @@ void c_start_menu_screen_widget::initialize()
             id = g_network_session_interface_local_users[slot].xuid;
         state->m_target_xuid = id;
     }
-    if (game_is_cooperative())
+    if (game_is_playback())
     {
         state->m_saved_film_playback_speed = g_saved_film_timer_globals.playback_speed;
         saved_film_set_playback_game_speed(0.0f);
     }
-    if (tls_game_globals()->options.game_mode == 1)
-        state->m_pause_game = !(game_campaign_is_multiplayer() && network_squad_session_get_peer_count() > 1);
+    if (tls_game_globals()->options.game_mode == _game_mode_campaign)
+        state->m_pause_game = !(game_is_cooperative() && network_squad_session_get_peer_count() > 1);
 }
 
 bool c_start_menu_screen_widget::load_start_menu_for_service_record(e_controller_index controller,
@@ -565,7 +565,7 @@ bool c_start_menu_screen_widget::load_start_menu_for_service_record(e_controller
 void c_start_menu_screen_widget::dispose()
 {
     c_gui_screen_widget::dispose();
-    if (game_is_cooperative())
+    if (game_is_playback())
         saved_film_set_playback_game_speed(m_saved_film_playback_speed);
     unsigned char paused;
     if (tls_game_time_globals()->initialized)
@@ -625,7 +625,7 @@ bool c_start_menu_screen_widget::handle_global_start_button_press(
         controller_input_message->get_component() == 12)
     {
         c_controller_interface *controller = controller_get(controller_input_message->get_controller());
-        if (!simulation_is_pending_start() && controller->in_use() && controller->get_user_index() != -1)
+        if (!simulation_starting_up() && controller->in_use() && controller->get_user_index() != -1)
         {
             e_controller_index controller_index = controller_input_message->get_controller();
             s_player_identifier identifier;

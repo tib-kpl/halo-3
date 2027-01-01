@@ -154,19 +154,19 @@ void s_multiplayer_object_properties::initialize_from_object_definition_and_scen
     opaque_shader = definition->opaque_shader.index;
     switch (boundary_shape)
     {
-    case 1:
+    case _multiplayer_object_boundary_shape_sphere:
         standard_shader =
             definition->sphere_standard_shader.index != -1 ? definition->sphere_standard_shader.index : standard_shader;
         opaque_shader =
             definition->sphere_opaque_shader.index != -1 ? definition->sphere_opaque_shader.index : opaque_shader;
         break;
-    case 2:
+    case _multiplayer_object_boundary_shape_cylinder:
         standard_shader = definition->cylinder_standard_shader.index != -1 ? definition->cylinder_standard_shader.index
                                                                            : standard_shader;
         opaque_shader =
             definition->cylinder_opaque_shader.index != -1 ? definition->cylinder_opaque_shader.index : opaque_shader;
         break;
-    case 3:
+    case _multiplayer_object_boundary_shape_box:
         standard_shader =
             definition->box_standard_shader.index != -1 ? definition->box_standard_shader.index : standard_shader;
         opaque_shader = definition->box_opaque_shader.index != -1 ? definition->box_opaque_shader.index : opaque_shader;
@@ -266,13 +266,13 @@ bool point_in_multiplayer_object_boundary(const real_point3d *point,
     bool result = false;
     switch (boundary->type)
     {
-    case 1:
+    case _multiplayer_object_boundary_shape_sphere:
         result = multiplayer_game_objects_point_in_sphere_boundary(point, boundary);
         break;
-    case 2:
+    case _multiplayer_object_boundary_shape_cylinder:
         result = multiplayer_game_objects_point_in_cylinder_boundary(point, boundary);
         break;
-    case 3:
+    case _multiplayer_object_boundary_shape_box:
         result = multiplayer_game_objects_point_in_box_boundary(point, boundary);
         break;
     }
@@ -320,7 +320,6 @@ static __forceinline void multiplayer_game_objects_calculate_cylinder_boundary_g
     boundary_geometry->radius = maximum_height + radius + total_height;
 }
 
-// March picks opaque_shader when the last argument is set; the release body always takes standard_shader.
 void multiplayer_object_calculate_boundary_geometry_from_properties(
     long object_index, const s_multiplayer_object_properties *multiplayer_object_properties,
     s_multiplayer_object_boundary_geometry_data *boundary_geometry, bool)
@@ -353,13 +352,13 @@ void multiplayer_object_calculate_boundary_geometry_from_properties(
 
     switch (multiplayer_object_properties->boundary_shape)
     {
-    case 1:
+    case _multiplayer_object_boundary_shape_sphere:
         multiplayer_game_objects_calculate_sphere_boundary_geometry(multiplayer_object_properties, boundary_geometry);
         break;
-    case 2:
+    case _multiplayer_object_boundary_shape_cylinder:
         multiplayer_game_objects_calculate_cylinder_boundary_geometry(multiplayer_object_properties, boundary_geometry);
         break;
-    case 3:
+    case _multiplayer_object_boundary_shape_box:
         multiplayer_object_calculate_box_boundary_geometry(multiplayer_object_properties, boundary_geometry);
         break;
     }

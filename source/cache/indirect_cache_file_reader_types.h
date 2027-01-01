@@ -6,7 +6,6 @@
 #include "cache/cache_file_bulk_reader_types.h"
 
 // Locates data by file index, file-relative offset and compressed size.
-// March c_cache_file_tag_resource_runtime_manager::get_location has the same layout.
 struct s_indirect_cache_file_location
 {
     long file_index;
@@ -18,7 +17,6 @@ STATIC_ASSERT(sizeof(s_indirect_cache_file_location) == 0xc, indirect_cache_file
 STATIC_ASSERT(offsetof(s_indirect_cache_file_location, offset) == 4, indirect_cache_file_location_offset);
 STATIC_ASSERT(offsetof(s_indirect_cache_file_location, size) == 8, indirect_cache_file_location_size_offset);
 
-// March runtime manager implements this location-atlas interface.
 class c_indirect_cache_file_location_atlas
 {
 public:

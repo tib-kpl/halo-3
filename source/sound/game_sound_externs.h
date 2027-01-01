@@ -19,7 +19,6 @@ struct s_controllers;
 #include "game/game_globals_storage.h"
 struct real_matrix4x3;
 #include "effects/effect_data.h"
-// One scripted impulse sound slot (March asserts name the slot scripted_impulse_sound).
 struct s_scripted_impulse_sound
 {
     long definition_index;

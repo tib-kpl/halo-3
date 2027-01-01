@@ -4,7 +4,7 @@
 //
 // A binding is a gameplay action of the keyboard and mouse (PORT_KBM_ACTIONS) and the inputs that press it: up to
 // PORT_KBM_BINDS keys or mouse buttons (port_kbm_code), a primary and an alternate. The actions drive Halo 3's own game
-// actions (the input abstraction's e_input_action: tu/blamlibxbox/input_abstraction.cpp) directly, as a second device
+// actions (the input abstraction's e_input_action: source/input/input_abstraction.cpp) directly, as a second device
 // beside the controller: a controller's button preset (Default, Bumper Jumper, ...) maps its buttons onto those actions
 // and never sees the keyboard, and the keyboard's bindings never see the preset (port_input.h). Two presets are
 // defined, after Halo 3's keyboard layouts in the Master Chief Collection on PC: MCC Modern (the default) and MCC

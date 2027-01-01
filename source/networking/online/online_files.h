@@ -28,7 +28,7 @@ enum e_controller_index get_controller_index_from_xuid(unsigned __int64 xuid);
 
 class c_online_file_manager;
 
-// Data defined in tu/networkinglibxbox/online_files.cpp that other units use.
+// Data defined in source/networking/online/online_files.cpp that other units use.
 extern c_online_file_manager g_online_file_manager;
 
 struct s_online_files_writer_statistics;

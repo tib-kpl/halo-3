@@ -26,11 +26,8 @@ struct s_action_usage
 
 extern s_action_usage g_action_usage_definitions[k_action_count];
 
-// The callbacks of one action (March: const s_action_definition *action_get_definition(e_action), asserting
-// action). The table of these is indexed
-// by e_action; its entries' first slots are the *_submit functions (unit_action_ping_submit,
-// action_custom_animation_submit, action_get_infected_submit, ...). action_system.cpp calls submit and update;
-// motor_system.cpp calls animation_event, finished and interrupted.
+// Action callback table entry indexed by e_action.
+// action_system.cpp calls submit and update; motor_system.cpp calls animation_event, finished, and interrupted.
 struct s_action_definition
 {
     bool (*submit)(long object_index, const action_request *request);
@@ -44,8 +41,6 @@ struct s_action_definition
 static_assert(sizeof(void *) != 4 || (sizeof(s_action_definition) == 0x14), "action_definition_size");
 #endif
 
-// The table is a file static of action_system.cpp in March (March 0x83ce4918 bears no symbol of its own),
-// so it takes a descriptive name.
 extern "C" s_action_definition *g_action_definitions[];
 
 // Returns the callbacks for an action.

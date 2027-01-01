@@ -239,6 +239,11 @@ void leaf_system_get_location(long leaf_system_index, real_point3d *position, s_
     *object_index = datum->object_index;
 }
 
+enum e_leaf_flags
+{
+    _leaf_active_bit = 0
+};
+
 void leaf_system_cleanup(long leaf_system_index, float delta)
 {
     s_data_array *data = g_leaf_system_data;
@@ -247,12 +252,12 @@ void leaf_system_cleanup(long leaf_system_index, float delta)
     for (long leaf_index = 0; leaf_index < 64; leaf_index++)
     {
         s_leaf *leaf = &datum->leaves[leaf_index];
-        if (leaf->flags & 1)
+        if (TEST_BIT(leaf->flags, _leaf_active_bit))
         {
             leaf->age =
                 (unsigned short)((float)leaf->age + (float)TLS_GAME_TIME_GLOBALS->ticks_per_second * delta * 4.0f);
             if ((float)leaf->age / 4.0f / (float)TLS_GAME_TIME_GLOBALS->ticks_per_second >= definition->lifetime)
-                leaf->flags = (unsigned char)(leaf->flags & 0xfe);
+                leaf->flags &= (unsigned char)~FLAG(_leaf_active_bit);
         }
     }
 }
@@ -482,9 +487,9 @@ void leaf_system_emit(long leaf_system_index, float delta)
         for (long leaf_index = 0; leaf_index < 64; ++leaf_index)
         {
             s_leaf *leaf = &datum->leaves[leaf_index];
-            if (!TEST_BIT(leaf->flags, 0))
+            if (!TEST_BIT(leaf->flags, _leaf_active_bit))
             {
-                leaf->flags |= FLAG(0);
+                leaf->flags |= FLAG(_leaf_active_bit);
                 {
                     real_point3d position = datum->position;
                     real_vector3d offset;
@@ -607,7 +612,7 @@ void leaf_system_update_physics(long leaf_system_index, float delta)
         for (long leaf_index = 0; leaf_index < 64; leaf_index++)
         {
             s_leaf *leaf = &datum->leaves[leaf_index];
-            if (TEST_BIT(leaf->flags, 0))
+            if (TEST_BIT(leaf->flags, _leaf_active_bit))
             {
                 real_vector3d displacement = *global_zero_vector3d;
                 real_vector3d direction;
@@ -807,7 +812,7 @@ void leaf_system_render_opaque(long leaf_system_index, long entry_point)
         for (long leaf_index = 0; leaf_index < 64; leaf_index++)
         {
             s_leaf *leaf = &datum->leaves[leaf_index];
-            if (TEST_BIT(leaf->flags, 0))
+            if (TEST_BIT(leaf->flags, _leaf_active_bit))
             {
                 real_rectangle2d texcoord_bounds;
                 texcoord_bounds.x0 = 0.0f;

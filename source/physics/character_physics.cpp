@@ -367,19 +367,19 @@ void c_character_physics_component::move(s_character_physics_move_output_datum *
     out->flags |= 1;
     switch (m_mode)
     {
-    case 1:
+    case _mode_ground:
         get_mode_ground()->move(out, in);
         break;
-    case 2:
+    case _mode_flying:
         break;
-    case 3:
+    case _mode_dead:
         get_mode_dead()->move(out, in);
         break;
-    case 4:
-    case 5:
+    case _mode_sentinel:
+    case _mode_sentinel_b:
         get_mode_sentinel()->move(out, in);
         break;
-    case 6:
+    case _mode_melee:
         break;
     default:
         __assume(0);
@@ -652,7 +652,7 @@ extern "C" void character_physics_update_input_datum_initialize(
                         character_physics_cross_product(&input->up, &new_forward, &old_cross);
                         character_physics_cross_product(&old_cross, &input->up, &new_forward);
                         normalize3d(&new_forward);
-                        input->flags |= 0x100;
+                        input->flags |= FLAG(_character_physics_input_override_facing_bit);
                     }
                 }
             }
@@ -806,26 +806,26 @@ void c_character_physics_component::update(s_character_physics_update_output_dat
     output->previous_external_velocity = *global_zero_vector3d;
     if (m_collision_damage_immunity_counter != 0)
         m_collision_damage_immunity_counter += 255;
-    switch (m_mode - 1)
+    switch (m_mode)
     {
-    case 0:
+    case _mode_ground:
         get_mode_ground()->update(output, input);
         break;
-    case 1:
+    case _mode_flying:
         get_mode_flying()->update(output, input);
         break;
-    case 2:
+    case _mode_dead:
         get_mode_dead()->update(output, input);
         break;
-    case 5:
+    case _mode_melee:
     {
         short tick = game_time_globals->ticks_per_second;
         m_collision_damage_immunity_counter = (int)((float)tick * 0.3f + 0.5f);
         get_mode_melee()->update(output, input);
         break;
     }
-    case 3:
-    case 4:
+    case _mode_sentinel:
+    case _mode_sentinel_b:
         get_mode_sentinel()->update(output, input);
         break;
     default:
@@ -881,7 +881,7 @@ void c_character_physics_component::update(s_character_physics_update_output_dat
         point_from_line3d(&input->current_position, &output->velocity, game_tick_length(), &origin);
         object_move_position(m_object_index, &origin, 0, 0, 0);
     }
-    if (TEST_BIT(output->flags, 0))
+    if (TEST_BIT(output->flags, _character_physics_output_at_rest_bit))
         m_flags |= 1;
     else
         m_flags &= ~1;

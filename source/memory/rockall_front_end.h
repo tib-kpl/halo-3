@@ -51,7 +51,6 @@ protected:
     virtual void *SpecialNew(int size);
 
 private:
-    // Layout from the stores in the March ROCKALL_FRONT_END constructor (0x83422210).
     CACHE *Caches;
     THREAD_SAFE *ThreadSafe;
     HEAP *Heap;

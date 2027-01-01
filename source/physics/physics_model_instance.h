@@ -18,7 +18,6 @@ struct s_physics_model_instance
     char *regions;
     real_matrix4x3 *node_matrices;
 
-    // March physics_models.cpp:92 (82c10db8).
     __forceinline const real_matrix4x3 *get_node_matrix(long node) const
     {
         return node == -1 ? &world_matrix : &node_matrices[node];

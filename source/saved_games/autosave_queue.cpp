@@ -309,9 +309,16 @@ extern "C" e_async_completion levels_enumerate_info_files(s_levels_enumeration_t
     char name[256];
     char extension[256];
 
+    enum e_levels_enumeration_state
+    {
+        _levels_enumeration_start = 0,
+        _levels_enumeration_find_next = 1,
+        _levels_enumeration_done = 2,
+    };
+
     switch (task->state)
     {
-    case 0:
+    case _levels_enumeration_start:
     {
         g_maps_directory = "d:\\maps\\";
         csnzprintf(name, sizeof(name), "%sinfo", g_maps_directory);
@@ -320,7 +327,7 @@ extern "C" e_async_completion levels_enumerate_info_files(s_levels_enumeration_t
         task->state++;
         break;
     }
-    case 1:
+    case _levels_enumeration_find_next:
         if (find_files_next(task->find_file_data, &file, &modification_date))
         {
             file_reference_get_name(&file, 1, name, sizeof(name));
@@ -338,7 +345,7 @@ extern "C" e_async_completion levels_enumerate_info_files(s_levels_enumeration_t
         break;
     }
 
-    return task->state == 2 ? _async_completion_done : _async_completion_pending;
+    return task->state == _levels_enumeration_done ? _async_completion_done : _async_completion_pending;
 }
 
 static __forceinline bool autosave_queue_catalogue_busy(const c_content_catalogue *catalogue)
@@ -364,9 +371,19 @@ saved_game_files_enumerate_from_autosave_queue_find_next_file(s_autosave_queue_e
     char extension[256];
     s_file_reference directory;
 
+    enum e_autosave_queue_enumeration_state
+    {
+        _autosave_queue_enumeration_wait_catalogue = 0,
+        _autosave_queue_enumeration_next_item = 1,
+        _autosave_queue_enumeration_open_directory = 2,
+        _autosave_queue_enumeration_find_files = 3,
+        _autosave_queue_enumeration_next_controller = 4,
+        _autosave_queue_enumeration_done = 5,
+    };
+
     switch (task->state)
     {
-    case 0:
+    case _autosave_queue_enumeration_wait_catalogue:
     {
         task->content_item_index = -1;
         c_content_catalogue *catalogue =
@@ -374,17 +391,17 @@ saved_game_files_enumerate_from_autosave_queue_find_next_file(s_autosave_queue_e
         if (content_catalogue_has_storage_device(catalogue))
         {
             if (!autosave_queue_catalogue_busy((const c_content_catalogue *)catalogue))
-                task->state = 1;
+                task->state = _autosave_queue_enumeration_next_item;
         }
         else
         {
-            task->state = 4;
+            task->state = _autosave_queue_enumeration_next_controller;
         }
         break;
     }
-    case 1:
+    case _autosave_queue_enumeration_next_item:
     {
-        task->state = 4;
+        task->state = _autosave_queue_enumeration_next_controller;
         c_content_catalogue *catalogue =
             (c_content_catalogue *)&content_catalogues().catalogues[task->controller_index];
         long content_item_index;
@@ -395,17 +412,17 @@ saved_game_files_enumerate_from_autosave_queue_find_next_file(s_autosave_queue_e
         task->content_item_index = content_item_index;
         if (content_item_index != -1)
         {
-            task->state = 1;
+            task->state = _autosave_queue_enumeration_next_item;
             if (content_catalogue_get_game_content_type(catalogue, content_item_index) == 0 &&
                 ((s_content_item *)catalogue)->make_ready_for_access(task->content_item_index, true))
-                task->state = 2;
+                task->state = _autosave_queue_enumeration_open_directory;
         }
         break;
     }
-    case 2:
+    case _autosave_queue_enumeration_open_directory:
     {
         long content_item_index = task->content_item_index;
-        task->state = 1;
+        task->state = _autosave_queue_enumeration_next_item;
         bool found = false;
         c_content_catalogue *catalogue =
             (c_content_catalogue *)&content_catalogues().catalogues[task->controller_index];
@@ -421,7 +438,7 @@ saved_game_files_enumerate_from_autosave_queue_find_next_file(s_autosave_queue_e
         if (found)
         {
             find_files_start(task->find_file_data, 0, &directory, "*.*");
-            task->state = 3;
+            task->state = _autosave_queue_enumeration_find_files;
         }
         else
         {
@@ -429,7 +446,7 @@ saved_game_files_enumerate_from_autosave_queue_find_next_file(s_autosave_queue_e
         }
         break;
     }
-    case 3:
+    case _autosave_queue_enumeration_find_files:
         if (find_files_next(task->find_file_data, &file, &modification_date))
         {
             file_reference_get_name(&file, 1, name, sizeof(name));
@@ -445,10 +462,10 @@ saved_game_files_enumerate_from_autosave_queue_find_next_file(s_autosave_queue_e
             content_catalogue_close_item(
                 (c_content_catalogue *)&content_catalogues().catalogues[task->controller_index],
                 task->content_item_index, true);
-            task->state = 1;
+            task->state = _autosave_queue_enumeration_next_item;
         }
         break;
-    case 4:
+    case _autosave_queue_enumeration_next_controller:
         task->controller_index = autosave_queue_next_controller_index(task->controller_index);
         while (task->controller_index != -1)
         {
@@ -459,13 +476,13 @@ saved_game_files_enumerate_from_autosave_queue_find_next_file(s_autosave_queue_e
             task->controller_index = autosave_queue_next_controller_index(task->controller_index);
         }
         if (task->controller_index >= 0 && task->controller_index < 4)
-            task->state = 0;
+            task->state = _autosave_queue_enumeration_wait_catalogue;
         else
-            task->state = 5;
+            task->state = _autosave_queue_enumeration_done;
         break;
     }
 
-    return task->state == 5 ? _async_completion_done : _async_completion_pending;
+    return task->state == _autosave_queue_enumeration_done ? _async_completion_done : _async_completion_pending;
 }
 
 extern "C" inline void autosave_queue_set_entry_name(c_gui_screenshot_selected_item *entry, const wchar_t *name)
@@ -1100,7 +1117,7 @@ extern "C" void saved_game_cleanup_storage()
 
     game_globals_storage *game = tls_game_globals();
     bool game_active = game != 0 && (game->initializing != 0 || game->map_active != 0);
-    if (!game_active || game->options.game_mode == 3 || main_game_globals.reset_in_progress != 0)
+    if (!game_active || game->options.game_mode == _game_mode_mainmenu || main_game_globals.reset_in_progress != 0)
     {
         return;
     }
@@ -1121,13 +1138,13 @@ extern "C" void saved_game_cleanup_storage()
     }
     find_files_end(&find_file_data);
 
-    if (!((unsigned char)game_is_cooperative() != 0 && (unsigned char)saved_film_is_recording() == 0))
+    if (!((unsigned char)game_is_playback() != 0 && (unsigned char)saved_film_is_recording() == 0))
     {
         saved_game_purge_old_files(2);
     }
 
     game = tls_game_globals();
-    if (game->options.game_mode == 2 && (unsigned char)game_engine_sandbox_is_active() == 0)
+    if (game->options.game_mode == _game_mode_multiplayer && (unsigned char)game_engine_sandbox_is_active() == 0)
     {
         saved_game_purge_old_files(0);
         saved_game_save_current_variant();

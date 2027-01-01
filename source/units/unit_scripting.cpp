@@ -18,6 +18,7 @@
 #include "objects/damage.h"
 #include "units/unit_scripting.h"
 #include "units/action_request.h"
+#include "units/motor_enums.h"
 #include "units/unit_seat_source.h"
 #include "objects/damage_response_types.h"
 #include "simulation/game_interface/simulation_game_damage_operations.h"
@@ -82,18 +83,18 @@ namespace
 {
 static __forceinline bool object_is_damage_locked(const unit_datum *object)
 {
-    return (object->object.damage_flags >> 2) & 1;
+    return (object->object.damage_flags >> _object_damage_body_depleted_bit) & 1;
 }
 } // namespace
 
-extern "C" void unit_scripting_set_component_flag_8_evaluate(short function_index, long thread_index, bool initialize)
+extern "C" void unit_scripting_set_facial_animation_override_evaluate(short function_index, long thread_index, bool initialize)
 {
     const hs_function_definition *definition = hs_function_table[function_index];
     hs_value *arguments = (hs_value *)hs_arguments_evaluate(thread_index, definition->formal_parameter_count,
                                                             definition->formal_parameters, initialize);
     if (arguments)
     {
-        unit_scripting_set_component_flag_8(arguments[0].long_value, arguments[1].boolean_value);
+        unit_scripting_set_facial_animation_override(arguments[0].long_value, arguments[1].boolean_value);
         hs_return(thread_index, 0);
     }
 }
@@ -147,7 +148,7 @@ extern "C" void unit_scripting_list_set_current_vitality(long list_index, float 
     }
 }
 
-void unit_scripting_list_set_object_flag_8000(long list_index)
+void unit_scripting_doesnt_drop_items(long list_index)
 {
     long iterator;
     long reference;
@@ -157,15 +158,15 @@ void unit_scripting_list_set_object_flag_8000(long list_index)
         reference = iterator;
         do
         {
-            unit_datum *object = (unit_datum *)object_try_and_get_and_verify_type(object_index, 0x1003);
+            unit_datum *object = (unit_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_unit);
             if (object)
-                object->unit.unit_flags |= 0x8000;
+                object->unit.m_unit_flags.set(_unit_doesnt_drop_items_bit, true);
             object_index = object_list_get_next(list_index, &reference);
         } while (object_index != -1);
     }
 }
 
-void unit_scripting_list_set_object_flag_40000(long list_index, bool set)
+void unit_scripting_impervious(long list_index, bool set)
 {
     long iterator;
     long reference;
@@ -176,15 +177,12 @@ void unit_scripting_list_set_object_flag_40000(long list_index, bool set)
         do
         {
             s_object_header *header = (s_object_header *)inl_datum_try_and_get(tls_object_header_data(), object_index);
-            if (header && ((1U << header->object_type) & 0x1003) != 0)
+            if (header && ((1U << header->object_type) & _object_mask_unit) != 0)
             {
                 unit_datum *object = (unit_datum *)header->datum;
                 if (object)
                 {
-                    if (set)
-                        object->unit.unit_flags |= 0x40000;
-                    else
-                        object->unit.unit_flags &= ~0x40000;
+                    object->unit.m_unit_flags.set(_unit_impervious_bit, set);
                 }
             }
             object_index = object_list_get_next(list_index, &reference);
@@ -192,7 +190,7 @@ void unit_scripting_list_set_object_flag_40000(long list_index, bool set)
     }
 }
 
-void unit_scripting_set_component_flag_8(long object_index, bool set)
+void unit_scripting_set_facial_animation_override(long object_index, bool set)
 {
     if (object_index == -1)
         return;
@@ -230,7 +228,7 @@ bool unit_scripting_start_user_animation_list(long list_index, long animation, l
         {
             s_object_header *header = (s_object_header *)inl_datum_try_and_get(tls_object_header_data(), object_index);
             void *object = 0;
-            if (header && ((1U << header->object_type) & 0x1003) != 0)
+            if (header && ((1U << header->object_type) & _object_mask_unit) != 0)
                 object = header->datum;
             if (object)
                 result = result && unit_start_user_animation(object_index, animation, flags, relative);
@@ -245,8 +243,8 @@ bool unit_scripting_vehicle_test_seat(long vehicle_index, long seat_label, long 
     bool result = false;
     if (vehicle_index != -1 && unit_index != -1)
     {
-        void *vehicle = object_try_and_get_and_verify_type(vehicle_index, 0x1003);
-        unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, 0x1003);
+        void *vehicle = object_try_and_get_and_verify_type(vehicle_index, _object_mask_unit);
+        unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
         if (vehicle)
         {
             unit_seat_source seats[64];
@@ -296,7 +294,7 @@ bool unit_scripting_vehicle_test_seat_list(long unit_index, long seat_label, lon
             {
                 c_object_iterator<unit_datum> iterator;
                 bool found = false;
-                iterator.begin(0x1003, 0);
+                iterator.begin(_object_mask_unit, 0);
                 while (iterator.next())
                 {
                     if (iterator.get_datum()->object.parent_object_index == object_index &&
@@ -329,7 +327,7 @@ void unit_scripting_enter_vehicle(long unit_index, long vehicle_index, long seat
     if (object_is_damage_locked(unit))
         return;
     if (unit->object.parent_object_index != -1 && (unsigned short)unit->unit.parent_seat_index != 0xffff)
-        action_submit_event(unit_index, 20);
+        action_submit_event(unit_index, _action_vehicle_exit_immediate);
     if (unit->object.parent_object_index != -1)
         return;
     unit_seat_source seats[64];
@@ -344,7 +342,7 @@ void unit_scripting_enter_vehicle(long unit_index, long vehicle_index, long seat
         {
             action_request request;
             memset(&request, 0, sizeof(request));
-            request.type = 17;
+            request.type = _action_vehicle_enter;
             request.enter_vehicle.vehicle = seat_object;
             request.enter_vehicle.seat = seat_local;
             request.enter_vehicle.immediate = false;
@@ -365,7 +363,7 @@ void unit_scripting_exit_vehicle2(long unit_index, short exit_type)
     if (exit_type == 0)
     {
         s_unit_scripting_request request;
-        request.type = 13;
+        request.type = _action_vehicle_exit;
         request.exit_vehicle.exit = true;
         action_submit(unit_index, (const action_request *)&request);
         return;
@@ -373,7 +371,7 @@ void unit_scripting_exit_vehicle2(long unit_index, short exit_type)
     if (exit_type == 1)
     {
         s_unit_scripting_request request;
-        request.type = 15;
+        request.type = _action_vehicle_ejection;
         request.exit_vehicle.immediate = false;
         action_submit(unit_index, (const action_request *)&request);
         return;
@@ -381,7 +379,7 @@ void unit_scripting_exit_vehicle2(long unit_index, short exit_type)
     if (exit_type == 2)
     {
         s_unit_scripting_request request;
-        request.type = 15;
+        request.type = _action_vehicle_ejection;
         request.exit_vehicle.immediate = true;
         action_submit(unit_index, (const action_request *)&request);
         return;
@@ -389,7 +387,7 @@ void unit_scripting_exit_vehicle2(long unit_index, short exit_type)
     if (exit_type == 3)
     {
         s_unit_scripting_request request;
-        request.type = 13;
+        request.type = _action_vehicle_exit;
         request.exit_vehicle.exit = true;
         request.exit_vehicle.immediate = true;
         action_submit(unit_index, (const action_request *)&request);
@@ -473,7 +471,7 @@ short vehicle_scripting_load_magic(long vehicle_index, long seats, long list_ind
                      unit_index = unit_scripting_magic_list_get_next(&iterator))
                 {
                     unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, ~0UL);
-                    if (((1 << unit->object.object_type) & 0x1003) != 0)
+                    if (((1 << unit->object.object_type) & _object_mask_unit) != 0)
                     {
                         for (long i = 0; i < source_count; i++)
                         {
@@ -485,10 +483,10 @@ short vehicle_scripting_load_magic(long vehicle_index, long seats, long list_ind
                                 if (::unit_has_seat_animation(unit_index, source_vehicle, source_seat))
                                 {
                                     if (unit->object.parent_object_index != -1)
-                                        action_submit_event(unit_index, 20);
+                                        action_submit_event(unit_index, _action_vehicle_exit_immediate);
                                     action_request request;
                                     memset(&request, 0, sizeof(request));
-                                    request.type = 17;
+                                    request.type = _action_vehicle_enter;
                                     request.enter_vehicle.vehicle = source_vehicle;
                                     request.enter_vehicle.seat = source_seat;
                                     request.enter_vehicle.immediate = false;
@@ -534,7 +532,7 @@ void unit_scripting_magic_melee_attack()
     {
         s_unit_scripting_request request;
         memset(&request, 0, sizeof(request));
-        request.type = 43;
+        request.type = _action_melee_ai;
         request.melee_ai.melee_type = 0;
         action_submit(unit_index, (const action_request *)&request);
     }
@@ -545,7 +543,7 @@ bool unit_start_user_animation(long unit_index, long animation, long flags, bool
     if (unit_index != -1)
     {
         s_unit_scripting_request request;
-        request.type = 1;
+        request.type = _action_custom_animation;
         request.play.graph = animation;
         request.play.animation = flags;
         request.play.custom = relative;
@@ -568,7 +566,7 @@ bool unit_start_user_animation_relative(long unit_index, long animation, long fl
     if (unit_index != -1)
     {
         s_unit_scripting_request request;
-        request.type = 1;
+        request.type = _action_custom_animation;
         request.play.graph = animation;
         request.play.animation = flags;
         request.play.custom = relative;

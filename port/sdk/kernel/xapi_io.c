@@ -118,6 +118,11 @@ static int port_apc_deliver(void)
     }
 }
 
+#ifndef _WIN32
+static void port_apc_complete_io(unsigned int thread_id, void *routine, unsigned int error, unsigned int bytes,
+    void *overlapped);
+#endif
+
 static int port_transfer_ex(void *handle, void *buffer, port_dword bytes, void *overlapped, void *routine, int write)
 {
     port_overlapped *request = (port_overlapped *)overlapped;
@@ -125,11 +130,24 @@ static int port_transfer_ex(void *handle, void *buffer, port_dword bytes, void *
         SetLastError(PORT_ERROR_INVALID_PARAMETER);
         return 0;
     }
+    unsigned long long offset = (unsigned long long)request->offset_high << 32 | request->offset;
+#ifndef _WIN32
+    // Dispatch substantial overlapped reads (>= 4 KiB) to the background I/O worker pool so disk reads
+    // overlap with caller work; completion delivers as a normal APC on the issuing thread's next SleepEx.
+    if (!write && bytes >= 4096u) {
+        request->internal = 0x103ul; // STATUS_PENDING
+        request->internal_high = 0;
+        if (port_file_read_async_apc(handle, buffer, bytes, offset, overlapped, routine, GetCurrentThreadId(),
+                port_apc_complete_io)) {
+            SetLastError(0);
+            return 1;
+        }
+    }
+#endif
     if (!port_apc_reserve()) {
         SetLastError(PORT_ERROR_NOT_ENOUGH_MEMORY);
         return 0;
     }
-    unsigned long long offset = (unsigned long long)request->offset_high << 32 | request->offset;
     port_dword done = 0;
     port_dword error = port_file_transfer_at(handle, buffer, bytes, offset, write, &done);
     if (error != 0) {
@@ -160,12 +178,27 @@ int PORT_MS_ABI WriteFileEx(void *handle, const void *buffer, port_dword bytes, 
 
 port_dword PORT_MS_ABI SleepEx(port_dword milliseconds, int alertable)
 {
-    if (alertable && port_apc_deliver() != 0)
+    if (!alertable) {
+        Sleep(milliseconds);
+        return 0;
+    }
+#ifndef _WIN32
+    unsigned int seq = port_apc_seq();
+    if (port_apc_deliver() != 0)
         return PORT_WAIT_IO_COMPLETION;
-    Sleep(milliseconds);
-    if (alertable && port_apc_deliver() != 0)
+    if (milliseconds != 0)
+        port_apc_wait(milliseconds, seq);
+    if (port_apc_deliver() != 0)
         return PORT_WAIT_IO_COMPLETION;
     return 0;
+#else
+    if (port_apc_deliver() != 0)
+        return PORT_WAIT_IO_COMPLETION;
+    Sleep(milliseconds);
+    if (port_apc_deliver() != 0)
+        return PORT_WAIT_IO_COMPLETION;
+    return 0;
+#endif
 }
 
 int PORT_MS_ABI xdk_read_file_ex(void *handle, void *buffer, port_dword size, void *context, void *completion_routine)
@@ -202,5 +235,20 @@ int PORT_MS_ABI port_apc_queue_thread(port_dword thread, void *routine, port_dwo
     if (queued)
         port_apcs[port_apc_count++] = (port_apc){thread, (port_completion_routine)routine, error, bytes, context};
     port_apc_unlock();
+#ifndef _WIN32
+    if (queued)
+        port_apc_signal();
+#endif
     return queued;
 }
+
+#ifndef _WIN32
+static void port_apc_complete_io(unsigned int thread_id, void *routine, unsigned int error, unsigned int bytes,
+    void *overlapped)
+{
+    port_overlapped *request = (port_overlapped *)overlapped;
+    request->internal = error == PORT_ERROR_HANDLE_EOF ? PORT_STATUS_END_OF_FILE : error;
+    request->internal_high = bytes;
+    port_apc_queue_thread(thread_id, routine, error, bytes, overlapped);
+}
+#endif

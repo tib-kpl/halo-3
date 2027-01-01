@@ -45,7 +45,6 @@ void make_valid_real_euler_angles2d(union real_euler_angles2d *angles)
 }
 
 // the handle mask. Shared accessors (object_header_get, datum_get, datum_index_to_absolute_index) let set_target
-// reuse the header address computed for object_get_type; the inlined March unit_get_aiming_vector recomputes it.
 static __forceinline s_object_header *object_headers_get()
 {
     return (s_object_header *)tls_object_header_data()->data;
@@ -91,7 +90,7 @@ void c_orbiting_camera::update(long user_index, float seconds, s_observer_comman
             observer_command->timer = 0.0f;
         }
         observer_command->field_of_view = g_observer_default_field_of_view;
-        observer_command->flags = 1;
+        observer_command->flags = 1 << _observer_command_valid_bit;
         long controller_index = user_interface_controller_get_rumble_enabled(user_index);
         if (controller_index != -1 && camera_responding_gate((e_controller_index)controller_index) == 0)
         {
@@ -190,7 +189,7 @@ void c_orbiting_camera::update(long user_index, float seconds, s_observer_comman
         }
         observer_command->ignore_object_indices[0] = ignore_index;
         observer_command->ignore_object_count = 1;
-        observer_command->flags |= 0x20;
+        observer_command->flags |= (1 << _observer_command_update_ignore_objects_bit);
         long center_index = -1;
         if (m_target != -1)
         {
@@ -202,7 +201,7 @@ void c_orbiting_camera::update(long user_index, float seconds, s_observer_comman
             } while (object_index != -1);
         }
         object_get_center_of_mass(center_index, &observer_command->parent_position);
-        observer_command->flags |= 0x400;
+        observer_command->flags |= (1 << _observer_command_has_parent_position_bit);
     }
     observer_validate_camera_command(observer_command);
 }

@@ -457,22 +457,30 @@ void c_sound_xaudio_xenon_mix_master::update_source_hardware_output(c_xenon_audi
             output_entries[5].OutputVoiceIndex = 5;
             output_entries[5].pVolume = &reverb_lpf_volume;
 
+            enum
+            {
+                _mix_master_aux_send_0_bit = 0,
+                _mix_master_aux_send_1_bit = 1,
+                _mix_master_aux_send_2_bit = 2,
+                _mix_master_aux_send_3_bit = 3
+            };
             c_static_array<XAUDIOCHANNELVOLUMEENTRY, 24> auxiliary_entries;
             for (long channel = 0; channel < channel_count; ++channel)
             {
                 auxiliary_entries[channel].EntryIndex = (unsigned char)channel;
-                auxiliary_entries[channel].Volume = output_mode != 2 ? (TEST_BIT(state->mask, 0) ? 1.0f : 0.0f) : 0.0f;
+                auxiliary_entries[channel].Volume =
+                    output_mode != 2 ? (TEST_BIT(state->mask, _mix_master_aux_send_0_bit) ? 1.0f : 0.0f) : 0.0f;
                 auxiliary_entries[channel + channel_count].EntryIndex = (unsigned char)(channel + channel_count);
                 auxiliary_entries[channel + channel_count].Volume =
-                    output_mode != 2 ? (TEST_BIT(state->mask, 1) ? 1.0f : 0.0f) : 0.0f;
+                    output_mode != 2 ? (TEST_BIT(state->mask, _mix_master_aux_send_1_bit) ? 1.0f : 0.0f) : 0.0f;
                 auxiliary_entries[channel + channel_count * 2].EntryIndex =
                     (unsigned char)(channel + channel_count * 2);
                 auxiliary_entries[channel + channel_count * 2].Volume =
-                    output_mode != 2 ? (TEST_BIT(state->mask, 2) ? 1.0f : 0.0f) : 0.0f;
+                    output_mode != 2 ? (TEST_BIT(state->mask, _mix_master_aux_send_2_bit) ? 1.0f : 0.0f) : 0.0f;
                 auxiliary_entries[channel + channel_count * 3].EntryIndex =
                     (unsigned char)(channel + channel_count * 3);
                 auxiliary_entries[channel + channel_count * 3].Volume =
-                    output_mode != 2 ? (TEST_BIT(state->mask, 3) ? 1.0f : 0.0f) : 0.0f;
+                    output_mode != 2 ? (TEST_BIT(state->mask, _mix_master_aux_send_3_bit) ? 1.0f : 0.0f) : 0.0f;
             }
             XAUDIOCHANNELVOLUME auxiliary_volume;
             auxiliary_volume.EntryCount = (unsigned char)(channel_count * 4);
@@ -520,14 +528,21 @@ void c_sound_xaudio_xenon_mix_master::source_get_output(long source, long channe
 {
     const c_sound_xaudio_xenon_mix_master *master = &g_xaudio_mix_master;
     const s_xaudio_source_state *state = &master->states[source];
+    enum
+    {
+        _xaudio_speaker_effect_none = 0,
+        _xaudio_speaker_effect_front_only = 1,
+        _xaudio_speaker_effect_rear_only = 2,
+        _xaudio_speaker_effect_center_only = 3,
+    };
     c_sound_speaker_mixer mixer;
     switch (state->effect)
     {
-    case 1:
+    case _xaudio_speaker_effect_front_only:
         mixer.attenuate_center_speakers(0.0f);
         mixer.attenuate_rear_speakers(0.0f);
         break;
-    case 2:
+    case _xaudio_speaker_effect_rear_only:
         mixer.attenuate_center_speakers(0.0f);
         if (master->surround_enabled)
         {
@@ -539,7 +554,7 @@ void c_sound_xaudio_xenon_mix_master::source_get_output(long source, long channe
             mixer.attenuate_rear_speakers(0.0f);
         }
         break;
-    case 3:
+    case _xaudio_speaker_effect_center_only:
         if (master->surround_enabled)
         {
             mixer.attenuate_front_speakers(0.0f);

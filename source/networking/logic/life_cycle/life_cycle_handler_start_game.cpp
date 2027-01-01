@@ -48,10 +48,10 @@ e_life_cycle_state_transition_type c_life_cycle_state_handler_start_game::update
     e_network_session_mode mode = squad->get_session_parameters()->m_parameters.session_mode.get();
     switch (mode)
     {
-    case 2:
+    case _network_session_mode_setup:
         transition = _life_cycle_state_transition_continue;
         break;
-    case 3:
+    case _network_session_mode_in_game:
         manager->request_state_change(_life_cycle_state_in_game, 0, 0);
         transition = _life_cycle_state_transition_change;
         break;
@@ -61,13 +61,14 @@ e_life_cycle_state_transition_type c_life_cycle_state_handler_start_game::update
 static __forceinline bool life_cycle_handler_start_game_delegating_host(const c_network_session *session)
 {
     bool result = false;
-    if (session->m_local_state == 8 && !session->m_local_state_data.host_handoff.host_leaving)
+    if (session->m_local_state == _network_session_state_host_handoff &&
+        !session->m_local_state_data.host_handoff.host_leaving)
         result = true;
     return result;
 }
 static __forceinline bool life_cycle_handler_start_game_host_established(const c_network_session *session)
 {
-    return session->m_local_state == 6;
+    return session->m_local_state == _network_session_state_host_established;
 }
 bool c_life_cycle_state_handler_start_game::check_host(c_network_session *session, bool allow_delegation,
                                                        bool *require_random_delegation, bool *attempted_delegation)

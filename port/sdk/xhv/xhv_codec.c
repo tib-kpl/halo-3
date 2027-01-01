@@ -11,7 +11,7 @@
 // The analysis is the textbook one: an asymmetric 240-sample LPC window with 5 ms of look-ahead, lag-windowed
 // autocorrelation and Levinson-Durbin, LSF interpolation per subframe, perceptual weighting A(z/0.94)/A(z/0.6),
 // open-loop pitch on the weighted speech, closed-loop pitch and innovation search on the weighted target with the
-// zero-input response removed. The tables are this codec's own, fitted on a speech corpus (port/GAME-CHANGES.md,
+// zero-input response removed. The tables are this codec's own, fitted on a speech corpus (port/,
 // XHV voice chat).
 //
 // No C library: the math (sqrt, log2, exp2, sin) is here, so the Windows runtime links nothing new and both hosts

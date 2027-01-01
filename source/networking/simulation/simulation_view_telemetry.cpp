@@ -1,4 +1,5 @@
 #include "networking/simulation/simulation_view_telemetry.h"
+#include "objects/object_types.h"
 #include "networking/simulation/simulation_view_telemetry_internals.h"
 #include "math/real_math_types.h"
 #include "game/player_types.h"
@@ -34,7 +35,7 @@ const void *c_simulation_view_telemetry_provider::get_telemetry_for_for_view()
     {
         m_telemetry_data.view_inactive = !view->m_active;
         m_telemetry_data.acknowledged_player_mask = view->m_acknowledged_player_mask;
-        if (simulation_starting_up())
+        if (game_in_progress())
         {
             for (long user_index = 0; user_index < 4; user_index++)
             {
@@ -48,7 +49,7 @@ const void *c_simulation_view_telemetry_provider::get_telemetry_for_for_view()
                     if (object_index == -1)
                     {
                         long unit_index = player_record->dead_unit_index;
-                        if (unit_index != -1 && object_try_and_get_and_verify_type(unit_index, 0x1003))
+                        if (unit_index != -1 && object_try_and_get_and_verify_type(unit_index, _object_mask_unit))
                             object_index = unit_index;
                         if (player_record->respawn_target_player_index != -1)
                         {
@@ -61,7 +62,7 @@ const void *c_simulation_view_telemetry_provider::get_telemetry_for_for_view()
                                 else
                                 {
                                     unit_index = target->dead_unit_index;
-                                    if (unit_index != -1 && object_try_and_get_and_verify_type(unit_index, 0x1003))
+                                    if (unit_index != -1 && object_try_and_get_and_verify_type(unit_index, _object_mask_unit))
                                         object_index = unit_index;
                                 }
                             }

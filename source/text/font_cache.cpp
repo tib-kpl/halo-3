@@ -729,9 +729,7 @@ font_cache_swap_definition k_font_cache_metrics_swap_definition = {
     'bysw',
     0};
 
-// PC: the page-header and page-entry swap definitions are retail data of this unit (0x74607c, 0x746090, codes at
-// (adjacency, GAME-CHANGES F137). On PC those bytes are whatever the linker put there, so one object holds all three
-// (its metrics row is k_font_cache_metrics_swap_definition's value).
+// PC: keep the page-header, page-entry, and metrics byte-swap definitions adjacent in one struct.
 static const long k_font_cache_page_header_swap_codes[] = {
     _byte_swap_array_start, 1, _byte_swap_2byte, _byte_swap_2byte, _byte_swap_2byte, _byte_swap_2byte,
     _byte_swap_array_end};

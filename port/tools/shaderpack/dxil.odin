@@ -28,7 +28,6 @@ import "core:strings"
 import "core:sync"
 import "core:thread"
 import "core:time"
-import "vendor:zlib"
 import xenos "../xenos_spirv"
 
 DXIL_PACK_VERSION :: 4
@@ -322,11 +321,7 @@ dxil_build :: proc(mc: ^Microcode_Set, maps: int) {
 			i := sync.atomic_add(&pool.next, 1)
 			if i >= len(pool.modules) {return}
 			m := &pool.modules[i]
-			bound := zlib.compressBound(zlib.uLong(len(m.code)))
-			out := make([]u8, int(bound))
-			out_len := zlib.uLongf(bound)
-			if zlib.compress2(raw_data(out), &out_len, raw_data(m.code), zlib.uLong(len(m.code)), 9) != zlib.OK {fail("zlib compress2 failed")}
-			m.compressed = out[:int(out_len)]
+			m.compressed = pack_compress(m.code)
 		}
 	}
 	cp := Compress_Pool{modules = modules[:]}

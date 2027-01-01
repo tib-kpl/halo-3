@@ -3,7 +3,6 @@
 
 #include "ai/ai.h"
 
-// March c_path_state owns a scratch path_state and frees it in its out-of-line destructor.
 // Each movement or behavior owner allocates its own scratch path state.
 class c_path_state
 {

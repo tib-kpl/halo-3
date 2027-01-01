@@ -16,7 +16,7 @@ void PORT_MS_ABI port_run_atexit(void);
 void port_install_crash_handler(void);
 
 // What the title keeps in memory for its players and writes later (achievements it granted during a cinematic: the
-// game writes them once the cinematic is over, port/probe/extra/achievements_exit_flush.cpp) is written out before the
+// game writes them once the cinematic is over, port/app/features/achievements_exit_flush.cpp) is written out before the
 // process ends on request: the game window closed (vulkan_device.cpp), XLaunchNewImage, main returning. One writer,
 // set by the title side (port_set_exit_flush, NULL for none); port_exit_flush runs it once, on the calling thread.
 // Never called on a fault (crash handlers, stubs, the watchdog end with port_exit alone).

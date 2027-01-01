@@ -1,4 +1,5 @@
 #include <xtl.h>
+#include "tag_files/string_id_defines.h"
 #include "shell/shell.h"
 #include "memory/tls_globals.h"
 #include "game/game_globals_storage.h"
@@ -437,7 +438,7 @@ static __forceinline void online_guide_xenon_show_loading_dialog(long title, lon
     if (memory)
     {
         c_load_in_progress_screen_message *screen = new (memory)
-            c_load_in_progress_screen_message(0x100b3, k_any_controller, _console_window, title, message, 0, 1);
+            c_load_in_progress_screen_message(STRING_ID(gui, in_progress), k_any_controller, _console_window, title, message, 0, 1);
         if (screen)
             ::user_interface_messaging_post((c_message const *)(c_deletable *)screen);
     }
@@ -452,26 +453,33 @@ extern "C" void online_guide_handle_dynamic_action(void)
     unsigned short size = 144;
     if (XCustomGetLastActionPressEx(&controller, (DWORD *)&type, (XUID *)action_xuid, (BYTE *)&press, &size) != 0)
         return;
+    enum e_online_guide_custom_action
+    {
+        _online_guide_custom_action_service_record_self = 0,
+        _online_guide_custom_action_service_record_player = 1,
+        _online_guide_custom_action_game_details = 2,
+        _online_guide_custom_action_file_share = 3
+    };
     switch (type)
     {
-    case 0:
-        online_guide_xenon_show_loading_dialog(0x105ab, 0x105ac);
+    case _online_guide_custom_action_service_record_self:
+        online_guide_xenon_show_loading_dialog(STRING_ID(gui, retrieving_service_record_title), STRING_ID(gui, retrieving_service_record));
         g_online_guide_globals.service_record_mode = 1;
         camera_input_inhibited();
         return;
-    case 1:
-        online_guide_xenon_show_loading_dialog(0x105ab, 0x105ac);
+    case _online_guide_custom_action_service_record_player:
+        online_guide_xenon_show_loading_dialog(STRING_ID(gui, retrieving_service_record_title), STRING_ID(gui, retrieving_service_record));
         g_online_guide_globals.service_record_mode = 2;
         camera_input_inhibited();
         return;
-    case 2:
+    case _online_guide_custom_action_game_details:
         if (!online_guide_can_join())
             return;
-        online_guide_xenon_show_loading_dialog(0x105af, 0x105b0);
+        online_guide_xenon_show_loading_dialog(STRING_ID(gui, retrieving_game_details_title), STRING_ID(gui, retrieving_game_details));
         online_guide_show_player_details_for_player(
             (e_controller_index)controller, (const s_transport_secure_identifier *)&g_online_guide_globals.session);
         return;
-    case 3:
+    case _online_guide_custom_action_file_share:
         c_start_menu_screen_widget::load_start_menu_for_file_share(
             (e_controller_index)controller, 0, (const unsigned __int64 *)&press,
             (const s_service_record_identity *)press.identity, press.header[2], true);
@@ -695,10 +703,10 @@ extern "C"
 bool online_guide_can_join(void)
 {
     bool result = true;
-    bool tr10;
-    tr10 = game_globals != 0 && (game_globals->initializing || game_globals->map_active);
-    if (tr10 && game_globals->options.game_mode == 1 &&
-        g_window_manager.get_screen_by_name(static_cast<e_window_index>(4), 0x100b9) != 0)
+    bool game_in_progress;
+    game_in_progress = game_globals != 0 && (game_globals->initializing || game_globals->map_active);
+    if (game_in_progress && game_globals->options.game_mode == _game_mode_campaign &&
+        g_window_manager.get_screen_by_name(static_cast<e_window_index>(4), STRING_ID(gui, carnage_report)) != 0)
         result = false;
     return result;
 }
@@ -751,7 +759,6 @@ extern "C" void online_guide_update_get_service_record(s_online_guide_service_re
     }
 }
 
-// March 826f2638 embeds a stored-buffer downloader before the XUID.
 // The stored buffer holds 2768 bytes.
 
 extern "C" void online_guide_update_service_record(void)
@@ -780,7 +787,7 @@ extern "C" void online_guide_update_service_record(void)
             {
                 session_data = &g_online_service_record_manager.buffer;
             }
-            c_gui_screen_widget *screen = g_window_manager.get_screen_by_name(static_cast<e_window_index>(4), 0x100b3);
+            c_gui_screen_widget *screen = g_window_manager.get_screen_by_name(static_cast<e_window_index>(4), STRING_ID(gui, in_progress));
             if (g_online_guide_globals.service_record_mode == 1)
             {
                 void *identity = network_blf_find_chunk_in_file(session_data->data, session_data->size, 0x73726964, 2,
@@ -804,7 +811,7 @@ extern "C" void online_guide_update_service_record(void)
         }
         else if (state == 3 || state == 4)
         {
-            c_gui_screen_widget *screen = g_window_manager.get_screen_by_name(static_cast<e_window_index>(4), 0x100b3);
+            c_gui_screen_widget *screen = g_window_manager.get_screen_by_name(static_cast<e_window_index>(4), STRING_ID(gui, in_progress));
             if (g_online_guide_globals.service_record_mode == 1)
             {
                 g_gui_error_manager.post_error_with_custom_message(
@@ -902,7 +909,7 @@ void online_guide_update_get_game_details(void)
                     if (memory)
                     {
                         c_load_game_details_screen_message *message = new (memory) c_load_game_details_screen_message(
-                            _string_id_game_details, g_online_guide_globals.controller_index, _console_window, 0x1000c,
+                            _string_id_game_details, g_online_guide_globals.controller_index, _console_window, STRING_ID(gui, top_most),
                             player_index, &status);
                         ::user_interface_messaging_post((c_message const *)(c_deletable *)message);
                     }
@@ -918,7 +925,7 @@ void online_guide_update_get_game_details(void)
     }
     if (old_state != 0 && g_online_guide_globals.player_details_pending == 0)
     {
-        c_gui_screen_widget *screen = g_window_manager.get_screen_by_name(static_cast<e_window_index>(4), 0x100b3);
+        c_gui_screen_widget *screen = g_window_manager.get_screen_by_name(static_cast<e_window_index>(4), STRING_ID(gui, in_progress));
         if (screen)
             screen->transition_out_with_transition_type(0, _screen_transition_normal);
     }

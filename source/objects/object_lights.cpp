@@ -27,13 +27,24 @@ long lights_distant_lighting_at_point_new(long flags, long object_index, long ig
     real_vector3d vector_array[16];
     real_vector3d offset_array[16];
 
-    if (TEST_BIT(flags, 0))
+enum e_object_light_sample_flags
+{
+    _object_light_sample_distant_vectors_bit = 0,
+    _object_light_sample_override_direction_bit = 2
+};
+
+enum e_scenario_light_flags
+{
+    _scenario_flag_disable_vehicle_distant_lighting_bit = 9
+};
+
+    if (TEST_BIT(flags, _object_light_sample_distant_vectors_bit))
     {
         vectors = k_distant_lighting_vectors;
         vector_count = 9;
         offset_count = 0;
     }
-    else if (TEST_BIT(flags, 2))
+    else if (TEST_BIT(flags, _object_light_sample_override_direction_bit))
     {
         vectors = override_direction;
         vector_count = 1;
@@ -45,7 +56,8 @@ long lights_distant_lighting_at_point_new(long flags, long object_index, long ig
         long object_type = header->object_type;
         bool unit_like = object_type == _object_type_scenery || object_type == _object_type_biped;
         bool dead_biped = false;
-        if (object_type == _object_type_biped && (bool)((header->datum->damage_flags >> 2) & 1))
+        if (object_type == _object_type_biped &&
+            (bool)((header->datum->damage_flags >> _object_damage_body_depleted_bit) & 1))
             dead_biped = true;
 
         real_vector3d forward;
@@ -94,7 +106,8 @@ long lights_distant_lighting_at_point_new(long flags, long object_index, long ig
         else
         {
             scale_vector3d(global_down3d, extent * 10.0f, &vector_array[0]);
-            if (object_type == _object_type_vehicle && radius > 2.0f && TEST_BIT(global_scenario->flags, 9))
+            if (object_type == _object_type_vehicle && radius > 2.0f &&
+                TEST_BIT(global_scenario->flags, _scenario_flag_disable_vehicle_distant_lighting_bit))
             {
                 radius *= 0.1f;
                 scale_vector3d(global_up3d, radius, &offset_array[0]);

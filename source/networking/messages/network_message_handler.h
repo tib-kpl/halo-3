@@ -34,7 +34,6 @@ private:
     void handle_broadcast_search(const transport_address *address, const s_network_message_broadcast_search *message);
 
 public: // Initialization and disposal also access this state in network_globals.cpp.
-    // March initialize_handler: initialized at 0, link at 4, message types at 8.
     bool m_initialized;
     c_network_link *m_link;
     const c_network_message_type_collection *m_message_types;

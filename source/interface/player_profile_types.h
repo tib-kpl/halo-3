@@ -15,6 +15,9 @@ enum e_button_presets
 enum e_joystick_presets
 {
     joystick_preset_default = 0,
+    joystick_preset_south_paw = 1,
+    joystick_preset_legacy = 2,
+    joystick_preset_legacy_south_paw = 3,
     joystick_preset_count = 4
 };
 

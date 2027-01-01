@@ -1,9 +1,9 @@
-// port/sdk/bink (both hosts): the rest of binkxa.obj, the Bink library's XAudio sound driver (the half the game has
-// decompiled is tu/binkxenon/binkxa.cpp: DS_clear, Lock, Unlock, Volume, Pan, MixBins, SetOnOff, Pause, Close,
+// port/sdk/bink (both hosts): the rest of binkxa.obj, the Bink library's XAudio sound driver (the engine Bink layer is
+// third_party/bink/binkxa.cpp: DS_clear, Lock, Unlock, Volume, Pan, MixBins, SetOnOff, Pause, Close,
 // BinkOpenXAudio). Built like the game, against the game's Bink headers, so the names and layouts are the game's;
 // the XAudio calls go through bink_xaudio_voice.cpp (binkxa.h and the SDK's xaudio.h cannot share a unit).
 //
-// The driver, as the retail functions do it (addresses: metadata/judge-inputs/retail-names.tsv):
+// The driver, as the retail functions do it:
 //   - Open (0x711e88) gives a track a PCM voice and a ring of 0.6 s of samples (rounded up to 1 KB), played as one
 //     packet looping for ever, and fills the BINKSND function table. Bink (checksound, bink_read.cpp) writes the
 //     ring through Lock / Unlock; the first time the free space (locked_bytes, at first the whole ring or the
@@ -41,7 +41,7 @@
 #include "bink/rad_timer.h"
 #include "bink_xaudio_voice.h"
 
-// tu/binkxenon/binkxa.cpp
+// third_party/bink/binkxa.cpp
 void DS_clear(SNDCHANNEL *channel, unsigned int start, unsigned int length);
 int Lock(BINKSND *sound, unsigned char **buffer, unsigned int *length);
 void Volume(BINKSND *sound, int volume);

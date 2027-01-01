@@ -780,7 +780,11 @@ static int extract_spa_from_xex(extractor_t *ex, const char *dst_path,
     return rc;
 }
 
+#ifdef HALO3_EMBEDDED_TOOL
+int halo3_extract_odst_dlc_main(int argc, char **argv)
+#else
 int main(int argc, char **argv)
+#endif
 {
     if (argc < 2 || argc > 3 || strcmp(argv[1], "-h") == 0 || strcmp(argv[1], "--help") == 0) {
         fprintf(stderr,

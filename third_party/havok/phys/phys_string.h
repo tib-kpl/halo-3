@@ -48,10 +48,8 @@ public:
     char *data;
     __forceinline int get_string_length() const { return get_rep()->length; }
     __forceinline const char *string_c_str() const { return data; }
-    // March 2007 (0x8345cbb0).
     __forceinline char operator[](int index) const { return data[index]; }
     __forceinline string_rep *get_rep() const { return (string_rep *)(data - offsetof(string_rep, data)); }
-    // March 2007 (0x8345cae0): retain the new representation before releasing the old one.
     __forceinline phys_string &operator=(const phys_string &other)
     {
         char *text = other.get_rep()->add_ref_copy();
@@ -137,14 +135,12 @@ public:
     phys_string replace(char from, char to, replace_mode mode) const;
     static void mem_clear_bytes(void *dst, int n);
     static int str_len(const char *s);
-    // March 0x83517230: numWords scalar stores, advancing through the destination.
     static __forceinline void mem_fill4(void *dst, int value, int fill_word_count)
     {
         int *d = static_cast<int *>(dst);
         for (int i = fill_word_count - 1; i >= 0; --i)
             *d++ = value;
     }
-    // March 0x834ee238: copy numWords 32-bit words.
     static __forceinline void mem_copy4(void *dst, const void *src, int fill_word_count)
     {
         const unsigned int *s = static_cast<const unsigned int *>(src);
@@ -152,7 +148,6 @@ public:
         for (int i = 0; i < fill_word_count; ++i)
             *d++ = *s++;
     }
-    // March 2007 (hkString::memCpy16): numQuads 16-byte blocks copied as words.
     static __forceinline void mem_copy16(void *dst, const void *src, int copy_quad_count)
     {
         const unsigned int *src_u32 = reinterpret_cast<const unsigned int *>(src);

@@ -31,7 +31,15 @@ static __forceinline e_pureform actor_type_flood_tank_get_current_form(long acto
 {
     e_pureform form = (e_pureform)NONE;
     actor_datum *actor = actor_get(actor_index);
-    if ((FLAG(actor->type) & (FLAG(20) | FLAG(21) | FLAG(22))) != 0)
+    enum
+    {
+        _actor_type_flood_tank_bit = 20,
+        _actor_type_flood_ranged_bit = 21,
+        _actor_type_flood_stalker_bit = 22
+    };
+    if ((FLAG(actor->type) &
+         (FLAG(_actor_type_flood_tank_bit) | FLAG(_actor_type_flood_ranged_bit) |
+          FLAG(_actor_type_flood_stalker_bit))) != 0)
         form = character_get_form(actor->character_index);
     return form;
 }
@@ -121,7 +129,7 @@ short pureform_tank_throttle_control_get_impulse(long actor_index, c_behavior_st
             if (morph->tank_near_distance > 0.0f)
                 near_distance = morph->tank_near_distance;
 
-            bool close = (actor->flags & FLAG(31)) != 0;
+            bool close = (actor->flags & FLAG(_actor_flag_flood_tank_close_bit)) != 0;
 
             if (close && distance > far_distance)
                 close = false;
@@ -130,18 +138,18 @@ short pureform_tank_throttle_control_get_impulse(long actor_index, c_behavior_st
 
             actor->throttle_close = close;
             if (close)
-                actor->flags |= FLAG(31);
+                actor->flags |= FLAG(_actor_flag_flood_tank_close_bit);
             else
-                actor->flags &= ~FLAG(31);
+                actor->flags &= ~FLAG(_actor_flag_flood_tank_close_bit);
         }
         else
         {
-            actor->flags &= ~FLAG(31);
+            actor->flags &= ~FLAG(_actor_flag_flood_tank_close_bit);
         }
     }
     else
     {
-        actor->flags &= ~FLAG(31);
+        actor->flags &= ~FLAG(_actor_flag_flood_tank_close_bit);
     }
 
     if (morph != 0)

@@ -75,15 +75,15 @@ static __forceinline const sound_class_definition *sound_class_get(short index)
 }
 } // namespace sound_definition_detail
 
-short sound_definition_find_pitch_range_by_pitch(struct s_cache_file_sound_definition *_sym_p0, float x, short hint)
+short sound_definition_find_pitch_range_by_pitch(struct s_cache_file_sound_definition *definition, float x, short hint)
 {
     short result = -1;
-    long count = _sym_p0->pitch_range_count;
+    long count = definition->pitch_range_count;
     unsigned char flag = g_sound_cache_file_gestalt.use_uncompressed_permutation_counts;
     s_sound_cache_file_gestalt_definition *tables = g_sound_cache_file_gestalt.data;
     if (hint != -1 && hint < count)
     {
-        s_cache_file_sound_pitch_range *e = &tables->pitch_ranges[_sym_p0->pitch_range_index + hint];
+        s_cache_file_sound_pitch_range *e = &tables->pitch_ranges[definition->pitch_range_index + hint];
         s_sound_gestalt_pitch_parameters *r = &tables->pitch_parameters[e->parameter_index];
         if (!(x < (float)r->runtime_bend_bounds.lower) && !(x > (float)r->runtime_bend_bounds.upper) &&
             entry_value(e, flag) > 0)
@@ -96,7 +96,7 @@ short sound_definition_find_pitch_range_by_pitch(struct s_cache_file_sound_defin
         if (count > 0)
         {
 
-            short base = _sym_p0->pitch_range_index;
+            short base = definition->pitch_range_index;
             do
             {
                 s_cache_file_sound_pitch_range *e = &tables->pitch_ranges[i + base];
@@ -378,7 +378,7 @@ extern "C"
 }
 // PowerPC slw gives 0 for a shift count of 32..63; x86 shl takes the count mod 32, so 1 << 32 is 1 there. A pitch
 // range has up to 63 permutations and its played flags are one 32-bit word: with 32 permutations "every permutation
-// played" ((1 << 32) - 1, all ones on the Xbox) became 0 and the flags reset on every pick (GAME-CHANGES F111).
+// played" ((1 << 32) - 1, all ones on the Xbox) became 0 and the flags reset on every pick.
 #if defined(__clang__)
 #define SOUND_PERMUTATION_BIT(n) ((unsigned long)(n) < 32 ? 1UL << (n) : 0UL)
 #else

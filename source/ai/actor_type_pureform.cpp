@@ -234,7 +234,7 @@ inline long pureform_motor_program(long unit_index)
     unit_datum *object = (unit_datum *)((s_object_header *)object_header_data->data)[(unsigned short)unit_index].object;
     return ((c_motor_program_state *)((char *)object + object->unit.motor_offset))->program;
 }
-bool actor_allowed_to_morph(long actor_index, bool force, enum e_pureform _sym_p2)
+bool actor_allowed_to_morph(long actor_index, bool force, enum e_pureform form)
 {
     actor_datum *actor = datum_get<actor_datum>(actor_data, actor_index);
     if (g_morph_disallowed || actor->morph.morph_delay_ticks > 0)
@@ -243,15 +243,15 @@ bool actor_allowed_to_morph(long actor_index, bool force, enum e_pureform _sym_p
     if (unit_index == -1 || action_executing(unit_index, _action_morph) ||
         (unsigned short)actor->morph.pending_form != 0xffff)
         return false;
-    bool result = !actor_morph_inhibited(actor_index, (e_pureform)((long)_sym_p2));
+    bool result = !actor_morph_inhibited(actor_index, (e_pureform)((long)form));
     if (result)
     {
         long motor_program = pureform_motor_program(unit_index);
         if (motor_program == 7)
         {
-            if (((int)::actor_get_current_form(actor_index)) == 2 && ((long)_sym_p2) == 0)
+            if (((int)::actor_get_current_form(actor_index)) == 2 && ((long)form) == 0)
                 result = true;
-            else if (((int)::actor_get_current_form(actor_index)) == 0 && ((long)_sym_p2) == 2)
+            else if (((int)::actor_get_current_form(actor_index)) == 0 && ((long)form) == 2)
                 result = true;
             else
                 result = false;
@@ -454,8 +454,16 @@ void squad_handle_morph_redistribution(long squad_index, s_pureform_distribution
 
     if (task != 0)
     {
-        if (TEST_BIT(task->vehicle_inhibit_flags, 8) && TEST_BIT(task->vehicle_inhibit_flags, 6) &&
-            TEST_BIT(task->vehicle_inhibit_flags, 7))
+        enum
+        {
+            _task_inhibit_pureform_base_bit = 6,
+            _task_inhibit_pureform_stalker_bit = 6,
+            _task_inhibit_pureform_ranged_bit = 7,
+            _task_inhibit_pureform_tank_bit = 8
+        };
+        if (TEST_BIT(task->vehicle_inhibit_flags, _task_inhibit_pureform_tank_bit) &&
+            TEST_BIT(task->vehicle_inhibit_flags, _task_inhibit_pureform_stalker_bit) &&
+            TEST_BIT(task->vehicle_inhibit_flags, _task_inhibit_pureform_ranged_bit))
             return;
 
         squad_actor_iterator iterator;
@@ -468,7 +476,7 @@ void squad_handle_morph_redistribution(long squad_index, s_pureform_distribution
 
             pureform_count++;
             short current_form = (short)actor_type_pureform_get_current_form(iterator.index);
-            if (TEST_BIT(task->vehicle_inhibit_flags, current_form + 6))
+            if (TEST_BIT(task->vehicle_inhibit_flags, current_form + _task_inhibit_pureform_base_bit))
             {
                 float distance = 0.0f;
                 if (actor->target_prop_index != NONE)
@@ -482,7 +490,8 @@ void squad_handle_morph_redistribution(long squad_index, s_pureform_distribution
                         for (short i = 0; i < 3; i++)
                         {
                             if (!TEST_BIT(task->vehicle_inhibit_flags,
-                                          (short)k_pureform_distance_preferences[range].forms[i] + 6))
+                                          (short)k_pureform_distance_preferences[range].forms[i] +
+                                              _task_inhibit_pureform_base_bit))
                             {
                                 actor_type_pureform_set_pending_form_impl(
                                     iterator.index, k_pureform_distance_preferences[range].forms[i], false,
@@ -495,7 +504,7 @@ void squad_handle_morph_redistribution(long squad_index, s_pureform_distribution
                 }
             }
             else if (actor->morph.pending_form != NONE &&
-                     TEST_BIT(task->vehicle_inhibit_flags, actor->morph.pending_form + 6))
+                     TEST_BIT(task->vehicle_inhibit_flags, actor->morph.pending_form + _task_inhibit_pureform_base_bit))
             {
                 actor_type_pureform_clear_pending_form(iterator.index);
             }
@@ -593,7 +602,11 @@ void squad_handle_morph_redistribution(long squad_index, s_pureform_distribution
                                 firing_position_definition *element =
                                     (firing_position_definition *)firing_position_ref_get_definition(
                                         best_actor->firing_position_reference);
-                                if (TEST_BIT(element->flags, 5))
+                                enum
+                                {
+                                    _firing_position_flag_wall_lean_bit = 5
+                                };
+                                if (TEST_BIT(element->flags, _firing_position_flag_wall_lean_bit))
                                 {
                                     actor_set_current_firing_position(best_actor_index, FP_REF_NONE.value);
                                     best_actor->search_active = 0;

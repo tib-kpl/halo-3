@@ -1,4 +1,5 @@
 #include "tag_files/string_ids.h"
+#include "tag_files/string_id_defines.h"
 #include "simulation/simulation_watcher_types.h"
 #include "game/game_results_storage_types.h"
 #include "networking/simulation/simulation_entity_definition_types.h"
@@ -259,7 +260,7 @@ static __forceinline void simulation_view_destroy_entity_view(c_replication_enti
 static __forceinline void simulation_view_observer_channel_release(c_network_observer *observer, long index)
 {
     c_network_observer::s_channel_observer *channel_observer = &observer->m_channel_observers[index];
-    channel_observer->owner_flags &= ~(1 << 3);
+    channel_observer->owner_flags &= ~FLAG(_network_observer_owner_simulation);
 }
 
 void c_simulation_view::detach_observer_channel()
@@ -487,7 +488,7 @@ extern "C" bool simulation_view_is_session_valid(c_simulation_view *view, unsign
             full = 1;
         else
             full = 0;
-        if ((unsigned char)full == 0 || globals->options.game_mode != 1)
+        if ((unsigned char)full == 0 || globals->options.game_mode != _game_mode_campaign)
             full = 1;
         else
             full = 0;
@@ -711,7 +712,7 @@ void c_simulation_view::kill_view(e_simulation_view_reason simulation_view_reaso
     {
         set_view_establishment(_simulation_view_establishment_none, -1);
         m_death_reason = simulation_view_reason;
-        if (m_world->m_world_type == 3 && tls_game_globals()->options.game_mode == 1)
+        if (m_world->m_world_type == 3 && tls_game_globals()->options.game_mode == _game_mode_campaign)
         {
             ::network_squad_session_get_matchmaking_tip(3, m_observer_channel_index);
         }
@@ -727,7 +728,7 @@ static __forceinline bool simulation_view_get_compressed_game_state(c_simulation
 {
     if (game_state_globals.catchup_state == 3)
         return true;
-    if (game_is_cooperative())
+    if (game_is_playback())
         return saved_film_try_and_get_game_state();
     void *buffer = 0;
     unsigned long buffer_size;
@@ -743,27 +744,44 @@ bool c_simulation_view::handle_synchronous_gamestate(const s_network_message_syn
                                                      const void *chunk)
 {
     bool success = false;
+    enum e_simulation_gamestate_chunk_type
+    {
+        _simulation_gamestate_chunk_header = 0,
+        _simulation_gamestate_chunk_data = 1,
+        _simulation_gamestate_chunk_footer = 2
+    };
+    enum e_simulation_view_catchup_state
+    {
+        _simulation_view_catchup_state_none = 0,
+        _simulation_view_catchup_state_send_header = 1,
+        _simulation_view_catchup_state_receiving_chunks = 2,
+        _simulation_view_catchup_state_sending_chunks = 3,
+        _simulation_view_catchup_state_send_footer = 4,
+        _simulation_view_catchup_state_complete = 5
+    };
     if (game_state_globals.simulation_started)
     {
         switch (message->chunk_type)
         {
-        case 0:
-            if (m_world->m_world_state == 3 && m_catchup_attempt == -1)
+        case _simulation_gamestate_chunk_header:
+            if (m_world->m_world_state == _simulation_world_state_joining && m_catchup_attempt == -1)
             {
                 m_catchup_attempt = 0;
                 m_catchup_end = network_time_get();
                 m_catchup_finish_time = -1;
                 m_world->time_start(message->chunk_offset, true);
-                m_catchup_data = 2;
+                m_catchup_data = _simulation_view_catchup_state_receiving_chunks;
                 c_simulation_world *world = m_world;
                 long world_type = world->m_world_type;
-                bool immediate = world_type == 2 || world_type == 5 || world_type == 6;
+                bool immediate = world_type == _simulation_world_type_local_playback ||
+                                 world_type == _simulation_world_type_synchronous_playback_authority ||
+                                 world_type == _simulation_world_type_synchronous_playback_client;
                 if (!immediate)
                     world->time_set_immediate_update(true);
                 success = true;
             }
             break;
-        case 1:
+        case _simulation_gamestate_chunk_data:
             if (m_catchup_attempt != -1 && m_catchup_attempt == message->chunk_offset)
             {
                 long size = message->chunk_size;
@@ -779,7 +797,7 @@ bool c_simulation_view::handle_synchronous_gamestate(const s_network_message_syn
                 m_catchup_attempt = message->chunk_size + message->chunk_offset;
             }
             break;
-        case 2:
+        case _simulation_gamestate_chunk_footer:
         {
             if (m_catchup_attempt != -1)
             {
@@ -790,7 +808,7 @@ bool c_simulation_view::handle_synchronous_gamestate(const s_network_message_syn
                     if (!main_globals.gamestate_ready)
                         main_globals.gamestate_ready = true;
                     m_world->m_gamestate_received = true;
-                    m_catchup_data = 5;
+                    m_catchup_data = _simulation_view_catchup_state_complete;
                     success = true;
                     break;
                 }
@@ -884,9 +902,16 @@ extern "C" void simulation_view_send_catchup_state(c_simulation_view *view)
                 if (simulation_view_channel_get_message_space_available(view->m_channel) < minimum_space || complete)
                     break;
                 view->m_catchup_end = g_network_time_globals.enabled ? g_network_time_globals.time : GetTickCount();
+                enum
+                {
+                    _catchup_send_header = 1,
+                    _catchup_sending_chunks = 3,
+                    _catchup_send_footer = 4,
+                    _catchup_complete = 5
+                };
                 switch (view->m_catchup_data)
                 {
-                case 1:
+                case _catchup_send_header:
                 {
                     struct
                     {
@@ -899,10 +924,10 @@ extern "C" void simulation_view_send_catchup_state(c_simulation_view *view)
                     message.type = 0;
                     message.index = view->m_catchup_start;
                     view->send_message(_network_message_type_synchronous_gamestate, sizeof(message), &message, false);
-                    view->m_catchup_data = 3;
+                    view->m_catchup_data = _catchup_sending_chunks;
                     break;
                 }
-                case 3:
+                case _catchup_sending_chunks:
                 {
                     long *attempt = &view->m_catchup_attempt;
                     long offset = *attempt;
@@ -921,15 +946,15 @@ extern "C" void simulation_view_send_catchup_state(c_simulation_view *view)
                         view->m_catchup_attempt = count + view->m_catchup_attempt;
                     }
                     if (count != g_simulation_catchup_bandwidth_limit)
-                        view->m_catchup_data = 4;
+                        view->m_catchup_data = _catchup_send_footer;
                     break;
                 }
-                case 4:
+                case _catchup_send_footer:
                     view->send_message(_network_message_type_synchronous_gamestate, 16, &view->m_catchup_word0, false);
                     complete = true;
-                    view->m_catchup_data = 5;
+                    view->m_catchup_data = _catchup_complete;
                     break;
-                case 5:
+                case _catchup_complete:
                     complete = true;
                     break;
                 default:
@@ -1042,7 +1067,7 @@ extern "C" unsigned char simulation_view_set_download_bitmap(c_gui_widget *widge
     if (header && size >= 16)
     {
         c_gui_custom_bitmap_widget *bitmap =
-            (c_gui_custom_bitmap_widget *)widget->get_child_widget(_gui_bitmap_widget, 0x1029d);
+            (c_gui_custom_bitmap_widget *)widget->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, screenshots_preview));
         const char *data = (const char *)header->data;
         if (bitmap && header->data_size <= (long)((const char *)header - data + size))
             result = gui_custom_bitmap_widget_load_bitmap_from_buffer(bitmap, true, data, header->data_size, 1);
@@ -1052,9 +1077,16 @@ extern "C" unsigned char simulation_view_set_download_bitmap(c_gui_widget *widge
 
 extern "C" void gui_screen_download_widget_update(c_gui_screen_download_widget *screen)
 {
+    enum e_download_widget_state
+    {
+        _download_widget_state_stage_request = 0,
+        _download_widget_state_waiting_for_manifest = 1,
+        _download_widget_state_downloading_content = 2,
+        _download_widget_state_complete = 3
+    };
     switch (screen->m_download_state)
     {
-    case 2:
+    case _download_widget_state_downloading_content:
     {
         unsigned char success;
         const char *data;
@@ -1103,7 +1135,7 @@ extern "C" void gui_screen_download_widget_update(c_gui_screen_download_widget *
                         }
                     }
                 }
-                screen->m_download_state = 3;
+                screen->m_download_state = _download_widget_state_complete;
                 if (!success)
                     screen->transition_out_with_transition_type(0, _screen_transition_normal);
                 return;
@@ -1114,7 +1146,7 @@ extern "C" void gui_screen_download_widget_update(c_gui_screen_download_widget *
 
         break;
     }
-    case 1:
+    case _download_widget_state_waiting_for_manifest:
     {
         const char *data = 0;
         long size = 0;
@@ -1133,7 +1165,7 @@ extern "C" void gui_screen_download_widget_update(c_gui_screen_download_widget *
                 url.value.queue_type = 1;
                 url.value.service_type = 2;
                 http_buffer_downloader_set_url(&screen->m_content_downloader, &url.value);
-                screen->m_download_state = 2;
+                screen->m_download_state = _download_widget_state_downloading_content;
                 return;
             }
         }
@@ -1142,7 +1174,7 @@ extern "C" void gui_screen_download_widget_update(c_gui_screen_download_widget *
 
         break;
     }
-    case 0:
+    case _download_widget_state_stage_request:
     {
         c_static_string<256> name;
         s_simulation_view_download_url url;
@@ -1153,7 +1185,7 @@ extern "C" void gui_screen_download_widget_update(c_gui_screen_download_widget *
         url.value.queue_type = 1;
         url.value.service_type = 2;
         http_buffer_downloader_set_url(&screen->m_manifest_downloader, &url.value);
-        screen->m_download_state = 1;
+        screen->m_download_state = _download_widget_state_waiting_for_manifest;
 
         return;
     }
@@ -1163,7 +1195,7 @@ extern "C" void gui_screen_download_widget_update(c_gui_screen_download_widget *
     e_controller_index controller = screen->get_any_responding_controller();
     g_gui_error_manager.post_error_with_custom_message(STRING_ID(gui_alert, online_files_failed_to_preview_screenshot),
                                                        0, 0, controller, false, true);
-    screen->m_download_state = 3;
+    screen->m_download_state = _download_widget_state_complete;
     screen->transition_out_with_transition_type(0, _screen_transition_normal);
 }
 

@@ -1,7 +1,7 @@
 #ifndef INCLUDE_PHYS_FAKE_RIGID_BODY_DEACTIVATOR_H
 #define INCLUDE_PHYS_FAKE_RIGID_BODY_DEACTIVATOR_H
 
-// hkFakeRigidBodyDeactivator, defined in tu/hkdynamics/hkFakeRigidBodyDeactivator.cpp.
+// hkFakeRigidBodyDeactivator, defined in third_party/havok/hkdynamics/hkFakeRigidBodyDeactivator.cpp.
 
 #include "phys/phys_dynamics.h"
 

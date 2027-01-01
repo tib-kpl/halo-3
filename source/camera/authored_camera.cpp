@@ -53,7 +53,7 @@ void c_authored_camera::update(long user_index, float elapsed_time, s_observer_c
 {
     bool sub_camera_active = false;
     bool sub_camera_following = false;
-    if (TEST_BIT(g_saved_film_timer_globals.replay_flags, 0))
+    if (TEST_BIT(g_saved_film_timer_globals.replay_flags, _saved_film_replay_flag_authored_camera_active_bit))
     {
         s_film_replay_metadata metadata = g_saved_film_timer_globals.replay_metadata;
         long unit_index = -1;
@@ -61,7 +61,7 @@ void c_authored_camera::update(long user_index, float elapsed_time, s_observer_c
         {
             long absolute_player_index = g_saved_film_timer_globals.replay_metadata.player_index;
             player_datum *player = authored_camera_player_try_and_get_absolute(absolute_player_index);
-            if (player && !TEST_BIT(player->flags, 1))
+            if (player && !TEST_BIT(player->flags, _player_left_game_bit))
             {
                 players_set_local_player(user_index, authored_camera_player_index_from_absolute(absolute_player_index));
                 unit_index = player->unit_index;
@@ -95,7 +95,7 @@ void c_authored_camera::update(long user_index, float elapsed_time, s_observer_c
             }
             command->timer = (unit_index == -1) ? 0.033333335f : 0.0f;
             sub_camera_following = following;
-            command->flags = 0x801;
+            command->flags = (1 << _observer_command_valid_bit) | (1 << _observer_command_custom_fov_bit);
         }
     }
     m_sub_camera_active = sub_camera_active;

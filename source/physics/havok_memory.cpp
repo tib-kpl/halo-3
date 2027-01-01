@@ -450,7 +450,6 @@ void *havok_thread_memory_allocate_chunk(int size, phys_memory_class memory_clas
 }
 
 #if defined(__clang__)
-// Port-only: March bodies are ASSERT("unreachable") (physics\havok_memory.cpp:513/561); the
 // linker folds both into the shared trap at 0x1b65a8. The Xbox caller (hkWindowsMalloc/
 // hkWindowsFree in native hkMemory.obj) binds the tag-absolute: a native definition would drop
 // as a fold and strand it (LNK2001). The PC link needs bodies from source; they trap, matching

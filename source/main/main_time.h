@@ -4,6 +4,8 @@
 bool main_time_is_throttled();
 void main_time_globals_post_copy_update(void *allocation);
 void main_time_reset();
+void main_time_save_qpc_anchor(__int64 *out_last, __int64 *out_deadline, unsigned long *out_rate);
+void main_time_restore_qpc_anchor(__int64 last, __int64 deadline, unsigned long rate);
 void main_time_restore(long saved_time);
 int rasterizer_get_refresh_rate();
 void __tls_set_g_main_time_globals_allocator(void *allocator);

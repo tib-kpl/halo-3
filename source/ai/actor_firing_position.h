@@ -14,6 +14,41 @@
 
 struct firing_position_definition;
 
+enum e_firing_position_corner_type
+{
+    _firing_position_corner_none = 0,
+    _firing_position_corner_left = 1,
+    _firing_position_corner_right = 2,
+    _firing_position_corner_open = 3
+};
+
+enum e_firing_position_area_type
+{
+    _firing_position_area_normal = 0,
+    _firing_position_area_primary = 1,
+    _firing_position_area_special = 2
+};
+
+enum e_firing_position_context_type
+{
+    _firing_position_context_attack = 0,
+    _firing_position_context_cover = 1,
+    _firing_position_context_hide = 2,
+    _firing_position_context_guard = 3,
+    _firing_position_context_retreat = 4,
+    _firing_position_context_search = 5,
+    _firing_position_context_flank = 6
+};
+
+enum e_actor_estimate_position_type
+{
+    _actor_estimate_position_standing = 1,
+    _actor_estimate_position_crouching = 2,
+    _actor_estimate_position_directed = 3,
+    _actor_estimate_position_default = 4,
+    _actor_estimate_position_weapon = 5
+};
+
 // Combat tests and evaluation state for selecting an actor's firing position.
 struct actor_firing_position_combat_test
 {
@@ -115,7 +150,7 @@ struct firing_position_evaluation_context
     bool negative;
     union
     {
-        real_vector3d target_hint_vector; // (March asserts it is zero or unit length)
+        real_vector3d target_hint_vector;
         real_point3d target_hint_position; // Target point for stalking and charge recovery.
     };
     bool post_evaluation_result;
@@ -124,7 +159,7 @@ struct firing_position_evaluation_context
     long maximum_distance;
     bool former_enabled;
     bool former_strongly;
-    firing_position_ref former_position_index; // (March asserts evaluation_context->former_position_index)
+    firing_position_ref former_position_index;
     bool include_current_position;
     char pad793[0x7bc - 0x793];
     bool prefer_flags;
@@ -207,7 +242,7 @@ void firing_position_compute_line_of_sight(long actor_index, firing_position_eva
 void runtime_firing_position_setup_cornering_info(long actor_index, firing_position *position,
                                                   firing_position_evaluation_context *context);
 
-// Data defined in tu/ailibxbox/actor_firing_position.cpp that other units use.
+// Data defined in source/ai/actor_firing_position.cpp that other units use.
 extern firing_position_definition global_current_firing_position_definition;
 extern "C" bool g_current_firing_position_valid;
 

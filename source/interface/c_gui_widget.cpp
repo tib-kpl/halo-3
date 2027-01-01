@@ -324,7 +324,6 @@ bool c_gui_widget::get_enabled() const
     return m_enabled;
 }
 
-// March c_gui_widget.obj 0x8369c598 (/Od returns constant 0): the base string lookup never resolves.
 bool c_gui_widget::get_string_by_string_id(long string_identifier, c_static_wchar_string<1024> *buffer)
 {
     return false;
@@ -898,17 +897,25 @@ void c_gui_widget::assemble_render_data(s_gui_widget_render_data *render_data, c
         }
         screen = parent;
     }
+    enum
+    {
+        _gui_widget_render_in_screenshot_bit = 5,
+    };
     if (screen_flag)
-        layout->flags |= 32;
+        layout->flags |= FLAG(_gui_widget_render_in_screenshot_bit);
     else
-        layout->flags &= ~32;
+        layout->flags &= ~FLAG(_gui_widget_render_in_screenshot_bit);
 }
 
 extern "C" void gui_widget_render_data(long user_index, const s_gui_widget_render_data *render_data,
                                        const rectangle2d *window_bounds, bool is_screenshot)
 {
+    enum
+    {
+        _gui_widget_render_in_screenshot_bit = 5,
+    };
     bool render = true;
-    bool render_in_screenshot = ((render_data->flags >> 5) & 1) != 0;
+    bool render_in_screenshot = TEST_BIT(render_data->flags, _gui_widget_render_in_screenshot_bit);
     if (is_screenshot && !render_in_screenshot)
         render = false;
 
@@ -1409,31 +1416,31 @@ void scale_and_position_rectangle_for_display_resolution(e_gui_widget_type widge
 
     switch (anchoring)
     {
-    case 2:
+    case _widget_anchoring_top:
         y_offset += rectangle->y0 - scaled_rectangle.y0;
         break;
-    case 3:
+    case _widget_anchoring_bottom:
         y_offset += rectangle->y1 - scaled_rectangle.y1;
         break;
-    case 4:
+    case _widget_anchoring_left:
         x_offset += rectangle->x0 - scaled_rectangle.x0;
         break;
-    case 5:
+    case _widget_anchoring_right:
         x_offset += rectangle->x1 - scaled_rectangle.x1;
         break;
-    case 6:
+    case _widget_anchoring_top_left:
         x_offset += rectangle->x0 - scaled_rectangle.x0;
         y_offset += rectangle->y0 - scaled_rectangle.y0;
         break;
-    case 7:
+    case _widget_anchoring_top_right:
         x_offset += rectangle->x1 - scaled_rectangle.x1;
         y_offset += rectangle->y0 - scaled_rectangle.y0;
         break;
-    case 8:
+    case _widget_anchoring_bottom_right:
         x_offset += rectangle->x1 - scaled_rectangle.x1;
         y_offset += rectangle->y1 - scaled_rectangle.y1;
         break;
-    case 9:
+    case _widget_anchoring_bottom_left:
         x_offset += rectangle->x0 - scaled_rectangle.x0;
         y_offset += rectangle->y1 - scaled_rectangle.y1;
         break;
@@ -1452,43 +1459,43 @@ extern "C" void gui_widget_get_anchor_offset(c_gui_widget *widget, unsigned long
     float half_height = height * 0.5f;
     switch (anchoring)
     {
-    case 0:
+    case _widget_anchoring_none:
         offset->x = 0.0f;
         offset->y = 0.0f;
         break;
-    case 1:
+    case _widget_anchoring_center:
         offset->x = half_width;
         offset->y = half_height;
         break;
-    case 2:
+    case _widget_anchoring_top:
         offset->x = half_width;
         offset->y = 0.0f;
         break;
-    case 3:
+    case _widget_anchoring_bottom:
         offset->x = half_width;
         offset->y = height;
         break;
-    case 4:
+    case _widget_anchoring_left:
         offset->x = 0.0f;
         offset->y = half_height;
         break;
-    case 5:
+    case _widget_anchoring_right:
         offset->x = width;
         offset->y = half_height;
         break;
-    case 6:
+    case _widget_anchoring_top_left:
         offset->x = 0.0f;
         offset->y = 0.0f;
         break;
-    case 7:
+    case _widget_anchoring_top_right:
         offset->x = width;
         offset->y = 0.0f;
         break;
-    case 8:
+    case _widget_anchoring_bottom_right:
         offset->x = width;
         offset->y = height;
         break;
-    case 9:
+    case _widget_anchoring_bottom_left:
         offset->x = 0.0f;
         offset->y = height;
         break;
@@ -2004,14 +2011,30 @@ extern "C" void gui_widget_apply_animation_state(c_gui_widget *widget, e_animati
     long active_components = 0;
     if (animation_definition != NULL)
     {
-        for (long component_index = 0; component_index < 7; component_index++)
+        enum e_widget_animation_component
+        {
+            _widget_animation_component_color = 0,
+            _widget_animation_component_position = 1,
+            _widget_animation_component_scale = 2,
+            _widget_animation_component_rotation = 3,
+            _widget_animation_component_rotation_origin = 4,
+            _widget_animation_component_bitmap = 5,
+            _widget_animation_component_display = 6,
+            k_widget_animation_component_count = 7
+        };
+        enum e_widget_component_animation_flags
+        {
+            _widget_component_animation_looping_flag = 1,
+            _widget_component_animation_ping_pong_flag = 2
+        };
+        for (long component_index = 0; component_index < k_widget_animation_component_count; component_index++)
         {
             bool component_finished = true;
             const s_widget_component_animation_definition *component;
             long keyframe_size;
             switch (component_index)
             {
-            case 0:
+            case _widget_animation_component_color:
                 if (animation_definition->color.index != -1)
                     component = (const s_widget_component_animation_definition *)tag_get(
                         animation_definition->color.group, animation_definition->color.index);
@@ -2019,7 +2042,7 @@ extern "C" void gui_widget_apply_animation_state(c_gui_widget *widget, e_animati
                     component = NULL;
                 keyframe_size = 32;
                 break;
-            case 1:
+            case _widget_animation_component_position:
                 if (animation_definition->position.index != -1)
                     component = (const s_widget_component_animation_definition *)tag_get(
                         animation_definition->position.group, animation_definition->position.index);
@@ -2027,7 +2050,7 @@ extern "C" void gui_widget_apply_animation_state(c_gui_widget *widget, e_animati
                     component = NULL;
                 keyframe_size = 28;
                 break;
-            case 2:
+            case _widget_animation_component_scale:
                 if (animation_definition->scale.index != -1)
                     component = (const s_widget_component_animation_definition *)tag_get(
                         animation_definition->scale.group, animation_definition->scale.index);
@@ -2035,7 +2058,7 @@ extern "C" void gui_widget_apply_animation_state(c_gui_widget *widget, e_animati
                     component = NULL;
                 keyframe_size = 36;
                 break;
-            case 3:
+            case _widget_animation_component_rotation:
                 if (animation_definition->rotation.index != -1)
                     component = (const s_widget_component_animation_definition *)tag_get(
                         animation_definition->rotation.group, animation_definition->rotation.index);
@@ -2043,7 +2066,7 @@ extern "C" void gui_widget_apply_animation_state(c_gui_widget *widget, e_animati
                     component = NULL;
                 keyframe_size = 32;
                 break;
-            case 4:
+            case _widget_animation_component_rotation_origin:
                 if (animation_definition->rotation_origin.index != -1)
                     component = (const s_widget_component_animation_definition *)tag_get(
                         animation_definition->rotation_origin.group, animation_definition->rotation_origin.index);
@@ -2051,7 +2074,7 @@ extern "C" void gui_widget_apply_animation_state(c_gui_widget *widget, e_animati
                     component = NULL;
                 keyframe_size = 24;
                 break;
-            case 5:
+            case _widget_animation_component_bitmap:
                 if (animation_definition->bitmap.index != -1)
                     component = (const s_widget_component_animation_definition *)tag_get(
                         animation_definition->bitmap.group, animation_definition->bitmap.index);
@@ -2059,7 +2082,7 @@ extern "C" void gui_widget_apply_animation_state(c_gui_widget *widget, e_animati
                     component = NULL;
                 keyframe_size = 20;
                 break;
-            case 6:
+            case _widget_animation_component_display:
                 if (animation_definition->display.index != -1)
                     component = (const s_widget_component_animation_definition *)tag_get(
                         animation_definition->display.group, animation_definition->display.index);
@@ -2081,8 +2104,8 @@ extern "C" void gui_widget_apply_animation_state(c_gui_widget *widget, e_animati
             long animation_time = (long)(current_milliseconds - start_time);
             long loop_count = period > 0 ? animation_time / period : 0;
             long keyframe_count = component->keyframe_count;
-            bool looping = (component->flags & 1) != 0;
-            bool ping_pong = (!looping && (component->flags & 2) != 0) ? true : false;
+            bool looping = (component->flags & _widget_component_animation_looping_flag) != 0;
+            bool ping_pong = (!looping && (component->flags & _widget_component_animation_ping_pong_flag) != 0) ? true : false;
             bool play_once = (!looping && !ping_pong) ? true : false;
             long direction = ping_pong ? ((loop_count & 1) ? -1 : 1) : 1;
             if (play_once)
@@ -2155,37 +2178,37 @@ extern "C" void gui_widget_apply_animation_state(c_gui_widget *widget, e_animati
 
             switch (component_index)
             {
-            case 0:
+            case _widget_animation_component_color:
                 gui_widget_apply_color_animation(transform, progress, combine_states,
                                                  (const s_gui_color_keyframe *)keyframes[0],
                                                  (const s_gui_color_keyframe *)keyframes[1], function);
                 break;
-            case 1:
+            case _widget_animation_component_position:
                 gui_widget_apply_position_animation(transform, progress, combine_states, aspect_ratio_scale,
                                                     (const s_gui_position_keyframe *)keyframes[0],
                                                     (const s_gui_position_keyframe *)keyframes[1], function);
                 break;
-            case 2:
+            case _widget_animation_component_scale:
                 gui_widget_apply_scale_animation(widget, transform, progress, combine_states,
                                                  (const s_gui_scale_keyframe *)keyframes[0],
                                                  (const s_gui_scale_keyframe *)keyframes[1], function);
                 break;
-            case 3:
+            case _widget_animation_component_rotation:
                 gui_widget_apply_rotation_animation(widget, transform, progress, combine_states,
                                                     (const s_gui_rotation_keyframe *)keyframes[0],
                                                     (const s_gui_rotation_keyframe *)keyframes[1], function);
                 break;
-            case 4:
+            case _widget_animation_component_rotation_origin:
                 gui_widget_animate_rotation_origin(transform, progress, combine_states,
                                                    (const s_gui_texture_offset_keyframe *)keyframes[0],
                                                    (const s_gui_texture_offset_keyframe *)keyframes[1], function);
                 break;
-            case 5:
+            case _widget_animation_component_bitmap:
                 gui_widget_animate_bitmap(transform, progress, combine_states,
                                           (const s_gui_bitmap_keyframe *)keyframes[0],
                                           (const s_gui_bitmap_keyframe *)keyframes[1], function);
                 break;
-            case 6:
+            case _widget_animation_component_display:
                 transform->font = PIN(keyframes[0]->anchoring, 0, 10);
                 break;
             default:

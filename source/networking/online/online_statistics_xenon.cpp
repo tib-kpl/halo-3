@@ -534,18 +534,18 @@ e_online_stats_query_status online_stats_query_get_status(long user_index)
     e_online_stats_query_status result = _online_stats_query_status_none;
     switch (task_state)
     {
-    case 1:
-    case 2:
-    case 3:
+    case _overlapped_task_state_starting:
+    case _overlapped_task_state_pending:
+    case _overlapped_task_state_completing:
         result = _online_stats_query_status_pending;
         break;
-    case 4:
+    case _overlapped_task_state_success:
         result = _online_stats_query_status_success;
         break;
-    case 5:
+    case _overlapped_task_state_failure:
         result = _online_stats_query_status_failure;
         break;
-    case 0:
+    case _overlapped_task_state_none:
         result = _online_stats_query_status_none;
         break;
     default:

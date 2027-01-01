@@ -421,8 +421,8 @@ void c_gui_screen_scoreboard::post_initialize()
         in_progress = true;
     if (in_progress)
     {
-        if (globals->options.game_mode == 2)
-            set_scoreboard_mode((e_scoreboard_mode)(((unsigned char)game_is_cooperative() != 0) + 1));
+        if (globals->options.game_mode == _game_mode_multiplayer)
+            set_scoreboard_mode((e_scoreboard_mode)(((unsigned char)game_is_playback() != 0) + 1));
         else
             set_scoreboard_mode(_scoreboard_mode_session_playing);
     }
@@ -461,7 +461,7 @@ void c_gui_screen_scoreboard::translate_widget_recursive(c_gui_widget *gui_widge
 extern "C" bool gui_screen_scoreboard_is_starting_up(long mode)
 {
     bool campaign = mode == 1 || mode == 2;
-    bool starting_up = campaign && simulation_starting_up() && tls_game_globals()->options.game_mode == 2;
+    bool starting_up = campaign && game_in_progress() && tls_game_globals()->options.game_mode == _game_mode_multiplayer;
     return starting_up;
 }
 
@@ -546,7 +546,7 @@ bool c_gui_screen_scoreboard::is_scoreboard_displayed(e_controller_index control
 static __forceinline bool gui_screen_scoreboard_coop_message_wanted(void)
 {
     bool result = false;
-    if (game_is_cooperative())
+    if (game_is_playback())
     {
         long limit = saved_film_get_target_tick();
         if (limit != -1 && saved_film_scoreboard_playback_tick() < limit)
@@ -746,7 +746,7 @@ static __forceinline c_game_variant *gui_screen_scoreboard_get_multiplayer_varia
 {
     c_game_variant *variant = 0;
     game_options *options = gui_screen_scoreboard_get_options();
-    if (options->game_mode == 2)
+    if (options->game_mode == _game_mode_multiplayer)
         variant = &options->game_variant;
     return variant;
 }
@@ -754,7 +754,7 @@ static __forceinline s_scoreboard_round_limit gui_screen_scoreboard_current_roun
 {
     game_options *options = gui_screen_scoreboard_get_options();
     c_game_variant *variant = &options->game_variant;
-    if (options->game_mode != 2)
+    if (options->game_mode != _game_mode_multiplayer)
         variant = 0;
     s_scoreboard_round_limit rounds = {variant->round_limit};
     return rounds;
@@ -1312,8 +1312,8 @@ void c_gui_scoreboard_data::update_for_scoreboard_mode(bool teams, bool round)
             long session_player_index = scoreboard_get_session_player_index(&player->player_identifier);
             if (player_data->host.team_index != -1)
             {
-                bool is_dead = !TEST_BIT(player->flags, 3) && player->unit_index == -1 && simulation_starting_up() &&
-                               !scoreboard_game_is_finished() && !simulation_is_pending_start() &&
+                bool is_dead = !TEST_BIT(player->flags, _player_initial_spawn_bit) && player->unit_index == -1 &&
+                               game_in_progress() && !scoreboard_game_is_finished() && !simulation_starting_up() &&
                                game_engine_in_round();
                 long player_index = iterator.get_index();
                 if (round)
@@ -1362,7 +1362,8 @@ void c_gui_scoreboard_data::update_for_scoreboard_mode(bool teams, bool round)
                                                 player_data->client.appearance.primary_color,
                                                 player_data->host.team_index, game_engine_has_teams(), -1, 0, -1,
                                                 place_string.get_string(), score_string.get_string(),
-                                                round_score_string.get_string(), is_dead, TEST_BIT(player->flags, 1));
+                                                round_score_string.get_string(), is_dead,
+                                                TEST_BIT(player->flags, _player_left_game_bit));
                 }
             }
         }
@@ -1486,20 +1487,28 @@ void c_gui_screen_scoreboard::update_button_key()
     long default_button_key;
     if (game_is_scoreboard_blocked(&pause_reason))
     {
+        enum e_scoreboard_block_reason
+        {
+            _scoreboard_block_reason_start_game = 1,
+            _scoreboard_block_reason_end_game = 2,
+            _scoreboard_block_reason_selecting_new_host = 3,
+            _scoreboard_block_reason_connecting_new_host = 4,
+            _scoreboard_block_reason_end_game_alternate = 5
+        };
         default_button_key = _scoreboard_string_button_key_empty;
         switch (pause_reason)
         {
-        case 1:
+        case _scoreboard_block_reason_start_game:
             gui_screen_widget_set_display_group(screen, 1, _scoreboard_string_scoreboard_busy_start_game);
             return;
-        case 3:
+        case _scoreboard_block_reason_selecting_new_host:
             gui_screen_widget_set_display_group(screen, 1, _scoreboard_string_scoreboard_busy_selecting_new_host);
             return;
-        case 4:
+        case _scoreboard_block_reason_connecting_new_host:
             gui_screen_widget_set_display_group(screen, 1, _scoreboard_string_scoreboard_busy_connecting_new_host);
             return;
-        case 2:
-        case 5:
+        case _scoreboard_block_reason_end_game:
+        case _scoreboard_block_reason_end_game_alternate:
             gui_screen_widget_set_display_group(screen, 1, _scoreboard_string_scoreboard_busy_end_game);
             return;
         default:

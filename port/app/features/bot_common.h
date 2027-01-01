@@ -1,5 +1,5 @@
-#ifndef PORT_PROBE_EXTRA_BOT_COMMON_H
-#define PORT_PROBE_EXTRA_BOT_COMMON_H
+#ifndef PORT_APP_BOT_COMMON_H
+#define PORT_APP_BOT_COMMON_H
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -126,4 +126,4 @@ static inline long bot_find_named_object(const char *substr, char *matched_name,
     return found;
 }
 
-#endif // PORT_PROBE_EXTRA_BOT_COMMON_H
+#endif // PORT_APP_BOT_COMMON_H

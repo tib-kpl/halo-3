@@ -41,7 +41,6 @@ class c_rasterizer_texture_ref;
 extern "C" void *rasterizer_texture_lock_bits(const c_rasterizer_texture_ref &texture_ref, int overwrite, long *pitch);
 
 // The draw string the simple debug font renders through: characters collect in a
-// buffer that flushes to simple_font_render_text. March has no such class.
 class c_simple_font_draw_string : public c_draw_string
 {
 public:

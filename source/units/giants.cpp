@@ -43,6 +43,7 @@
 #include "units/unit_types.h"
 #include "memory/tls_globals.h"
 #include "objects/object_definitions.h"
+#include "objects/object_pathfinding_policy_types.h"
 #include "models/model_types.h"
 #include "physics/collision_types.h"
 #include "units/slider_target_position_types.h"
@@ -170,19 +171,19 @@ void giant_place(long giant_index, s_scenario_giant *scenario_giant)
     short policy;
     switch (scenario_giant->pathfinding_policy)
     {
-    case 0:
-    case 1:
-    case 2:
-    case 4:
-        policy = 3;
+    case _scenario_pathfinding_policy_tag_default:
+    case _scenario_pathfinding_policy_dynamic:
+    case _scenario_pathfinding_policy_cut_out:
+    case _scenario_pathfinding_policy_none:
+        policy = _object_pathfinding_policy_none;
         break;
-    case 3:
-        policy = 1;
+    case _scenario_pathfinding_policy_standard:
+        policy = _object_pathfinding_policy_static;
         break;
     }
-    if (policy == 1)
+    if (policy == _object_pathfinding_policy_static)
     {
-        giant->object.object_flags |= 1 << 22;
+        giant->object.object_flags |= 1 << _object_data_flag_22;
         object_refresh_reference_frames(giant_index);
     }
     object_update_collision_culling(giant_index);
@@ -242,7 +243,7 @@ bool giant_update(long giant_index)
                     *object_flags |= 1;
                     object->giant_flags |= 4;
                     unsigned long *object_unit_flags = &object->unit.unit_flags;
-                    *object_unit_flags |= 0x400000;
+                    *object_unit_flags |= (1UL << _unit_flag_crouching);
                     break;
                 }
                 if ((object->unit.control_flags & 1) != 0)
@@ -254,7 +255,7 @@ bool giant_update(long giant_index)
                 *object_flags &= ~1UL;
                 object->giant_flags |= 4;
                 unsigned long *object_unit_flags = &object->unit.unit_flags;
-                *object_unit_flags &= ~0x400000UL;
+                *object_unit_flags &= ~(1UL << _unit_flag_crouching);
             }
         }
         else
@@ -474,7 +475,7 @@ bool giant_find_ground_point(long giant_index, union real_point3d const *foot_po
 
 static __forceinline short giants_game_difficulty_level_get(void)
 {
-    return game_globals->options.game_mode == 1 ? game_globals->options.campaign_difficulty_level : 1;
+    return game_globals->options.game_mode == _game_mode_campaign ? game_globals->options.campaign_difficulty_level : 1;
 }
 
 // the giant's variant scale: by difficulty while its state is 2, or its mixing board slider's move while it is 3
@@ -1175,16 +1176,22 @@ bool giant_handle_motor_update(long giant_index, bool update_node_matrices)
         reconnected = true;
     }
     s_giant_datum *giant = (s_giant_datum *)object;
+    enum e_giant_runtime_flags
+    {
+        _giant_runtime_flag_pending_update_bit = 4,
+        _giant_runtime_flag_rebuilding_havok_bit = 6,
+        _giant_runtime_flag_havok_rebuilt_bit = 7
+    };
     unsigned long *flags = &giant->giant_flags;
-    *flags &= ~0x10UL;
-    if (flag_test(giant->giant_flags, 6L))
+    *flags &= ~FLAG(_giant_runtime_flag_pending_update_bit);
+    if (flag_test(giant->giant_flags, _giant_runtime_flag_rebuilding_havok_bit))
     {
         giant->havok_rebuild_ticks = (unsigned char)MIN(giant->havok_rebuild_ticks + 1, 254);
         float rebuild_time = (float)TLS_GAME_TIME_GLOBALS->ticks_per_second * 0.7f + 0.5f;
         long rebuild_tick = (long)rebuild_time;
         if (giant->havok_rebuild_ticks == rebuild_tick)
         {
-            *flags |= 0x80;
+            *flags |= FLAG(_giant_runtime_flag_havok_rebuilt_bit);
             havok_object_rebuild(giant_index, 0);
             if (object_early_mover_local_space_index(giant_index) != -1)
             {

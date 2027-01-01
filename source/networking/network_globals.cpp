@@ -15,6 +15,7 @@
 #include "memory/static_arrays.h"
 #include "simulation/simulation.h"
 #include "cseries/async_xoverlapped.h"
+#include "cseries/async_xoverlapped_types.h"
 #include "cseries/async_xoverlapped_memory.h"
 #include "cseries/async_xoverlapped_allocation.h"
 #include "networking/logic/network_bandwidth.h"
@@ -116,9 +117,6 @@
 #include "networking/logic/network_leaderboard_globals_types.h"
 #include "networking/messages/network_messages_session_parameters.h"
 #include "networking/messages/network_messages_synchronous_results.h"
-// Tail 0x828c446c..0x828c4470 unpooled: g_webstats_enabled is defined
-// native-extern in network_webstats.cpp (shared ranges forbid native
-// storage); wpl places it by name via data-owners.tsv.
 
 struct s_online_session_manager_globals;
 
@@ -209,7 +207,7 @@ void network_send(void)
         {
             c_simulation_world *session = simulation_globals_get()->world;
             long mode = session->m_world_type;
-            if (mode != 0 && simulation_starting_up() && network_send_mode_is_custom(mode) &&
+            if (mode != 0 && game_in_progress() && network_send_mode_is_custom(mode) &&
                 network_send_mode_allows_object(mode))
                 session->m_distributed_world->m_entity_database.process_pending_updates();
         }
@@ -497,15 +495,15 @@ extern "C" void network_update(void)
         {
             switch (g_online_arbitration_globals.registration->get_task_state())
             {
-            case 0:
-            case 5:
+            case _overlapped_task_state_none:
+            case _overlapped_task_state_failure:
                 network_arbitration_globals.status = 3;
                 break;
-            case 1:
-            case 2:
-            case 3:
+            case _overlapped_task_state_starting:
+            case _overlapped_task_state_pending:
+            case _overlapped_task_state_completing:
                 break;
-            case 4:
+            case _overlapped_task_state_success:
                 network_arbitration_globals.status =
                     2 + !online_arbitration_registration_get_result(&network_arbitration_globals.result);
                 break;

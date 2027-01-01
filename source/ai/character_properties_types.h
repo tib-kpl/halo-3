@@ -4,6 +4,39 @@
 #include <stddef.h>
 #include "tag_files/tag_types.h"
 
+enum e_character_movement_flags
+{
+    _character_movement_flag_danger_crouch_allow_movement_bit = 0,
+    _character_movement_flag_no_side_step_bit = 1,
+    _character_movement_flag_prefer_to_combat_near_friends_bit = 2,
+    _character_movement_flag_hop_to_cover_path_segments_bit = 3,
+    _character_movement_flag_combat_jump_bit = 4,
+    _character_movement_flag_infinite_jump_bit = 5,
+    _character_movement_flag_perch_bit = 6,
+    _character_movement_flag_climb_bit = 7,
+    _character_movement_flag_prefer_wall_movement_bit = 8,
+    _character_movement_flag_has_flying_mode_bit = 9,
+    _character_movement_flag_disallow_crouch_in_combat_bit = 10,
+    _character_movement_flag_air_area_allowed_bit = 12,
+    _character_movement_flag_allow_air_charge_bit = 13,
+    _character_movement_flag_allow_unseen_firing_position_bit = 14,
+
+    _character_movement_flag_danger_crouch_allow_movement = 1 << _character_movement_flag_danger_crouch_allow_movement_bit,
+    _character_movement_flag_no_side_step = 1 << _character_movement_flag_no_side_step_bit,
+    _character_movement_flag_prefer_to_combat_near_friends = 1 << _character_movement_flag_prefer_to_combat_near_friends_bit,
+    _character_movement_flag_hop_to_cover_path_segments = 1 << _character_movement_flag_hop_to_cover_path_segments_bit,
+    _character_movement_flag_combat_jump = 1 << _character_movement_flag_combat_jump_bit,
+    _character_movement_flag_infinite_jump = 1 << _character_movement_flag_infinite_jump_bit,
+    _character_movement_flag_perch = 1 << _character_movement_flag_perch_bit,
+    _character_movement_flag_climb = 1 << _character_movement_flag_climb_bit,
+    _character_movement_flag_prefer_wall_movement = 1 << _character_movement_flag_prefer_wall_movement_bit,
+    _character_movement_flag_has_flying_mode = 1 << _character_movement_flag_has_flying_mode_bit,
+    _character_movement_flag_disallow_crouch_in_combat = 1 << _character_movement_flag_disallow_crouch_in_combat_bit,
+    _character_movement_flag_air_area_allowed = 1 << _character_movement_flag_air_area_allowed_bit,
+    _character_movement_flag_allow_air_charge = 1 << _character_movement_flag_allow_air_charge_bit,
+    _character_movement_flag_allow_unseen_firing_position = 1 << _character_movement_flag_allow_unseen_firing_position_bit
+};
+
 // Character movement and melee charge settings.
 struct character_movement_properties
 {

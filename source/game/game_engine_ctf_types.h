@@ -5,9 +5,7 @@
 #include "cseries/cseries_types.h"
 #include "math/real_math_types.h"
 
-// Element of the scenario spawn data's static respawn/initial spawn zone blocks. Field names follow the tag layout
-// (https://github.com/TheGuardians/TagTool/blob/master/TagTool/Tags/Definitions/Scenario.cs, StaticSpawnZone);
-// March c_ctf_engine::static_spawn_zone_is_valid_for_player reads flags.
+// Element of the scenario spawn data's static respawn/initial spawn zone blocks.
 struct s_static_spawn_zone
 {
     string_id name;

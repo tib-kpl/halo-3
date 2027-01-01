@@ -80,7 +80,7 @@ static __forceinline void game_engine_player_about_to_spawn(long player_index) {
 static __forceinline const c_game_variant *juggernaut_current_game_variant()
 {
     s_game_options *options = &tls_game_globals()->options;
-    return options->game_mode == 2 ? &options->game_variant : 0;
+    return options->game_mode == _game_mode_multiplayer ? &options->game_variant : 0;
 }
 namespace
 {
@@ -100,7 +100,7 @@ static __forceinline bool juggernaut_game_is_predicted()
 {
     game_globals_storage *globals = tls_game_globals();
     bool result = false;
-    if (globals->options.simulation_type == 4)
+    if (globals->options.simulation_type == _game_simulation_distributed_client)
         result = true;
     return result;
 }
@@ -180,7 +180,7 @@ bool c_juggernaut_engine::initialize_for_new_round() const
     get_juggernaut_spawn_state()->areas.initialize(0x440, 0x10000, _multiplayer_team_designator_none);
 
     bool simulation_is_4 = false;
-    if (tls_game_globals()->options.simulation_type == 4)
+    if (tls_game_globals()->options.simulation_type == _game_simulation_distributed_client)
         simulation_is_4 = true;
     if (!simulation_is_4)
     {
@@ -346,7 +346,7 @@ void c_juggernaut_engine::update() const
 
     long zero = 0;
     bool predicted = zero;
-    if (tls_game_globals()->options.simulation_type == 4)
+    if (tls_game_globals()->options.simulation_type == _game_simulation_distributed_client)
         predicted = true;
     if (predicted)
         return;
@@ -354,7 +354,8 @@ void c_juggernaut_engine::update() const
     if (tls_game_engine_globals()->juggernaut().player_index != -1)
     {
         if (!datum_try_and_get(tls_player_data(), tls_game_engine_globals()->juggernaut().player_index) ||
-            (juggernaut_player_get(tls_game_engine_globals()->juggernaut().player_index)->flags & 2) != 0)
+            (juggernaut_player_get(tls_game_engine_globals()->juggernaut().player_index)->flags &
+             (1 << _player_left_game_bit)) != 0)
         {
             tls_game_engine_globals()->juggernaut().player_index = -1;
             simulation_action_game_engine_globals_update(64);
@@ -401,7 +402,7 @@ void c_juggernaut_engine::update() const
         int lone_player_index = *juggernaut_player_index_ptr;
         bool lone_juggernaut_exists =
             lone_player_index != -1 && tls_game_engine_globals()->juggernaut().state_status == 0;
-        if (lone_juggernaut_exists && simulation_starting_up())
+        if (lone_juggernaut_exists && game_in_progress())
         {
             bool lone_juggernaut = true;
             {
@@ -492,6 +493,14 @@ void c_juggernaut_engine::build_simulation_baseline(long state_data_size, void *
     build_global_baseline(&snapshot->base);
 }
 
+enum e_juggernaut_simulation_update_flags
+{
+    _juggernaut_update_base_mask = 0x3f,
+    _juggernaut_update_player_index_mask = 1 << 6,
+    _juggernaut_update_state_word_mask = 1 << 7,
+    _juggernaut_update_state_byte_mask = 1 << 8,
+};
+
 void c_juggernaut_engine::build_simulation_update(unsigned long *update_flags, long player_index, void *state) const
 {
     s_juggernaut_simulation_state *snapshot = (s_juggernaut_simulation_state *)state;
@@ -503,38 +512,38 @@ void c_juggernaut_engine::build_simulation_update(unsigned long *update_flags, l
     unsigned int base_changed;
     changed = 0;
     base_changed = changed;
-    base_flags = *update_flags & 63;
+    base_flags = *update_flags & _juggernaut_update_base_mask;
     if (base_flags != 0)
     {
         build_global_update(base_flags, (unsigned long *)&base_changed, &snapshot->base);
         changed = base_changed;
     }
-    if ((*update_flags & 64U) != 0)
+    if ((*update_flags & _juggernaut_update_player_index_mask) != 0)
     {
         current_player = tls_game_engine_globals()->juggernaut().player_index;
         if (snapshot->player_index != (current_player & 0xffff))
         {
-            changed = changed | 64;
+            changed = changed | _juggernaut_update_player_index_mask;
             snapshot->player_index = current_player;
             base_changed = changed;
         }
     }
-    if ((*update_flags & 128U) != 0)
+    if ((*update_flags & _juggernaut_update_state_word_mask) != 0)
     {
         state_word = tls_game_engine_globals()->juggernaut().state_word;
         if (snapshot->state_word != (short)state_word)
         {
-            changed = changed | 128;
+            changed = changed | _juggernaut_update_state_word_mask;
             snapshot->state_word = state_word;
             base_changed = changed;
         }
     }
-    if ((*update_flags & 0x100U) != 0)
+    if ((*update_flags & _juggernaut_update_state_byte_mask) != 0)
     {
         state_byte = tls_game_engine_globals()->juggernaut().state_byte;
         if (snapshot->state_byte != state_byte)
         {
-            changed = changed | 0x100;
+            changed = changed | _juggernaut_update_state_byte_mask;
             snapshot->state_byte = state_byte;
         }
     }
@@ -546,20 +555,20 @@ bool c_juggernaut_engine::apply_simulation_update(unsigned long update_mask, lon
 {
     const s_juggernaut_simulation_state *state = (const s_juggernaut_simulation_state *)state_data;
     bool result = true;
-    unsigned long base_update_mask = update_mask & 63;
+    unsigned long base_update_mask = update_mask & _juggernaut_update_base_mask;
     if (base_update_mask != 0)
     {
         result = result && apply_global_update(base_update_mask, &state->base);
     }
-    if (update_mask & 64)
+    if (update_mask & _juggernaut_update_player_index_mask)
         get_juggernaut_spawn_state()->player_index = player_index_from_absolute_player_index(state->player_index);
-    if (update_mask & 128)
+    if (update_mask & _juggernaut_update_state_word_mask)
     {
         get_juggernaut_spawn_state()->state_word = state->state_word;
         get_juggernaut_spawn_state()->state_status =
             game_seconds_integer_to_ticks((short)get_juggernaut_spawn_state()->state_word);
     }
-    if (update_mask & 256)
+    if (update_mask & _juggernaut_update_state_byte_mask)
         get_juggernaut_spawn_state()->state_byte = state->state_byte;
     return result;
 }

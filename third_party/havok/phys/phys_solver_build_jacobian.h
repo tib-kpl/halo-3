@@ -6,7 +6,6 @@
 #include "phys/phys_constraint_query_in.h"
 #include "phys/phys_constraint_query_out.h"
 
-// March 0x8350cad0 dispatches contact atoms to the contact-specific builder.
 static __forceinline void phys_solver_build_jacobian_atoms(const phys_atom *constraint_atoms, int all_atoms_size,
                                                            const phys_constraint_query_in &in,
                                                            phys_constraint_query_out &out)

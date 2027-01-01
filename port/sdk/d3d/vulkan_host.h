@@ -21,6 +21,9 @@ void *port_vk_get_proc_addr(void *library, const char *name);
 /* Closes the loader opened by port_vk_load_library (NULL is ignored). */
 void port_vk_unload_library(void *library);
 
+/* Called after a swapchain frame presents cleanly (Android clears its custom-driver boot guard). */
+void port_vk_notify_frame_presented(void);
+
 #ifdef __cplusplus
 }
 #endif

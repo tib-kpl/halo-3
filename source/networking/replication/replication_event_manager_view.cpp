@@ -15,7 +15,6 @@
 #include "networking/replication/replication_event_manager.h"
 #include "networking/replication/replication_event_manager_view.h"
 
-// the 64-bit window internals (no name in the March 2007 build)
 
 void c_replication_event_manager_view::reset()
 {

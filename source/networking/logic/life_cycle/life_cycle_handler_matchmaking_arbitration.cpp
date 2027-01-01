@@ -467,10 +467,17 @@ void c_life_cycle_state_handler_matchmaking_arbitration::update_arbitration()
     if (life_cycle_arbitration_update_test(&arbitration_flags, 1) &&
         !life_cycle_arbitration_update_test(&arbitration_flags, 8))
     {
+        enum e_network_arbitration_status
+        {
+            _network_arbitration_status_none = 0,
+            _network_arbitration_status_in_progress = 1,
+            _network_arbitration_status_succeeded = 2,
+            _network_arbitration_status_failed = 3
+        };
         long status = network_arbitration_globals.status;
         switch (status)
         {
-        case 2:
+        case _network_arbitration_status_succeeded:
         {
             bool result = life_cycle_arbitration_update_results(managed_session_index, &arbitration_result);
             if (!result)
@@ -483,10 +490,10 @@ void c_life_cycle_state_handler_matchmaking_arbitration::update_arbitration()
             }
         }
         break;
-        case 3:
+        case _network_arbitration_status_failed:
             life_cycle_arbitration_update_failed();
             break;
-        case 0:
+        case _network_arbitration_status_none:
             life_cycle_arbitration_update_failed();
             break;
         }

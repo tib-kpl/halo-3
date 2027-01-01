@@ -2,7 +2,7 @@
 #define RASTERIZER_RASTERIZER_VERTEX_DEFINITIONS_H
 
 // The vertex declaration (register mappings up to a terminator whose attribute is -1), the declaration
-// table and attribute usages owned by tu/graphicslibxbox/rasterizer_vertex_definitions.cpp, and the
+// table and attribute usages owned by source/rasterizer/rasterizer_vertex_definitions.cpp, and the
 // functions defined there that other units call.
 
 #include "rasterizer/rasterizer_vertex_types.h"

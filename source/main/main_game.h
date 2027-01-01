@@ -18,6 +18,17 @@ void data_mine_insert_single_player_game_options(char const *value);
 extern "C" void main_game_initialize_loading_progress(const char *scenario_path);
 extern "C" unsigned char main_game_load_scenario(game_options *options);
 
+enum e_main_game_status
+{
+    _main_game_status_none = 0,
+    _main_game_status_loading = 1,
+    _main_game_status_loaded = 2,
+    _main_game_status_load_failed = 3,
+    _main_game_status_unloading = 4,
+    _main_game_status_dirty = 5,
+    _main_game_status_pre_load = 6,
+};
+
 // The main game globals (main_game.obj's main_game_globals, dynamic initializer 0x707ac8).
 struct s_main_game_globals
 {
@@ -25,12 +36,12 @@ struct s_main_game_globals
     long state;
     long status;
     char scenario_path[260];
-    bool reset_in_progress; // March main_game_reset_in_progress() reads +268
+    bool reset_in_progress;
     bool game_won;
     bool game_change_in_progress;
     bool game_unload_pending;
     unsigned long game_change_time;
-    long game_change_timer; // zeroed with the change flags when a change completes (March main_game_change_update)
+    long game_change_timer;
     game_options options;
 };
 

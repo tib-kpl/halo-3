@@ -9,6 +9,5 @@ public:
     static __declspec(thread) c_chud_persistent_user_data *x_persistent_user_data;
 };
 
-// March 2007 TLS slot 0x831df6dc.
 
 #endif // INCLUDE_INTERFACE_CHUD_CHUD_MANAGER_H

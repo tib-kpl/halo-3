@@ -1,4 +1,5 @@
 #include "render/camera_fx_globals_types.h"
+#include "objects/object_types.h"
 #include "camera/observer_globals_types.h"
 #include "render/render_object_storage.h"
 #include "render/render_simple_lights.h"
@@ -35,6 +36,21 @@
 #include "rasterizer/rasterizer_textures_cache.h"
 #include "rasterizer/rasterizer.h"
 struct s_observer_result;
+
+enum e_texture_camera_view_flags
+{
+    _texture_camera_flag_clear_albedo_bit = 0,
+    _texture_camera_flag_clear_render_target_bit = 1,
+    _texture_camera_flag_render_structure_bit = 2,
+    _texture_camera_flag_render_objects_bit = 3,
+    _texture_camera_flag_render_albedo_and_lighting_bit = 5,
+    _texture_camera_flag_render_static_lighting_bit = 6,
+    _texture_camera_flag_render_transparents_bit = 7,
+    _texture_camera_flag_render_lightmap_shadows_bit = 8,
+    _texture_camera_flag_render_dynamic_lights_bit = 9,
+    _texture_camera_flag_high_quality_bit = 10,
+    _texture_camera_flag_invoke_callback_bit = 11,
+};
 
 enum e_render_texture_camera_mode
 {
@@ -84,7 +100,7 @@ static __forceinline long render_texture_camera_get_target_object_index()
     if (tls_render_texture_camera_globals()->target_type == _render_texture_camera_target_object)
     {
         long target_object_index = tls_render_texture_camera_globals()->target_object_index;
-        if (object_try_and_get_and_verify_type(target_object_index, 0xffffffff))
+        if (object_try_and_get_and_verify_type(target_object_index, _object_mask_all))
             object_index = target_object_index;
     }
     return object_index;
@@ -105,9 +121,9 @@ void c_texture_camera_view::compute_visibility(long user_index)
         unsigned short invalid_cluster = 0xffff;
         memcpy(&starting_cluster, &invalid_cluster, sizeof(starting_cluster));
         view->get_starting_cluster(&starting_cluster);
-        render_visibility_camera_collection_compute(view->get_render_camera(), starting_cluster,
-                                                    view->get_render_projection(), view->m_view_index, user_index,
-                                                    (view->m_flags & 0x400) != 0);
+        render_visibility_camera_collection_compute(
+            view->get_render_camera(), starting_cluster, view->get_render_projection(), view->m_view_index, user_index,
+            (view->m_flags & (1 << _texture_camera_flag_high_quality_bit)) != 0);
     }
 }
 
@@ -203,7 +219,7 @@ struct D3DSurface;
 
 void c_texture_camera_view::render_submit_visibility()
 {
-    bool visible = (m_flags & 0x80) != 0;
+    bool visible = (m_flags & (1 << _texture_camera_flag_render_transparents_bit)) != 0;
     ::c_structure_renderer::submit_visibility(visible);
     ::c_object_renderer::submit_visibility(visible ? 3 : 0);
 }
@@ -274,26 +290,27 @@ void c_texture_camera_view::render()
     g_texture_camera_render_active = 1;
     c_view::begin(this);
     g_render_method_submit_cached_definition_index = -1;
-    c_rasterizer::set_render_target(2, (c_rasterizer::e_surface)0);
-    c_rasterizer::set_render_target(3, (c_rasterizer::e_surface)0);
-    if (view->m_flags & 0x20)
+    c_rasterizer::set_render_target(2, c_rasterizer::_surface_none);
+    c_rasterizer::set_render_target(3, c_rasterizer::_surface_none);
+    if ((view->m_flags & (1 << _texture_camera_flag_render_albedo_and_lighting_bit)) != 0)
     {
         render_texture_camera_clear_simple_lights(&view->lights_view, 0);
         view->lights_view.exposure = camera_fx_globals->exposure_scale;
-        if (view->m_flags & 0x200)
+        if ((view->m_flags & (1 << _texture_camera_flag_render_dynamic_lights_bit)) != 0)
             render_texture_camera_build_simple_lights(&view->lights_view);
         c_rasterizer::end_high_quality_blend();
         D3DDevice_SetRenderTarget_External(c_rasterizer::get_device(), 0, view->m_albedo_surface);
         D3DDevice_SetRenderTarget_External(c_rasterizer::get_device(), 1, view->m_normal_surface);
         rasterizer_set_depth_stencil_surface_direct(view->m_depth_surface);
-        c_rasterizer::clear(0x10 | ((view->m_flags & 1) ? 0x0f : 0), 0x80808080, k_render_texture_camera_one, 0);
-        if (view->m_flags & 8)
+        c_rasterizer::clear(0x10 | ((view->m_flags & (1 << _texture_camera_flag_clear_albedo_bit)) ? 0x0f : 0),
+                            0x80808080, k_render_texture_camera_one, 0);
+        if ((view->m_flags & (1 << _texture_camera_flag_render_objects_bit)) != 0)
             c_object_renderer::render_albedo(1);
-        if (view->m_flags & 4)
+        if ((view->m_flags & (1 << _texture_camera_flag_render_structure_bit)) != 0)
             c_structure_renderer::render_albedo();
-        if (view->m_flags & 8)
+        if ((view->m_flags & (1 << _texture_camera_flag_render_objects_bit)) != 0)
             player_view_render_pass(0, view->user_index);
-        player_view_render_transparent_objects((view->m_flags >> 3) & 1, 0);
+        player_view_render_transparent_objects((view->m_flags >> _texture_camera_flag_render_objects_bit) & 1, 0);
         D3DDevice_SetRenderTarget_External(c_rasterizer::get_device(), 0, view->m_albedo_surface);
         D3DDevice_SetRenderTarget_External(c_rasterizer::get_device(), 1, view->m_normal_surface);
         render_texture_camera_restore_viewport_and_scissor();
@@ -306,41 +323,43 @@ void c_texture_camera_view::render()
         render_texture_camera_set_albedo_buffer_source_texture(view->m_albedo_texture, view->m_normal_texture);
         rasterizer_set_global_shader_parameter(1);
         rasterizer_set_global_shader_parameter(2);
-        c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)0);
-        if (render_texture_camera_get_render_mode() == _render_texture_camera_mode_object || (view->m_flags & 2))
+        c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
+        if (render_texture_camera_get_render_mode() == _render_texture_camera_mode_object ||
+            (view->m_flags & (1 << _texture_camera_flag_clear_render_target_bit)) != 0)
             c_rasterizer::clear(15, 0, k_render_texture_camera_one, 0);
         render_player_view_set_exposure_constants(g_texture_camera_exposure, g_texture_camera_exposure_multiplier, 7.0f,
                                                   false);
         c_rasterizer::end_high_quality_blend();
         render_texture_camera_submit_simple_lights(&view->lights_view);
         c_rasterizer::set_using_albedo_sampler(true);
-        if (view->m_flags & 8)
+        if ((view->m_flags & (1 << _texture_camera_flag_render_objects_bit)) != 0)
             player_view_render_opaque_objects(1);
-        if (view->m_flags & 4)
+        if ((view->m_flags & (1 << _texture_camera_flag_render_structure_bit)) != 0)
             structure_renderer_render_lighting();
-        if (view->m_flags & 8)
+        if ((view->m_flags & (1 << _texture_camera_flag_render_objects_bit)) != 0)
             player_view_render_pass(1, view->user_index);
         c_rasterizer::begin_high_quality_blend();
     }
-    else if (view->m_flags & 0x40)
+    else if ((view->m_flags & (1 << _texture_camera_flag_render_static_lighting_bit)) != 0)
     {
         D3DDevice_SetRenderTarget_External(c_rasterizer::get_device(), 0, view->m_render_surface);
         rasterizer_set_depth_stencil_surface_direct(view->m_depth_surface);
         c_rasterizer::clear(31, 0xffffffff, k_render_texture_camera_one, 0);
-        if (view->m_flags & 4)
-            structure_renderer_render_static_lighting((c_rasterizer::e_z_buffer_mode)3);
-        if (view->m_flags & 8)
+        if ((view->m_flags & (1 << _texture_camera_flag_render_structure_bit)) != 0)
+            structure_renderer_render_static_lighting(c_rasterizer::_z_buffer_mode_decal);
+        if ((view->m_flags & (1 << _texture_camera_flag_render_objects_bit)) != 0)
         {
-            c_object_renderer::render_static_lighting((c_rasterizer::e_z_buffer_mode)3);
+            c_object_renderer::render_static_lighting(c_rasterizer::_z_buffer_mode_decal);
         }
     }
 
-    if (view->m_flags & 0x200)
+    if ((view->m_flags & (1 << _texture_camera_flag_render_dynamic_lights_bit)) != 0)
         render_texture_camera_render_lights(&view->lights_view, view->view_index, view->user_index,
                                             view->m_render_surface, 0, view->m_depth_surface);
-    if (view->m_flags & 0x100)
+    if ((view->m_flags & (1 << _texture_camera_flag_render_lightmap_shadows_bit)) != 0)
         player_view_render_lightmap_shadows(this);
-    if ((view->m_flags & 0x20) && (view->m_flags & 0x80))
+    if ((view->m_flags & (1 << _texture_camera_flag_render_albedo_and_lighting_bit)) != 0 &&
+        (view->m_flags & (1 << _texture_camera_flag_render_transparents_bit)) != 0)
     {
         render_texture_camera_submit_simple_lights(&view->lights_view);
         c_rasterizer::set_using_albedo_sampler(false);
@@ -362,7 +381,7 @@ void c_texture_camera_view::render()
         c_transparency_renderer::render(true);
         c_rasterizer::set_using_albedo_sampler(true);
     }
-    if ((view->m_flags & 0x800) && view->m_callback != 0)
+    if ((view->m_flags & (1 << _texture_camera_flag_invoke_callback_bit)) != 0 && view->m_callback != 0)
         view->m_callback(view->m_callback_context);
 
     texture = view->m_texture;

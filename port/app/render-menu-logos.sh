@@ -10,6 +10,13 @@ render() {
   sed -e "$5" -e "$6" "$svg" > "$framed"
   if command -v rsvg-convert >/dev/null; then
     rsvg-convert -w "$3" -h "$4" "$framed" -o "$png"
+  elif ! command -v inkscape >/dev/null && python3 -c 'import resvg_py' 2>/dev/null; then
+    python3 - "$framed" "$png" "$3" "$4" <<'PYTHON'
+from pathlib import Path
+import sys, resvg_py
+svg, png, width, height = sys.argv[1:]
+Path(png).write_bytes(resvg_py.svg_to_bytes(svg_path=svg, width=int(width), height=int(height)))
+PYTHON
   else
     inkscape "$framed" --export-type=png --export-width="$3" --export-height="$4" \
       --export-background-opacity=0 --export-filename="$png"

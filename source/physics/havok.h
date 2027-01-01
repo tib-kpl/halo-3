@@ -54,7 +54,7 @@ void havok_initialize_havok_world();
 void havok_save_to_game_state(long flags);
 void havok_load_from_game_state(long flags);
 
-// Data defined in tu/blamlibxbox/havok.cpp that other units use.
+// Data defined in source/physics/havok.cpp that other units use.
 
 struct s_havok_constants;
 

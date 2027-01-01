@@ -5,7 +5,6 @@
 
 struct D3DVertexBuffer;
 
-// March 82ca8be0: rebuild stores the resource pointer, declaration, count and stride.
 class c_rasterizer_vertex_buffer
 {
 public:

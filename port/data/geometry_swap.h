@@ -15,7 +15,7 @@
  * Every swap is an involution (swapping again restores the original), so the same calls convert back.
  *
  * Retail data agrees with the declarations: positions and texture coordinates are finite, DHEN3N normals unit length
- * and UBYTE4N blend weights sum to 255 only after the per-element swap (tmp/test_resource_swap.cpp).
+ * and UBYTE4N blend weights sum to 255 only after the per-element swap.
  *
  * Host C/C++ with C linkage; no C library beyond memcpy.
  */
@@ -41,7 +41,7 @@ uint32_t port_geometry_swap_element(uint32_t d3d_decltype, void *element);
 
 /* c_rasterizer_vertex_buffer::e_vertex_buffer_declaration, the `declaration` of s_render_vertex_buffer_descriptor
  * (tag_vertex_buffer_types.h) and the index into g_rasterizer_vertex_buffer_declarations
- * (tu/graphicslibxbox/rasterizer_vertex_definitions.cpp). */
+ * (source/rasterizer/rasterizer_vertex_definitions.cpp). */
 #define PORT_GEOMETRY_VERTEX_BUFFER_DECLARATION_COUNT 30
 
 /* Stride of a vertex buffer declaration (rasterizer_vertex_get_stride_from_declaration), 0 for an empty or unknown

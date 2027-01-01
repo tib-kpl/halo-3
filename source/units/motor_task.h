@@ -25,7 +25,6 @@ public:
         unsigned short duration;
         short ticks_remaining; // signed infection countdown
     };
-    // Bytes 0x16-0x17: genuine unnamed gap (March methods never touch +22; resources pinned at +24 by March set/clear).
     short pad_16;
     unsigned short resources;
     bool enabled;

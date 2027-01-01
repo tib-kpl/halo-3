@@ -70,27 +70,95 @@ updater_curl_setup() {
 }
 
 list_available_versions() {
-  command -v curl python3 >/dev/null 2>&1 || return 1
+  command -v curl awk >/dev/null 2>&1 || return 1
   updater_curl_setup
   local api_url="${UPD_API_BASE}/releases?per_page=20"
   local json
   json="$(curl "${UPD_CURL_OPTS[@]}" --max-time 4 --max-filesize 2097152 \
     -H "Accept: application/vnd.github+json" -- "$api_url" 2>/dev/null)" || return 1
-  python3 -c '
-import json, sys
-releases = json.load(sys.stdin)
-if not isinstance(releases, list):
-    sys.exit(1)
-for rel in releases:
-    if rel.get("draft"):
-        continue
-    tag = rel.get("tag_name", "")
-    if not tag:
-        continue
-    names = {a.get("name", "") for a in rel.get("assets", [])}
-    if "Halo3-x86_64.AppImage" in names and "Halo3-x86_64.AppImage.sha256" in names:
-        print(f"{tag}\tpre" if rel.get("prerelease") else tag)
-' <<< "$json" 2>/dev/null
+  awk '
+function skip_ws() { while (p <= n && substr(s,p,1) ~ /[ \t\r\n]/) p++ }
+function read_str(   r,c) {
+    p++; r=""
+    while (p <= n) {
+        c = substr(s,p,1); p++
+        if (c == "\"") return r
+        if (c == "\\") { c = substr(s,p,1); p++; r = r c }
+        else r = r c
+    }
+    return r
+}
+function skip_val(   c,d) {
+    skip_ws(); c = substr(s,p,1)
+    if (c == "\"") { read_str(); return }
+    if (c == "{" || c == "[") {
+        d = 0
+        while (p <= n) {
+            c = substr(s,p,1)
+            if (c == "\"") { read_str(); continue }
+            if (c == "{" || c == "[") d++
+            else if (c == "}" || c == "]") { d--; if (d == 0) { p++; return } }
+            p++
+        }
+        return
+    }
+    while (p <= n && substr(s,p,1) !~ /[,}\][ \t\r\n]/) p++
+}
+function read_lit(   start) {
+    skip_ws(); start = p
+    while (p <= n && substr(s,p,1) !~ /[,}\][ \t\r\n]/) p++
+    return substr(s, start, p - start)
+}
+function parse_assets(   has_app,has_sha,k,aname) {
+    has_app = 0; has_sha = 0
+    skip_ws(); if (substr(s,p,1) != "[") { skip_val(); return 0 }
+    p++
+    while (p <= n) {
+        skip_ws(); if (substr(s,p,1) == "]") { p++; break }
+        if (substr(s,p,1) == ",") { p++; continue }
+        if (substr(s,p,1) != "{") { skip_val(); continue }
+        p++; aname = ""
+        while (p <= n) {
+            skip_ws(); if (substr(s,p,1) == "}") { p++; break }
+            if (substr(s,p,1) == ",") { p++; continue }
+            if (substr(s,p,1) != "\"") { p++; continue }
+            k = read_str(); skip_ws(); if (substr(s,p,1) == ":") p++; skip_ws()
+            if (k == "name" && substr(s,p,1) == "\"") aname = read_str()
+            else skip_val()
+        }
+        if (aname == "Halo3-x86_64.AppImage") has_app = 1
+        else if (aname == "Halo3-x86_64.AppImage.sha256") has_sha = 1
+    }
+    return (has_app && has_sha)
+}
+BEGIN { RS="\0" }
+{ s = s $0 }
+END {
+    n = length(s); p = 1; skip_ws()
+    if (substr(s,p,1) != "[") exit 1
+    p++
+    while (p <= n) {
+        skip_ws(); if (substr(s,p,1) == "]") break
+        if (substr(s,p,1) == ",") { p++; continue }
+        if (substr(s,p,1) != "{") { skip_val(); continue }
+        p++; tag = ""; draft = 0; pre = 0; has_both = 0
+        while (p <= n) {
+            skip_ws(); if (substr(s,p,1) == "}") { p++; break }
+            if (substr(s,p,1) == ",") { p++; continue }
+            if (substr(s,p,1) != "\"") { p++; continue }
+            k = read_str(); skip_ws(); if (substr(s,p,1) == ":") p++; skip_ws()
+            if (k == "tag_name" && substr(s,p,1) == "\"") tag = read_str()
+            else if (k == "draft") draft = (read_lit() == "true")
+            else if (k == "prerelease") pre = (read_lit() == "true")
+            else if (k == "assets") has_both = parse_assets()
+            else skip_val()
+        }
+        if (!draft && tag != "" && has_both) {
+            if (pre) printf "%s\tpre\n", tag
+            else printf "%s\n", tag
+        }
+    }
+}' <<< "$json" 2>/dev/null
 }
 
 check_and_apply_update() {
@@ -104,7 +172,7 @@ check_and_apply_update() {
     [[ "${HALO3_WINDOW:-1}" == "0" && "$mode" != "force" ]] && return 0
   fi
   [[ -n "${FLATPAK_ID:-}" || -e /.flatpak-info ]] && return 0
-  command -v curl python3 sha256sum flock >/dev/null 2>&1 || return 0
+  command -v curl awk sha256sum flock >/dev/null 2>&1 || return 0
 
   # Read pinned version/channel when not given an explicit target.
   local pinned=""
@@ -159,79 +227,175 @@ check_and_apply_update() {
   # Compare the numeric tag, pre-release suffix, and commit distance unless switching explicitly.
   local allow_any="0"
   [[ -n "$desired" || -n "$explicit_target" ]] && allow_any="1"
-  parsed="$(python3 -c '
-import json
-import re
-import sys
-
-def parse_pre(pre):
-    if not pre:
-        return ()
-    tokens = []
-    for part in re.split(r"[.-]+", pre):
-        for seg in re.findall(r"[0-9]+|[A-Za-z]+", part):
-            if seg.isdigit():
-                tokens.append((0, int(seg)))
-            else:
-                tokens.append((1, seg.lower()))
-    return tuple(tokens)
-
-def version(text):
-    s = text.strip()
-    if s.endswith("-dirty"):
-        s = s[:-6]
+  parsed="$(awk -v local_ver="$LOCAL_VERSION" -v url_key="$UPD_ASSET_KEY" -v allow_any="$allow_any" -v include_pre="$include_pre" '
+function skip_ws() { while (p <= n && substr(s,p,1) ~ /[ \t\r\n]/) p++ }
+function read_str(   r,c) {
+    p++; r=""
+    while (p <= n) {
+        c = substr(s,p,1); p++
+        if (c == "\"") return r
+        if (c == "\\") { c = substr(s,p,1); p++; r = r c }
+        else r = r c
+    }
+    return r
+}
+function skip_val(   c,d) {
+    skip_ws(); c = substr(s,p,1)
+    if (c == "\"") { read_str(); return }
+    if (c == "{" || c == "[") {
+        d = 0
+        while (p <= n) {
+            c = substr(s,p,1)
+            if (c == "\"") { read_str(); continue }
+            if (c == "{" || c == "[") d++
+            else if (c == "}" || c == "]") { d--; if (d == 0) { p++; return } }
+            p++
+        }
+        return
+    }
+    while (p <= n && substr(s,p,1) !~ /[,}\][ \t\r\n]/) p++
+}
+function read_lit(   start) {
+    skip_ws(); start = p
+    while (p <= n && substr(s,p,1) !~ /[,}\][ \t\r\n]/) p++
+    return substr(s, start, p - start)
+}
+function parse_assets(out_urls,   k,aname,aurl) {
+    delete out_urls
+    skip_ws(); if (substr(s,p,1) != "[") { skip_val(); return }
+    p++
+    while (p <= n) {
+        skip_ws(); if (substr(s,p,1) == "]") { p++; break }
+        if (substr(s,p,1) == ",") { p++; continue }
+        if (substr(s,p,1) != "{") { skip_val(); continue }
+        p++; aname = ""; aurl = ""
+        while (p <= n) {
+            skip_ws(); if (substr(s,p,1) == "}") { p++; break }
+            if (substr(s,p,1) == ",") { p++; continue }
+            if (substr(s,p,1) != "\"") { p++; continue }
+            k = read_str(); skip_ws(); if (substr(s,p,1) == ":") p++; skip_ws()
+            if (k == "name" && substr(s,p,1) == "\"") aname = read_str()
+            else if (k == url_key && substr(s,p,1) == "\"") aurl = read_str()
+            else skip_val()
+        }
+        if (aname != "") out_urls[aname] = aurl
+    }
+}
+function parse_ver(text, v,   t,dist,pos,core,pre,cp,nc,parts,np,i,seg,nt,rest,m) {
+    delete v
+    gsub(/^[ \t\r\n]+|[ \t\r\n]+$/, "", text)
+    if (text == "") return 0
+    if (text ~ /-dirty$/) sub(/-dirty$/, "", text)
     dist = 0
-    m_git = re.search(r"-([0-9]+)-g[0-9a-fA-F]+$", s)
-    if m_git:
-        dist = int(m_git.group(1))
-        s = s[:m_git.start()]
-    match = re.fullmatch(r"v?([0-9]+)\.([0-9]+)\.([0-9]+)(?:\.([0-9]+))?(?:-([0-9A-Za-z][0-9A-Za-z.-]*))?", s)
-    if match:
-        major, minor, patch, hotfix, pre = match.groups()
-        is_stable = 0 if pre else 1
-        return (int(major), int(minor), int(patch), int(hotfix or 0), is_stable, parse_pre(pre), dist)
-
-data = json.load(sys.stdin)
-candidates = data if isinstance(data, list) else [data]
-url_key = sys.argv[2]
-allow_any = sys.argv[3] == "1"
-include_pre = sys.argv[4] == "1"
-
-release = None
-assets = None
-for cand in candidates:
-    if not isinstance(cand, dict):
-        continue
-    if isinstance(data, list):
-        if cand.get("draft"):
-            continue
-        if cand.get("prerelease") and not include_pre:
-            continue
-    cand_assets = {asset["name"]: asset for asset in cand.get("assets", [])}
-    if "Halo3-x86_64.AppImage" in cand_assets and "Halo3-x86_64.AppImage.sha256" in cand_assets:
-        release = cand
-        assets = cand_assets
-        break
-
-if release is None:
-    sys.exit(1)
-
-tag = release["tag_name"]
-if not allow_any:
-    current, latest = version(sys.argv[1]), version(tag)
-    if current is None or latest is None or latest <= current:
-        sys.exit(1)
-elif tag.lstrip("v") == sys.argv[1].lstrip("v"):
-    sys.exit(1)
-
-urls = [assets[name][url_key] for name in ("Halo3-x86_64.AppImage", "Halo3-x86_64.AppImage.sha256")]
-for url in urls:
-    if not re.fullmatch(r"https?://[^\s\x00-\x1f\x7f]+", url):
-        sys.exit(1)
-    if url_key == "url" and not url.startswith("https://api.github.com/"):
-        sys.exit(1)
-print(tag, *urls, sep="\n")
-' "$LOCAL_VERSION" "$UPD_ASSET_KEY" "$allow_any" "$include_pre" <<< "$json" 2>/dev/null)" || return 0
+    if (match(text, /-[0-9]+-g[0-9a-fA-F]+$/)) {
+        m = substr(text, RSTART + 1, RLENGTH - 1)
+        sub(/-g.*$/, "", m)
+        dist = m + 0
+        text = substr(text, 1, RSTART - 1)
+    }
+    sub(/^v/, "", text)
+    pos = index(text, "-")
+    if (pos > 0) {
+        core = substr(text, 1, pos - 1)
+        pre = substr(text, pos + 1)
+        if (pre == "" || pre !~ /^[0-9A-Za-z][0-9A-Za-z.-]*$/) return 0
+    } else {
+        core = text
+        pre = ""
+    }
+    if (core !~ /^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$/) return 0
+    nc = split(core, cp, ".")
+    v["maj"] = cp[1] + 0; v["min"] = cp[2] + 0; v["pat"] = cp[3] + 0
+    v["hot"] = (nc == 4 ? cp[4] + 0 : 0)
+    v["stable"] = (pre == "" ? 1 : 0)
+    v["dist"] = dist
+    nt = 0
+    if (pre != "") {
+        np = split(pre, parts, /[.-]+/)
+        for (i = 1; i <= np; i++) {
+            rest = parts[i]
+            while (rest != "") {
+                if (match(rest, /^[0-9]+/)) {
+                    nt++; v["tk_s", nt] = 0; v["tk_v", nt] = substr(rest, 1, RLENGTH) + 0
+                    rest = substr(rest, RLENGTH + 1)
+                } else if (match(rest, /^[A-Za-z]+/)) {
+                    nt++; v["tk_s", nt] = 1; v["tk_v", nt] = tolower(substr(rest, 1, RLENGTH))
+                    rest = substr(rest, RLENGTH + 1)
+                } else {
+                    rest = substr(rest, 2)
+                }
+            }
+        }
+    }
+    v["nt"] = nt
+    return 1
+}
+function ver_cmp(a, b,   i,ml,fa,fb) {
+    if (a["maj"] != b["maj"]) return (a["maj"] < b["maj"] ? -1 : 1)
+    if (a["min"] != b["min"]) return (a["min"] < b["min"] ? -1 : 1)
+    if (a["pat"] != b["pat"]) return (a["pat"] < b["pat"] ? -1 : 1)
+    if (a["hot"] != b["hot"]) return (a["hot"] < b["hot"] ? -1 : 1)
+    if (a["stable"] != b["stable"]) return (a["stable"] < b["stable"] ? -1 : 1)
+    ml = (a["nt"] < b["nt"] ? a["nt"] : b["nt"])
+    for (i = 1; i <= ml; i++) {
+        if (a["tk_s", i] != b["tk_s", i]) return (a["tk_s", i] < b["tk_s", i] ? -1 : 1)
+        fa = a["tk_v", i]; fb = b["tk_v", i]
+        if (fa != fb) return (fa < fb ? -1 : 1)
+    }
+    if (a["nt"] != b["nt"]) return (a["nt"] < b["nt"] ? -1 : 1)
+    if (a["dist"] != b["dist"]) return (a["dist"] < b["dist"] ? -1 : 1)
+    return 0
+}
+function check_rel(is_list,   tag,draft,pre,k,urls,ok_c,ok_l,t1,t2,u1,u2) {
+    p++; tag = ""; draft = 0; pre = 0; delete urls
+    while (p <= n) {
+        skip_ws(); if (substr(s,p,1) == "}") { p++; break }
+        if (substr(s,p,1) == ",") { p++; continue }
+        if (substr(s,p,1) != "\"") { p++; continue }
+        k = read_str(); skip_ws(); if (substr(s,p,1) == ":") p++; skip_ws()
+        if (k == "tag_name" && substr(s,p,1) == "\"") tag = read_str()
+        else if (k == "draft") draft = (read_lit() == "true")
+        else if (k == "prerelease") pre = (read_lit() == "true")
+        else if (k == "assets") parse_assets(urls)
+        else skip_val()
+    }
+    if (is_list && draft) return 0
+    if (is_list && pre && include_pre != "1") return 0
+    if (!(("Halo3-x86_64.AppImage" in urls) && ("Halo3-x86_64.AppImage.sha256" in urls))) return 0
+    u1 = urls["Halo3-x86_64.AppImage"]; u2 = urls["Halo3-x86_64.AppImage.sha256"]
+    if (allow_any != "1") {
+        ok_c = parse_ver(local_ver, vc)
+        ok_l = parse_ver(tag, vl)
+        if (!ok_c || !ok_l || ver_cmp(vl, vc) <= 0) exit 1
+    } else {
+        t1 = tag; sub(/^v+/, "", t1)
+        t2 = local_ver; sub(/^v+/, "", t2)
+        if (t1 == t2) exit 1
+    }
+    if (u1 !~ /^https?:\/\/[^[:space:][:cntrl:]]+$/ || u2 !~ /^https?:\/\/[^[:space:][:cntrl:]]+$/) exit 1
+    if (url_key == "url" && (index(u1, "https://api.github.com/") != 1 || index(u2, "https://api.github.com/") != 1)) exit 1
+    printf "%s\n%s\n%s\n", tag, u1, u2
+    exit 0
+}
+BEGIN { RS="\0" }
+{ s = s $0 }
+END {
+    n = length(s); p = 1; skip_ws()
+    if (substr(s,p,1) == "[") {
+        p++
+        while (p <= n) {
+            skip_ws(); if (substr(s,p,1) == "]") break
+            if (substr(s,p,1) == ",") { p++; continue }
+            if (substr(s,p,1) == "{") check_rel(1)
+            else skip_val()
+        }
+        exit 1
+    } else if (substr(s,p,1) == "{") {
+        check_rel(0)
+        exit 1
+    }
+    exit 1
+}' <<< "$json" 2>/dev/null)" || return 0
   local release=()
   mapfile -t release <<< "$parsed"
 

@@ -172,7 +172,6 @@ extern "C"
 
 extern s_game_globals *global_game_globals;
 
-// game_globals.obj (March 2007 build).
 inline long game_globals_get_style_index(s_game_globals *globals, long index)
 {
     s_ai_globals_definition *ai_globals = globals->ai_globals.begin();

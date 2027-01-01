@@ -4,7 +4,6 @@
 #include <stddef.h>
 #include "math/real_math_types.h"
 
-// March c_chud_navpoint_manager::submit_navpoint (836a1938) copies 44 bytes.
 // The
 // identifier may name a player, an object, or a territory; state selects color.
 struct s_chud_navpoint

@@ -4,7 +4,7 @@
 // (fixed-point RGB to YCbCr, h2v2 averaging with replicated edges, the ISLOW integer FDCT). PNG is 8-bit RGB or RGBA,
 // not interlaced, one adaptive filter per row, in a zlib stream this file deflates itself (LZ77 with dynamic
 // Huffman blocks). Self-contained C++ with C-style data: no C library beyond malloc / free / memcpy / memset. Built
-// with the SDK code (halo3_sdk) and by the tmp/ tests.
+// with the SDK code (halo3_sdk) and standalone unit tests.
 #ifndef PORT_SDK_D3D_D3DX_ENCODE_H
 #define PORT_SDK_D3D_D3DX_ENCODE_H
 

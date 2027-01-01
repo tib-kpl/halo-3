@@ -1,4 +1,5 @@
 #include "ai/ai_information_data.h"
+#include "objects/object_types.h"
 #include "memory/tls_data_arrays.h"
 #include "ai/clump_importance_types.h"
 #include "ai/ai_player_types.h"
@@ -77,19 +78,19 @@ extern "C" void actor_handle_sound(long index, long speaker, long object, long p
     {
         switch (sound->type)
         {
-        case 0:
+        case _ai_sound_type_speech:
             actor_handle_speech(index, speaker, (ai_information_data *)sound->information);
             break;
-        case 1:
+        case _ai_sound_type_weapon_fire:
             actor_stimulus_heard_shooting(index, prop, speaker);
             break;
-        case 2:
+        case _ai_sound_type_movement:
             break;
-        case 3:
-            ::prop_perceive(index, object, 3, _prop_stimulus_none, 0, -1, -1, -1);
+        case _ai_sound_type_danger:
+            ::prop_perceive(index, object, _prop_perceive_sound, _prop_stimulus_none, 0, -1, -1, -1);
             ::actor_initiate_combat(index);
             break;
-        case 4:
+        case _ai_sound_type_environmental_noise:
             event_handling_stimulus_environmental_noise(index, object);
             break;
         }
@@ -134,22 +135,22 @@ bool actor_handle_speech(long actor_index, long other_actor_index, ai_informatio
         {
             switch (information->type)
             {
-            case 1:
+            case _ai_information_allegiance_incident:
                 handled = false;
                 break;
-            case 2:
+            case _ai_information_enemy_sighted:
                 handled = true;
                 break;
-            case 3:
+            case _ai_information_prop_perceived:
                 if (information->object_index != NONE)
                     prop_perceive(actor_index, information->object_index, NONE, _prop_stimulus_none, 0, NONE, NONE,
                                   NONE);
                 handled = true;
                 break;
-            case 4:
+            case _ai_information_combat_alert:
                 handled = true;
                 break;
-            case 5:
+            case _ai_information_prop_killed:
                 actor_stimulus_prop_just_killed(actor_index, information->prop_index, other_actor_index);
                 handled = true;
                 break;
@@ -166,11 +167,11 @@ void clump_handle_sound(long clump_index, long sound_index, long object_index, b
     unit_datum *object = (unit_datum *)object_get(object_index);
     ai_information_data *information = &sound->information_data;
     bool handle = true;
-    if (sound->type == 0)
+    if (sound->type == _ai_sound_type_speech)
     {
         switch (information->type)
         {
-        case 1:
+        case _ai_information_allegiance_incident:
             game_allegiance_incident((e_game_team)information->allegiance_incident.team,
                                      (e_game_team)information->allegiance_incident.other_team,
                                      information->allegiance_incident.incident);
@@ -309,13 +310,13 @@ void handle_sound(long actor_index, long object_index, short clump_count, bool t
         actor = datum_get<actor_datum>(actor_data, actor_index);
         team = actor->team;
     }
-    else if (object->object.object_type == 0)
+    else if (object->object.object_type == _object_type_biped)
     {
         unit_datum *unit = object;
         if (unit->unit.player_index != -1)
             team = datum_get<player_datum>(player_data, unit->unit.player_index)->configuration.host.team;
     }
-    if (sound->type == 1 && object->object.object_type == 0)
+    if (sound->type == 1 && object->object.object_type == _object_type_biped)
     {
         unit_datum *unit = object;
         if (unit->unit.player_index != -1)
@@ -355,7 +356,7 @@ void handle_sound(long actor_index, long object_index, short clump_count, bool t
     }
     else if (sound->type == 1)
     {
-        if (((1 << object->object.object_type) & 0x1003) && object->unit.player_index != -1)
+        if (((1 << object->object.object_type) & _object_mask_unit) && object->unit.player_index != -1)
             ai_globals->last_player_sound_time = game_time_get();
     }
 }

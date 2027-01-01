@@ -3,7 +3,6 @@
 
 #include "phys/phys_base.h"
 
-// Constraint motors. Methods follow the March 2007 debug build (marchbody class hkConstraintMotor /
 // hkLimitedForceConstraintMotor); data member and enumerator names are ours.
 class phys_motor : public phys_ref_object
 {

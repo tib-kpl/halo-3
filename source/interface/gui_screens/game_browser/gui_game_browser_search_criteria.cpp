@@ -1,5 +1,7 @@
 #include "interface/gui_screens/game_browser/gui_game_browser_search_criteria.h"
 #include "interface/gui_model_widget_types.h"
+#include "interface/player_model_choice.h"
+#include "tag_files/string_id_defines.h"
 __forceinline s_runtime_model_widget_element *c_gui_model_widget::find_model_element(long key)
 {
     s_runtime_model_widget_element *result = 0;
@@ -14,17 +16,17 @@ __forceinline s_runtime_model_widget_element *c_gui_model_widget::find_model_ele
     return result;
 }
 
-// The slot whose identifier matches the mode's key (197, 198 or the stored one), else the first slot.
+// The slot whose identifier matches the mode's key (masterchief, dervish, or the stored one), else the first slot.
 s_runtime_model_widget_element *c_gui_model_widget::get_current_model_element()
 {
     long key;
     switch (m_player_appearance.player_model_choice)
     {
-    case 0:
-        key = 197;
+    case spartan:
+        key = STRING_ID(global, masterchief);
         break;
-    case 1:
-        key = 198;
+    case elite:
+        key = STRING_ID(global, dervish);
         break;
     default:
         key = m_name;

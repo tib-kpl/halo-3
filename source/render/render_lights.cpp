@@ -278,8 +278,7 @@ void c_lights_view::render_submit_visibility()
     ::c_object_renderer::submit_visibility(0);
 }
 
-// GAME-CHANGES F118: the Xbox c_lightmap_shadows_view vtable 0x82000e30 slot 3 is 0x17c680, which submits the objects
-// in pass 6; 0x45c490 (pass 0) is c_lights_view's slot 3, where the Xbox build places this symbol.
+// Submit structure visibility in pass 0 and object visibility in pass 6.
 void c_lightmap_shadows_view::render_submit_visibility()
 {
     ::c_structure_renderer::submit_visibility(0);
@@ -478,9 +477,9 @@ void c_lights_view::submit_visibility_and_render(long light_index, float scale, 
                             (const render_projection *)&state->rasterizer_projection);
         render_occlusions_setup_depth_target(1, c_rasterizer::render_globals.shadow_size,
                                              c_rasterizer::render_globals.shadow_size);
-        c_object_renderer::render_static_lighting((c_rasterizer::e_z_buffer_mode)4);
-        structure_renderer_render_static_lighting((c_rasterizer::e_z_buffer_mode)4);
-        c_rasterizer::resolve_surface((c_rasterizer::e_surface)2, 4, 0, 0, 0);
+        c_object_renderer::render_static_lighting(c_rasterizer::_z_buffer_mode_decal_2);
+        structure_renderer_render_static_lighting(c_rasterizer::_z_buffer_mode_decal_2);
+        c_rasterizer::resolve_surface(c_rasterizer::_surface_shadow_1, 4, 0, 0, 0);
         rasterizer_set_light_render_targets(state->render_target0, state->render_target1, state->depth_stencil);
         c_view::end();
     }
@@ -499,7 +498,7 @@ void c_lights_view::submit_visibility_and_render(long light_index, float scale, 
         D3DDevice_SetRenderState_SrcBlend(device, 1);
         D3DDevice_SetRenderState_DestBlend(device, 1);
     }
-    c_rasterizer::set_z_buffer_mode((c_rasterizer::e_z_buffer_mode)5);
+    c_rasterizer::set_z_buffer_mode(c_rasterizer::_z_buffer_mode_5);
     c_rasterizer::set_viewport(g_rasterizer_last_rectangles.viewport, 0.0f, 1.0f);
     c_rasterizer::set_scissor_rect(&g_rasterizer_last_rectangles.scissor);
 

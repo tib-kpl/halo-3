@@ -1,5 +1,6 @@
 #define _PPC_
 #include "sound/sound_pause_state_types.h"
+#include "objects/object_type_enums.h"
 #include "cseries/string_literal_pool.h"
 #include "camera/cinematics_main_requests.h"
 #include "rasterizer/rasterizer_device_state.h"
@@ -32,6 +33,8 @@
 #include <winbase.h>
 #include <d3d9.h>
 #include "cseries/cseries.h"
+#include "rasterizer/rasterizer_globals.h"
+#include "render/render_water_globals.h"
 #include <string.h>
 #include <math.h>
 #include "game/game_time_types.h"
@@ -264,34 +267,34 @@ extern "C" void cinematic_update_activation(const s_game_non_bsp_zone_set *old_z
     }
 }
 
-static __forceinline void cinematics1_object_set_custom_animations_prevent_lipsync_head_movement(bool enable)
+static __forceinline void cinematics_object_set_custom_animations_prevent_lipsync_head_movement(bool enable)
 {
     object_globals->custom_animations_prevent_lipsync_head_movement = enable;
 }
-static __forceinline void cinematics1_object_set_custom_animations_hold_on_last_frame(bool enable)
+static __forceinline void cinematics_object_set_custom_animations_hold_on_last_frame(bool enable)
 {
     object_globals->custom_animations_hold_on_last_frame = enable;
 }
-static __forceinline void cinematics1_player_input_enable(bool enable)
+static __forceinline void cinematics_player_input_enable(bool enable)
 {
     players_globals->inhibited = !enable;
 }
-static __forceinline void cinematics1_ai_globals_dialogue_enable(bool enable)
+static __forceinline void cinematics_ai_globals_dialogue_enable(bool enable)
 {
     ai_globals->dialogue_enabled = enable;
 }
-static __forceinline bool cinematics1_game_is_playback()
+static __forceinline bool cinematics_game_is_predicted()
 {
     bool result = false;
-    if (game_globals->options.game_simulation == 4)
+    if (game_globals->options.game_simulation == _game_simulation_distributed_client)
     {
         result = true;
     }
     return result;
 }
-static __forceinline void cinematics1_projectiles_delete_all()
+static __forceinline void cinematics_projectiles_delete_all()
 {
-    if (!cinematics1_game_is_playback())
+    if (!cinematics_game_is_predicted())
     {
         c_object_iterator<projectile_datum> iterator;
         iterator.begin(32, 0);
@@ -301,31 +304,31 @@ static __forceinline void cinematics1_projectiles_delete_all()
         }
     }
 }
-static __forceinline void cinematics1_game_pvs_enable_scripted_camera_pvs()
+static __forceinline void cinematics_game_pvs_enable_scripted_camera_pvs()
 {
     game_globals->scripted_camera_pvs = true;
 }
-static __forceinline void cinematics1_hs_disable_cinematic_lightmap_shadow()
+static __forceinline void cinematics_hs_disable_cinematic_lightmap_shadow()
 {
     g_cinematic_lightmap_shadow_enabled = false;
 }
-static __forceinline void cinematics1_scripting_game_sound_enable_ambience_details(bool enable)
+static __forceinline void cinematics_scripting_game_sound_enable_ambience_details(bool enable)
 {
     g_game_sound_globals->environment.ambience_details_enabled = enable;
 }
 extern "C" void cinematic_start(void)
 {
-    cinematics1_object_set_custom_animations_prevent_lipsync_head_movement(true);
-    cinematics1_object_set_custom_animations_hold_on_last_frame(true);
-    cinematics1_player_input_enable(false);
-    cinematics1_ai_globals_dialogue_enable(false);
+    cinematics_object_set_custom_animations_prevent_lipsync_head_movement(true);
+    cinematics_object_set_custom_animations_hold_on_last_frame(true);
+    cinematics_player_input_enable(false);
+    cinematics_ai_globals_dialogue_enable(false);
     cinematic_globals->in_progress = true;
     cinematic_globals->skip = false;
-    cinematics1_projectiles_delete_all();
-    cinematics1_game_pvs_enable_scripted_camera_pvs();
-    cinematics1_hs_disable_cinematic_lightmap_shadow();
-    cinematics1_scripting_game_sound_enable_ambience_details(true);
-    if (!game_is_cooperative())
+    cinematics_projectiles_delete_all();
+    cinematics_game_pvs_enable_scripted_camera_pvs();
+    cinematics_hs_disable_cinematic_lightmap_shadow();
+    cinematics_scripting_game_sound_enable_ambience_details(true);
+    if (!game_is_playback())
     {
         XNotifyDelayUI(0x7fffffff);
     }
@@ -351,6 +354,9 @@ extern "C" void cinematic_stop(void)
     }
     cinematic->in_progress = false;
     cinematic->skip = false;
+    // Restore default clip planes when a cinematic ends so a custom cinematic z_near cannot leave FP weapons clipping.
+    global_z_near = 0.0078125f;
+    g_render_far_plane = 10240.0f;
     s_camera_script_globals *director = g_camera_script_globals;
     memset(&director->field_of_view_time, 0, 4 * sizeof(float));
     director->mode = 1;
@@ -878,7 +884,7 @@ bool c_controller_interface::in_use() const
     return is_signed_in_to_machine() || TEST_BIT16(flags, 2);
 }
 
-static __forceinline int cinematics_subtitle_range_0(int x)
+static __forceinline int cinematics_language_out_of_range(int x)
 {
     if ((x < 0))
         return 1;
@@ -903,7 +909,7 @@ bool subtitle_should_render(void)
     if (!((global_scenario == 0)))
     {
         raw_scenario_language = global_game_globals->language;
-        if (!cinematics_subtitle_range_0(raw_scenario_language))
+        if (!cinematics_language_out_of_range(raw_scenario_language))
             scenario_language = raw_scenario_language;
     }
     controller_slot = 0;
@@ -964,24 +970,34 @@ extern "C"
         g_cinematic_new_globals_allocator;
 }
 
+enum e_rasterizer_presentation_interval
+{
+    _rasterizer_presentation_interval_default = 0,
+    _rasterizer_presentation_interval_one = 1,
+    _rasterizer_presentation_interval_two = 2,
+    _rasterizer_presentation_interval_three = 3,
+    _rasterizer_presentation_interval_four = 4,
+    _rasterizer_presentation_interval_immediate = 5,
+};
+
 static __forceinline long rasterizer_presentation_interval_to_d3d(long interval)
 {
     long result = D3DPRESENT_INTERVAL_DEFAULT;
     switch (interval)
     {
-    case 1:
+    case _rasterizer_presentation_interval_one:
         result = D3DPRESENT_INTERVAL_ONE;
         break;
-    case 2:
+    case _rasterizer_presentation_interval_two:
         result = D3DPRESENT_INTERVAL_TWO;
         break;
-    case 3:
+    case _rasterizer_presentation_interval_three:
         result = D3DPRESENT_INTERVAL_THREE;
         break;
-    case 4:
+    case _rasterizer_presentation_interval_four:
         result = D3DPRESENT_INTERVAL_FOUR;
         break;
-    case 5:
+    case _rasterizer_presentation_interval_immediate:
         result = D3DPRESENT_INTERVAL_IMMEDIATE;
         break;
     default:
@@ -1014,6 +1030,14 @@ extern "C" float cinematic_compute_letterbox_coverage(void)
         float fraction;
     } aspect;
     aspect.ratio = (float)width / (float)height;
+#if !defined(_XBOX) || defined(__clang__)
+    // PC/Android: use the continuous display aspect ratio so CinemaScope (2.35:1) letterboxing
+    // scales smoothly across 16:9, 16:10, 19.5:9/20:9 Android, and 21:9 ultrawide displays.
+    if (rasterizer_main_get_video_mode()->fIsWideScreen != 0)
+    {
+        aspect.ratio = rasterizer_main_get_video_aspect_ratio();
+    }
+#endif
     aspect.fraction = 1.0f - aspect.ratio * 0.42553192f;
     if (!(aspect.fraction > 0.0f))
     {
@@ -1219,7 +1243,7 @@ extern "C" void chud_draw_loading_setup_view(void *, const real_vector3d *positi
     XMVECTOR up = cinematics_vector_set(0.0f, 1.0f, 0.0f, 0.0f);
     XMMATRIX world = cinematics_matrix_identity();
     XMMATRIX view = cinematics_matrix_look_at(eye, at, up);
-    // PC (port/GAME-CHANGES.md, "Custom resolutions"): the loading screen's projection has the display's aspect ratio
+    // PC: the loading screen's projection has the display's aspect ratio
     // (rasterizer_main_get_video_aspect_ratio: 16:9 or 4:3 on the 360, as inlined here; a custom resolution's own), so
     // the ring is not stretched on 21:9. chud_loading_compute_projection_corners matches it.
     float aspect = rasterizer_main_get_video_aspect_ratio();
@@ -1753,7 +1777,7 @@ void cinematic_create_and_attach_players_weapon(long object_index, long parent_m
         if (weapons.count() == 0)
         {
             const object_header_datum *header = object_header_get(object_index);
-            if (header->object_type == 0)
+            if (header->object_type == _object_type_biped)
             {
                 const unit_definition *definition =
                     (const unit_definition *)tag_get('unit', ((unit_datum *)header->datum)->object.definition_index);
@@ -1918,7 +1942,17 @@ void subtitle_render()
             }
             rectangle2d bounds, top_bar, subtitle_bounds;
             cinematic_compute_letterbox_bars(&bounds, &top_bar, &subtitle_bounds);
+#if !defined(_XBOX) || defined(__clang__)
+            short render_height = rasterizer_main_get_video_mode()->fIsWideScreen
+                ? (short)c_rasterizer::render_globals.height
+                : (short)480;
+            short subtitle_pad = (short)(long)(4.0f * (float)render_height / 640.0f + 0.5f);
+            if (subtitle_pad < 4)
+                subtitle_pad = 4;
+            subtitle_bounds.y0 += subtitle_pad;
+#else
             subtitle_bounds.y0 += 4;
+#endif
             if (subtitle_bounds.x0 <= cinematics_subtitle_bound(title_safe_bounds.x0))
                 subtitle_bounds.x0 = title_safe_bounds.x0;
             if (subtitle_bounds.x1 > cinematics_subtitle_bound(title_safe_bounds.x1))
@@ -1928,6 +1962,15 @@ void subtitle_render()
                 subtitle_bounds.y0 = title_safe_bounds.y0;
             if (subtitle_bounds.y1 > cinematics_subtitle_bound(title_safe_bounds.y1))
                 subtitle_bounds.y1 = title_safe_bounds.y1;
+#if !defined(_XBOX) || defined(__clang__)
+            bool subtitle_needs_safe_bottom = (subtitle_bounds.y0 >= subtitle_bounds.y1);
+            rectangle2d subtitle_measure_bounds = subtitle_bounds;
+            if (subtitle_needs_safe_bottom)
+            {
+                subtitle_measure_bounds.y0 = title_safe_bounds.y0;
+                subtitle_measure_bounds.y1 = title_safe_bounds.y1;
+            }
+#endif
             if (subtitle->string_id)
             {
                 c_static_wchar_string<256> text;
@@ -1980,9 +2023,24 @@ void subtitle_render()
                 bool precached = draw.precache_wchar_string_for_font(&cache, text.get_string(), draw.m_font_id);
                 if (precached)
                 {
+#if !defined(_XBOX) || defined(__clang__)
+                    draw.set_bounds(&subtitle_measure_bounds);
+                    rectangle2d text_bounds, cursor_bounds;
+                    draw.compute_wchar_string_bounds(&cache, text.get_string(), &text_bounds, &cursor_bounds);
+                    short text_height = (short)(text_bounds.y1 - text_bounds.y0);
+                    if (text_height > 0 &&
+                        (subtitle_needs_safe_bottom || subtitle_bounds.y0 + text_height > render_height))
+                    {
+                        subtitle_bounds.y1 = title_safe_bounds.y1;
+                        subtitle_bounds.y0 = (short)(title_safe_bounds.y1 - text_height);
+                        if (subtitle_bounds.y0 < title_safe_bounds.y0)
+                            subtitle_bounds.y0 = title_safe_bounds.y0;
+                    }
+#else
                     draw.set_bounds(&subtitle_bounds);
                     rectangle2d text_bounds, cursor_bounds;
                     draw.compute_wchar_string_bounds(&cache, text.get_string(), &text_bounds, &cursor_bounds);
+#endif
                 }
                 if (precached)
                 {
@@ -2160,16 +2218,25 @@ extern "C" void cinematic_render(bool unused, bool render_titles)
                             color.alpha = alpha;
                             shadow_color.alpha = alpha;
 
+                            enum e_cinematic_title_vertical_justification
+                            {
+                                _cinematic_title_vertical_justification_default = 0,
+                                _cinematic_title_vertical_justification_top = 1,
+                                _cinematic_title_vertical_justification_center = 2,
+                                _cinematic_title_vertical_justification_bottom = 3,
+                            };
                             switch (definition->vertical_justification)
                             {
-                            case 1:
-                                draw.m_flags.set_unsafe(draw.m_flags.get_unsafe() & ~(FLAG(2) | FLAG(3)));
+                            case _cinematic_title_vertical_justification_top:
+                                draw.m_flags.set_unsafe(draw.m_flags.get_unsafe() &
+                                                        ~(FLAG(c_draw_string::_text_flag_center_vertically) |
+                                                          FLAG(c_draw_string::_text_flag_align_bottom)));
                                 break;
-                            case 2:
+                            case _cinematic_title_vertical_justification_center:
                                 draw.m_flags.set(c_draw_string::_text_flag_center_vertically, true);
                                 break;
-                            case 0:
-                            case 3:
+                            case _cinematic_title_vertical_justification_default:
+                            case _cinematic_title_vertical_justification_bottom:
                                 draw.m_flags.set(c_draw_string::_text_flag_align_bottom, true);
                                 break;
                             }

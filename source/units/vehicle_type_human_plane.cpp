@@ -1,4 +1,5 @@
 #include "objects/objects.h"
+#include "objects/object_types.h"
 #include "physics/havok_group_types.h"
 #include "tag_files/tag_index.h"
 #include "units/units.h"
@@ -159,7 +160,7 @@ extern "C"
 #define vehicle_type_human_plane_abs(value) (((value) >= 0.0f) ? (value) : -(value))
 static __forceinline bool vehicle_type_human_plane_boosting(const vehicle_datum *vehicle)
 {
-    return TEST_BIT(vehicle->vehicle.flags, 4);
+    return TEST_BIT(vehicle->vehicle.flags, _vehicle_boost_bit);
 }
 static __forceinline float vehicle_type_human_plane_speed_from_fraction(const physics_variable_speed *speed,
                                                                         float fraction)
@@ -181,7 +182,7 @@ static __forceinline void vehicle_type_human_plane_yaw_vectors(real_vector3d *up
 void c_vehicle_type_human_plane::update_physics(long vehicle_index, s_havok_vehicle_physics_instance *instance)
 {
     float delta_time = tls_game_time_globals()->tick_length;
-    vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, 2);
+    vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
     const vehicle_definition *tag_definition = TAG_GET('vehi', vehicle_definition, vehicle->object.definition_index);
     const s_vehicle_human_plane_definition *definition =
         (const s_vehicle_human_plane_definition *)TAG_GET('vehi', vehicle_definition, vehicle->object.definition_index)
@@ -197,7 +198,7 @@ void c_vehicle_type_human_plane::update_physics(long vehicle_index, s_havok_vehi
     object_get_velocities(vehicle_index, &linear_velocity, &angular_velocity);
     if (vehicle->unit.m_unit_flags.test(_unit_flag_crouching))
         vehicle->unit.throttle.k = -1.0f;
-    else if (TEST_BIT(((((_rotl(_rotl(vehicle->unit.control_flags, 0), 0))))), 1))
+    else if (TEST_BIT(((((_rotl(_rotl(vehicle->unit.control_flags, 0), 0))))), _unit_control_jump_bit))
         vehicle->unit.throttle.k = 1.0f;
     const physics_variable_speed *vertical_speed = &definition->vertical_speed;
     physics_variable_speed_update_seek(
@@ -230,7 +231,11 @@ void c_vehicle_type_human_plane::update_physics(long vehicle_index, s_havok_vehi
     force.i = (forward_force * forward->i + vertical_force * up.i) + left_force * left.i;
     force.j = (forward_force * forward->j + vertical_force * up.j) + left_force * left.j;
     force.k = (forward_force * forward->k + vertical_force * up.k) + left_force * left.k;
-    if (!TEST_BIT(g_human_plane_init_flags, 0))
+    enum e_human_plane_init_flags
+    {
+        _human_plane_initialized_bit = 0
+    };
+    if (!TEST_BIT(g_human_plane_init_flags, _human_plane_initialized_bit))
     {
         g_human_plane_init_flags |= 1;
         g_human_plane_drag_scale = (float)tls_game_time_globals()->ticks_per_second * 0.1f;
@@ -271,7 +276,7 @@ void c_vehicle_type_human_plane::update_physics(long vehicle_index, s_havok_vehi
     float bank_scale = -0.25f;
     float maximum_bank = definition->maximum_bank_angle;
     float maximum_turn = 2.0943952f;
-    if (TEST_BIT(vehicle->unit.control_flags, 12))
+    if (TEST_BIT(vehicle->unit.control_flags, _unit_control_secondary_boost_bit))
         maximum_turn *= definition->boosted_turn_scale;
     real_vector2d forward2d = forward->xy;
     real_vector2d velocity2d = linear_velocity.xy;
@@ -328,7 +333,7 @@ extern "C" void vehicle_type_human_plane_find_exit_point(long vehicle_index, flo
         unit_get_camera_position(vehicle_index, &origin);
     else
         object_get_origin(vehicle_index, &origin);
-    vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, 2);
+    vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
     real_vector3d forward = vehicle->unit.aiming_vector;
     if (type == 1 || type == 2)
         forward.k = 0.0f;
@@ -371,7 +376,7 @@ static __forceinline void vehicle_type_human_plane_create_effect(c_tag_index eff
 }
 extern "C" void vehicle_type_human_plane_create_effects(long vehicle_index, float first_scale, float second_scale)
 {
-    object_datum *vehicle = (object_datum *)object_get_and_verify_type(vehicle_index, 2);
+    object_datum *vehicle = (object_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
     const vehicle_definition *tag_definition = TAG_GET('vehi', vehicle_definition, vehicle->definition_index);
     if (tag_definition->effect.index != -1)
     {

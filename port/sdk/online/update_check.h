@@ -17,7 +17,7 @@ extern "C" {
 // Never blocks and never polls: initial arrival checks once; leaving for gameplay re-arms for return.
 PORT_MS_ABI void port_update_check_on_menu_state(int in_menu_or_lobby, int in_game, int ready_to_show);
 
-// Helpers exposed for unit testing (port/tests/unit/test_update_check.c).
+// Helpers exposed for unit testing.
 int port_update_version_is_newer(const char *current, const char *latest);
 int port_update_parse_tag_from_response(const char *raw, unsigned int len, char *tag_out, unsigned int tag_cap);
 int port_update_parse_url(const char *url, int *use_tls, char *host, unsigned int host_cap, unsigned short *port,

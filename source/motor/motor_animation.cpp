@@ -27,6 +27,7 @@
 #include "units/unit_animation.h"
 #include "ai/character_definitions.h"
 #include "animations/animation_manager.h"
+#include "tag_files/string_ids.h"
 #include "animations/animation_manager_mixing_board_inline.h"
 #include "animations/mixing_board/channels/animation_channel.h"
 #include "motor/motor_programs.h"
@@ -188,8 +189,8 @@ bool motor_animation_action_loops(long object_index, e_motor_resource resource)
     long definition_index = channel->m_definition_index;
     switch (definition_index)
     {
-    case 8:
-    case 9:
+    case _string_id_charged_1:
+    case _string_id_charged_2:
     case _primary_weapon_overheat_loop_animation_name:
     case _secondary_weapon_overheat_loop_animation_name:
         result = true;
@@ -213,19 +214,19 @@ c_animation_channel *motor_animation_resource_get_channel(long object_index, e_m
     }
     switch (resource)
     {
-    case 0:
+    case _motor_resource_base:
         result = object_get_block(object);
         break;
-    case 1:
+    case _motor_resource_overlay:
         if (count > 2)
             result = &((short *)object_get_block(object)->get_mixing_board_animation_channel(
                 0))[g_mixing_board_component_sizes[1]];
         break;
-    case 2:
+    case _units_primary_weapon_resource:
         if (count > 0)
             result = object_get_block(object)->get_mixing_board_animation_channel(0);
         break;
-    case 3:
+    case _units_secondary_weapon_resource:
         if (count > 1)
             result = &((char *)object_get_block(object)->get_mixing_board_animation_channel(
                 0))[g_mixing_board_component_sizes[1]];
@@ -463,22 +464,22 @@ c_animation_channel *motor_animation_task_get_channel(long object_index, c_motor
     return (c_animation_channel *)result;
 }
 
-bool motor_animation_get_mode_and_state(long _sym_p0, long *__restrict _sym_p1, long *__restrict _sym_p2)
+bool motor_animation_get_mode_and_state(long object_index, long *__restrict current_mode, long *__restrict current_state)
 {
     bool result = false;
-    char *object = (char *)object_header_get(_sym_p0)->datum;
+    char *object = (char *)object_header_get(object_index)->datum;
     c_animation_manager *block = object_get_block(object);
     bool valid = (block->m_flags >> 6) & 1;
     if (valid)
     {
-        *((int *)_sym_p1) = block->m_current_goal.mode;
+        *((int *)current_mode) = block->m_current_goal.mode;
         result = true;
-        *((int *)_sym_p2) = block->m_current_goal.state;
+        *((int *)current_state) = block->m_current_goal.state;
     }
     else
     {
-        *((int *)_sym_p1) = -1;
-        *((int *)_sym_p2) = -1;
+        *((int *)current_mode) = -1;
+        *((int *)current_state) = -1;
     }
     return result;
 }
@@ -712,7 +713,7 @@ extern "C" void motor_interrupability(unsigned int unit_index, bool *__restrict 
     *current_empty = false;
     *valid = false;
     s_object_header *header = object_header_get(unit_index);
-    if (((1 << header->object_type) & 0x1003) == 0)
+    if (((1 << header->object_type) & _object_mask_unit) == 0)
         return;
     unit_datum *unit = (unit_datum *)header->datum;
     if (unit->unit.player_index == NONE)
@@ -1008,7 +1009,7 @@ static __forceinline void motor_animation_posture_quaternion_inverse(real_quater
 void motor_animation_posture_exit_end(long object_index, long mode, long exit_name, long exit_name2, long posture)
 {
     biped_datum *object = motor_animation_posture_object_get(object_index);
-    if (object->object.object_type != 0 || object->biped.physics.m_mode != 4)
+    if (object->object.object_type != _object_type_biped || object->biped.physics.m_mode != 4)
     {
         motor_animation_set_mode_weapons_and_state(object_index, mode, exit_name, exit_name2, posture, 0.0f, 2, 29,
                                                    false);
@@ -1090,7 +1091,7 @@ extern "C" bool motor_animation_set_posture(long object_index, long state, long 
         if (result)
             *interruptible = true;
     }
-    if (result && physics && object->object.object_type == 0)
+    if (result && physics && object->object.object_type == _object_type_biped)
     {
         if (object->object.parent_object_index != NONE)
             object_detach(object_index);
@@ -1188,7 +1189,7 @@ static __forceinline c_character_physics_component::e_mode motor_enter_seat_move
 {
     biped_datum *object = motor_enter_seat_object_get(object_index);
     c_character_physics_component::e_mode mode = c_character_physics_component::_mode_none;
-    if (object->object.object_type == 0)
+    if (object->object.object_type == _object_type_biped)
         mode = object->biped.physics.get_mode();
     return mode;
 }
@@ -1674,9 +1675,14 @@ bool motor_animation_recommend_state_change_settings(long object_index, long mod
     if (((1 << object_header_get(object_index)->object_type) & 0x1003) != 0)
     {
         if (object->unit.player_index != NONE && !enable_player_transitions)
-            flags |= 0x200;
+            flags |= FLAG(_animation_state_change_disable_transitions_bit);
     }
-    if (mode == 226 && state == 226 && (playback_flags & 0x10) == 0 && !manager->state_channel_finished())
+    enum e_motor_animation_playback_flags
+    {
+        _motor_animation_playback_force_change_bit = 4
+    };
+    if (mode == 226 && state == 226 && !TEST_BIT(playback_flags, _motor_animation_playback_force_change_bit) &&
+        !manager->state_channel_finished())
     {
         result = true;
         manager->get_current_settings(settings);
@@ -1798,7 +1804,7 @@ static __forceinline long motor_animation_exit_unit_inventory_get_weapon(long un
 extern "C" void motor_animation_exit_seat(long unit_index, long fast, long, long immediate, long *motor_program)
 {
     unit_datum *unit = motor_animation_exit_unit_get(unit_index);
-    bool vehicle = ((1 << unit->object.object_type) & 2) != 0;
+    bool vehicle = ((1 << unit->object.object_type) & _object_mask_vehicle) != 0;
     if (motor_program != NULL)
         *motor_program = -1;
     if (unit->object.parent_object_index == NONE || unit->unit.parent_seat_index == NONE)
@@ -1893,7 +1899,7 @@ extern "C" void motor_animation_exit_seat(long unit_index, long fast, long, long
         damage_compute_damage_owner_from_object_index(unit_index, &damage_owner);
         object_set_damage_owner(parent_index, &damage_owner, false);
     }
-    if (unit->object.object_type == 0)
+    if (unit->object.object_type == _object_type_biped)
     {
         long vehicle_index = parent_index;
         long object_index = parent_index;
@@ -1925,7 +1931,7 @@ void motor_animation_exit_seat_reset_velocity(long object_index, long a, long b,
     camera_velocity = *global_zero_vector3d;
     if (e != NULL)
         *e = -1;
-    if (((1 << object->object.object_type) & 1) != 0)
+    if (((1 << object->object.object_type) & _object_mask_biped) != 0)
         biped_get_camera_velocities(object_index, &velocity, &camera_velocity);
     motor_animation_exit_seat(object_index, a, b, d, e);
     if (c)
@@ -1948,7 +1954,7 @@ extern "C" bool motor_animation_try_and_exit_seat(long unit_index, long state, b
         if (seat_index != NONE)
         {
             action_submit_event(unit_index, 47);
-            if (unit->object.object_type == 1)
+            if (unit->object.object_type == _object_type_vehicle)
             {
                 motor_animation_exit_seat_reset_velocity(unit_index, 0, 0, false, 0, NULL);
                 result = true;
@@ -2077,7 +2083,7 @@ bool motor_animation_build_state_change_settings_from_control_data(long object_i
                           .object_type) &
                  0x1003) != 0 &&
                 object->unit.player_index != NONE && !enable_player_transitions)
-                flags |= 0x200;
+                flags |= FLAG(_animation_state_change_disable_transitions_bit);
             s_animation_state_change_settings recommended;
             if (manager->recommend_state_change(mode, 226, 226, state, flags, control->playback_flags, &recommended))
             {

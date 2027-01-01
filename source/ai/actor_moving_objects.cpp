@@ -24,7 +24,6 @@ extern "C"
 #include "ai/actor_datum.h"
 #include "ai/character_properties_types.h"
 
-// March 82f84cf8. Keep the time-helper dependency in the owning unit.
 __forceinline void c_recent_obstacle::set(long index, float seconds, bool success)
 {
     clear();
@@ -93,25 +92,25 @@ bool actor_moving_handle_object_hint(long actor_index, long object_index, const 
     float minimum_alignment = 0.5f;
     short hint_type = -1;
     short type = -1;
-    if (flag_test((unsigned long)*hint_flags, 3L))
-        type = 3;
-    else if (flag_test((unsigned long)*hint_flags, 5L))
-        type = 5;
+    if (flag_test((unsigned long)*hint_flags, _pathfinding_hint_vault_link))
+        type = _pathfinding_hint_vault_link;
+    else if (flag_test((unsigned long)*hint_flags, _pathfinding_hint_hoist_link))
+        type = _pathfinding_hint_hoist_link;
     switch (type)
     {
-    case 3:
+    case _pathfinding_hint_vault_link:
         if (movement->hoist_flags & 0x3)
         {
             minimum_alignment = 0.95f;
-            hint_type = 3;
+            hint_type = _pathfinding_hint_vault_link;
             can_jump = true;
         }
         break;
-    case 5:
+    case _pathfinding_hint_hoist_link:
         if (movement->hoist_flags & 0x1800)
         {
             minimum_alignment = 0.8660254f;
-            hint_type = 5;
+            hint_type = _pathfinding_hint_hoist_link;
         }
         break;
     }
@@ -124,13 +123,13 @@ bool actor_moving_handle_object_hint(long actor_index, long object_index, const 
         real_point3d point;
         switch (hint_type)
         {
-        case 3:
+        case _pathfinding_hint_vault_link:
             found = ai_hint_find_vault_marker(actor_index, object_index, radius, &marker, &point);
             break;
-        case 4:
+        case _pathfinding_hint_mount_link:
             found = ai_hint_find_mount_marker(actor_index, object_index, radius, &marker, &point);
             break;
-        case 5:
+        case _pathfinding_hint_hoist_link:
             found = ai_hint_find_hoist_marker(actor_index, object_index, radius, &marker, &point);
             break;
         }
@@ -142,17 +141,17 @@ bool actor_moving_handle_object_hint(long actor_index, long object_index, const 
             real_matrix4x3 root_matrix;
             switch (hint_type)
             {
-            case 3:
+            case _pathfinding_hint_vault_link:
                 animation = 0x117;
                 break;
-            case 5:
+            case _pathfinding_hint_hoist_link:
                 switch (((long)::ai_hint_get_best_hoist_height(actor->unit_index, point.z - actor->position.body.z)))
                 {
-                case 1:
+                case _action_hoist_crouch:
                     animation = 0x1cd;
                     fallback_animation = 0x1cc;
                     break;
-                case 2:
+                case _action_hoist_stand:
                     animation = 0x1ce;
                     fallback_animation = 0x1cc;
                     break;
@@ -186,7 +185,7 @@ bool actor_moving_handle_object_hint(long actor_index, long object_index, const 
                             bool submitted = false;
                             switch (hint_type)
                             {
-                            case 3:
+                            case _pathfinding_hint_vault_link:
                             {
                                 special_movement special;
                                 actor_special_movement_new(actor_index, &special);
@@ -201,7 +200,7 @@ bool actor_moving_handle_object_hint(long actor_index, long object_index, const 
                                 }
                                 break;
                             }
-                            case 5:
+                            case _pathfinding_hint_hoist_link:
                                 request.action = 41;
                                 submitted = true;
                                 request.hint.object_index = object_index;
@@ -226,7 +225,7 @@ bool actor_moving_handle_object_hint(long actor_index, long object_index, const 
                         {
                             *avoidance_vector = direction;
                             *throttle = *global_zero_vector3d;
-                            actor->flags &= ~1;
+                            actor->flags &= ~_actor_flag_moving;
                             actor->flags = (actor->flags & ~0x600) | 0x400;
                         }
                         handled = true;

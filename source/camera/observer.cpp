@@ -274,7 +274,7 @@ static __forceinline bool observer_command_in_range(float value, float low, floa
 extern "C" bool observer_valid_camera_command(s_observer_command *command)
 {
     return command != 0 &&
-           ((command->flags & 1) == 0 ||
+           ((command->flags & (1 << _observer_command_valid_bit)) == 0 ||
             (valid_real_vector3d_axes2(&command->forward, &command->up) &&
              valid_world_real_point3d(&command->position) && valid_world_real_point3d(&command->focus_position) &&
              valid_real_point3d(&command->velocity_as_point) &&
@@ -622,7 +622,7 @@ void observer_update_command(long observer_index)
 
     observer_validate_camera_command(observer->command);
 
-    if ((observer->command->flags & 1) != 0)
+    if ((observer->command->flags & (1 << _observer_command_valid_bit)) != 0)
     {
         for (short i = 0; i < 6; i++)
         {
@@ -631,7 +631,8 @@ void observer_update_command(long observer_index)
                 if ((*value_flags & 2) == 0 && *values < *previous_values)
                     *values = observer_update_pin_to_maximum(*previous_values);
             }
-            else if (observer->command->timer < *previous_values && (observer->command->flags & 8) == 0)
+            else if (observer->command->timer < *previous_values &&
+                     (observer->command->flags & (1 << _observer_command_cut_bit)) == 0)
             {
                 *values = observer_update_pin_to_maximum(*previous_values);
             }
@@ -645,13 +646,15 @@ void observer_update_command(long observer_index)
         }
 
         bool previous_using_matrix = observer->using_matrix;
-        if (previous_using_matrix || ((command = observer->command)->flags & 0x100) != 0)
+        if (previous_using_matrix ||
+            ((command = observer->command)->flags & (1 << _observer_command_use_focus_matrix_bit)) != 0)
         {
-            if (((observer->command->flags & 0x100) != 0) != previous_using_matrix ||
+            if (((observer->command->flags & (1 << _observer_command_use_focus_matrix_bit)) != 0) !=
+                    previous_using_matrix ||
                 observer->command->crosshair_type != observer->previous.crosshair_type)
             {
                 real_matrix4x3 matrix;
-                if ((observer->command->flags & 0x100) != 0)
+                if ((observer->command->flags & (1 << _observer_command_use_focus_matrix_bit)) != 0)
                     matrix4x3_inverse(&observer->command->focus_matrix, &matrix);
                 else
                     memcpy(&matrix, &k_real_math_identity_matrix_storage, sizeof(matrix));
@@ -668,16 +671,17 @@ void observer_update_command(long observer_index)
                 matrix4x3_transform_vector(&matrix, &observer->displacements.angular, &observer->displacements.angular);
             }
             command = observer->command;
-            observer->using_matrix = (command->flags & 0x100) != 0;
+            observer->using_matrix = (command->flags & (1 << _observer_command_use_focus_matrix_bit)) != 0;
             if (observer->using_matrix)
                 observer->matrix = command->focus_matrix;
         }
-        observer->focus_offset_in_view_space = (command->flags & 0x200) != 0;
+        observer->focus_offset_in_view_space =
+            (command->flags & (1 << _observer_command_focus_offset_in_view_space_bit)) != 0;
         memcpy(&observer->previous, command, sizeof(s_observer_command));
     }
 }
 
-// tmp/probe (GAME-CHANGES F21): interpolation reads [parameter + 6], i.e. the motion counts that follow on the console.
+// PC port: interpolation reads [parameter + 6], i.e. the motion counts that follow on the console.
 static short k_observer_parameter_element_counts[12] = {3, 3, 2, 1, 1, 6, 3, 3, 2, 1, 1, 3};
 static short *const k_observer_parameter_motion_counts = k_observer_parameter_element_counts + 6;
 
@@ -1046,7 +1050,7 @@ extern "C" void observer_update_collision_distance(long user_index, const real_p
     s_observer *observer = (s_observer *)observer_get(user_index);
     real_vector3d forward = *direction;
     normalize3d(&forward);
-    if (TEST_BIT(observer->command->flags, 12))
+    if (TEST_BIT(observer->command->flags, _observer_command_smooth_collision_bit))
     {
         collision_plane planes[16];
         if (observer->interpolation * *distance > 0.35f &&
@@ -1425,12 +1429,13 @@ void observer_update_velocities(long user_index)
                                     coefficients_e[index];
             }
         }
-        else if (TEST_BIT(observer->previous.flags, 0) &&
-                 (TEST_BIT(*parameter_flags, 1) || TEST_BIT(observer->previous.flags, 3)))
+        else if (TEST_BIT(observer->previous.flags, _observer_command_valid_bit) &&
+                 (TEST_BIT(*parameter_flags, _observer_parameter_flag_snap_bit) ||
+                  TEST_BIT(observer->previous.flags, _observer_command_cut_bit)))
         {
             memset(velocities, 0, observer_parameter_count(parameter) * sizeof(float));
         }
-        else if (TEST_BIT(observer->previous.flags, 0))
+        else if (TEST_BIT(observer->previous.flags, _observer_command_valid_bit))
         {
             for (short index = 0; index < observer_parameter_count(parameter); index++)
                 velocities[index] = -(displacements[index] * inverse_dtime);
@@ -1447,7 +1452,7 @@ void observer_update_velocities(long user_index)
     }
 }
 
-// tmp/probe (GAME-CHANGES M1/M2, frame rates above the console's): observer_update runs once a main-loop pass with
+// PC port: observer_update runs once a main-loop pass with
 // that pass's elapsed time (main_loop_body), and observer_rotate_axes drops a pass's rotation shorter than
 // k_real_epsilon (1e-4 rad). On the console a pass is one vertical blank of the video mode (main_time_update waits
 // for the next blank; RefreshRate 60, so 1/60 s), which makes the cut-off a turn rate of 0.006 rad/s (0.34 deg/s).
@@ -1672,7 +1677,7 @@ extern "C" void observer_update_result(long user_index, float *effect)
     observer->result.angular_velocity.k = observer->velocities.angular.k;
     observer->result.forward = observer->motion_forward;
     observer->result.up = observer->motion_up;
-    if ((observer->command->flags & 0x800) == 0)
+    if ((observer->command->flags & (1 << _observer_command_custom_fov_bit)) == 0)
     {
         observer->field_of_view = g_observer_default_field_of_view;
         observer->command->field_of_view = g_observer_default_field_of_view;
@@ -1711,12 +1716,14 @@ static __forceinline bool observer_result_valid(long user_index)
 extern "C" void observer_update_collision(long user_index, float *effect, float elapsed)
 {
     s_player_block *observer = (s_player_block *)observer_get(user_index);
-    if (observer_result_valid(user_index) && !TEST_BIT(observer->previous.flags, 4))
+    if (observer_result_valid(user_index) && !TEST_BIT(observer->previous.flags, _observer_command_ignore_collision_bit))
     {
         float radius = observer_compute_collision_radius(observer->result.horizontal_field_of_view,
                                                          observer->result.vertical_field_of_view);
         const real_point3d *parent_position =
-            TEST_BIT(observer->command->flags, 10) ? &observer->command->parent_position : NULL;
+            TEST_BIT(observer->command->flags, _observer_command_has_parent_position_bit)
+                ? &observer->command->parent_position
+                : NULL;
         real_point3d focus_position;
         memcpy(&focus_position, effect, sizeof(real_point3d));
         real_vector3d forward;
@@ -1728,12 +1735,12 @@ extern "C" void observer_update_collision(long user_index, float *effect, float 
         s_player_block *current = (s_player_block *)observer_get(user_index);
         long first_ignore_object_index = NONE;
         long second_ignore_object_index = NONE;
-        if (TEST_BIT(command->flags, 6))
+        if (TEST_BIT(command->flags, _observer_command_use_cached_ignore_objects_bit))
         {
             first_ignore_object_index = current->parent_object_index;
             second_ignore_object_index = current->parent_unit_index;
         }
-        if (TEST_BIT(command->flags, 5))
+        if (TEST_BIT(command->flags, _observer_command_update_ignore_objects_bit))
         {
             current->parent_object_index = NONE;
             current->parent_unit_index = NONE;
@@ -1749,7 +1756,7 @@ extern "C" void observer_update_collision(long user_index, float *effect, float 
             }
         }
         bool inside = false;
-        if (TEST_BIT(current->previous.flags, 13))
+        if (TEST_BIT(current->previous.flags, _observer_command_has_physics_pill_bit))
         {
             const s_observer_command *capsule = current->command;
             real_point3d camera_position;
@@ -1763,7 +1770,7 @@ extern "C" void observer_update_collision(long user_index, float *effect, float 
         }
         if (!inside)
         {
-            if (TEST_BIT(observer->command->flags, 10))
+            if (TEST_BIT(observer->command->flags, _observer_command_has_parent_position_bit))
                 observer_fix_focus_position_to_safe_position(user_index, &focus_position, first_ignore_object_index,
                                                              second_ignore_object_index, parent_position);
             observer_handle_camera_collision(user_index, &focus_position, &forward, &observer->result.up,
@@ -1790,7 +1797,7 @@ void observer_update(float elapsed)
             {
                 s_player_block *observer = &block->blocks[user_index];
                 float *timer = observer->previous.parameter_timers;
-                if ((observer->command->flags & 0x80) == 0)
+                if ((observer->command->flags & (1 << _observer_command_paused_bit)) == 0)
                 {
                     observer_compute_motion_delta(observer->focus_point.n, observer->previous.position.n,
                                                   observer->displacements.all);

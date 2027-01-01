@@ -162,8 +162,16 @@ void cache_file_block_until_not_busy()
 {
     long categories[] = {2, 3, 4, 5, 6};
     for (unsigned long i = 0; i < 5; i++)
+    {
+        unsigned int spin_iters = 0;
         while (async_category_in_queue(categories[i]))
-            SwitchToThread();
+        {
+            if (++spin_iters <= 8u)
+                SwitchToThread();
+            else
+                Sleep(1);
+        }
+    }
 }
 
 extern "C" void cache_files_windows_update_load_status(s_cache_files_windows_load_status *status, short progress,

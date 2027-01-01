@@ -23,6 +23,14 @@ struct D3DSurface;
 union real_vector2d;
 
 extern "C" void rasterizer_set_depth_stencil_surface_direct(D3DSurface *surface);
+enum e_rasterizer_antialiasing_mode
+{
+    _rasterizer_antialiasing_mode_none = 0,
+    _rasterizer_antialiasing_mode_2x = 1,
+    _rasterizer_antialiasing_mode_4x = 2,
+    _rasterizer_antialiasing_mode_2x_wide = 3
+};
+
 extern "C" int g_antialiasing_mode;
 extern "C" unsigned long g_rasterizer_resolved_surface_mask[7];
 extern "C" long g_rasterizer_surface_count;

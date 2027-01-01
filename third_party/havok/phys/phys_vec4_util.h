@@ -34,7 +34,6 @@ __forceinline void PHYS_CALL release_registers(unsigned int register_mask) {}
 __forceinline void PHYS_CALL check_registers(unsigned int register_mask) {}
 } // namespace phys_vec4_util
 
-// March 0x83508188 (emitted in hkRigidMotionUtil): the four bytes of a packed quaternion, re-centred and scaled.
 inline void PHYS_CALL phys_vec4_util::unpack_i32_to_quat(unsigned int packed_int, phys_vec4 &unpacked_quat)
 {
     int a = packed_int;
@@ -144,7 +143,6 @@ inline void PHYS_CALL phys_vec4_util::rotate_inverse_points(const phys_rotation 
     } while (--i >= 0);
 }
 
-// March 0x8347c2b0: copy the transform before traversing the vectors backwards.
 inline void PHYS_CALL phys_vec4_util::transform_points(const phys_transform &t, const phys_vec4 *vecs_in,
                                                        int rotate_vec_count, phys_vec4 *vecs_out)
 {
@@ -166,7 +164,6 @@ inline void PHYS_CALL phys_vec4_util::dot4_4x4(const phys_vec4 &a0, const phys_v
     dot_products_out.get_quad() = __vrlimi(dot_products_out.get_quad(), __vmsum4fp(a3, b3), 1, 0);
 }
 
-// March 0x83560a40: each point times the transform, w taken as one (the translation added last).
 inline void PHYS_CALL phys_vec4_util::transform_points4(const phys_transform &t, const phys_vec4 *vecs_in,
                                                         int rotate_vec_count, phys_vec4 *vecs_out)
 {

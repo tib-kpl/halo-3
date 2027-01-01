@@ -205,7 +205,7 @@ static __forceinline const s_variant_quota *candy_runtime_object_quota(long quot
 }
 static __forceinline s_multiplayer_object_properties *candy_object_try_and_get_multiplayer(long object_index)
 {
-    object_datum *object = (object_datum *)object_try_and_get_and_verify_type(object_index, -1);
+    object_datum *object = (object_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_all);
     if (object)
     {
         short offset = object->multiplayer_data_offset;
@@ -218,7 +218,7 @@ static __forceinline s_multiplayer_object_properties *candy_object_try_and_get_m
 void c_candy_spawner::initialize(long object_index)
 {
     s_multiplayer_object_properties *properties = candy_object_try_and_get_multiplayer(object_index);
-    object_datum *object = ((object_datum *)object_get_and_verify_type(object_index, -1));
+    object_datum *object = ((object_datum *)object_get_and_verify_type(object_index, _object_mask_all));
     flags = 0;
     set_flag(0, true);
     set_flag(1, (properties->flags & 64) != 0);
@@ -268,7 +268,7 @@ void c_candy_spawner::update()
         bool dead =
             (monitor &&
              ((_rotl(
-                   ((object_datum *)object_get_and_verify_type(monitor->get_spawned_object_index(), -1))->damage_flags,
+                   ((object_datum *)object_get_and_verify_type(monitor->get_spawned_object_index(), _object_mask_all))->damage_flags,
                    30) &
                1) != 0))
                 ? true
@@ -276,7 +276,7 @@ void c_candy_spawner::update()
         bool at_rest =
             monitor &&
             ((_rotl(
-                  ((object_datum *)object_get_and_verify_type(monitor->get_spawned_object_index(), -1))->physics_flags,
+                  ((object_datum *)object_get_and_verify_type(monitor->get_spawned_object_index(), _object_mask_all))->physics_flags,
                   23) &
               1) != 0);
         bool update_timer = !monitor || get_respawn_timer_seconds() != 32767 ||
@@ -346,7 +346,7 @@ bool c_candy_spawner::spawn_object(bool)
         {
             bool clear = true;
             s_object_definition *blocker = (s_object_definition *)tag_get('obje', definition_index);
-            if (blocker->object_type == 1)
+            if (blocker->object_type == _object_type_vehicle)
             {
                 real_point3d center;
                 center.x = blocker->bounding_offset.x + placement.position.x;
@@ -359,7 +359,7 @@ bool c_candy_spawner::spawn_object(bool)
                 for (long i = 0; i < count; i++)
                 {
                     unit_datum *object =
-                        (unit_datum *)((object_datum *)object_get_and_verify_type(object_indices[i], 8195));
+                        (unit_datum *)((object_datum *)object_get_and_verify_type(object_indices[i], _object_mask_unit));
                     if (object->unit.type_change_time == -1)
                     {
                         clear = false;
@@ -372,10 +372,10 @@ bool c_candy_spawner::spawn_object(bool)
                 long object_index = object_new(&placement);
                 if (object_index != -1)
                 {
-                    object_datum *object = ((object_datum *)object_get_and_verify_type(object_index, -1));
+                    object_datum *object = ((object_datum *)object_get_and_verify_type(object_index, _object_mask_all));
                     object_set_at_rest(object_index, false);
                     s_object_header *header = object_header_get(object_index);
-                    if (((1 << header->object_type) & 4) != 0)
+                    if (((1 << header->object_type) & _object_mask_weapon) != 0)
                         object_placement_update_multiplayer_item_flags(object_index);
                     s_multiplayer_object_properties *multiplayer =
                         (s_multiplayer_object_properties *)((char *)object + (short)object->multiplayer_data_offset);
@@ -386,13 +386,18 @@ bool c_candy_spawner::spawn_object(bool)
                         weapon_set_initial_rounds_from_scenario_weapon(object_index,
                                                                        (const s_scenario_weapon *)scenario_weapon);
                     }
+                    enum e_candy_monitor_spawn_timer_mode
+                    {
+                        _candy_monitor_spawn_timer_on_death = 0,
+                        _candy_monitor_spawn_timer_on_disturbance = 1,
+                    };
                     flags = 1;
                     switch ((signed char)multiplayer->spawn_timer_mode)
                     {
-                    case 0:
+                    case _candy_monitor_spawn_timer_on_death:
                         flags |= 8;
                         break;
-                    case 1:
+                    case _candy_monitor_spawn_timer_on_disturbance:
                         flags |= 4;
                         break;
                     }
@@ -814,7 +819,7 @@ long object_get_respawn_time_seconds(long variant_index)
 }
 long scenario_object_get_abandonment_time_seconds(long object_index)
 {
-    object_datum *object = ((object_datum *)object_get_and_verify_type(object_index, -1));
+    object_datum *object = ((object_datum *)object_get_and_verify_type(object_index, _object_mask_all));
     long scenario_index = (short)object->scenario_datum_index;
     e_object_type object_type = (e_object_type)object->object_type;
     long scenario_time = game_engine_candy_monitor_scenario_abandonment_time(object_type, scenario_index);
@@ -834,7 +839,7 @@ extern "C" bool game_engine_object_is_marked_item(long object_index)
     if (object_index != -1)
     {
         object_datum *object = ((object_datum *)object_get_and_verify_type(object_index, 0));
-        if ((1 << object->object_type) & 12)
+        if ((1 << object->object_type) & _object_mask_item)
         {
             if (((item_datum *)object)->owner_relation != 0)
                 result = true;
@@ -984,7 +989,7 @@ bool game_engine_player_is_nearby(const real_point3d *point, float radius)
         player_datum *player = (player_datum *)iterator.datum;
         if (player->unit_index != -1)
         {
-            object_datum *unit = ((object_datum *)object_get_and_verify_type(player->unit_index, 8195));
+            object_datum *unit = ((object_datum *)object_get_and_verify_type(player->unit_index, _object_mask_unit));
             float dz = 0.0f, dx = 0.0f, dy = 0.0f;
             real_point3d *position = &unit->bounding_center;
             dx = point->x - position->x;
@@ -1017,7 +1022,7 @@ bool game_engine_any_player_nearby_and_looking_at_sphere(const real_point3d *poi
         player_datum *player = (player_datum *)iterator.datum;
         if (player->unit_index != -1)
         {
-            object_datum *unit = ((object_datum *)object_get_and_verify_type(player->unit_index, 8195));
+            object_datum *unit = ((object_datum *)object_get_and_verify_type(player->unit_index, _object_mask_unit));
             if (distance_squared3d(&unit->bounding_center, point) < 64.0f &&
                 game_engine_player_is_looking_at_sphere(iterator.iterator.index, point, radius))
             {
@@ -1055,7 +1060,7 @@ bool game_engine_player_is_looking_at_sphere(long player_index, const real_point
 }
 bool game_engine_vehicle_has_passengers(long vehicle_index)
 {
-    object_datum *vehicle = ((object_datum *)object_get_and_verify_type(vehicle_index, 2));
+    object_datum *vehicle = ((object_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle));
     unit_definition *definition = (unit_definition *)tag_get('vehi', vehicle->definition_index);
     long seat;
     for (seat = 0; seat < definition->seats.count(); ++seat)
@@ -1069,7 +1074,7 @@ extern "C" bool game_engine_object_is_spent_weapon(long object_index)
 {
     bool result = false;
     s_object_header *header = object_header_get(object_index);
-    if (((1 << header->object_type) & 4) != 0 && (unsigned char)weapon_can_be_fired(object_index) == 0 &&
+    if (((1 << header->object_type) & _object_mask_weapon) != 0 && (unsigned char)weapon_can_be_fired(object_index) == 0 &&
         (unsigned char)game_engine_object_is_marked_item(object_index) == 0)
         result = true;
     return result;
@@ -1090,13 +1095,13 @@ static __forceinline bool game_engine_candy_monitor_object_in_use(long object_in
         {
             switch ((e_object_type)header->object_type)
             {
-            case 1:
+            case _object_type_vehicle:
                 in_use = ::game_engine_vehicle_has_passengers(object_index);
                 break;
-            case 2:
+            case _object_type_weapon:
                 in_use = object_is_hidden(object_index);
                 break;
-            case 3:
+            case _object_type_equipment:
                 in_use = object_is_hidden(object_index);
                 break;
             }
@@ -1203,8 +1208,7 @@ extern "C" void game_engine_candy_monitor_attach_variant_object(long object_inde
                 object_detach(object_index);
             object_attach_to_node_with_type(attach, object_index, 0);
             entry.flags.m_storage = flags | 0x200;
-            unsigned long *f4 = &object->object_flags;
-            *f4 |= 0x4000000;
+            object->object_flags |= 0x4000000;
             ::simulation_action_object_update(object_index, 0x800);
         }
         ((s_game_engine_globals *)tls_game_engine_globals())

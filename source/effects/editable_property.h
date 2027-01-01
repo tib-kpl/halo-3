@@ -9,6 +9,13 @@ class c_particle_state_list;
 class c_editable_property_base
 {
 public:
+    enum e_property_modifier
+    {
+        _property_modifier_none = 0,
+        _property_modifier_add = 1,
+        _property_modifier_multiply = 2,
+    };
+
     template <class T> __forceinline float evaluate(const T *states) const
     {
         if (m_flags & 0x20)
@@ -19,10 +26,10 @@ public:
         {
             switch (m_modifier)
             {
-            case 1:
+            case _property_modifier_add:
                 value += states->get_state_value(modifier_input);
                 break;
-            case 2:
+            case _property_modifier_multiply:
                 value *= states->get_state_value(modifier_input);
                 break;
             }

@@ -5,7 +5,6 @@
 
 class c_network_session_manager;
 
-// Network time state: March network_time.obj uses +0, +4 and +8 of one global.
 // The private two-field copies omitted the session manager used by network_time.cpp.
 struct s_network_time_override
 {
@@ -14,7 +13,7 @@ struct s_network_time_override
     c_network_session_manager *session_manager;
 };
 
-// Network time override storage at 0x828c447c (owner operations in network_globals.cpp).
+// Network time override storage (owner operations in network_globals.cpp).
 extern "C" s_network_time_override g_network_time_globals;
 
 static_assert(offsetof(s_network_time_override, enabled) == 0, "s_network_time_override_enabled_offset");

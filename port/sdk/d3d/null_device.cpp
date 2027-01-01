@@ -1,4 +1,4 @@
-// port/sdk/d3d: the Direct3D devices (plan stage 3: a headless game with null graphics; with HALO3_VULKAN=1 the GPU
+// port/sdk/d3d: the Direct3D devices (null graphics for headless runs; with HALO3_VULKAN=1 the GPU
 // work goes to the Vulkan renderer, vulkan_device.h). Built like the game, against the XDK's d3d9.h, because the
 // game's inline D3D code (d3d9.h D3DINLINE functions compiled into the game's units) reads and writes the device
 // structure and resource headers directly.
@@ -121,7 +121,7 @@ struct s_device_state
     // keeps sampling the last texture loaded into it. Halo 3 relies on that: clear_sampler_textures (lightmap shadows,
     // between the albedo and static lighting passes) unbinds every sampler, and the lighting entry points of
     // per-pixel lightmapped geometry fetch the lightprobe (samplers 12, 13) the albedo pass bound without binding it
-    // again (GAME-CHANGES.md, section M).
+    // again.
     s_port_vk_texture unbound[k_fetch_count];
     bool unbound_valid[k_fetch_count];
     float viewport[6];
@@ -3690,14 +3690,14 @@ void WINAPI D3DDevice_Swap(D3DDevice *pDevice, D3DBaseTexture *pFrontBuffer, CON
 
 // The rate of the vertical blanks above, for the game's frame clock (main_time_update divides the blanks a frame took
 // by it; on the console that is the display's refresh rate, rasterizer_get_refresh_rate). A port extension: the game
-// calls it only in its PC build (port/GAME-CHANGES.md section M).
+// calls it only in its PC build.
 extern "C" unsigned long port_d3d_vertical_blank_rate(void)
 {
     return port_vk_vertical_blank_rate(0);
 }
 
 // Whether the game draws frames between two ticks (HALO3_FPS above 30): main_loop_body then publishes every frame in
-// which game time advanced, not only those that ran a tick. A port extension (port/GAME-CHANGES.md section M).
+// which game time advanced, not only those that ran a tick. A port extension.
 extern "C" unsigned long port_d3d_frames_between_ticks(void)
 {
     return port_vk_frame_rate() != 30u;
@@ -3732,8 +3732,8 @@ void WINAPI D3DDevice_SetVerticalBlankCallback(D3DDevice *pDevice, D3DVBLANKCALL
 // The XDK's D3D adapts every ramp to the display before it reaches the LUT (retail d3d9 state.obj: SetGammaRamp at
 // 0x825a65a0 and SetPWLGamma at 0x825a6668 ignore their flags and map each 10-bit value through a 1024-entry table
 // built at 0x825ac738). The game's ramps are authored for an sRGB display; the table re-encodes them for the display
-// VdGetCurrentDisplayGamma reports: type 1 sRGB (identity), 2 BT.709 (an HDTV, what Halo3Rex and xenia report and
-// what the reference frames were captured with), 3 a power curve, anything else linear. HALO3_DISPLAY_GAMMA=<type>
+// VdGetCurrentDisplayGamma reports: type 1 sRGB (identity), 2 BT.709 (an HDTV, matching Xbox 360 HDMI output),
+// 3 a power curve, anything else linear. HALO3_DISPLAY_GAMMA=<type>
 // [,<power>] picks another display (default 2).
 struct s_display_gamma_table {
     bool built;
@@ -4874,13 +4874,25 @@ void WINAPI D3DDevice_GetViewport(D3DDevice *pDevice, D3DVIEWPORT9 *pViewport)
     pViewport->MaxZ = v[5];
 }
 
+static short clamp_scissor_short(LONG value)
+{
+    if (value < -32768)
+        return -32768;
+    if (value > 32767)
+        return 32767;
+    return (short)value;
+}
+
 bool port_d3d_get_scissor(D3DDevice *device, rectangle2d *rect)
 {
     const s_device_state &state = port_of(device)->state;
-    rect->x0 = (short)state.scissor.left;
-    rect->y0 = (short)state.scissor.top;
-    rect->x1 = (short)state.scissor.right;
-    rect->y1 = (short)state.scissor.bottom;
+    // SetRenderTarget / SetDepthStencilSurface reset state.scissor to the XDK sentinel
+    // {0, 0, 0xffff, 0xffff}; clamp to signed 16-bit so 0xffff does not wrap to -1 and
+    // collapse CUI ultrawide wing scissors to an empty rectangle.
+    rect->x0 = clamp_scissor_short(state.scissor.left);
+    rect->y0 = clamp_scissor_short(state.scissor.top);
+    rect->x1 = clamp_scissor_short(state.scissor.right);
+    rect->y1 = clamp_scissor_short(state.scissor.bottom);
     return state.render_states[D3DRS_SCISSORTESTENABLE / 4] != 0;
 }
 
@@ -5118,7 +5130,7 @@ void rasterizer_device_prepare_thread_release(D3DDevice *device)
 //   3..6 anisotropic: min anisotropic, mag / mip linear, max anisotropy anisotropy_mode - 2 (1..4);
 //   7: bilinear with point Z filters (separate Z filtering on, MagFilterZ / MinFilterZ point; volume textures).
 // Other values leave the sampler alone (the caller checks <= 7).
-// Defined in tu/graphicslibxbox/rasterizer_states.cpp.
+// Defined in source/rasterizer/rasterizer_states.cpp.
 void rasterizer_device_set_sampler_filter_modes(D3DDevice *device, long sampler, long anisotropy_mode, long filter_mode);
 
 // The same function under the name render_objects.cpp gives it (rasterizer_device_states.h).

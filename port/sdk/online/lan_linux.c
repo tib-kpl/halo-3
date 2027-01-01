@@ -90,7 +90,12 @@ int lan_host_open(unsigned short port, lan_host_socket *socket_out)
     int tos = 0xb8;
     (void)g_host.setsockopt(s, IPPROTO_IP, IP_TOS, &tos, sizeof(tos));
     struct sockaddr_in local;
+#if defined(__APPLE__) && defined(HALO3_TEST_IPC)
+    // The private macOS regression probe runs all simulated consoles on lo0.
+    socket_address(&local, INADDR_LOOPBACK, port);
+#else
     socket_address(&local, INADDR_ANY, port);
+#endif
     if (g_host.bind(s, (const struct sockaddr *)&local, sizeof(local)) != 0) {
         int error = errno;
         g_host.close(s);
@@ -110,6 +115,12 @@ int lan_host_send(lan_host_socket socket, const void *data, unsigned int size, u
     unsigned short port)
 {
     struct sockaddr_in to;
+#if defined(__APPLE__) && defined(HALO3_TEST_IPC)
+    if (address == INADDR_BROADCAST)
+        address = INADDR_LOOPBACK;
+    if (address != INADDR_LOOPBACK)
+        return LAN_HOST_UNREACHABLE;
+#endif
     socket_address(&to, address, port);
     ssize_t sent;
     do
@@ -159,6 +170,9 @@ int lan_host_receive(lan_host_socket socket, void *buffer, unsigned int size, un
 
 int lan_host_interfaces(lan_host_interface *interfaces, int capacity)
 {
+#if defined(__APPLE__) && defined(HALO3_TEST_IPC)
+    return 0;
+#endif
     struct ifaddrs *list = 0;
     if (!g_host.resolved || g_host.getifaddrs(&list) != 0)
         return 0;

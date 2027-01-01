@@ -1,11 +1,9 @@
 #ifndef RASTERIZER_RASTERIZER_TEXTURES_CACHE_H
 #define RASTERIZER_RASTERIZER_TEXTURES_CACHE_H
 
-// c_rasterizer_texture_ref: a texture by datum reference (rasterizer\rasterizer_textures_cache.h in the March 2007
-// build; its asserts name the file and the one field). The 4-byte payload is either a cache-file texture header
-// index (a value at or below MAXIMUM_TEXTURE_REF_HEADER_INDEX, 32767) or the D3D texture pointer itself; -1 and
-// 0 are none. The class has a copy constructor, so a by-value parameter is passed by address (set_sampler_texture,
-// resolve_entire_surface).
+// Texture reference wrapper. The 4-byte payload is either a cache-file texture header index
+// (at or below MAXIMUM_TEXTURE_REF_HEADER_INDEX, 32767) or the D3D texture pointer itself; -1 and
+// 0 represent none. The class has a copy constructor, so by-value parameters are passed by address.
 
 #include "tag_files/tag_types.h"
 
@@ -20,9 +18,7 @@ class c_rasterizer_texture_ref
 {
 public:
     c_rasterizer_texture_ref() : m_datum_ref(-1) {}
-    // March asserts m_datum_ref <= MAXIMUM_TEXTURE_REF_HEADER_INDEX here (rasterizer_textures_cache.h:27).
     c_rasterizer_texture_ref(long datum_ref) : m_datum_ref(datum_ref) {}
-    // March asserts m_datum_ref > MAXIMUM_TEXTURE_REF_HEADER_INDEX here (rasterizer_textures_cache.h:34).
 #ifdef HALO3_64BIT
     c_rasterizer_texture_ref(D3DBaseTexture *texture) : m_datum_ref((long)port_tag_encode(texture)) {}
 #else

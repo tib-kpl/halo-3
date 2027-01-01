@@ -1,4 +1,5 @@
 #include "game/game_time_inline.h"
+#include "objects/object_types.h"
 #include "game/game_statborg_globals.h"
 #include "memory/tls_globals.h"
 #include "game/player_mapping_types.h"
@@ -176,7 +177,8 @@ void c_game_statborg::stats_promote_to_authority()
 }
 static __forceinline bool game_statborg_game_has_teams()
 {
-    return current_game_engine_entry() != 0 && (tls_game_engine_globals()->flags & 8) != 0;
+    return current_game_engine_entry() != 0 &&
+           (tls_game_engine_globals()->flags & (1 << _game_engine_globals_teams_enabled_bit)) != 0;
 }
 void c_game_statborg::build_statborg_update(unsigned long *mask, long size, void *out)
 {
@@ -369,13 +371,13 @@ void c_game_statborg::record_player_kill(long killer_index, long victim_index, l
     stats[absolute].last_kill_time = game_time_get();
     for (long i = 0; i < 2; i++)
         g_game_engine_score_cache[i].time = -1;
-    tls_game_engine_globals()->flags |= 1;
+    tls_game_engine_globals()->flags |= (1 << _game_engine_globals_dirty_scores_bit);
 }
 static __forceinline void game_statborg_scoring_leaders_make_dirty()
 {
     for (long i = 0; i < 2; i++)
         g_game_engine_score_cache[i].time = -1;
-    tls_game_engine_globals()->flags |= 1;
+    tls_game_engine_globals()->flags |= (1 << _game_engine_globals_dirty_scores_bit);
 }
 void c_game_statborg::record_player_death(long player_index, long killer_player_index, bool suicide, bool betrayal,
                                           unsigned char damage_reporting_info)
@@ -434,7 +436,8 @@ static __forceinline void *apply_game_statborg_current_game_engine()
 }
 static __forceinline bool apply_game_has_teams()
 {
-    return apply_game_statborg_current_game_engine() != 0 && (tls_game_engine_globals()->flags & 8) != 0;
+    return apply_game_statborg_current_game_engine() != 0 &&
+           (tls_game_engine_globals()->flags & (1 << _game_engine_globals_teams_enabled_bit)) != 0;
 }
 bool c_game_statborg::apply_statborg_update(unsigned long mask, long size, const void *data)
 {
@@ -496,7 +499,7 @@ static __forceinline void *statborg_datum_try_and_get(const s_data_array *data, 
 }
 static __forceinline long game_statborg_player_index_from_unit_index(long unit_index)
 {
-    unit_datum *unit = (unit_datum *)object_try_and_get_and_verify_type(unit_index, 0x1003);
+    unit_datum *unit = (unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit);
     long player_index = -1;
     if (unit)
         player_index = unit->unit.player_index;
@@ -651,7 +654,7 @@ void c_game_statborg::record_kill(long unit_index, long killer_player_index, e_g
     }
     if (dead_player_index != -1)
     {
-        if (tls_game_globals()->options.game_mode == 2)
+        if (tls_game_globals()->options.game_mode == _game_mode_multiplayer)
         {
             const c_game_engine *engine = current_game_engine_entry();
             if (engine && engine->get_type() == 7)

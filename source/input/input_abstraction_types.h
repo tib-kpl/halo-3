@@ -4,7 +4,7 @@
 #include "math/real_math_types.h"
 #include "shell/shell_types.h"
 
-// Types of input_abstraction_globals (tu/blamlibxbox/input_abstraction.cpp).
+// Types of input_abstraction_globals (source/input/input_abstraction.cpp).
 
 enum e_input_action
 {

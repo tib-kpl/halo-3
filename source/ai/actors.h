@@ -1,6 +1,37 @@
 #ifndef AI_ACTORS_H
 #define AI_ACTORS_H
 
+enum e_actor_vehicle_desire
+{
+    _actor_vehicle_desire_none = 0,
+    _actor_vehicle_desire_lockdown = 1,
+    _actor_vehicle_desire_seeking_seat = 2,
+    _actor_vehicle_desire_entering = 3,
+    _actor_vehicle_desire_in_vehicle = 4
+};
+
+enum e_nearby_actor_filter
+{
+    _nearby_actor_filter_friendly = 0,
+    _nearby_actor_filter_enemy = 1,
+    _nearby_actor_filter_all = 2
+};
+
+enum e_actor_placement_movement_mode
+{
+    _actor_placement_movement_normal = 0,
+    _actor_placement_movement_climbing = 1,
+    _actor_placement_movement_flying = 2
+};
+
+enum e_actor_standing
+{
+    _actor_standing_none = 0,
+    _actor_standing_subordinate = 1,
+    _actor_standing_peer = 2,
+    _actor_standing_leader = 3
+};
+
 struct actor_datum;
 struct actor_iterator;
 struct actor_nearby_actors_iterator;
@@ -89,7 +120,7 @@ bool actor_attacking_target(long actor_index, real_vector3d *attack_vector);
 extern "C" long actor_new_child_from_object(long object_index, long swarm_index, long character_index,
                                             unsigned short initial_state, short movement_mode, real_point3d *origin);
 
-// Data defined in tu/ailibxbox/actors.cpp that other units use.
+// Data defined in source/ai/actors.cpp that other units use.
 
 extern long g_movement_mode_names[];
 extern long g_updating_actor_index;

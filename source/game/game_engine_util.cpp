@@ -10,6 +10,7 @@
 #include "game/player_types.h"
 #include "game/game_globals_storage.h"
 #include "tag_files/tag_types.h"
+#include "tag_files/string_id_defines.h"
 #include "cseries/cseries.h"
 #include "game/game_engine.h"
 #include "simulation/game_interface/simulation_game_action.h"
@@ -214,7 +215,7 @@ static __forceinline bool game_engine_util_simulation_is_predicted(char simulati
     bool result = false;
     switch (simulation)
     {
-    case 4:
+    case _game_simulation_distributed_client:
         result = true;
         break;
     }
@@ -237,8 +238,8 @@ short game_engine_get_multiplayer_weapon_selection_absolute_index(long name)
     short result = -1;
     switch (name)
     {
-    case -1:
-    case 0:
+    case _string_id_invalid:
+    case _string_id_global_empty_string:
         result = -1;
         break;
     case _multiplayer_weapon_selection_name_none:
@@ -351,28 +352,37 @@ long game_engine_get_game_object_definition_index(long type)
         s_multiplayer_globals_definition *definition = scenario_definition_get();
         if (definition)
         {
+            enum e_multiplayer_runtime_object_type
+            {
+                _multiplayer_runtime_object_type_editor_biped = 0,
+                _multiplayer_runtime_object_type_editor_helper = 1,
+                _multiplayer_runtime_object_type_ball = 2,
+                _multiplayer_runtime_object_type_flag = 3,
+                _multiplayer_runtime_object_type_bomb = 4,
+                _multiplayer_runtime_object_type_vip_influence_area = 5,
+            };
             s_multiplayer_runtime_globals_definition *references =
                 (s_multiplayer_runtime_globals_definition *)definition->runtime.address;
             switch (type)
             {
             default:
                 __assume(0);
-            case 2:
+            case _multiplayer_runtime_object_type_ball:
                 result = references->ball.index;
                 break;
-            case 3:
+            case _multiplayer_runtime_object_type_flag:
                 result = references->flag.index;
                 break;
-            case 4:
+            case _multiplayer_runtime_object_type_bomb:
                 result = references->bomb.index;
                 break;
-            case 5:
+            case _multiplayer_runtime_object_type_vip_influence_area:
                 result = references->vip_influence_area.index;
                 break;
-            case 0:
+            case _multiplayer_runtime_object_type_editor_biped:
                 result = references->editor_biped.index;
                 break;
-            case 1:
+            case _multiplayer_runtime_object_type_editor_helper:
                 result = references->editor_helper_object.index;
                 break;
             }
@@ -385,7 +395,7 @@ long game_engine_get_game_object_definition_index(long type)
 extern "C" c_game_variant *game_engine_get_current_variant(void)
 {
     game_options *options = &tls_game_globals()->options;
-    return options->game_mode == 2 ? &options->game_variant : 0;
+    return options->game_mode == _game_mode_multiplayer ? &options->game_variant : 0;
 }
 
 // The first weapon the player's unit carries whose definition has this type.
@@ -503,7 +513,7 @@ void game_engine_handle_time_messages(int time_message_index, int results_absolu
     if (word == -1)
         return;
     bool mode4 = false;
-    if ((unsigned char)tls_game_globals()->options.game_simulation == 4)
+    if ((unsigned char)tls_game_globals()->options.game_simulation == _game_simulation_distributed_client)
         mode4 = true;
     if (mode4)
         return;
@@ -536,7 +546,7 @@ void game_engine_handle_time_messages(int time_message_index, int results_absolu
 static __forceinline c_game_variant *game_engine_util_current_session(void)
 {
     game_options *options = &tls_game_globals()->options;
-    return options->game_mode == 2 ? &options->game_variant : 0;
+    return options->game_mode == _game_mode_multiplayer ? &options->game_variant : 0;
 }
 
 #define GAME_ENGINE_UTIL_COPY_VALUE(result, buffer, buffer_size, value, value_length) \

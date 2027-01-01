@@ -35,10 +35,10 @@ c_rasterizer_texture_ref c_rasterizer_texture_ref::allocate(const bitmap_data *b
 {
     bool color_srgb = false;
     bool alpha_srgb = false;
-    if (bitmap->curve == 0)
+    if (bitmap->curve == _bitmap_curve_unknown)
         color_srgb = ::bitmap_format_is_default_srgb(bitmap->format);
     else
-        color_srgb = bitmap->curve == 1 || bitmap->curve == 5;
+        color_srgb = bitmap->curve == _bitmap_curve_xrgb || bitmap->curve == _bitmap_curve_srgb;
     unsigned long format = c_rasterizer::bitmap_format_to_hardware_format(
         bitmap->format, (bitmap->runtime_flags & 8) != 0, color_srgb, alpha_srgb);
     void *texture = 0;
@@ -46,7 +46,7 @@ c_rasterizer_texture_ref c_rasterizer_texture_ref::allocate(const bitmap_data *b
     {
         switch (bitmap->type)
         {
-        case 0:
+        case _bitmap_type_2d:
         {
             void *out_texture = 0;
             int hr =
@@ -55,7 +55,7 @@ c_rasterizer_texture_ref c_rasterizer_texture_ref::allocate(const bitmap_data *b
             texture = hr >= 0 ? out_texture : 0;
             break;
         }
-        case 2:
+        case _bitmap_type_cube_map:
         {
             void *out_texture = 0;
             int hr = c_d3d_resource_allocator::create_cube_texture(bitmap->width, bitmap->mipmap_count + 1, 0,

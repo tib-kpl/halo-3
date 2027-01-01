@@ -154,16 +154,22 @@ extern "C" bool network_search_begin(long controller)
         g.slots = (session *)((c_allocation_base *)g.allocator)->allocate(sizeof(session) * g.maximum, "session_array");
     if (g.slots)
     {
+        enum e_network_search_type
+        {
+            _network_search_type_broadcast = 0,
+            _network_search_type_recruiting = 1,
+            _network_search_type_system_link_passthrough = 2
+        };
         g.count = g.maximum;
         switch (g.active)
         {
-        case 0:
+        case _network_search_type_broadcast:
             result = network_search_broadcast_search_begin(controller, g.count, g.slots);
             break;
-        case 1:
+        case _network_search_type_recruiting:
             result = network_search_recruiting_search_begin(controller, g.flags, g.count, g.slots);
             break;
-        case 2:
+        case _network_search_type_system_link_passthrough:
             result = true;
             break;
         default:
@@ -188,13 +194,18 @@ static __forceinline void network_search_recruiting_search_end()
 
 void network_search_end()
 {
+    enum
+    {
+        _network_search_end_broadcast = 0,
+        _network_search_end_recruiting = 1
+    };
     s_available_squad_globals &g = g_network_search_globals;
     switch (g.active)
     {
-    case 0:
+    case _network_search_end_broadcast:
         network_broadcast_search_end();
         break;
-    case 1:
+    case _network_search_end_recruiting:
         network_search_recruiting_search_end();
         break;
     }

@@ -189,18 +189,25 @@ void item_adjust_scale(long item_index, long unit_index)
             unit_definition *carrier_definition =
                 (unit_definition *)items_tag_definition_get(unit->object.definition_index);
             unsigned char is_third = relation == 3;
+            enum e_unit_scale_class
+            {
+                _unit_scale_class_small = 0,
+                _unit_scale_class_medium = 1,
+                _unit_scale_class_large = 2,
+                _unit_scale_class_huge = 3
+            };
             switch (carrier_definition->scale_class)
             {
-            case 0:
+            case _unit_scale_class_small:
                 scale_index = 2 + (is_third != 0);
                 break;
-            case 1:
+            case _unit_scale_class_medium:
                 scale_index = 4 + (is_third != 0);
                 break;
-            case 2:
+            case _unit_scale_class_large:
                 scale_index = 6 + (is_third != 0);
                 break;
-            case 3:
+            case _unit_scale_class_huge:
                 scale_index = 8 + (is_third != 0);
                 break;
             }
@@ -208,7 +215,7 @@ void item_adjust_scale(long item_index, long unit_index)
     }
     else
     {
-        scale_index = game_globals->options.game_mode == 2;
+        scale_index = game_globals->options.game_mode == _game_mode_multiplayer;
     }
     float scale;
     if (scale_index != -1)
@@ -245,7 +252,7 @@ static __forceinline void items_mark_relevance(long item_index)
 bool item_new(long item_index, object_placement_data *placement, bool *out_of_memory)
 {
     item_datum *item = items_object_datum_get(item_index);
-    items_flags_set(&item->object.object_flags, 12, true);
+    items_flags_set(&item->object.object_flags, _object_data_flag_12, true);
     item->toss_unit_index = -1;
     item->unit_object_index = -1;
     item->last_unit_object_index = -1;
@@ -263,7 +270,7 @@ void item_maintain_z_up(long item_index)
 {
     item_datum *item = items_object_datum_get(item_index);
     unit_definition *definition = (unit_definition *)items_tag_definition_get(item->object.definition_index);
-    if (item->object.parent_object_index == -1 && !items_object_flag_test(item, 7) && (definition->flags & 1) &&
+    if (item->object.parent_object_index == -1 && !items_object_flag_test(item, _object_in_limbo_bit) && (definition->flags & 1) &&
         !(fabsf(item->object.up.k - 1.0f) < 0.0001f))
     {
         item->object.up = *global_up3d;
@@ -512,7 +519,7 @@ bool item_update(long item_index)
         item_update_position(item_index);
         if (havok_object_has_contact_points(item_index) ||
             item->object.m_physics_flags.test(_object_physics_in_water_bit) ||
-            item->object.m_physics_flags.test(_object_physics_bit9))
+            item->object.m_physics_flags.test(_object_physics_at_rest_bit))
             item->toss_unit_index = -1;
         object_in_early_mover_physics_update(item_index);
         if (item->remaining_count > 0)
@@ -551,9 +558,9 @@ bool item_update(long item_index)
             result = true;
         }
     }
-    if (!item->object.m_physics_flags.test(_object_physics_bit9))
+    if (!item->object.m_physics_flags.test(_object_physics_at_rest_bit))
         item->object.last_motion_time = TLS_GAME_TIME_GLOBALS->time;
-    if (item->object.havok_component_index != -1 && !item->object.m_physics_flags.test(_object_physics_bit9))
+    if (item->object.havok_component_index != -1 && !item->object.m_physics_flags.test(_object_physics_at_rest_bit))
     {
         float angular_damping = definition->angular_damping;
         float linear_damping = definition->linear_damping;
@@ -631,7 +638,7 @@ void item_in_unit_inventory(long item_index, long unit_index)
     item_datum *item = items_object_datum_get(item_index);
     if (unit_index != -1)
     {
-        if ((bool)((item->object.object_flags >> 29) & 1))
+        if ((bool)((item->object.object_flags >> _object_frozen_bit) & 1))
             object_freeze_node_orientations(item_index, false);
         items_inventory_flags_set(&item->inventory_flags, 0, true);
         item->owner_relation = 1;

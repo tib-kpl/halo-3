@@ -153,7 +153,7 @@ static __forceinline bool material_effects_effect_type_is_looping(e_effect_type 
     return result;
 }
 
-// tmp/probe (material audio): HALO3_AUDIO_TRACE=1 logs every material effect lookup ("game: mfx") and dumps the
+// PC port: HALO3_AUDIO_TRACE=1 logs every material effect lookup ("game: mfx") and dumps the
 // globals material table once ("game: matg").
 extern "C" int port_audio_trace_enabled(void);
 extern "C" unsigned port_audio_trace_time_ms(void);

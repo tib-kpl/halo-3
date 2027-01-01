@@ -28,9 +28,12 @@ enum
     _object_mask_unit = _object_mask_biped | _object_mask_vehicle | _object_mask_giant
 };
 
-// March asserts name _object_source_sky (objects.cpp 2296); the other sources are not attested by value.
 enum e_object_source
 {
+    _object_source_structure = 0,
+    _object_source_editor = 1,
+    _object_source_dynamic = 2,
+    _object_source_legacy = 3,
     _object_source_sky = 4
 };
 
@@ -53,7 +56,6 @@ public:
     __forceinline e_object_type get_type() const { return (e_object_type)m_type; }
     __forceinline long get_source() const { return m_source; }
 
-    // March 82730e20 / 82730f18 (objects.cpp, out of line there).
     __forceinline void create_from_sky(e_object_type type, long sky_index)
     {
         m_type = (char)type;
@@ -107,7 +109,7 @@ void object_type_preprocess_node_orientations(long object_index, const c_static_
                                               real_orientation *node_orientations);
 void object_type_fix_transform_to_physics(long object_index, real_matrix4x3 *transform);
 
-// Data defined in tu/objectslibxbox/object_types.cpp that other units use.
+// Data defined in source/objects/object_types.cpp that other units use.
 
 struct object_type_definition;
 

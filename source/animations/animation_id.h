@@ -15,7 +15,6 @@ public:
         m_animation_index = -1;
     }
     __forceinline bool valid() const { return m_animation_index >= 0; }
-    // March 827dd710: compare the subgraph, then the animation within it.
     bool operator!=(const c_animation_id &other) const
     {
         return m_graph_index != other.m_graph_index || m_animation_index != other.m_animation_index;

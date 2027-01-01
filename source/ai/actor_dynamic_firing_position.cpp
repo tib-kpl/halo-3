@@ -337,8 +337,13 @@ long dynamic_firing_set_new_automatic(long object_index)
         float radius = object->bounding_radius;
         c_sector_ref sector = firing_set->sector;
         s_object_definition *definition = (s_object_definition *)tag_get('obje', object->definition_index);
+        enum
+        {
+            _object_ai_properties_use_fixed_cover_radius_bit = 4
+        };
         if (definition->ai_properties.count > 0 &&
-            TEST_BIT(TAG_BLOCK_GET_ELEMENT(&definition->ai_properties, 0, object_ai_properties)->flags, 4))
+            TEST_BIT(TAG_BLOCK_GET_ELEMENT(&definition->ai_properties, 0, object_ai_properties)->flags,
+                     _object_ai_properties_use_fixed_cover_radius_bit))
             radius = 0.5f;
         for (short ring_index = 0; ring_index < 2; ring_index++)
         {
@@ -504,13 +509,13 @@ extern "C" bool dynamic_firing_position_find_test_point(long actor_index, long s
         {
             switch (type)
             {
-            case 1:
+            case _firing_position_corner_left:
                 firing_line_v2(&marker->matrix.position, &test_point, 0.25f, &test_point);
                 break;
-            case 2:
+            case _firing_position_corner_right:
                 firing_line_v2(&marker->matrix.position, &test_point, -0.25f, &test_point);
                 break;
-            case 3:
+            case _firing_position_corner_open:
                 test_point = *(const real_vector3d *)&marker->matrix.position;
                 break;
             default:
@@ -541,8 +546,13 @@ static __forceinline long dynamic_firing_set_new_cover_markers(long object_index
 {
     long firing_set = -1;
     s_object_definition *definition = TAG_GET('obje', s_object_definition, object_get(object_index)->definition_index);
+    enum
+    {
+        _object_ai_properties_provides_cover_bit = 2
+    };
     if (definition->ai_properties.count > 0 &&
-        TEST_BIT(TAG_BLOCK_GET_ELEMENT(&definition->ai_properties, 0, object_ai_properties)->flags, 2))
+        TEST_BIT(TAG_BLOCK_GET_ELEMENT(&definition->ai_properties, 0, object_ai_properties)->flags,
+                 _object_ai_properties_provides_cover_bit))
     {
         firing_set = dynamic_firing_set_new_internal(object_index, 1);
         if (firing_set != -1)
@@ -582,11 +592,18 @@ extern "C" bool dynamic_firing_set_find_and_attach(long actor_index, firing_posi
                     {
                         object_ai_properties *properties =
                             TAG_BLOCK_GET_ELEMENT(&definition->ai_properties, 0, object_ai_properties);
-                        if (TEST_BIT(properties->flags, 2) &&
+                        enum
+                        {
+                            _object_ai_properties_provides_cover_bit = 2,
+                            _object_ai_properties_dynamic_cover_points_bit = 5
+                        };
+                        if (TEST_BIT(properties->flags, _object_ai_properties_provides_cover_bit) &&
                             (candidate != -1 ? support_object_accessible(actor_index, candidate, false) : false))
                         {
                             long flags = properties->flags;
-                            bool consider = TEST_BIT(flags, 5) ? use_primary : use_secondary;
+                            bool consider = TEST_BIT(flags, _object_ai_properties_dynamic_cover_points_bit)
+                                                ? use_primary
+                                                : use_secondary;
                             if (consider)
                             {
                                 real_vector3d offset;
@@ -596,7 +613,7 @@ extern "C" bool dynamic_firing_set_find_and_attach(long actor_index, firing_posi
                                 {
                                     best_distance = distance;
                                     best_object = candidate;
-                                    use_cover = TEST_BIT(flags, 5);
+                                    use_cover = TEST_BIT(flags, _object_ai_properties_dynamic_cover_points_bit);
                                 }
                             }
                         }

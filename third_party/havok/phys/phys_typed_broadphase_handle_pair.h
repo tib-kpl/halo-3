@@ -14,7 +14,6 @@ public:
 class phys_typed_broadphase_pair : public phys_broadphase_handle_pair
 {
 public:
-    // March 0x834fc5e0 / 0x834fc5f0 return the two handle pointers without locals.
     __forceinline phys_typed_broadphase_handle *get_element_a() const
     {
         return reinterpret_cast<phys_typed_broadphase_handle *>(m_a);

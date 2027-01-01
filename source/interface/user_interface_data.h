@@ -9,7 +9,6 @@
 
 struct s_datasource_definition;
 
-// March asserts in interface/user_interface_data.cpp; no header assertion
 // survives. The class lives beside that owner, independently of gui_data.h.
 class c_gui_tag_datasource : public c_gui_ordered_data
 {
@@ -46,7 +45,6 @@ static_assert(sizeof(void *) != 4 || ((sizeof(c_gui_tag_datasource) == 0x110)), 
 static_assert(sizeof(void *) != 4 || ((offsetof(c_gui_tag_datasource, m_definition_index) == 0x10c)),
               "gui_tag_datasource_definition_offset");
 
-// A datasource that stands in for another (March interface\user_interface_data.cpp): each query is passed on to
 // the base datasource; initialize() is its one new virtual. It passes on no string-id query (slot 13 stays
 // c_gui_data's unless a subclass overrides it).
 class c_gui_data_proxy : public c_gui_data

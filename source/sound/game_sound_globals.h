@@ -12,7 +12,6 @@ struct s_game_sound_listener
 
 struct game_sound_environment_parameters
 {
-    // March passes these six fields to sound_manager_set_global_environment as one s_sound_global_environment_parameters.
     float global_environment_values[4];
     long global_environment_index;
     float global_environment_value;

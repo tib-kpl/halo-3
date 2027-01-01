@@ -25,7 +25,6 @@ typedef __vector4 phys_simd_vec;
 
 #include "phys/phys_thread_memory.h"
 
-// Pointer arithmetic helpers (March 2007: hkPointerToInt32, hkGetByteOffset, hkGetByteOffsetInt, hkAddByteOffset,
 // hkAddByteOffsetConst, hkSelectOther).
 __forceinline int phys_ptr_to_i32(const void *pointer)
 {
@@ -72,7 +71,6 @@ template <typename T> class phys_object_array;
 
 #include "phys/phys_string.h"
 
-// A float stored as its upper 16 bits (March 2007: hkHalf(), operator=(const float &), operator float).
 #include "phys/phys_half.h"
 
 // A non-negative float stored as an index into a 256-entry table.
@@ -189,7 +187,6 @@ public:
         }
     }
 
-    // March 2007: releaseMemory, then the locked flag survives.
     __forceinline void clear_and_deallocate()
     {
         release_memory();
@@ -217,7 +214,6 @@ public:
         other.m_capacity_and_flags = capacity;
     }
 
-    // March 2007 (0x82a6ace0): grows to at least twice the old capacity.
     __forceinline void reserve(int n)
     {
         const int capacity = get_sector_capacity();
@@ -238,7 +234,6 @@ public:
             m_capacity_and_flags &= ~PHYS_ARRAY_LOCKED_FLAG;
     }
 
-    // March 2007 (0x82ba4490); the locked-array warning is debug only.
     __forceinline void reserve_exactly(int n)
     {
         if (get_sector_capacity() < n)
@@ -247,7 +242,6 @@ public:
         }
     }
 
-    // March 2007 (0x8356fde8); the locked-array warning is debug only.
     __forceinline void optimize_capacity(int free_elems_left)
     {
         int total_capacity = m_size + free_elems_left;
@@ -278,7 +272,6 @@ public:
         }
     }
 
-    // March 2007 (0x83477258); the locked-array warning is debug only.
     __forceinline phys_array &operator=(const phys_array &other)
     {
         if (get_sector_capacity() < other.m_size)
@@ -297,7 +290,6 @@ public:
     __forceinline const T &back() const { return m_data[m_size - 1]; }
     __forceinline void drop_back(int count = 1) { m_size -= count; }
 
-    // March 2007 (0x83795440): takes the buffer as is, flags included.
     __forceinline void set_owned_data(T *data, int size, int capacity)
     {
         m_data = data;
@@ -331,7 +323,6 @@ public:
         m_size = n;
     }
 
-    // March 0x8345a568: reserve, fill the newly added elements, then publish the size.
     __forceinline void set_array_size(int n, const T &fill)
     {
         if (n > m_size)
@@ -344,7 +335,6 @@ public:
         m_size = n;
     }
 
-    // March 0x83480fb0: leave an uninitialized gap before the shifted tail.
     __forceinline T *expand_at(int index, int insert_count)
     {
         const int array_new_size = insert_count + m_size;
@@ -356,7 +346,6 @@ public:
         return m_data + index;
     }
 
-    // March 2007 (0x82a6a9f0): the capacity through getCapacity(); the element stored at the old size.
     __forceinline void array_push_back(const T &value)
     {
         if (m_size == get_sector_capacity())
@@ -368,7 +357,6 @@ public:
 
     __forceinline void push_back_unchecked(const T &value) { m_data[m_size++] = value; }
 
-    // March 0x83539698: keep the element reference, then increment the size and return it.
     __forceinline T &expand_one()
     {
         if (m_size == (m_capacity_and_flags & PHYS_ARRAY_CAPACITY_MASK))
@@ -424,7 +412,6 @@ public:
     int m_size;
     int m_capacity_and_flags;
 
-    // March 2007 (0x82c33848): a loaded array keeps its fields as they are.
     __forceinline phys_array(phys_fixup_tag) {}
 
     // Uses a caller-owned buffer without taking responsibility for freeing it.
@@ -471,7 +458,6 @@ public:
 
     __forceinline ~phys_inline_array() {}
 
-    // March 2007 (0x834d6d20): retain in-place storage when reducing capacity.
     __forceinline void optimize_capacity(int free_elems_left)
     {
         if ((this->m_capacity_and_flags & PHYS_ARRAY_DONT_DEALLOCATE_FLAG) == 0)
@@ -521,7 +507,6 @@ public:
         return m_data[m_size++];
     }
 
-    // March 0x834b3fd8, 0x834c4858.
     __forceinline void array_push_back(const T &element)
     {
         if (m_size == get_sector_capacity())
@@ -556,7 +541,6 @@ public:
         return -1;
     }
 
-    // March 2007: releaseMemory, then the locked flag survives.
     __forceinline void clear_and_deallocate()
     {
         release_memory();
@@ -567,11 +551,9 @@ public:
 
     __forceinline phys_bool is_locked() { return phys_bool((m_capacity_and_flags & LOCK_BIT_FLAG) != 0); }
 
-    // March 2007 (0x835053c0, 0x83505318).
     __forceinline T &back() { return m_data[m_size - 1]; }
     __forceinline void drop_back(int remove_count = 1) { m_size = static_cast<unsigned short>(m_size - remove_count); }
 
-    // March 2007 (0x83505940): grows to at least twice the old capacity; the locked-array warning is debug only.
     __forceinline void reserve(int n)
     {
         const int capacity = get_sector_capacity();

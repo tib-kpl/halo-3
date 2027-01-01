@@ -152,7 +152,6 @@ void platform_sound_listener_set_properties(const platform_sound_listener_proper
     for (long i = 0; i < 4; i++)
         listeners[i] = listener;
     c_flags_no_init<unsigned long, unsigned long, 4> listener_flags;
-    // (March passes c_flags<...>(mask)); written plainly the store folds away (-12 B)
     c_flags_no_init<unsigned long, unsigned long, 4> *listener_flags_pointer = &listener_flags;
     listener_flags_pointer->set_unsafe(15);
     g_xaudio_voice_manager.update_listeners(listeners, listener_flags_pointer->get_unsafe());
@@ -451,47 +450,47 @@ extern "C" void sound_xaudio_xenon_update_reverb_levels(float p0)
     tf30 = 0.0f;
     if (p0 > tf30)
     {
-        int tr3;
-        tr3 = 0;
-        short tr30;
-        tr30 = 0;
+        int ducking_class_index;
+        ducking_class_index = 0;
+        short sound_class_index;
+        sound_class_index = 0;
         s_real_bits l50;
         s_real_bits l54;
         float tf0;
-        int tr9;
+        int gain_bits;
         do
         {
             sound_class_datum *datum;
-            datum = &g_sound_class_data[tr30];
-            sound_class_update_ducking_gain((short)tr3);
+            datum = &g_sound_class_data[sound_class_index];
+            sound_class_update_ducking_gain((short)ducking_class_index);
             float *element;
             element = datum->time;
-            int tr10;
-            tr10 = 5;
+            int remaining_elements;
+            remaining_elements = 5;
             do
             {
                 tf0 = element[0];
                 if (tf0 > p0)
                 {
-                    tr9 = ((int *)element)[k_reverb_target_stride];
+                    gain_bits = ((int *)element)[k_reverb_target_stride];
                     element[0] = tf0 - p0;
-                    l50.bits = tr9;
+                    l50.bits = gain_bits;
                     l54.bits = ((int *)element)[k_reverb_gain_stride];
                     ((real_decibel *)element)[k_reverb_target_stride].value =
                         (l54 - l50).value * (p0 / tf0) + l50.value;
                 }
                 else
                 {
-                    tr9 = ((int *)element)[k_reverb_gain_stride];
+                    gain_bits = ((int *)element)[k_reverb_gain_stride];
                     element[0] = tf30;
-                    ((int *)element)[k_reverb_target_stride] = tr9;
+                    ((int *)element)[k_reverb_target_stride] = gain_bits;
                 }
-                tr10 = tr10 - 1;
+                remaining_elements = remaining_elements - 1;
                 element = element + 1;
-            } while ((unsigned int)tr10 != 0);
-            tr3 = (short)(tr30 + 1);
-            tr30 = (short)tr3;
-        } while (tr30 < 54);
+            } while ((unsigned int)remaining_elements != 0);
+            ducking_class_index = (short)(sound_class_index + 1);
+            sound_class_index = (short)ducking_class_index;
+        } while (sound_class_index < 54);
     }
     return;
 }
@@ -928,8 +927,7 @@ extern "C" long sound_xaudio_xenon_import_waves_procedures()
     return 1;
 }
 
-// Other compilers: these cells are the view's own fields (bss 0x828c43ba, 0x828c43bb and slot 0 at 0x828c43dc on the
-// Xbox), and the view has storage of its own here, so the names are bound to its fields.
+// Bind Waves import state and slot 0 directly to the Waves import view fields.
 #define g_xaudio_waves_procedures_imported (sound_xaudio_waves_import_view().initialized)
 #define g_xaudio_waves_memory_procedures_set (sound_xaudio_waves_import_view().memory_procedures_set)
 #define g_xaudio_waves_set_memory_procedures \
@@ -949,10 +947,7 @@ const float k_xaudio_environment_values2_3 = 0.88f;
 const float k_xaudio_environment_values2_0 = -0.33f;
 const float k_xaudio_environment_scalar1 = 0.57f;
 
-// Canonical home is tu/blamlibxbox/voice_ring_buffer_effect.cpp (cf. op-sym-5389's
-// remote twin); defined here only because that TU is leased elsewhere. Do not
-// define a second copy: this ICF-folds into 0x42d298 (`li r3,0; blr`), so it takes
-// no @address and must stay a bare `return 0`.
+// ICF-folds into 0x42d298 (`li r3,0; blr`), so it takes no @address and stays a bare `return 0`.
 long c_voice_headset_ring_buffer_effect::Initialize(const XAUDIOFXINIT *init, IXAudioBatchAllocator *allocator)
 {
     return 0;

@@ -12,6 +12,28 @@ struct s_player_motion;
 struct s_player_prediction;
 class c_simulation_world;
 
+enum e_simulation_player_type
+{
+    _simulation_player_type_none = -1,
+    _simulation_player_type_local_authority = 0,
+    _simulation_player_type_distributed_client_local = 1,
+    _simulation_player_type_distributed_authority_local = 2,
+    _simulation_player_type_synchronous_remote = 3,
+    _simulation_player_type_distributed_server_remote = 4,
+    _simulation_player_type_distributed_client_remote = 5,
+    k_simulation_player_type_count = 6
+};
+
+enum e_simulation_player_update_type
+{
+    _simulation_player_update_type_left_game = 0,
+    _simulation_player_update_type_swap = 1,
+    _simulation_player_update_type_remove = 2,
+    _simulation_player_update_type_added = 3,
+    _simulation_player_update_type_configuration = 4,
+    k_simulation_player_update_type_count = 5
+};
+
 class c_simulation_player
 {
 public:
@@ -19,7 +41,7 @@ public:
     {
         m_control_index = -1;
         m_player_index = -1;
-        m_state = -1;
+        m_state = _simulation_player_type_none;
         memset(&m_identifier, 0, sizeof(m_identifier));
         m_world = 0;
         m_active = false;
@@ -30,10 +52,8 @@ public:
     bool generate_prediction(s_player_prediction *prediction);
     bool build_motion_data(const player_action *, bool, s_player_motion *) const;
     void handle_local_input(const player_action *, unsigned long);
-    // March 824fd010, 82500bb8 and 82507098, assertions stripped.
     bool exists() const { return m_control_index != -1; }
-    // March 824fd060, assertions stripped.
-    bool is_predictive() const { return m_state == 4; }
+    bool is_predictive() const { return m_state == _simulation_player_type_distributed_server_remote; }
     bool active() const { return m_active; }
     bool pending_deletion() const { return m_pending_deletion; }
     long get_player_index() const { return m_player_index; }

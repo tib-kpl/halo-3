@@ -15,7 +15,6 @@ template <long k_maximum_count> class c_static_flags;
 struct real_orientation;
 
 // This sits in the mover object type table between mover_fix_transform_from_physics and
-// mover_preprocess_root_node_matrix (0x8273d2b0..), where March has mover_preprocess_node_orientations: it passes its
 // arguments through to the program's preprocess_node_orientations callback.
 extern "C" void motor_system_initialize_program(long object_index, const c_static_flags<255> *node_flags,
                                                 long node_count, real_orientation *orientations);

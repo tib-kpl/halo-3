@@ -3,7 +3,6 @@
 
 #include "phys/phys_collectors.h"
 
-// The world-shape query's local c_penetration_collector in the March build.
 class c_world_shape_penetration_collector : public phys_proxy_pair_collector
 {
 public:

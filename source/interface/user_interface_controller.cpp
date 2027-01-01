@@ -541,8 +541,8 @@ void user_interface_controller_update(void)
 void user_interface_controller_update_profile_error(e_controller_index controller_index)
 {
     if (user_interface_controller_is_player_profile_valid(controller_index) &&
-        (user_interface_controller_is_unsigned_in_user(controller_get(controller_index)) || !simulation_starting_up() ||
-         tls_game_globals()->options.game_mode != 3))
+        (user_interface_controller_is_unsigned_in_user(controller_get(controller_index)) || !game_in_progress() ||
+         tls_game_globals()->options.game_mode != _game_mode_mainmenu))
     {
         g_user_interface_controller_globals.error_posted[controller_index] = 1;
         g_gui_error_manager.post_error_with_custom_message(STRING_ID(gui_alert, controller_detached), 0, 0,

@@ -45,7 +45,7 @@ static int g_enabled = -1;
 static int enabled(void)
 {
     if (g_enabled < 0) {
-        /* Game-side D1-D3 hooks (include/cache/cache_file_byte_swap.h) are now active in tu/;
+        /* Game-side byte-swap hooks (include/cache/cache_file_byte_swap.h) are active in source/;
          * keep SDK-boundary auto-swap opt-in via HALO3_AUTO_MAP_SWAP=1 for standalone SDK tests. */
         const char *on = getenv("HALO3_AUTO_MAP_SWAP");
         g_enabled = (on != 0 && on[0] == '1');
@@ -115,7 +115,7 @@ int port_map_swap_after_verify(int verified)
         return verified;
     const void *signature = port_tag_decode(tags_header + TAGS_HEADER_SIGNATURE);
     if (!bytes_are(signature, "tags"))
-        return verified; // host order already (GAME-CHANGES D3, or converted before)
+        return verified; // host order already
     struct s_port_cache_swap_stats stats;
     if (!port_cache_swap_tags(g_map.header, port_tag_decode(g_map.tag_base), 1, &stats)) {
         port_write_error("map swap: the tag section did not convert cleanly; the map is rejected\n");

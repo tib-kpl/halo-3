@@ -1,4 +1,5 @@
 #include "physics/collision_test_flags.h"
+#include "physics/collision_result_types.h"
 #include "objects/object_reference_types.h"
 #include "structures/structure_runtime_resources.h"
 #include "ai/path_types.h"
@@ -152,7 +153,7 @@ bool pathfinding_test_vector(const real_point3d *point, c_sector_ref sector_ref,
     if (sector_ref.valid())
     {
         pathfinding_sector *start_sector = pathfinding_get_sector(sector_ref);
-        flags = start_sector->flags & 0x3f0;
+        flags = start_sector->flags & _sector_flag_orientation_mask;
         if (sector_ref2.valid())
         {
             pathfinding_sector *end_sector = pathfinding_get_sector(sector_ref2);
@@ -274,7 +275,7 @@ c_sector_ref collision_surface_get_sector(short bsp, long surface, long instance
             pathfinding_data *view = data;
             switch (type)
             {
-            case 1:
+            case _collision_result_structure:
             {
 #ifdef HALO3_64BIT
                 const collision_bsp *bsp_data = ((const TAG_POINTER(
@@ -287,7 +288,7 @@ c_sector_ref collision_surface_get_sector(short bsp, long surface, long instance
                     sector_index = sector_bsp2d_traverse(data, bsp_data, surface, &data->refs, point, 0);
                 break;
             }
-            case 3:
+            case _collision_result_instanced_geometry:
             {
                 if (instance_index >= 0 && instance_index < view->instanced_geometry_refs.count)
                 {
@@ -317,7 +318,7 @@ c_sector_ref collision_surface_get_sector(short bsp, long surface, long instance
                 }
                 break;
             }
-            case 4:
+            case _collision_result_object:
             {
                 short index = pathfinding_object_get_object_ref_index(object_index, bsp);
                 if (index >= 0 && index < view->object_refs.count)
@@ -483,7 +484,7 @@ bool pathfinding_test_vector_with_flags(const real_point3d *point, c_sector_ref 
         {
             if (flags & 0x10)
                 flags |= 0x1000;
-            else if (sector->flags & 0x1000)
+            else if (sector->flags & _sector_flag_mobile)
                 flags |= 0x10;
             real_vector2d projected_vector;
             project_vector3d(vector, projection, sign, &projected_vector);
@@ -508,7 +509,7 @@ bool pathfinding_test_vector_with_flags(const real_point3d *point, c_sector_ref 
                 previous_sector = current_sector;
                 current_sector = next_sector;
                 sector = &((pathfinding_sector *)current_data->sectors.address)[current_sector.sector_index];
-                if (!(sector->flags & 0x10) && !result->entered_non_floor_sector)
+                if (!(sector->flags & _sector_flag_floor) && !result->entered_non_floor_sector)
                 {
                     result->entered_non_floor_sector = true;
                     result->non_floor_sector_t = previous_t;
@@ -757,7 +758,7 @@ bool __cdecl pathfinding_test_pill2d(bool, const obstacles *list, short ignore_i
             pathfinding_sector *start_sector = pathfinding_get_sector(sector);
             real_vector3d normal;
             get_sector_normal(start_sector, &normal, true);
-            unsigned long flags = start_sector->flags & 0x3f0;
+            unsigned long flags = start_sector->flags & _sector_flag_orientation_mask;
             real_point3d end;
             point_from_line3d(point, vector, max_distance, &end);
             if (sector2.valid())

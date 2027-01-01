@@ -12,7 +12,6 @@ struct D3DX_BOX
     unsigned int Left, Top, Right, Bottom, Front, Back;
 };
 
-// March XGraphics CCodec constructor (83356cf0), ConvertFrom (83356fe0),
 // and ColorKey (833573b8) establish the state preceding the pixel buffer.
 class CCodec
 {
@@ -46,7 +45,6 @@ public:
     unsigned int m_uBytesPerPixel;
 };
 
-// March CBlt constructor (83208e90) initializes these two codec pointers;
 // its destructor (83208ed0) deletes the destination before the source.
 struct CBlt
 {

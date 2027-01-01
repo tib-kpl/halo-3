@@ -89,6 +89,7 @@ struct s_vulkan_backend_create_info {
                                          tessellationShader, geometryShader (s_vulkan_device_info reports them) */
     uint32_t compile_only;            /* headless cache compiler, no frame resources */
     uint32_t shader_abi;              /* 0 for generic rendering, 2 for Performance, 5 or 6 for Original */
+    uint32_t profile;                 /* e_vulkan_profile: 0=auto (Android=baseline, desktop=performance), 1=baseline, 2=performance */
 };
 
 struct s_vulkan_device_info {
@@ -115,6 +116,12 @@ struct s_vulkan_device_info {
     uint32_t vertex_a2b10g10r10_snorm;   /* 1 when VK_FORMAT_A2B10G10R10_SNORM_PACK32 has VERTEX_BUFFER_BIT */
     uint32_t extended_dynamic_state;     /* 1 when EDS1+EDS2 (core 1.3 or VK_EXT_extended_dynamic_state{,2}) are on */
     uint32_t dynamic_rendering;          /* 1 when dynamicRendering (core 1.3 or VK_KHR_dynamic_rendering) is on */
+    uint32_t profile;                    /* resolved e_vulkan_profile (1=baseline, 2=performance) */
+    uint32_t robust_image_access;        /* 1 when vulkan13.robustImageAccess is enabled */
+    uint32_t gfx_rt_helpers;             /* 1 when fullscreen graphics RT helpers replace STORAGE_BIT compute passes */
+    uint32_t pre_transform_enabled;      /* 1 when swapchain preTransform rotation is enabled */
+    uint32_t source_indexing;            /* 1 when update-after-bind source descriptor tables are active */
+    uint32_t dynamic_blend;              /* 1 when VK_EXT_extended_dynamic_state3 dynamic color blend is active */
 };
 
 VkResult vulkan_backend_create(const struct s_vulkan_backend_create_info *info, s_vulkan_backend **out_backend);
@@ -127,6 +134,20 @@ VkResult vulkan_backend_wait_idle(s_vulkan_backend *backend);
 VkResult vulkan_backend_get_pipeline_cache(s_vulkan_backend *backend, void *data, size_t *size);
 /* Pipelines created so far: a count that changes when the pipeline cache gains entries worth saving. */
 uint32_t vulkan_backend_pipelines_created(const s_vulkan_backend *backend);
+/* Validation error / warning counters recorded by VK_LAYER_KHRONOS_validation (0 when validation is off or clean). */
+uint32_t vulkan_backend_validation_errors(const s_vulkan_backend *backend);
+uint32_t vulkan_backend_validation_warnings(const s_vulkan_backend *backend);
+
+struct s_vulkan_memory_stats {
+    uint32_t live_device_allocations;  /* active vkAllocateMemory() handles */
+    uint32_t total_device_allocations; /* cumulative vkAllocateMemory() calls */
+    uint32_t buffer_suballocations;    /* active buffers sub-allocated from slabs */
+    uint32_t texture_suballocations;   /* active textures sub-allocated from slabs */
+    uint32_t buffer_slabs;             /* active 4 MiB buffer slabs */
+    uint32_t texture_slabs;            /* active 16 MiB texture slabs */
+    uint64_t slab_bytes;               /* total bytes backing live buffer + texture slabs */
+};
+void vulkan_backend_memory_stats(const s_vulkan_backend *backend, struct s_vulkan_memory_stats *out);
 /* Supported VkFormatFeatureFlags of a format: optimal-tiling image features, buffer features. */
 uint32_t vulkan_backend_format_features(s_vulkan_backend *backend, uint32_t format, uint32_t buffer_features);
 const char *vulkan_result_string(VkResult result);
@@ -236,6 +257,9 @@ VkImageView vulkan_image_swizzled_view(s_vulkan_backend *backend, s_vulkan_image
  * SHADER_READ_ONLY_OPTIMAL. */
 VkResult vulkan_image_upload(s_vulkan_backend *backend, s_vulkan_image *image, const struct s_vulkan_image_region *regions,
                              uint32_t region_count, const void *data, uint32_t size);
+/* Standalone GPU-compute BC1-BC5 -> ETC2/EAC block transcode (returns 1 on success, 0 on failure). */
+uint32_t vulkan_gpu_transcode_bc_blocks(s_vulkan_backend *backend, uint32_t src_bc_format, const void *src_blocks,
+                                        uint32_t block_count, void *dst_etc2_blocks);
 /* One 2D level and layer; row_pitch 0 for tightly packed rows. */
 VkResult vulkan_image_upload_2d(s_vulkan_backend *backend, s_vulkan_image *image, uint32_t mip_level, uint32_t layer,
                                 const void *data, uint32_t row_pitch);
@@ -709,10 +733,11 @@ uint32_t vulkan_cmd_scale_image_rect(s_vulkan_backend *backend, s_vulkan_image *
  * parameters is a 16-byte uniform buffer: int4 { x0, y0, width, height }. */
 #define k_vulkan_aa_parameters_size 16u
 uint32_t vulkan_cmd_fxaa(s_vulkan_backend *backend, s_vulkan_image *source, s_vulkan_image *destination,
-                         s_vulkan_buffer *parameters, uint32_t parameters_offset, uint32_t width, uint32_t height);
+                         s_vulkan_buffer *parameters, uint32_t parameters_offset, int32_t rx, int32_t ry,
+                         uint32_t width, uint32_t height);
 uint32_t vulkan_cmd_smaa(s_vulkan_backend *backend, s_vulkan_image *source, s_vulkan_image *edges,
                          s_vulkan_image *weights, s_vulkan_image *destination, s_vulkan_buffer *parameters,
-                         uint32_t parameters_offset, uint32_t width, uint32_t height);
+                         uint32_t parameters_offset, int32_t rx, int32_t ry, uint32_t width, uint32_t height);
 /* Diagnostics: with HALO3_VULKAN_CHECKPOINTS=1 on a device with VK_NV_device_diagnostic_checkpoints, a checkpoint
  * marks the commands recorded after it, and on a device loss the backend logs the last checkpoints the queue
  * reached, each described through `describe` (the marker is the caller's). Without it these do nothing. */
@@ -763,8 +788,17 @@ VkResult vulkan_swapchain_acquire(s_vulkan_backend *backend, uint32_t *out_image
 /* Within a frame, after acquiring and outside rendering: scales the target's color image onto the acquired image and
  * leaves it ready to present. */
 void vulkan_cmd_blit_to_swapchain(s_vulkan_backend *backend, s_vulkan_render_target *target);
+/* Within a frame, after acquiring and outside rendering: applies display gamma (PWL / table / fused 7e3), bilinear
+ * aspect-fit scaling, and Android preTransform rotation directly into the acquired swapchain image in one pass.
+ * Returns 1 on success, 0 if dynamic rendering or swapchain views are unavailable (caller falls back to display RT). */
+uint32_t vulkan_cmd_present_gamma(s_vulkan_backend *backend, s_vulkan_image *source, s_vulkan_buffer *ramp,
+                                  uint32_t ramp_offset, uint32_t packed_7e3);
+/* Returns nonzero if the surface's currentTransform differs from the swapchain's active preTransform (Android flip). */
+uint32_t vulkan_swapchain_transform_changed(s_vulkan_backend *backend);
 /* After vulkan_frame_end: presents the image acquired in that frame. */
 VkResult vulkan_swapchain_present(s_vulkan_backend *backend);
+/* Target frame period in nanoseconds (0 = uncapped) for VK_GOOGLE_display_timing present pacing. */
+void vulkan_swapchain_set_present_period_ns(s_vulkan_backend *backend, uint64_t period_ns);
 
 #ifdef __cplusplus
 }

@@ -7,7 +7,6 @@
 
 #include "memory/rockall_front_end.h"
 
-// March rockall_heap.cpp:339 and get_allocation_size (82b49d18) establish
 // the frontend pointer, allocation count, locking flag, and Details slot.
 class c_rockall_heap
 {
@@ -41,7 +40,6 @@ class c_simulation_distributed_world;
 
 // Shared network memory usage counters, views, and heap.
 // The leading word is unused by the current owner; its meaning is unresolved.
-// March agrees on the heap at +0x24, but keeps its debug allocation status
 // after this record; that status is not stored here.
 struct s_network_shared_memory_globals
 {

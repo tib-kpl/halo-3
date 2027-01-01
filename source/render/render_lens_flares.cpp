@@ -128,6 +128,16 @@ static __forceinline bitmap_data *render_lens_flares_bitmap_get(const s_tag_bloc
     return &((bitmap_data *)block->address)[index];
 }
 
+enum e_lens_flare_corona_rotation_function
+{
+    _lens_flare_corona_rotation_none = 0,
+    _lens_flare_corona_rotation_plus_rotation,
+    _lens_flare_corona_rotation_plus_rotation_plus_translation,
+    _lens_flare_corona_rotation_translation_only,
+    _lens_flare_corona_rotation_translation_only_relative,
+    k_number_of_lens_flare_corona_rotation_functions
+};
+
 extern "C" float lens_flares_evaluate_corona_rotation_function(int rotation_function, float rotation_scale,
                                                                const real_point3d *position,
                                                                const real_vector3d *direction)
@@ -141,36 +151,36 @@ extern "C" float lens_flares_evaluate_corona_rotation_function(int rotation_func
     real_vector3d projected_direction;
     switch (rotation_function)
     {
-    case 1:
+    case _lens_flare_corona_rotation_plus_rotation:
         cross_product3d(direction, &projection->view_to_world.forward, &projected_direction);
         cross_product3d(&projected_direction, direction, &projected_direction);
         incident_direction = camera->forward;
         sine = dot_product3d(&incident_direction, &projected_direction);
         cosine = -dot_product3d(&incident_direction, direction);
         break;
-    case 2:
+    case _lens_flare_corona_rotation_plus_rotation_plus_translation:
         negate_vector3d(direction, &incident_direction);
         sine = dot_product3d(&incident_direction, &projection->view_to_world.forward);
         cosine = -dot_product3d(&incident_direction, &projection->view_to_world.up);
         break;
-    case 3:
+    case _lens_flare_corona_rotation_translation_only:
         cross_product3d(direction, &projection->view_to_world.forward, &projected_direction);
         cross_product3d(&projected_direction, direction, &projected_direction);
         vector_from_points3d(&camera->position, position, &incident_direction);
         sine = dot_product3d(&incident_direction, &projected_direction);
         cosine = -dot_product3d(&incident_direction, direction);
         break;
-    case 4:
+    case _lens_flare_corona_rotation_translation_only_relative:
         vector_from_points3d(&camera->position, position, &incident_direction);
         sine = dot_product3d(&incident_direction, &projection->view_to_world.forward);
         cosine = -dot_product3d(&incident_direction, &projection->view_to_world.up);
         break;
-    case 0:
+    case _lens_flare_corona_rotation_none:
         break;
     default:
         return 0;
     }
-    if (rotation_function != 0 && sine != 0.0f)
+    if (rotation_function != _lens_flare_corona_rotation_none && sine != 0.0f)
         rotation = (float)atan2((double)sine, (double)cosine) * rotation_scale * 0.31830987f;
     return rotation;
 }
@@ -260,7 +270,7 @@ extern "C" void lens_flares_update(void)
         use_game_mode = 0;
     if (use_game_mode != 0)
     {
-        g_rasterizer_in_ui_shell = game_globals->options.game_mode == 3;
+        g_rasterizer_in_ui_shell = game_globals->options.game_mode == _game_mode_mainmenu;
         c_rasterizer::update_tiling_configuration();
         return;
     }
@@ -277,7 +287,7 @@ void lens_flares_reset_rasterizer_parameters(void)
         D3DDevice_SetRenderState_AlphaBlendEnable(c_rasterizer::get_device(), 0);
     }
     D3DDevice_SetRenderState_CullMode(c_rasterizer::get_device(), 2);
-    ::c_rasterizer::set_z_buffer_mode((c_rasterizer::e_z_buffer_mode)0);
+    ::c_rasterizer::set_z_buffer_mode(c_rasterizer::_z_buffer_mode_normal);
 }
 
 static __forceinline float render_lens_flares_max(float a, float b)
@@ -371,7 +381,7 @@ extern "C" void lens_flares_submit_occlusions(long user_index, int query_type)
         c_rasterizer::g_current_alpha_blend_mode = c_rasterizer::_alpha_blend_opaque;
         D3DDevice_SetRenderState_AlphaBlendEnable(c_rasterizer::get_device(), 0);
     }
-    ::c_rasterizer::set_z_buffer_mode((c_rasterizer::e_z_buffer_mode)1);
+    ::c_rasterizer::set_z_buffer_mode(c_rasterizer::_z_buffer_mode_read_only);
     D3DDevice_SetRenderState_CullMode(c_rasterizer::get_device(), 6);
     for (long index = table->iterator_next(-1); index != -1; index = table->iterator_next(index))
     {
@@ -412,7 +422,7 @@ void lens_flares_render(long user_index)
 {
     c_lens_flare_hash_table *table = (c_lens_flare_hash_table *)&g_lens_flare_globals;
     lens_flare_globals *globals = &g_lens_flare_globals;
-    ::c_rasterizer::set_z_buffer_mode((c_rasterizer::e_z_buffer_mode)1);
+    ::c_rasterizer::set_z_buffer_mode(c_rasterizer::_z_buffer_mode_read_only);
     c_rasterizer::set_explicit_shaders(46, _vertex_type_screen, _transfer_vector_vertex_none, _entry_point_default);
     for (long index = table->iterator_next(-1); index != -1; index = table->iterator_next(index))
     {
@@ -439,7 +449,7 @@ void lens_flares_render(long user_index)
         D3DDevice_SetRenderState_AlphaBlendEnable(c_rasterizer::get_device(), 0);
     }
     D3DDevice_SetRenderState_CullMode(c_rasterizer::get_device(), 2);
-    ::c_rasterizer::set_z_buffer_mode((c_rasterizer::e_z_buffer_mode)0);
+    ::c_rasterizer::set_z_buffer_mode(c_rasterizer::_z_buffer_mode_normal);
 }
 
 static __forceinline float render_lens_flares_game_time_get_safe_in_seconds(void)
@@ -471,7 +481,7 @@ bool lens_flare_evaluate_parameters(long lens_flare_index, long definition_index
     real_vector3d camera_forward = camera->forward;
     real_point3d camera_position = camera->position;
     float current_time = render_lens_flares_game_time_get_safe_in_seconds();
-    float unknown_scale = 1.0f;
+    float brightness_scale = 1.0f;
     real_rgb_color modulation_color;
     modulation_color.red = 1.0f;
     modulation_color.green = 1.0f;
@@ -527,10 +537,14 @@ bool lens_flare_evaluate_parameters(long lens_flare_index, long definition_index
         }
     }
 
-    incident_intensity *= PIN(unknown_scale, 0.0f, 1.0f);
+    incident_intensity *= PIN(brightness_scale, 0.0f, 1.0f);
     incident_intensity *= occlusion_factor;
 
-    if (!TEST_BIT(definition->flags, 0))
+    enum
+    {
+        _lens_flare_flag_synchronized_time_bit = 0
+    };
+    if (!TEST_BIT(definition->flags, _lens_flare_flag_synchronized_time_bit))
     {
         dword seed = lens_flare_index;
         seed >>= 5;
@@ -638,7 +652,14 @@ bool lens_flare_evaluate_parameters(long lens_flare_index, long definition_index
             reflection_color.green *= tint_color->green;
             reflection_color.blue *= tint_color->blue;
 
-            if (!TEST_BIT(reflection->flags, 4))
+            enum
+            {
+                _lens_flare_reflection_align_rotation_with_screen_center_bit = 0,
+                _lens_flare_reflection_radius_not_scaled_by_distance_bit = 1,
+                _lens_flare_reflection_radius_scaled_by_occlusion_factor_bit = 2,
+                _lens_flare_reflection_ignore_external_color_bit = 4
+            };
+            if (!TEST_BIT(reflection->flags, _lens_flare_reflection_ignore_external_color_bit))
             {
                 real_rgb_color flare_color;
                 render_lens_flares_pixel32_to_real_rgb_color(flare->color, &flare_color);
@@ -647,17 +668,17 @@ bool lens_flare_evaluate_parameters(long lens_flare_index, long definition_index
                 reflection_color.blue *= flare_color.n[2];
             }
 
-            if (TEST_BIT(reflection->flags, 0))
+            if (TEST_BIT(reflection->flags, _lens_flare_reflection_align_rotation_with_screen_center_bit))
             {
                 rotation += horizon_angle;
             }
 
-            if (TEST_BIT(reflection->flags, 2))
+            if (TEST_BIT(reflection->flags, _lens_flare_reflection_radius_scaled_by_occlusion_factor_bit))
             {
                 size *= PIN(occlusion_factor * 0.5f + 0.5f, 0.0f, 1.0f);
             }
 
-            if (TEST_BIT(reflection->flags, 1))
+            if (TEST_BIT(reflection->flags, _lens_flare_reflection_radius_not_scaled_by_distance_bit))
             {
                 size *= incident_distance;
             }

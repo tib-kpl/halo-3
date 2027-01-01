@@ -17,10 +17,9 @@ struct s_network_session_peer_connectivity
     long latency_maximum_msec;
 };
 
-// What a peer says about itself (set_peer_properties compares and copies it whole), 0xc0 bytes (March 0xa8).
 struct s_network_session_peer_properties
 {
-    wchar_t name[16]; // March set_peer_properties ustrcmp's it first
+    wchar_t name[16];
     wchar_t session_name[32];
     unsigned long map_content_mask;
     long map_id;
@@ -41,22 +40,21 @@ struct s_network_session_peer_properties
     long language;
     long determinism_version;
     long determinism_compatible_version;
-    // March: c_flags<e_network_session_peer_properties_status_flags, unsigned long, 14> (its test/set/clear and
-    // constructor initialize it); starts cleared for each peer
+    // Starts cleared for each peer.
     c_flags<e_network_session_peer_properties_status_flags, unsigned long, 14> status_flags;
 };
 
 struct s_network_session_peer
 {
     s_transport_secure_address secure_address;
-    e_network_session_peer_state connection_state; // March get_peer_connection_state
+    e_network_session_peer_state connection_state;
     long peer_version;
-    unsigned long join_start_time; // March get_creation_timestamp
+    unsigned long join_start_time;
     s_network_session_peer_properties properties;
-    unsigned __int64 party_nonce; // March set_peer_party_nonce (before the join nonce)
-    unsigned __int64 join_nonce; // March set_join_nonce / get_join_nonce
+    unsigned __int64 party_nonce;
+    unsigned __int64 join_nonce;
     long player_count;
-    long user_player_indices[4]; // March get_player_from_peer, per user, NONE if none
+    long user_player_indices[4];
 };
 
 static_assert(sizeof(s_network_session_peer_properties) == 0xc0, "network_session_peer_properties_size");

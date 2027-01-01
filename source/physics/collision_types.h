@@ -9,7 +9,6 @@
 
 struct collision_bsp;
 
-// Physics collision query result. March 82447ff8 constructs only global_material;
 // the BSP pointer identifies which BSP the hit was found in.
 // Kept in this leaf while private copies in collisions.h's held users are retired.
 struct collision_result

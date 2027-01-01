@@ -1,5 +1,7 @@
 #include <xtl.h>
 #include <xgraphics.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include "objects/object_reference_types.h"
 #include "memory/tls_globals.h"
 #include "memory/datum_index.h"
@@ -158,12 +160,6 @@ s_cluster_reference scenario_cluster_reference_from_point(const real_point3d *po
     return reference;
 }
 
-inline s_cluster_reference *scenario8_cluster_reference_invalidate(s_cluster_reference *cluster_reference)
-{
-    *(short *)cluster_reference = -1;
-    return cluster_reference;
-}
-
 inline s_cluster_reference scenario_cluster_reference_from_point_inline(const real_point3d *point)
 {
     long structure_bsp_index;
@@ -172,7 +168,7 @@ inline s_cluster_reference scenario_cluster_reference_from_point_inline(const re
     if (leaf_index != -1)
         cluster_reference = scenario_cluster_reference_from_leaf_index(structure_bsp_index, leaf_index);
     else
-        scenario8_cluster_reference_invalidate(&cluster_reference);
+        cluster_reference_invalidate(&cluster_reference);
     return cluster_reference;
 }
 
@@ -236,7 +232,11 @@ bool scenario_location_deafening(const s_location *location)
             {
                 looping_sound_definition *looping_sound =
                     (looping_sound_definition *)tag_get('lsnd', entry->background_sound.index);
-                deafening = TEST_BIT(looping_sound->flags, 0);
+                enum
+                {
+                    _looping_sound_flag_deafening_to_ais_bit = 0
+                };
+                deafening = TEST_BIT(looping_sound->flags, _looping_sound_flag_deafening_to_ais_bit);
             }
         }
     }
@@ -326,7 +326,6 @@ void scenario_initialize_for_new_map()
     }
 }
 
-// The March release map folds this empty game-system callback into the shared blr at 0x5bec98.
 void scenario_dispose() {}
 
 void scenario_dispose_from_old_map() {}
@@ -601,16 +600,32 @@ extern "C" bool flock_create_from_key(long key)
     return result;
 }
 
+extern "C" void port_write_error(const char *text);
+
 extern "C" bool scenario_apply_zone_set_change(long zone_set_index, unsigned long old_structure_bsp_mask,
                                                unsigned long new_structure_bsp_mask, long touched_structure_bsp_mask,
                                                s_scenario_bits_state *state, long touched_cinematic_zone_mask, bool)
 {
+    static int s_bsp_trace = -1;
+    if (s_bsp_trace < 0)
+    {
+        const char *env = getenv("HALO3_FRAME_TRACE");
+        s_bsp_trace = (env != 0 && env[0] != '\0' && env[0] != '0') ? 1 : 0;
+    }
+    long long bt0 = 0, bt_disp = 0, bt_old = 0, bt_res = 0, bt_not = 0, bt_new = 0, bfreq = 0;
+    if (s_bsp_trace)
+    {
+        QueryPerformanceFrequency((_LARGE_INTEGER *)&bfreq);
+        QueryPerformanceCounter((_LARGE_INTEGER *)&bt0);
+    }
     bool result = false;
     if (new_structure_bsp_mask == 0 || (unsigned long)global_scenario_get()->structure_bsps.count >= 32 ||
         (new_structure_bsp_mask & ~((unsigned long)((1i64 << global_scenario_get()->structure_bsps.count) - 1))) == 0)
     {
         bool force = (new_structure_bsp_mask - old_structure_bsp_mask) != 0;
         scenario_dispose_old_zones(state, force);
+        if (s_bsp_trace)
+            QueryPerformanceCounter((_LARGE_INTEGER *)&bt_disp);
         bool changed = false;
         if (old_structure_bsp_mask != new_structure_bsp_mask)
         {
@@ -637,6 +652,8 @@ extern "C" bool scenario_apply_zone_set_change(long zone_set_index, unsigned lon
             portal_activation_clear_portals();
             (&g_havok_monitor_globals)->lock_count_4c--;
         }
+        if (s_bsp_trace)
+            QueryPerformanceCounter((_LARGE_INTEGER *)&bt_old);
         cache_file_tag_resource_reset_active_state();
         global_zone_set_index = zone_set_index;
         result = true;
@@ -656,9 +673,13 @@ extern "C" bool scenario_apply_zone_set_change(long zone_set_index, unsigned lon
             global_zone_set_index = NONE;
             g_active_structure_bsp_mask = 0;
         }
+        if (s_bsp_trace)
+            QueryPerformanceCounter((_LARGE_INTEGER *)&bt_res);
         bool success = result;
         if (success)
             success = scenario_notify_designer_zone_change(state);
+        if (s_bsp_trace)
+            QueryPerformanceCounter((_LARGE_INTEGER *)&bt_not);
         if (success)
         {
             bool updated = false;
@@ -682,6 +703,22 @@ extern "C" bool scenario_apply_zone_set_change(long zone_set_index, unsigned lon
                 portal_activation_initialize_for_new_structure_bsp(0);
                 (&g_havok_monitor_globals)->lock_count_4c--;
                 ::tag_resources_unlock_game(portal_lock_token);
+            }
+        }
+        if (s_bsp_trace)
+        {
+            QueryPerformanceCounter((_LARGE_INTEGER *)&bt_new);
+            if (bfreq > 0)
+            {
+                const double inv = 1000.0 / (double)bfreq;
+                char buf[224];
+                csnzprintf(buf, sizeof(buf),
+                           "ftrace bsp: zs %ld %04lx->%04lx total %.2f dispose %.2f old %.2f res %.2f notify %.2f new %.2f\n",
+                           zone_set_index, old_structure_bsp_mask, new_structure_bsp_mask,
+                           (double)(bt_new - bt0) * inv, (double)(bt_disp - bt0) * inv,
+                           (double)(bt_old - bt_disp) * inv, (double)(bt_res - bt_old) * inv,
+                           (double)(bt_not - bt_res) * inv, (double)(bt_new - bt_not) * inv);
+                port_write_error(buf);
             }
         }
         main_time_reset();

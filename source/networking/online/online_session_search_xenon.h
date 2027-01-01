@@ -32,7 +32,7 @@ extern "C" bool
 online_session_search_build_internal_search_parameters(const s_online_session_search_parameters *__restrict parameters,
                                                        s_online_search_query_internal *__restrict internal_parameters);
 
-// Data defined in tu/networkinglibxbox/online_session_search_xenon.cpp that other units use.
+// Data defined in source/networking/online/online_session_search_xenon.cpp that other units use.
 extern s_online_session_search_globals online_session_search_globals;
 extern unsigned long k_online_property_id_map[];
 extern unsigned long k_online_context_value_map[];

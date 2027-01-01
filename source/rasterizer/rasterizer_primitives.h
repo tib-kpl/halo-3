@@ -3,7 +3,7 @@
 
 #include <xtl.h>
 
-// Primitive translation table defined in tu/graphicslibxbox/rasterizer_primitives.cpp.
+// Primitive translation table defined in source/rasterizer/rasterizer_primitives.cpp.
 extern D3DPRIMITIVETYPE g_primitive_types[];
 
 #endif // RASTERIZER_RASTERIZER_PRIMITIVES_H

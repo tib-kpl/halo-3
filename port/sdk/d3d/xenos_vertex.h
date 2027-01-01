@@ -3,29 +3,29 @@
 
 /*
  * Halo 3's vertex declarations, and the mapping from Xbox 360 vertex element types (D3DDECLTYPE) to host vertex
- * formats (e_gpu_format, gpu_backend.h): the version 2 (DX11) shader pack's fixed-function vertex input, which a
+ * formats (e_gpu_format, gpu_backend.h): the version 2 (Performance) shader pack's fixed-function vertex input, which a
  * backend turns into its own (vulkan_pack.cpp: a VkPipelineVertexInputStateCreateInfo), and the declaration lookups the
  * version 3 / 4 vertex fetch shares. Backend-neutral: no API types.
  *
  * Sources:
  *   - The declarations are the game's own: c_vertex_declaration_table::base_vertex_decls[22], lighting_vertex_decls[4]
- *     and transfer_vertex_decls[4] in tu/graphicslibxbox/rasterizer_resource_definitions.cpp, combined as
+ *     and transfer_vertex_decls[4] in source/rasterizer/rasterizer_resource_definitions.cpp, combined as
  *     initialize_vertex_declarations / concat_decl do (base, then lighting, then transfer) and selected per entry
  *     point as rasterizer_get_vertex_declaration does. Streams, offsets, types, usages and usage indices are copied
  *     verbatim; they are authoritative for formats and offsets.
- *   - The HLSL vertex structs (tmp/shaders-work/hlsl/hlsl_vertex_types.fx, the MCC DX11 shader source) agree on the
- *     semantics; their DX11 types (float3 NORMAL, uint4 BLENDINDICES) are what the compiled vertex shaders consume.
+ *   - The HLSL vertex structs agree on the semantics; their HLSL types (float3 NORMAL, uint4 BLENDINDICES)
+ *     are what the compiled vertex shaders consume.
  *     Types 10, 11, 12 and 21 (particle, contrail, light volume, beam) have no declaration: their shaders fetch
  *     from buffers by vertex index (SV_VertexID), so they take no vertex input.
  *   - D3DDECLTYPE bit layout: the XDK's d3d9types.h (D3DDECLTYPE_*_SHIFT, MAKED3DDECLTYPE2) and d3d9gpu.h
  *     (GPUVERTEXFORMAT, GPUENDIAN, GPUSWIZZLE). Packed format bit positions: xenia
- *     (src/xenia/gpu/spirv_shader_translator_fetch.cc), confirmed by Bungie's UnpackDHEN3N (packed_vector.fx):
+ *     (src/xenia/gpu/spirv_shader_translator_fetch.cc):
  *     11_11_10 is X in bits 0..9 (10 bits), Y in 10..20, Z in 21..31; 10_11_11 is X 0..10, Y 11..21, Z 22..31.
  *
  * Byte order. Xbox vertex data is big-endian and the Xenos fetch swaps it per element with the element's GPUENDIAN:
  * 8in16 for 16-bit components (SHORT*, USHORT*, FLOAT16_*), 8in32 for everything else (FLOAT*, 8_8_8_8, the packed
  * 32-bit formats). The renderer takes host-order data. Paged render geometry is converted per element when its
- * page is loaded (port/data/resource_swap.h, GAME-CHANGES E1); until that hook is in, buffers still in Xenos order
+ * page is loaded (port/data/resource_swap.h); until that hook is in, buffers still in Xenos order
  * (d3d_port_buffer.h) are swapped per element on upload with port_geometry_swap_element (port/data/geometry_swap.h):
  * 16-bit pairs swapped as one 32-bit word would come out in YXWZ order. Vertices the game writes at run time are
  * already in host order. The swap unit of an element is s_xenos_vertex_format::endian.
@@ -330,7 +330,7 @@ void xenos_vertex_convert_stream_ex(const struct s_xenos_vertex_declaration *dec
 
 /* PRT ambient (transfer declaration 1: stream 2 is one UBYTE4N BLENDWEIGHT1): the Xbox packs four vertices into each
  * dword, and its static_prt_ambient vertex shaders fetch dword v / 4 and take component 3 - (v & 3) (entry_points.fx,
- * foliage.fx, cortana.fx: `vfetch prt_values, vertex_index * 0.25, blendweight1`). The DX11 shaders read one
+ * foliage.fx, cortana.fx: `vfetch prt_values, vertex_index * 0.25, blendweight1`). The v2 Performance shaders read one
  * BLENDWEIGHT1 per vertex. xenos_vertex_stream_is_packed_prt says whether `stream` of the declaration is such a
  * stream (its only element: a UBYTE4N BLENDWEIGHT1 at offset 0 of stream 2, `stride` 4); then
  * xenos_vertex_expand_packed_prt writes one 4-byte vertex per packed value (the value in x, as R8G8B8A8_UNORM reads

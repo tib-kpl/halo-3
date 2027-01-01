@@ -27,7 +27,7 @@
  *     addresses and generation; a texture a Resolve wrote is sampled from the resolved image;
  *   - vertex and index data: copied (and swapped per element while in Xenos byte order) into a per-frame ring.
  *
- * That is the version 2 (DX11) shader pack. With a version 3 pack (HALO3_SHADER_PACK=...halo3_shaders_xenos.pack, told
+ * That is the version 2 (Performance) shader pack. With a version 3 pack (HALO3_SHADER_PACK=...halo3_shaders_xenos.pack, told
  * apart by its header) the shaders are the retail microcode translated to SPIR-V (port/shaders/xenos_spirv_abi.h; a
  * version 4 pack holds the same translated to DXIL, for Direct3D 12): the register shadows go to the shaders verbatim,
  * the fetch constants' textures bind by fetch constant, vertex data is read raw (by device address on Vulkan, through
@@ -40,6 +40,7 @@
  * buffer, to look at the intermediate targets.
  */
 
+#include "d3d_port_buffer.h"
 #include "d3d_port_texture.h"
 
 typedef __UINT64_TYPE__ uint64_t;
@@ -87,6 +88,28 @@ void PORT_MS_ABI port_vk_shader_register(const void *object, uint32_t stage, con
 void PORT_MS_ABI port_vk_shader_forget(const void *object);
 /* The pack shader of a registered object (SHADER_PACK_NOT_FOUND if unknown or the pack has no counterpart). */
 uint32_t PORT_MS_ABI port_vk_shader_pack_index(const void *object);
+
+/* ---- per-frame GPU shader audit telemetry (zero overhead unless enabled) ---- */
+
+struct s_port_vk_shader_audit {
+    uint32_t frame;                  /* last presented frame number */
+    uint32_t is_xenos_pack;          /* 1 = Xenos microcode pack, 0 = Performance pack */
+    uint32_t draws;                  /* total executed draw calls in last frame */
+    uint32_t memexport_dispatches;   /* GPU particle/beam/contrail/light-volume dispatches in last frame */
+    uint32_t missing_shader_draws;   /* draws skipped due to missing/unregistered VS or PS */
+    uint32_t skipped_error_draws;    /* draws skipped due to pipeline/decl/stream/binding failure */
+    uint32_t interpolator_warnings;  /* PS reading interpolators its VS did not write */
+    uint32_t unique_vs;              /* distinct vertex shaders used in last frame */
+    uint32_t unique_ps;              /* distinct pixel shaders used in last frame */
+    uint32_t unique_cs;              /* distinct memexport compute shaders used in last frame */
+    uint32_t session_unique_shaders; /* cumulative distinct shaders executed across the session */
+    uint32_t total_pack_shaders;     /* total shaders available in active shader pack */
+    uint32_t category_mask;          /* last-frame shader category bitmask */
+    uint32_t session_category_mask;  /* cumulative session shader category bitmask */
+};
+void port_vk_set_shader_audit(int enable);
+void port_vk_reset_shader_audit_session(void);
+void port_vk_get_shader_audit(struct s_port_vk_shader_audit *out);
 
 /* ---- surfaces ---- */
 
@@ -154,7 +177,7 @@ struct s_port_vk_sampler {
 
 /* D3D sampler slots, the 26 texture fetch constants: 0..15 pixel shader samplers (16..19 unused), 20..25 vertex shader
  * samplers. A vertex shader's sampler register r is D3D sampler 20 + r: render_method_submit adds 20 for a vertex-stage
- * texture (tu/graphicslibxbox/render_method_submit.cpp, `entry->flags & 1`), and the game binds the retail vertex
+ * texture (source/render_methods/render_method_submit.cpp, `entry->flags & 1`), and the game binds the retail vertex
  * shaders' samplers so (decorator wind_texture, register 0: sampler 20; particle_update sampler_weather_occlusion and
  * the water vs_tex_ripple_buffer_slope_height, register 1: sampler 21). */
 #define PORT_VK_SAMPLER_COUNT 26
@@ -219,24 +242,6 @@ struct s_port_vk_render_state {
                                      * CONSTANTALPHA constant */
 };
 
-struct s_port_vk_stream {
-    const void *key;                /* the D3DVertexBuffer, or NULL for user-pointer data */
-    const void *data;               /* the buffer's data (offset 0) */
-    uint32_t size;                  /* bytes of data */
-    uint32_t offset;                /* SetStreamSource offset */
-    uint32_t stride;
-    uint32_t big_endian;            /* 1: Xenos byte order (d3d_port_buffer.h), swapped per element of the declaration */
-};
-
-struct s_port_vk_indices {
-    const void *key;                /* the D3DIndexBuffer, or NULL for user-pointer data */
-    const void *data;
-    uint32_t size;
-    uint32_t index_size;            /* 2 or 4 */
-    uint32_t big_endian;
-    uint32_t reserved;              /* keeps sizeof a multiple of 8 across -fmax-type-align=4 and LP64 */
-};
-
 #define PORT_VK_MAX_STREAMS 16
 
 struct s_port_vk_draw {
@@ -251,13 +256,13 @@ struct s_port_vk_draw {
     struct s_port_vk_indices indices;
     struct s_port_vk_sampler samplers[PORT_VK_SAMPLER_COUNT];
     /* User clip planes (D3DDevice_SetClipPlane, D3DRS_CLIPPLANEENABLE): clip-space planes, a point is kept where
-     * dot(position, plane) >= 0. The Xbox clips in fixed function; Bungie's DX11 shaders write SV_ClipDistance from
-     * PC-only cbuffer members instead (clip_plane.fx v_clip_plane, dynamic_light_clip.fx
-     * v_dynamic_light_clip_plane[6]), which the renderer fills from these. */
+     * dot(position, plane) >= 0. The Xbox clips in fixed function; the version 2 shaders write SV_ClipDistance from
+     * PC-only cbuffer members instead (v_clip_plane, v_dynamic_light_clip_plane[6]),
+     * which the renderer fills from these. */
     uint32_t clip_plane_enable;     /* bit i: plane i */
     float clip_planes[6][4];
     /* The screen origin of the predicated tile being drawn (0, 0 outside tiling): the negated window offset. On the Xbox
-     * vPos is tile-relative and Bungie's shaders add p_tiling_vpos_offset; the DX11 build (-Dpc) never tiles, so the
+     * vPos is tile-relative and the retail shaders add p_tiling_vpos_offset; the PC shaders never tile, so the
      * renderer adds this to SV_Position instead (VULKAN_SPEC_FRAGCOORD_OFFSET). */
     int fragment_offset[2];
     /* PA_SU_VTX_CNTL.PIX_CENTER: 0.5 with D3DRS_HALFPIXELOFFSET FALSE (D3D9 integer pixel centres, the XDK default),
@@ -301,16 +306,6 @@ struct s_port_vk_draw {
 #define PORT_VK_DIRTY_PIPELINE    (PORT_VK_DIRTY_VS | PORT_VK_DIRTY_PS | PORT_VK_DIRTY_BLEND | PORT_VK_DIRTY_DS | \
                                    PORT_VK_DIRTY_RAST | PORT_VK_DIRTY_RT)
 
-/* Borrowed for one call. Stream 0 and the stream mask replace the packet's geometry.
- * A NULL index or declaration pointer inherits that part of the packet. */
-struct s_port_vk_geometry {
-    struct s_port_vk_stream stream0;
-    const struct s_port_vk_indices *indices;
-    const void *declaration;
-    uint32_t stream_mask;
-    uint32_t reserved;
-};
-
 /* HAL ownership transfers and last-resource releases bound the lifetime of queued guest memory. */
 void PORT_MS_ABI port_vk_record_acquire(void);
 void PORT_MS_ABI port_vk_record_drain(void);
@@ -338,8 +333,8 @@ void PORT_MS_ABI port_vk_draw(const struct s_port_vk_draw *draw, uint64_t dirty_
 /* D3DDevice_DrawIndexedTessellatedVertices: `index_count` patches from `start_index` of the draw's index buffer
  * (D3DTM_ADAPTIVE: it holds the per-edge factors, three a triangle patch), numbered from base_patch; mode
  * D3DRS_TESSELLATIONMODE, levels D3DRS_MIN/MAXTESSELLATIONLEVEL. Only adaptive triangle patches are drawn. Version 2
- * pack: Halo 3's water patches (a vertex shader of vertex type water) expanded on the CPU into the vertices Bungie's
- * DX11 water shaders read (vulkan_device.cpp, "Halo 3 water"). Version 3 pack: the tessellator, the factors as its
+ * pack: Halo 3's water patches (a vertex shader of vertex type water) expanded on the CPU into the vertices the
+ * version 2 water shaders read (vulkan_device.cpp, "Halo 3 water"). Version 3 pack: the tessellator, the factors as its
  * index buffer, the retail vertex shader as the evaluation stage. */
 void PORT_MS_ABI port_vk_draw_tessellated(const struct s_port_vk_draw *draw, uint64_t dirty_mask,
                                           uint32_t primitive_type, int base_patch, uint32_t start_index,
@@ -387,7 +382,7 @@ enum e_port_vk_display_gamma {
 };
 void PORT_MS_ABI port_vk_set_display_gamma(uint32_t mode, const uint16_t *words);
 /* The display VdGetCurrentDisplayGamma reports (the XDK adapts every gamma ramp to it): type 1 sRGB, 2 BT.709 (an
- * HDTV; the default, as Halo3Rex and xenia report), 3 the power curve `power`, other values linear. HALO3_DISPLAY_GAMMA=
+ * HDTV; the default, matching Xbox 360 HDMI output), 3 the power curve `power`, other values linear. HALO3_DISPLAY_GAMMA=
  * <type>[,<power>] overrides it. */
 void PORT_MS_ABI port_vk_display_gamma_query(uint32_t *type, float *power);
 
@@ -488,7 +483,7 @@ int PORT_MS_ABI port_vulkan_dispatch_explicit_compute(const struct s_port_vk_com
 
 /* D3DDevice_BeginExport / EndExport: `base` (`size` bytes, a vertex buffer's data) is the memory the draws in between
  * export into. Their memexport vertex shaders run as the pack's compute shaders (the microcode table maps each to its
- * explicit slot's DX11 update) writing a storage buffer kept for that memory, which later draws reading the memory as
+ * explicit slot's v2 compute update) writing a storage buffer kept for that memory, which later draws reading the memory as
  * a vertex stream get as their StructuredBuffer t16. xbox_stride: the stride of the stream bound to the same buffer
  * when the export begins (the Xbox record size), 0 if none. Only export slot 0 is modelled. */
 void PORT_MS_ABI port_vk_begin_export(uint32_t index, const void *base, uint32_t size, uint32_t xbox_stride);

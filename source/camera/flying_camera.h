@@ -1,7 +1,7 @@
 #ifndef CAMERA_FLYING_CAMERA_H
 #define CAMERA_FLYING_CAMERA_H
 
-// Data defined for tu/blamlibxbox/flying_camera.cpp.
+// Data defined for source/camera/flying_camera.cpp.
 
 extern "C"
 {

@@ -35,6 +35,8 @@ enum e_unit_flags
     _unit_flag_placed_dead = 6, // unit_place sets it when scenario flags&1 kills the unit at spawn (no readers in tree)
     _unit_flag_not_enterable_by_player =
         12, // unit_place sets it from scenario flags&4; consider_nearby_seats ignores such targets for players
+    _unit_doesnt_drop_items_bit = 15, // unit_scripting_doesnt_drop_items sets it; unit_drop_item deletes instead of dropping
+    _unit_impervious_bit = 18, // unit_scripting_impervious sets it; damage aftermath ignores ping/knockback while set
     _unit_flag_running_blindly =
         20, // unit_start_running_blindly sets it; update_control runs the blind-steering branch while set
     _unit_flag_suppress_control = 21, // update_control skips the driver-control copy while set (no setters in tree)
@@ -338,7 +340,7 @@ struct _unit_datum
     };
     unsigned long flags400;
     c_sector_ref
-        pathfinding_attached_sector; // (March unit_get_pathfinding_get_attached_sector; valid while flags400 bit 0 is set)
+        pathfinding_attached_sector;
     long debug_unit_input[16];
 };
 

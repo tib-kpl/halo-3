@@ -6,7 +6,6 @@
 struct unit_seat;
 
 // A seat on a unit: the unit index, the seat index, and the seat definition.
-// pointer at +0, +4 and +8; March hs_get_unit_seats indexes 12-byte records.
 struct unit_seat_source
 {
     long unit_index;
@@ -14,7 +13,6 @@ struct unit_seat_source
     const unit_seat *definition;
 };
 
-// March hs_get_unit_seats applies seat-role filtering for 0..3; 4 accepts
 // every role. Only the latter value is named by the current script callers.
 enum e_vehicle_seat_desire
 {

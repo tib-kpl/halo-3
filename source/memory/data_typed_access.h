@@ -3,7 +3,6 @@
 
 #include "memory/data_types.h"
 
-// March data.cpp:1200: absolute indices already exclude the datum identifier.
 static __forceinline void *datum_get_absolute(s_data_array *data, long absolute_index)
 {
     return data->data + absolute_index * data->size;

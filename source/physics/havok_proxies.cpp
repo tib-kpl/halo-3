@@ -1,4 +1,5 @@
 #include "math/matrix_math.h"
+#include "objects/object_types.h"
 #include "memory/data.h"
 #include "objects/object_iterator.h"
 #include "phys/phys_base_types.h"
@@ -84,7 +85,7 @@ void havok_proxies_dispose_from_old_map(void)
 
 bool havok_proxy_aquire_internal(long object_index, bool create_record)
 {
-    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, -1);
+    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
     bool result = false;
     if (object->havok_component_index != NONE)
     {
@@ -114,7 +115,7 @@ bool havok_proxy_aquire_internal(long object_index, bool create_record)
                 havok_proxy->body = component->construct_proxy_rigid_body(rigid_body_index);
                 havok_proxy->body->set_transform(transform);
                 object->m_physics_flags.set(_object_physics_has_havok_proxy_bit, true);
-                havok_world_add_entity(havok_proxy->body, object->m_physics_flags.test(_object_physics_bit9));
+                havok_world_add_entity(havok_proxy->body, object->m_physics_flags.test(_object_physics_at_rest_bit));
                 result = true;
             }
         }
@@ -128,7 +129,7 @@ void havok_proxy_release_internal(long object_index, bool delete_record)
     if (havok_proxy_index != NONE)
     {
         s_havok_proxy_datum *havok_proxy = datum_get<s_havok_proxy_datum>(g_havok_proxy_data, havok_proxy_index);
-        object_datum *object = (object_datum *)object_get_and_verify_type(object_index, -1);
+        object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
         ASSERT(object_index == havok_proxy->object_index);
         if (havok_proxy->body)
         {
@@ -148,7 +149,7 @@ bool is_player_controlled_object(long object_index)
 {
     bool result = false;
     s_object_header *header = object_header_get(object_index);
-    if (((1 << header->object_type) & 0x1003) != 0)
+    if (((1 << header->object_type) & _object_mask_unit) != 0)
     {
         unit_datum *unit = (unit_datum *)header->datum;
         if (unit->unit.player_index != -1)
@@ -178,7 +179,7 @@ bool is_player_controlled_object(long object_index)
 
 long object_get_havok_proxy_index(long object_index)
 {
-    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, -1);
+    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
     long havok_proxy_index = NONE;
     if (object->m_physics_flags.test(_object_physics_has_havok_proxy_bit))
     {
@@ -470,8 +471,8 @@ void havok_proxies_update()
                 long free_proxies = 16 - ((s_data_array *)proxy_data)->actual_count;
                 object_datum *object = objects.get_datum();
                 bool active = (header->flags & 1) != 0;
-                bool requires_proxy = (object->m_physics_flags.m_storage & (1 << 7)) != 0;
-                bool damaged = (object->damage_flags & (1 << 2)) != 0;
+                bool requires_proxy = (object->m_physics_flags.m_storage & (1UL << _object_physics_connected_bit)) != 0;
+                bool damaged = (object->damage_flags & (1UL << _object_damage_body_depleted_bit)) != 0;
                 long object_index = objects.get_index();
                 if (object->m_physics_flags.test(_object_physics_has_havok_proxy_bit))
                 {
@@ -502,9 +503,9 @@ void havok_proxies_update()
     while (proxies.next())
     {
         s_havok_proxy_datum *proxy = proxies.get_datum();
-        object_datum *object = (object_datum *)object_get_and_verify_type(proxy->object_index, -1);
+        object_datum *object = (object_datum *)object_get_and_verify_type(proxy->object_index, _object_mask_all);
         if (object->havok_component_index != NONE && proxy->body &&
-            (proxy->body->is_body_active() || !object->m_physics_flags.test(_object_physics_bit9)))
+            (proxy->body->is_body_active() || !object->m_physics_flags.test(_object_physics_at_rest_bit)))
         {
             c_havok_component *component = havok_component_get(object->havok_component_index);
             long rigid_body_index = component->get_object_postion_controlling_rigid_body_index();

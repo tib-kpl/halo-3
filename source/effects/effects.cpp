@@ -322,7 +322,7 @@ const event_datum *effect_get_event(const effect_datum *effect, long event_count
     event_datum *events = ((event_datum *)g_event_data->data);
     event_datum *event = &events[datum_index_to_absolute_index(effect->event_index)];
     const s_effect_definition *definition = TAG_GET('effe', const s_effect_definition, effect->definition_index);
-    bool linked = (definition->flags >> 1) & 1;
+    bool linked = definition->flags.test(_effect_definition_parallel_events_bit);
     if (linked)
     {
         for (int i = 0; i < event_count; i++)
@@ -800,7 +800,7 @@ void effect_detach(long handle)
     effect_datum *datum = (effect_datum *)effect_datum_try_and_get(::effect_data, handle);
     if (datum)
     {
-        object_datum *object = (object_datum *)object_try_and_get_and_verify_type(datum->object_index, 0xffffffff);
+        object_datum *object = (object_datum *)object_try_and_get_and_verify_type(datum->object_index, _object_mask_all);
         if (object)
         {
             s_object_datum_attachment *attachments =
@@ -908,7 +908,7 @@ static __forceinline unsigned long *effect_get_random_seed_address(bool determin
     if (deterministic)
     {
         const s_effect_definition *definition = TAG_GET('effe', const s_effect_definition, effect->definition_index);
-        if (_rotl(definition->flags, 23) & 1)
+        if (definition->flags.test(_effect_definition_first_person_visibility_bit))
             return tls_random_seed();
     }
     return (unsigned long *)&effect->random_seed;
@@ -1269,12 +1269,17 @@ long effect_location_find_next_of_type(const effect_datum *effect, long location
         effect_location_datum *location = effects_location_get(location_index);
         bool first_person = location->node_index != 0xffff && (location->node_index & 0x8000);
         bool desired = false;
+        enum
+        {
+            _effect_location_camera_mode_first_person = 1,
+            _effect_location_camera_mode_both = 3
+        };
         switch (type)
         {
-        case 1:
+        case _effect_location_camera_mode_first_person:
             desired = true;
             break;
-        case 3:
+        case _effect_location_camera_mode_both:
             desired = first_person;
             break;
         }
@@ -1775,7 +1780,7 @@ bool effect_update_object(long effect_index)
     {
         if (effect->object_index != -1)
         {
-            if (!object_try_and_get_and_verify_type(effect->object_index, 0xffffffff))
+            if (!object_try_and_get_and_verify_type(effect->object_index, _object_mask_all))
             {
                 effect_destroy(effect_index, false);
                 effect = 0;
@@ -1972,7 +1977,7 @@ void effect_get_node_matrix(const effect_datum *effect, short node_index, real_m
     else
     {
         const s_effect_definition *definition = TAG_GET('effe', const s_effect_definition, effect->definition_index);
-        unsigned char position_only = (definition->flags >> 4) & 1;
+        unsigned char position_only = definition->flags.test(_effect_definition_node_position_only_bit);
         if (position_only)
         {
             matrix->scale = 1.0f;
@@ -2284,7 +2289,7 @@ bool effect_attachment_update_position(effects_node_attachment *attachment)
     bool result = true;
     if (attachment->type == 1)
     {
-        result = object_try_and_get_and_verify_type(attachment->object_index, 0xffffffff) != 0;
+        result = object_try_and_get_and_verify_type(attachment->object_index, _object_mask_all) != 0;
         if (result)
             matrix4x3_transform_point(object_get_node_matrix(attachment->object_index, attachment->node_index),
                                       &attachment->local_point, &attachment->world_point);
@@ -2546,7 +2551,7 @@ extern "C" void effect_update_particle_query_record(c_particle_system *record)
                     }
                 }
                 const event_datum *event = effect_get_event(effect, record->m_def_index);
-                if (((_rotl(effect->flags, 20) & 1) != 0) || TEST_BIT(event->flags, 3))
+                if (((_rotl(effect->flags, 20) & 1) != 0) || TEST_BIT(event->flags, _event_restarted_bit))
                 {
                     if (event->event_counter == record->m_location_index)
                     {
@@ -2645,12 +2650,12 @@ long effect_allocate(const s_effect_creation_data *creation_data)
     {
         const s_effect_definition *definition =
             TAG_GET('effe', const s_effect_definition, creation_data->definition_index);
-        if (((bool)(_rotl(creation_data->flags, 30) & 1)) ||
+        if (TEST_BIT(creation_data->flags, _effect_creation_deterministic_bit) ||
             !definition->flags.test(_effect_definition_first_person_visibility_bit))
         {
             if (definition->events.count > 0)
             {
-                bool deterministic = (bool)(_rotl(definition->flags, 23) & 1);
+                bool deterministic = definition->flags.test(_effect_definition_first_person_visibility_bit);
                 s_effect_counts *counts = &g_effect_counts[deterministic];
                 const s_effect_limit_block *limit_blocks = g_effect_budget_limits->table->blocks;
                 if ((unsigned long)(counts->effect_count + 1) <=
@@ -2697,6 +2702,16 @@ long effect_allocate(const s_effect_creation_data *creation_data)
     return effect_index;
 }
 
+enum e_effect_part_flags
+{
+    _effect_part_face_down_regardless_of_location_bit = 0,
+    _effect_part_offset_origin_away_from_geometry_bit = 1,
+    _effect_part_never_attached_to_object_bit = 2,
+    _effect_part_always_play_bit = 5,
+    _effect_part_use_variant_bit = 6,
+    _effect_part_batch_damage_bit = 7,
+};
+
 extern "C" void effect_get_part_to_world_matrix(const effect_datum *effect, const effect_part_definition *part,
                                                 const effect_location_datum *location, real_matrix4x3 *part_to_world)
 {
@@ -2708,7 +2723,7 @@ extern "C" void effect_get_part_to_world_matrix(const effect_datum *effect, cons
         effect_get_node_matrix(effect, (short)node_index, &node_matrix);
         matrix4x3_compute_product(&node_matrix, part_to_world, part_to_world);
     }
-    if (part->flags & 1)
+    if (TEST_BIT(part->flags, _effect_part_face_down_regardless_of_location_bit))
     {
         part_to_world->forward = *global_down3d;
         part_to_world->up = *global_forward3d;
@@ -3327,7 +3342,7 @@ void effects_initialize_for_new_structure_bsp(unsigned long structure_bsp_mask)
         effect_datum *effect = datum_get<effect_datum>(::effect_data, index);
         if (effect->object_index != -1)
         {
-            object_datum *object = (object_datum *)object_try_and_get_and_verify_type(effect->object_index, 0xffffffff);
+            object_datum *object = (object_datum *)object_try_and_get_and_verify_type(effect->object_index, _object_mask_all);
             if (!object)
             {
                 effect->object_index = -1;
@@ -3357,7 +3372,6 @@ void effects_initialize_for_new_structure_bsp(unsigned long structure_bsp_mask)
     effects_bsp_walk_system((s_data_array *)g_light_volume_system_data);
 }
 
-// March body is empty; the release image folds it into the shared bare blr at 0x5bec98.
 void effects_dispose_from_old_structure_bsp(unsigned long structure_bsp_mask) {}
 extern "C" void effects_process_pending_effects(unsigned long structure_bsp_mask)
 {
@@ -3906,7 +3920,7 @@ void effect_update_lighting_samples(const effect_datum *effect)
         const s_effect_lightprobe_slot *slot =
             datum_get<s_effect_lightprobe_slot>(g_effect_lightprobe_slot_data, effect->lightprobe_slot_index);
         bool object_valid =
-            slot->object_index != -1 && object_try_and_get_and_verify_type(slot->object_index, 0xffffffff);
+            slot->object_index != -1 && object_try_and_get_and_verify_type(slot->object_index, _object_mask_all);
         bool sampled = lightprobe->flags.test(1) && !object_valid;
         if (!sampled && object_valid && !definition->flags.test(_effect_definition_force_use_own_lightprobe_bit))
         {
@@ -4171,19 +4185,26 @@ void event_create_particle_systems(long effect_index, long event_index)
             const c_particle_system_definition *system_definition =
                 &((const c_particle_system_definition *)event_definition->particle_systems.address)[system_index];
             unsigned short location_type = system_definition->camera_mode;
+            enum
+            {
+                _effect_environment_any = 0,
+                _effect_environment_air_only = 1,
+                _effect_environment_water_only = 2,
+                _effect_environment_none = 3,
+            };
             bool environment_allowed;
             switch (system_definition->environment)
             {
-            case 0:
+            case _effect_environment_any:
                 environment_allowed = true;
                 break;
-            case 1:
+            case _effect_environment_air_only:
                 environment_allowed = !effect->flags.test(_effect_underwater_bit);
                 break;
-            case 2:
+            case _effect_environment_water_only:
                 environment_allowed = effect->flags.test(_effect_underwater_bit);
                 break;
-            case 3:
+            case _effect_environment_none:
                 environment_allowed = false;
                 break;
             default:
@@ -4595,8 +4616,7 @@ extern "C" long effect_new_with_damage_owner(c_tag_index definition_index, const
     creation_data.damage_reporting_type = damage_reporting_type;
     return effect_new_from_creation_data(&creation_data);
 }
-// PC: parameter order of the caller (effect_creation.h; retail 0x33a4e0 passes plane = 0 in r9, scales in f1/f2, color, field, flags,
-// deterministic in slots 11-14). With scale_a in slot 7 the x86 build read the caller's null plane as scale_a. GAME-CHANGES F147.
+// Match caller parameter order from effect_creation.h (plane before hint/scales) so x86/x64 reads scale_a/scale_b correctly.
 extern "C" void effect_create_damage_effect(c_tag_index definition_index, const s_damage_owner *damage_owner,
                                             long parent_effect_index, const real_vector3d *velocity, long vector_count,
                                             const s_effect_vector *vectors, const real_plane3d *,
@@ -4982,8 +5002,7 @@ void effects_notify_first_person(long user_index, long object_index, bool first_
     }
 }
 
-// PC: parameter order of the caller (effect_creation.h; retail 0x34d410 passes owner = 0 in r4, the object in r5, scales in f1/f2,
-// the marker in slot 9). With the floats in slots 2 and 4 the x86 build read scale_a = 0 and scale_b = scale_a. GAME-CHANGES F147.
+// Match caller parameter order from effect_creation.h (owner, object_index, scale_a, scale_b, ...) so x86/x64 passes scales in the expected slots.
 extern "C" void effect_create_on_object(c_tag_index definition_index, const s_damage_owner *, long object_index,
                                         float scale_a, float scale_b, const real_rgb_color *,
                                         const effect_vector_field *, long, long marker_index)
@@ -5655,11 +5674,11 @@ long effect_new_attached_from_marker_name(c_tag_index definition_index, const s_
     creation_data.flags = 0;
     effect_creation_data_initialize(&creation_data);
 
-    creation_data.flags |= 1;
+    creation_data.flags |= FLAG(_effect_creation_node_bit);
     if (deterministic == 1)
-        creation_data.flags |= 4;
+        creation_data.flags |= FLAG(_effect_creation_deterministic_bit);
     else
-        creation_data.flags &= ~4;
+        creation_data.flags &= ~FLAG(_effect_creation_deterministic_bit);
     creation_data.definition_index = definition_index;
     creation_data.region_permutation_index = region_permutation_index;
     if (damage_owner != 0)
@@ -6040,21 +6059,29 @@ void event_generate_parts(long effect_index, long event_index, bool create)
         const effect_part_definition *part =
             &((const effect_part_definition *)event_definition->parts.address)[part_index];
         if (part->location_index >= 0 && part->location_index < definition->locations.count &&
-            (create || effects_part_test_flag(part, 5)) && part->definition.index != -1 && part->location_index != -1)
+            (create || effects_part_test_flag(part, _effect_part_always_play_bit)) && part->definition.index != -1 &&
+            part->location_index != -1)
         {
+            enum
+            {
+                _effect_environment_any = 0,
+                _effect_environment_air_only = 1,
+                _effect_environment_water_only = 2,
+                _effect_environment_none = 3,
+            };
             bool environment_allowed;
             switch (part->environment)
             {
-            case 0:
+            case _effect_environment_any:
                 environment_allowed = true;
                 break;
-            case 1:
+            case _effect_environment_air_only:
                 environment_allowed = !effect->flags.test(_effect_underwater_bit);
                 break;
-            case 2:
+            case _effect_environment_water_only:
                 environment_allowed = effect->flags.test(_effect_underwater_bit);
                 break;
-            case 3:
+            case _effect_environment_none:
                 environment_allowed = false;
                 break;
             default:
@@ -6081,10 +6108,10 @@ void event_generate_parts(long effect_index, long event_index, bool create)
                 while (location_index != -1)
                 {
                     const effect_location_datum *location = effects_location_get(location_index);
-                    bool unattached = effects_part_test_flag(part, 2);
+                    bool unattached = effects_part_test_flag(part, _effect_part_never_attached_to_object_bit);
                     real_matrix4x3 part_to_world;
                     effect_get_part_to_world_matrix(effect, part, location, &part_to_world);
-                    if (effects_part_test_flag(part, 1))
+                    if (effects_part_test_flag(part, _effect_part_offset_origin_away_from_geometry_bit))
                     {
                         float radius = effect_real_random_range("effect-generate-part", true, effect,
                                                                 part->minimum_radius, part->maximum_radius);
@@ -6178,7 +6205,7 @@ void event_generate_part(long effect_index, long event_index, unsigned char *par
         damage.origin = matrix->position;
         damage.direction = matrix->forward;
         damage.cone_direction = matrix->forward;
-        if (g_effect_damage_batch && effects_part_test_flag(part, 7))
+        if (g_effect_damage_batch && effects_part_test_flag(part, _effect_part_batch_damage_bit))
             effect_damage_batch_add_request(g_effect_damage_batch, &damage);
         else
             area_of_effect_cause_damage(&damage, -1, -1);
@@ -6193,10 +6220,10 @@ void event_generate_part(long effect_index, long event_index, unsigned char *par
             const s_effect_definition *definition =
                 TAG_GET('effe', const s_effect_definition, effect->definition_index);
             bool distributed = false;
-            if (effects_part_test_flag(part, 6))
+            if (effects_part_test_flag(part, _effect_part_use_variant_bit))
             {
                 long object_index = effect->object_index;
-                if (object_try_and_get_and_verify_type(object_index, 0xffffffff))
+                if (object_try_and_get_and_verify_type(object_index, _object_mask_all))
                 {
                     const object_datum *object = object_get(object_index);
                     signed char variant_index = object->variant_index;
@@ -6315,7 +6342,8 @@ void event_generate_part(long effect_index, long event_index, unsigned char *par
         }
         break;
     case 'decs':
-        if (!effect->flags.test(_effect_no_decals_bit) || effects_part_test_flag(part, 2))
+        if (!effect->flags.test(_effect_no_decals_bit) ||
+            effects_part_test_flag(part, _effect_part_never_attached_to_object_bit))
             event_request_decal_system(effect_index, event_index, part, matrix);
         break;
     case 'char':

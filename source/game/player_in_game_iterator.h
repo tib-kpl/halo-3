@@ -7,9 +7,7 @@
 struct player_datum;
 // The players TLS slot, with the extern "C" linker name memory/tls_globals.h declares for every TLS slot.
 
-// March players.obj: begin 829a84e8 delegates to c_data_iterator<player_datum> at +0;
-// get_datum/get_index/get_absolute_index are non-const (829a85c8/829a85f8/829a8630).
-// No method asserts a header path; this leaf keeps the existing players.h includers independent.
+// Iterator over players currently in game (kept in a leaf header independent of players.h).
 class c_player_in_game_iterator
 {
 public:

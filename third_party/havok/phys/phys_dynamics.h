@@ -514,7 +514,6 @@ public:
     void add_collision_listener(phys_collision_listener *cl);
     void remove_collision_listener(phys_collision_listener *cl);
     phys_dynamics_contact_manager *find_contact_manager_to(const phys_entity *entity);
-    // March 0x82ba8e38 / 0x834ce0c0: direct field access, no locals.
     __forceinline phys_entity_deactivator *get_deactivator() { return m_body_deactivator; }
     __forceinline const phys_entity_deactivator *get_deactivator() const { return m_body_deactivator; }
 
@@ -772,7 +771,6 @@ public:
     virtual phys_rigid_body *clone() const;
 
 protected:
-    // Defined by hkRigidBody.cpp; March 0x834cbaf8 returns the rigid motion's state.
     virtual phys_motion_state *get_motion_state();
 };
 

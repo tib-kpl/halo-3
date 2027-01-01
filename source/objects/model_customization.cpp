@@ -57,14 +57,14 @@ get_multiplayer_customized_model_character(e_player_model_choice player_model_ch
     return result;
 }
 
-void model_customization_get_overrides_for_placement(struct s_player_appearance const *_sym_p0,
-                                                     struct object_placement_data *_sym_p1)
+void model_customization_get_overrides_for_placement(struct s_player_appearance const *appearance,
+                                                     struct object_placement_data *placement_data)
 {
     s_multiplayer_customized_model_character *model =
-        get_multiplayer_customized_model_character((e_player_model_choice)_sym_p0->player_model_choice);
-    if (model && _sym_p0->player_model_choice >= 0 && (unsigned long)_sym_p0->player_model_choice < 2)
+        get_multiplayer_customized_model_character((e_player_model_choice)appearance->player_model_choice);
+    if (model && appearance->player_model_choice >= 0 && (unsigned long)appearance->player_model_choice < 2)
     {
-        const unsigned char *choices = _sym_p0->model_permutations[_sym_p0->player_model_choice];
+        const unsigned char *choices = appearance->model_permutations[appearance->player_model_choice];
         for (long region_index = 0; region_index < 4; ++region_index)
         {
             s_multiplayer_customized_model_region *region_data = &model->regions[region_index];
@@ -74,11 +74,11 @@ void model_customization_get_overrides_for_placement(struct s_player_appearance 
                 for (long i = 0; i < choice->overrides.count(); ++i)
                 {
                     s_object_region_permutation *override_data = &choice->overrides[i];
-                    _sym_p1->region_permutations[_sym_p1->region_permutation_count].region_name =
+                    placement_data->region_permutations[placement_data->region_permutation_count].region_name =
                         override_data->region_name;
-                    _sym_p1->region_permutations[_sym_p1->region_permutation_count].permutation_name =
+                    placement_data->region_permutations[placement_data->region_permutation_count].permutation_name =
                         override_data->permutation_name;
-                    ++_sym_p1->region_permutation_count;
+                    ++placement_data->region_permutation_count;
                 }
             }
         }

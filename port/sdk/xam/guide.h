@@ -19,7 +19,7 @@
 //     controller's: the arrows or WASD the D-pad, Enter (and Space outside a text field) A, Escape (and Backspace outside a text
 //     field) B, Tab / Shift+Tab (and E / Q outside a text field) RB / LB, Page Up / Page Down LT / RT, Home the Guide
 //     button; with several panes, Left / Right and Tab / Shift+Tab move between them.
-// Halo 3's menu feel (tu/interfacelibxbox: user_interface_controller.cpp, c_gui_list_widget.cpp, c_gui_screen_widget.cpp,
+// Halo 3's menu feel (source/interface/: user_interface_controller.cpp, c_gui_list_widget.cpp, c_gui_screen_widget.cpp,
 // user_interface_window_manager.cpp):
 //   - one press, one action: a button acts on the poll it goes down in, the first in Halo 3's order (A, B, X, Y, LB,
 //     RB, Start, Back, LT, RT) when several do, and the stick and D-pad wait for a poll without one;
@@ -68,6 +68,7 @@ enum guide_kind {
     GUIDE_KIND_DEVICE_SELECTOR, // XShowDeviceSelectorUI (when there is a choice to make, or the title forces it)
     GUIDE_KIND_BLADE,           // one of the guide's pages, directly
     GUIDE_KIND_KEYBOARD,        // XShowKeyboardUI: in-game Guide virtual keyboard
+    GUIDE_KIND_LIVE_CLAIM,      // prompt legacy token users to add email & password
 };
 
 // The guide's pages a title can open (GUIDE_KIND_BLADE) and the menu leads to.
@@ -88,8 +89,15 @@ enum guide_page {
     GUIDE_PAGE_MENU,
     GUIDE_PAGE_SIGNIN_GRID,
     GUIDE_PAGE_SIGNIN,
+    GUIDE_PAGE_CREATE_KIND,            // choose SlopBox Live (online) or Local (offline) profile
     GUIDE_PAGE_CREATE,
-    GUIDE_PAGE_LIVE_CONNECT,
+    GUIDE_PAGE_LIVE_LOGIN,             // SlopBox Live account sign-in: gamertag or email
+    GUIDE_PAGE_LIVE_PASSWORD,          // SlopBox Live account sign-in: password
+    GUIDE_PAGE_LIVE_REGISTER_EMAIL,    // SlopBox Live account registration: email
+    GUIDE_PAGE_LIVE_REGISTER_PASSWORD, // SlopBox Live account registration: create password
+    GUIDE_PAGE_LIVE_CLAIM_PROMPT,      // legacy token account: prompt to add email & password
+    GUIDE_PAGE_LIVE_CLAIM_EMAIL,       // legacy token account: enter email
+    GUIDE_PAGE_LIVE_CLAIM_PASSWORD,    // legacy token account: create password
     GUIDE_PAGE_MESSAGE_BOX,
     GUIDE_PAGE_DEVICES,
     GUIDE_PAGE_BLADE,
@@ -112,9 +120,18 @@ enum guide_item_id {
     GUIDE_ITEM_CLOSE_GAME,
     GUIDE_ITEM_PROFILE,    // arg: catalog index
     GUIDE_ITEM_CONNECT_LIVE,
-    GUIDE_ITEM_CONNECT_LIVE_CONFIRM,
+    GUIDE_ITEM_LIVE_LOGIN_NEXT,
+    GUIDE_ITEM_LIVE_PASSWORD_SUBMIT,
+    GUIDE_ITEM_LIVE_REGISTER_EMAIL_NEXT,
+    GUIDE_ITEM_LIVE_REGISTER_SUBMIT,
+    GUIDE_ITEM_LIVE_CLAIM_START,
+    GUIDE_ITEM_LIVE_CLAIM_LATER,
+    GUIDE_ITEM_LIVE_CLAIM_EMAIL_NEXT,
+    GUIDE_ITEM_LIVE_CLAIM_SUBMIT,
     GUIDE_ITEM_GUEST,
     GUIDE_ITEM_CREATE,
+    GUIDE_ITEM_CREATE_ONLINE_CHOICE,
+    GUIDE_ITEM_CREATE_LOCAL_CHOICE,
     GUIDE_ITEM_CREATE_CONFIRM,
     GUIDE_ITEM_CREATE_OFFLINE,
     GUIDE_ITEM_BUTTON,     // arg: button index
@@ -216,6 +233,10 @@ void guide_controller(unsigned long user, unsigned short buttons, unsigned char 
 void guide_controller_lost(unsigned long user);
 // XEnableGuestSignin: whether the sign-in panes offer guests even without XSSUI's guest flag (0x00080000).
 PORT_MS_ABI void guide_enable_guest_signin(int enable);
+// Registers cloud profile sync callbacks with live.c (safe to call repeatedly).
+PORT_MS_ABI void guide_register_live_hooks(void);
+// Opens GUIDE_KIND_LIVE_CLAIM once per session if user 0 signed in with a legacy passwordless token.
+void guide_maybe_prompt_live_claim(void);
 
 // ---- the window's side (guide_host.h): what to draw, and the keys and mouse ----
 
@@ -265,6 +286,7 @@ typedef struct guide_view_pane {
     guide_view_item items[GUIDE_ITEMS];
     int item_count, selected;   // selected: -1 none
     int has_field, focused;
+    int picture_user; // signed-in controller for the player picture, or -1
     int field_readonly;         // the field shows text to read (a lobby code, '\n' between its lines), not to type
     int page, page_arg;         // guide_page and the blade or category index
     int depth;                  // pages over the request's first: 0 when going back closes the guide
@@ -286,7 +308,7 @@ typedef struct guide_view {
 } guide_view;
 typedef char guide_view_layout[
     __builtin_offsetof(guide_view, pane_count) == 80 && __builtin_offsetof(guide_view, panes) == 84
-    && sizeof(guide_view) == 63476 ? 1 : -1];
+    && sizeof(guide_view) == 63492 ? 1 : -1];
 
 // The view counter and key code points cross between the game and host.
 #if defined(HALO3_64BIT) || (defined(__x86_64__) && !defined(_WIN32))
@@ -316,7 +338,7 @@ void guide_click(int pane, int item, int choose);
 // The pointer moved onto item `item` of pane `pane`: selects it, with the sound of a move when the selection changes.
 void guide_hover(int pane, int item);
 
-// ---- Halo 3's menu sounds and timing (the game's UI update: port/probe/extra/guide_menu.cpp) ----
+// ---- Halo 3's menu sounds and timing (the game's UI update: port/app/features/guide_menu.cpp) ----
 
 // Halo 3's menu sounds (e_user_interface_sound_effect, include/interface/user_interface_sound_effect_types.h: the user
 // interface sound effects tag's references, in order; guide_menu.cpp checks them against the game's).

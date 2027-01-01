@@ -240,7 +240,7 @@ bool device_has_actual_position(long object_index, long, bool *out)
 void device_set_animation_changed(long object_index)
 {
     device_datum *device = (device_datum *)object_header_get(object_index)->datum;
-    if ((1 << device->object_type) & 0x190)
+    if ((1 << device->object_type) & _object_mask_device)
     {
         device->device_flags |= 4;
         object_wake(object_index);
@@ -478,7 +478,7 @@ bool device_set_overlay_track(long object_index, long value)
     bool result = false;
     if (object_index != -1)
     {
-        device_datum *state = (device_datum *)object_try_and_get_and_verify_type(object_index, 400);
+        device_datum *state = (device_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_device);
         if (state != 0 && (unsigned short)devices_device_get(object_index)->animation.offset != 0xffff)
         {
             unsigned char ok;
@@ -655,7 +655,7 @@ extern "C" bool device_set_position_track(long device_index, long animation_name
     bool result = false;
     if (device_index != -1)
     {
-        device_datum *device = (device_datum *)object_try_and_get_and_verify_type(device_index, 400);
+        device_datum *device = (device_datum *)object_try_and_get_and_verify_type(device_index, _object_mask_device);
         if (device)
         {
             s_object_definition *definition = (s_object_definition *)tag_get(0, device->definition);
@@ -875,7 +875,7 @@ void device_touched(long device_index, long unit_index)
 static __forceinline bool devices_control_allow_interaction(long device_index, const real_point3d *point,
                                                             const real_vector3d *vector)
 {
-    control_datum *control = (control_datum *)object_try_and_get_and_verify_type(device_index, 0x100);
+    control_datum *control = (control_datum *)object_try_and_get_and_verify_type(device_index, _object_mask_control);
     bool result = true;
     if (control && !(control->control_flags & 1))
     {
@@ -983,7 +983,7 @@ extern "C" void device_update_portals(long object_index)
     if (device->position_group_index != -1)
     {
         bool present =
-            ((device->device_flags & 0x100) != 0 &&
+            (TEST_BIT(device->device_flags, _device_moving_bit) &&
              datum_get<s_device_group_datum>(g_device_groups_data, device->position_group_index)->actual_value !=
                  0.0f) ||
             device->device_position != 0.0f;
@@ -1017,13 +1017,18 @@ void device_place(long object_index, s_scenario_device *scenario_device)
     device->power = datum_get<s_device_group_datum>(g_device_groups_data, device->power_group_index)->actual_value;
     device->device_position =
         datum_get<s_device_group_datum>(g_device_groups_data, device->position_group_index)->actual_value;
-    if (properties->flags & 8)
-        device->device_flags |= 1;
-    if (properties->flags & 0x10)
-        device->device_flags |= 2;
+    enum e_scenario_device_placement_flags
+    {
+        _scenario_device_position_reversed_bit = 3,
+        _scenario_device_not_usable_from_any_side_bit = 4
+    };
+    if (TEST_BIT(properties->flags, _scenario_device_position_reversed_bit))
+        device->device_flags |= FLAG(_device_position_reversed_bit);
+    if (TEST_BIT(properties->flags, _scenario_device_not_usable_from_any_side_bit))
+        device->device_flags |= FLAG(_device_not_usable_from_any_side_bit);
     device_setup_position_animation_channel(object_index, 132);
     device_setup_power_and_overlay_track_animation_channel(object_index, 133);
-    device->device_flags |= 0x80;
+    device->device_flags |= FLAG(_device_force_position_update_bit);
 }
 
 union real_rgb_color;
@@ -1057,11 +1062,17 @@ bool device_group_set_desired_value(long device_index, long device_group_index, 
         s_device_group_datum *group = datum_get<s_device_group_datum>(g_device_groups_data, device_group_index);
         if (group->actual_value != value)
         {
-            if (!TEST_BIT(group->flags, 0) || !TEST_BIT(group->flags, 1))
+            enum e_device_group_flags
+            {
+                _device_group_can_change_only_once_bit = 0,
+                _device_group_has_changed_bit = 1
+            };
+            if (!TEST_BIT(group->flags, _device_group_can_change_only_once_bit) ||
+                !TEST_BIT(group->flags, _device_group_has_changed_bit))
             {
                 group->actual_value = value;
                 changed = true;
-                group->flags |= 2;
+                group->flags |= FLAG(_device_group_has_changed_bit);
             }
         }
     }
@@ -1098,7 +1109,7 @@ static __forceinline bool devices_update_flag_test(unsigned long flags, long bit
 static __forceinline bool devices_update_game_is_predicted()
 {
     bool result = false;
-    if (tls_game_globals()->options.simulation_type == 4)
+    if (tls_game_globals()->options.simulation_type == _game_simulation_distributed_client)
         result = true;
     return result;
 }
@@ -1230,7 +1241,7 @@ bool device_update(long object_index)
     {
         s_object_header *parent_header = object_header_get(parent_object_index);
         object_datum *parent = parent_header->datum;
-        if (TEST_BIT(parent_header->flags, 2))
+        if (TEST_BIT(parent_header->flags, _object_header_requires_motion_bit))
             requires_motion = true;
         parent_object_index = parent->parent_object_index;
     }

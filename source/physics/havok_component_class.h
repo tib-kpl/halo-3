@@ -58,7 +58,6 @@ public:
     class c_rigid_body
     { /* 72 bytes */
     public:
-        // Raw storage: March 82b802d8 returns the buffer address as a contact point.
         struct s_contact_point_buffer
         {
             unsigned char data[68];
@@ -75,8 +74,15 @@ public:
             m_pre_simulation_linear_velocity = *linear_velocity;
             m_pre_simulation_angular_velocity = *angular_velocity;
         }
+        enum e_rigid_body_flags
+        {
+            _plays_impact_effects_bit = 0,
+            _infinite_inertia_tensor_bit = 1,
+            _does_not_collide_with_environment_bit = 2,
+            _exceeded_broadphase_bit = 3
+        };
         phys_rigid_body *m_rigid_body;
-        unsigned char m_flags; /* bit 1: infinite inertia tensor */
+        unsigned char m_flags; /* e_rigid_body_flags */
         // Inplace elements start without a body.
         c_rigid_body() : m_rigid_body(0) {}
         c_rigid_body(phys_rigid_body *rigid_body, const char *physics_model_rigid_body_indices,
@@ -94,8 +100,11 @@ public:
         const real_point3d *get_pre_simulation_position() const { return &m_pre_simulation_position; }
         const real_vector3d *get_pre_simulation_linear_velocity() const { return &m_pre_simulation_linear_velocity; }
         const real_vector3d *get_pre_simulation_angular_velocity() const { return &m_pre_simulation_angular_velocity; }
-        bool has_infinite_inertia_tensor() const { return (m_flags & 2) != 0; }
-        bool get_does_not_collide_with_environment() const { return (m_flags & 4) != 0; }
+        bool has_infinite_inertia_tensor() const { return (m_flags & (1 << _infinite_inertia_tensor_bit)) != 0; }
+        bool get_does_not_collide_with_environment() const
+        {
+            return (m_flags & (1 << _does_not_collide_with_environment_bit)) != 0;
+        }
         bool is_fixed() const { return m_rigid_body->body_is_fixed(); }
         bool is_keyframed() const { return m_rigid_body->body_is_keyframed(); }
         long add_contact_point(unsigned short contact_point_id, bool can_replace, long bsp_index,
@@ -106,7 +115,7 @@ public:
         void process_contact_point(phys_contact_process_event *event, long bsp_index, long object_index,
                                    long other_havok_component_index, long rigid_body_index,
                                    long other_rigid_body_index);
-        bool plays_impact_effects() const { return (m_flags & 1) != 0; }
+        bool plays_impact_effects() const { return (m_flags & (1 << _plays_impact_effects_bit)) != 0; }
         void remove_contact_point(unsigned short contact_id, long structure_bsp_index, long other_object_index,
                                   long rigid_body_index, long other_rigid_body_index);
         void remove_contact_point(long contact_point_index);
@@ -132,7 +141,6 @@ public:
         } m_header;
         long m_impact_datum_index; /* NONE when built */
         phys_constraint *m_contact_constraint;
-        // March 82b7f350: flags/type/index/padding, then impact index and constraint.
         c_constraint(phys_constraint *constraint, e_physics_model_constraint_type constraint_type,
                      long constraint_type_index, bool flag)
         {
@@ -144,7 +152,6 @@ public:
             m_contact_constraint = constraint;
         }
         ~c_constraint() {}
-        // March 82ba48b8: checked whole-object copy.
         c_constraint &operator=(const c_constraint &other)
         {
             if (&other != this)
@@ -166,16 +173,30 @@ public:
         void get_pivots(real_point3d *pivot_a, real_point3d *pivot_b);
     };
 
+    enum e_havok_component_flags
+    {
+        _records_contact_points_bit = 0,
+        _connected_to_world_bit = 3,
+        _sentinel_bit = 5,
+        _one_body_object_space_bit = 6,
+        _constrained_to_world_bit = 7,
+        _physics_model_bit = 8,
+        _has_phantom_in_shape_bit = 9,
+        _has_dynamic_bodies_bit = 10,
+        _deactivation_pending_bit = 11,
+        _was_constructed_active_bit = 12,
+        _has_alternate_rigid_body_bit = 13,
+        _using_alternate_rigid_body_bit = 14
+    };
     // Written by datum_new as the element salt; the constructor leaves these bytes alone.
     s_datum_header m_header;
-    unsigned long m_flags; /* bit 3: connected to world */
+    unsigned long m_flags; /* e_havok_component_flags */
     long m_object_index;
     signed char m_object_postion_controlling_rigid_body_index;
     signed char m_object_postion_controlling_node_index;
-    signed char m_maximum_rigid_body_size; /* March assert 82b833d4 */
+    signed char m_maximum_rigid_body_size;
     char pad0f;
     long m_impact_array_index;
-    /* True padding to 0x20: March and September constructors leave 0x14..0x20 untouched. */
     long pad14, pad18, pad1c;
     c_rigid_body_inplace_array m_rigid_bodies;
     phys_array<c_constraint> m_component_constraints;
@@ -196,8 +217,8 @@ public:
     long get_rigid_body_count() const { return m_rigid_bodies.getSize(); }
     long get_constraint_count() const { return m_component_constraints.getSize(); }
     long get_body_in_phantom_count() const;
-    const bool records_contact_points() const { return (m_flags & 1) != 0; }
-    const bool is_physics_model_havok_component() const { return ((m_flags >> 8) & 1) != 0; }
+    const bool records_contact_points() const { return (m_flags & (1UL << _records_contact_points_bit)) != 0; }
+    const bool is_physics_model_havok_component() const { return ((m_flags >> _physics_model_bit) & 1) != 0; }
     phys_rigid_body *havok_component_get_rigid_body(long index) { return m_rigid_bodies[index].m_rigid_body; }
     phys_rigid_body *get_rigid_body(long index) { return m_rigid_bodies[index].get_rigid_body(); }
     c_havok_contact_point *get_contact_point(long rigid_body_index, long contact_point_index)
@@ -260,8 +281,8 @@ public:
     bool calculate_physics_bounding_box(real_rectangle3d *rectangle);
     bool calculate_local_space_physics_bounding_box(long rigid_body_index, real_rectangle3d *rectangle);
     bool calculate_physics_bounding_sphere(real_point3d *center, float *radius);
-    bool is_connected_to_world() const { return ((m_flags >> 3) & 1) != 0; }
-    const bool is_constrained_to_world_bit() const { return ((m_flags >> 7) & 1) != 0; }
+    bool is_connected_to_world() const { return ((m_flags >> _connected_to_world_bit) & 1) != 0; }
+    const bool is_constrained_to_world_bit() const { return ((m_flags >> _constrained_to_world_bit) & 1) != 0; }
     bool is_constraint_powered(long constraint_index) const
     {
         return m_component_constraints[constraint_index].is_powered();
@@ -359,13 +380,13 @@ public:
                                                 const real_vector3d *acceleration);
     bool get_rigid_body_has_infinite_inertia_tensor(long rigid_body_index) const
     {
-        return (m_rigid_bodies[rigid_body_index].m_flags & 2) != 0;
+        return (m_rigid_bodies[rigid_body_index].m_flags & (1 << c_rigid_body::_infinite_inertia_tensor_bit)) != 0;
     }
     float get_rigid_body_mass(long rigid_body_index);
     s_powered_chain_link_reference find_powered_chain_reference_connecting_nodes(long node_a, long node_b);
     const short get_object_postion_controlling_rigid_body_index() const;
     const short get_object_postion_controlling_node_index() const { return m_object_postion_controlling_node_index; }
-    const bool is_one_body_object_space_component() const { return ((m_flags >> 6) & 1) != 0; }
+    const bool is_one_body_object_space_component() const { return ((m_flags >> _one_body_object_space_bit) & 1) != 0; }
     void calculate_object_transform(real_matrix4x3 *transform);
     bool rigid_body_calculate_fixed_position(long rigid_body_index, e_havok_group havok_group,
                                              const real_point3d *position, const real_vector3d *velocity,
@@ -442,7 +463,6 @@ public:
     void render_debug(bool, bool, bool, bool, bool, bool);
     void get_rigid_body_orientation(long, real_orientation *);
     const phys_collider *get_rigid_body_collidable(long);
-    // March 82b834c8: one hkTransform local, converted before the internal setter.
     void set_rigid_body_transform(long index, const real_matrix4x3 *matrix)
     {
         phys_transform transform;

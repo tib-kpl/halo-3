@@ -62,6 +62,8 @@ PORT_MS_ABI int port_profile_user_is_guest(unsigned int user_index);
 // port_profile_user's xuid and serial: 0 when the user is not signed in.
 PORT_MS_ABI unsigned long long port_profile_user_xuid(unsigned int user_index);
 PORT_MS_ABI unsigned int port_profile_user_serial(unsigned int user_index);
+// Advance user `user_index`'s serial so cached profile settings and achievements reload from disk.
+void port_profile_bump_serial(unsigned long user_index);
 // Whether `xuid` names user `user_index`: the key of its data (port_profile_user_xuid) or, for user 0 signed in to Xbox
 // Live, the account's XUID (what XUserGetXUID reports then). Implemented by xam.c, which knows Xbox Live.
 PORT_MS_ABI int port_profile_user_owns_xuid(unsigned int user_index, unsigned long long xuid);
@@ -95,6 +97,11 @@ long port_profile_signed_in_on(unsigned long index);
 // Whether `gamertag` is one a console accepts: 1..15 letters, digits and spaces, starting with a letter, not ending in a
 // space, no two spaces in a row.
 int port_profile_gamertag_valid(const char *gamertag);
+#ifdef __APPLE__
+// The in-process Mac launcher must register the selected name before the
+// first catalog access binds Player 1 and the other built-ins to their XUIDs.
+int port_profile_register_before_start(const char *gamertag);
+#endif
 // Check local availability before registering an online name. Creation rechecks under the catalog lock.
 unsigned long port_profile_create_error(const char *gamertag);
 // Creates a profile (the catalog file rewritten atomically) and puts its index in *index. Its offline XUID is derived
@@ -111,7 +118,7 @@ void port_profile_suggest_gamertag(char gamertag[PORT_PROFILE_GAMERTAG_MAX + 1])
 
 // Enabled by default on PC (set HALO3_COOP_4P=0 to restore the Xbox 360 2-player cap): a campaign takes up to 4 local
 // split-screen players, where the Xbox 360 game takes 2 (its lobby's "too many local players for co-op"). Read at the
-// first call. The game declares it itself (tu/networkinglibxbox/life_cycle_handler_pre_game.cpp,
+// first call. The game declares it itself (source/networking/logic/life_cycle/life_cycle_handler_pre_game.cpp,
 // LIFE_CYCLE_PRE_GAME_MAXIMUM_CAMPAIGN_LOCAL_PLAYERS).
 PORT_MS_ABI int port_coop_4p_enabled(void);
 // XShowSigninUI: opens the guide's sign-in panes (guide.h), or, when nobody can operate the guide, signs in the users of

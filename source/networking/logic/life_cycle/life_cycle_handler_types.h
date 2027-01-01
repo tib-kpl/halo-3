@@ -114,7 +114,6 @@ public:
 
     __forceinline const unsigned char &get_handler_flags() const { return m_handler_flags; }
     __forceinline e_life_cycle_state get_state() const { return m_state; }
-    // March: c_flags<e_life_cycle_state_handler_flags, unsigned char, 6>::test (a member, not stored as a c_flags yet).
     __forceinline bool test_flag(long flag) const { return (m_handler_flags & (1 << flag)) != 0; }
     __forceinline unsigned __int64 get_required_squad_session_parameter_mask() const
     {
@@ -148,9 +147,7 @@ private:
     bool pick_teams_for_group_internal(bool update, unsigned long excluded_parties);
 
 protected:
-    // Offset 4 is never written by March's constructor or initialize(); the name is a guess (life_cycle_manager.cpp).
     long m_required_session_flags;
-    // March initialize() stores its state argument at 8 and the manager at 12; five units read the state at 8.
     e_life_cycle_state m_state;
     c_life_cycle_state_manager *m_manager;
     unsigned char m_handler_flags;

@@ -174,7 +174,6 @@ bool transport_secure_address_compare(const s_transport_secure_address *address1
     return equal;
 }
 
-// dev build here: online_is_connected_to_live()) passes no argument; the accepted callers use this declaration
 
 unsigned __int64 transport_secure_address_get_local_machine_id(void)
 {

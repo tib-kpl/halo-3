@@ -6,15 +6,23 @@
 union real_rgb_color;
 
 // Serialized scalar functions carry their compact representation in a tag-data
-// descriptor. March math/function_definitions.cpp supplies these methods.
 class c_function_definition
 {
 public:
     enum e_function_type
     {
+        _function_type_identity = 0,
+        _function_type_constant = 1,
+        _function_type_transition = 2,
+        _function_type_periodic = 3,
         _function_type_linear = 4,
+        _function_type_linear_key = 5,
+        _function_type_multi_linear_key = 6,
+        _function_type_spline = 7,
+        _function_type_multi_spline = 8,
         _function_type_exponent = 9,
         _function_type_spline2 = 10,
+        k_number_of_function_types
     };
 
     float evaluate_scalar(float input, float range) const;

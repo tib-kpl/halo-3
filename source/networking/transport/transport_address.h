@@ -1,8 +1,6 @@
 #ifndef NETWORKING_TRANSPORT_TRANSPORT_ADDRESS_H
 #define NETWORKING_TRANSPORT_TRANSPORT_ADDRESS_H
 
-// transport_address: an IPv4 or IPv6 address and a port, 20 bytes. The header March 2007's asserts name
-// (networking\transport\transport_address.cpp). Member names from March: http_client's asserts
 // "m_address.address.ipv4_address" and "m_address.address_length == sizeof(unsigned long)" (the union is the
 // member "address"); transport_address_valid reads address_length as a short (4, 16; -1 is taken as IPv4) and the
 // IPv6 form as eight unsigned halfwords; transport_address_equivalent compares the port as an unsigned short.

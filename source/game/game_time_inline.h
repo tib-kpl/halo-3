@@ -3,7 +3,6 @@
 
 #include "game/game_time_access.h"
 
-// March game_time.cpp:168,577-578,585,617-618. The debug assertions check the TLS
 // pointer and initialized flag.
 static __forceinline bool game_time_initialized()
 {

@@ -25,7 +25,7 @@
 
 #include "simulation/game_interface/simulation_game_device_definitions.h"
 #include "memory/data.h"
-// tmp/probe (GAME-CHANGES "Client gear machines"): gear_predicted_position
+// PC port: gear_predicted_position
 #include <math.h>
 #include "devices/device_definitions.h"
 #include "game/game_simulation_predicates.h"
@@ -104,6 +104,23 @@ void c_simulation_device_entity_definition::write_creation_description_to_string
     csnzprintf(buffer, buffer_size, "device creation: relevance=%5.3f", relevance);
 }
 
+enum e_simulation_device_update_flag
+{
+    k_simulation_device_object_update_flag_mask = 0x3fff,
+    _simulation_device_update_flag_position_bit = 14,
+    _simulation_device_update_flag_position_group_bit = 15,
+    _simulation_device_update_flag_power_bit = 16,
+    _simulation_device_update_flag_power_group_bit = 17,
+    k_simulation_device_update_flag_position = 1u << _simulation_device_update_flag_position_bit,
+    k_simulation_device_update_flag_position_group = 1u << _simulation_device_update_flag_position_group_bit,
+    k_simulation_device_update_flag_power = 1u << _simulation_device_update_flag_power_bit,
+    k_simulation_device_update_flag_power_group = 1u << _simulation_device_update_flag_power_group_bit,
+    k_simulation_device_update_flag_all = k_simulation_device_update_flag_position |
+                                          k_simulation_device_update_flag_position_group |
+                                          k_simulation_device_update_flag_power |
+                                          k_simulation_device_update_flag_power_group
+};
+
 long c_simulation_device_entity_definition::update_minimum_required_bits(const s_simulation_entity *entity,
                                                                          const s_entity_update_data *update)
 {
@@ -112,19 +129,19 @@ long c_simulation_device_entity_definition::update_minimum_required_bits(const s
     object_calculate_update_requirements(entity, update, &base);
     long count = base + 4;
 
-    if ((bits & 0x4000) != 0 && count > 32)
+    if ((bits & k_simulation_device_update_flag_position) != 0 && count > 32)
     {
         count = 32;
     }
-    if ((bits & 0x8000) != 0 && count > 32)
+    if ((bits & k_simulation_device_update_flag_position_group) != 0 && count > 32)
     {
         count = 32;
     }
-    if ((bits & 0x10000) != 0 && count > 32)
+    if ((bits & k_simulation_device_update_flag_power) != 0 && count > 32)
     {
         count = 32;
     }
-    if ((bits & 0x20000) != 0 && count > 32)
+    if ((bits & k_simulation_device_update_flag_power_group) != 0 && count > 32)
     {
         count = 32;
     }
@@ -208,37 +225,37 @@ unsigned long c_simulation_device_entity_definition::handle_object_update(long o
     s_simulation_device_state_data *state = (s_simulation_device_state_data *)state_data;
     device_datum *device = (device_datum *)object_get_and_verify_type(object_index, NONE);
     unsigned long updated_mask = 0;
-    unsigned long object_update_mask = update_mask & 0x3fff;
+    unsigned long object_update_mask = update_mask & k_simulation_device_object_update_flag_mask;
     updated_mask |= c_simulation_object_entity_definition::object_handle_update(
         object_index, object_update_mask, (s_simulation_object_state_data *)state);
-    if ((update_mask & 0x4000) != 0 && state->position != device->device_position)
+    if ((update_mask & k_simulation_device_update_flag_position) != 0 && state->position != device->device_position)
     {
         state->position = device->device_position;
-        updated_mask |= 0x4000;
+        updated_mask |= k_simulation_device_update_flag_position;
     }
-    if ((update_mask & 0x8000) != 0 && device->position_group_index != -1)
+    if ((update_mask & k_simulation_device_update_flag_position_group) != 0 && device->position_group_index != -1)
     {
         s_device_group_datum *group =
             datum_get<s_device_group_datum>(tls_device_groups_data(), device->position_group_index);
         if (state->position_group != group->actual_value)
         {
             state->position_group = group->actual_value;
-            updated_mask |= 0x8000;
+            updated_mask |= k_simulation_device_update_flag_position_group;
         }
     }
-    if ((update_mask & 0x10000) != 0 && state->power != device->power)
+    if ((update_mask & k_simulation_device_update_flag_power) != 0 && state->power != device->power)
     {
         state->power = device->power;
-        updated_mask |= 0x10000;
+        updated_mask |= k_simulation_device_update_flag_power;
     }
-    if ((update_mask & 0x20000) != 0 && device->power_group_index != -1)
+    if ((update_mask & k_simulation_device_update_flag_power_group) != 0 && device->power_group_index != -1)
     {
         s_device_group_datum *group =
             datum_get<s_device_group_datum>(tls_device_groups_data(), device->power_group_index);
         if (state->power_group != group->actual_value)
         {
             state->power_group = group->actual_value;
-            updated_mask |= 0x20000;
+            updated_mask |= k_simulation_device_update_flag_power_group;
         }
     }
     return updated_mask;
@@ -248,7 +265,7 @@ bool c_simulation_device_touch_event_definition::apply_game_event(long reference
                                                                   long payload_size, const void *payload)
 {
     long device_index = simulation_gamestate_entity_try_and_get_object_index(references[0], 0x190);
-    long unit_index = simulation_gamestate_entity_try_and_get_object_index(references[1], 0x1003);
+    long unit_index = simulation_gamestate_entity_try_and_get_object_index(references[1], _object_mask_unit);
     if (device_index != -1 && unit_index != -1)
     {
         object_datum *unit = (object_datum *)object_get_and_verify_type(unit_index, NONE);
@@ -268,14 +285,14 @@ static const real k_device_position_maximum = 1.0f;
 
 namespace
 {
-// tmp/probe (GAME-CHANGES "Client gear machines"): the share of the error between a gear machine's predicted position
+// PC port: the share of the error between a gear machine's predicted position
 // and the host's that one position update corrects, and the largest error so corrected, in seconds of the gear's motion
 // (more: snapped, as retail does).
 const real k_gear_position_correction_fraction = 0.1f;
 const real k_gear_position_correction_limit_seconds = 0.5f;
 const real k_gear_speed_epsilon = 0.0001f; // device_update's devices_position_track_epsilon
 
-// tmp/probe (GAME-CHANGES "Client gear machines"): the position a predicted client gives a gear machine (machine type
+// PC port: the position a predicted client gives a gear machine (machine type
 // 2, a wheel or rotor that turns all the time: Last Resort's turbine) for the host's position update `position`; false:
 // none, the update applies as it is (retail).
 //
@@ -334,7 +351,7 @@ void c_simulation_device_entity_definition::apply_device_position_update(
     {
         if (!(position < k_device_position_minimum || position > k_device_position_maximum))
         {
-            // tmp/probe (GAME-CHANGES "Client gear machines"): a predicted client's turning gear keeps its prediction,
+            // PC port: a predicted client's turning gear keeps its prediction,
             // corrected toward the host's position (gear_predicted_position)
             real corrected;
             if (!force && gear_predicted_position(object_index, device, position, &corrected))
@@ -402,13 +419,19 @@ long c_simulation_device_entity_definition::create_object(long p1, const void *p
                                                        (const s_simulation_object_state_data *)p5, p3, &placement);
         if (object_index != -1)
         {
-            if (((*p3 & (1 << 14)) != 0) || ((*p3 & (1 << 15)) != 0) || ((*p3 & (1 << 16)) != 0) ||
-                ((*p3 & (1 << 17)) != 0))
+            if (((*p3 & k_simulation_device_update_flag_position) != 0) ||
+                ((*p3 & k_simulation_device_update_flag_position_group) != 0) ||
+                ((*p3 & k_simulation_device_update_flag_power) != 0) ||
+                ((*p3 & k_simulation_device_update_flag_power_group) != 0))
             {
-                apply_device_position_update(object_index, true, ((*p3 & (1 << 14)) != 0), state->position,
-                                             ((*p3 & (1 << 15)) != 0), state->position_group, ((*p3 & (1 << 16)) != 0),
-                                             state->power, ((*p3 & (1 << 17)) != 0), state->power_group);
-                *p3 &= ~0x3c000;
+                apply_device_position_update(object_index, true,
+                                             ((*p3 & k_simulation_device_update_flag_position) != 0), state->position,
+                                             ((*p3 & k_simulation_device_update_flag_position_group) != 0),
+                                             state->position_group,
+                                             ((*p3 & k_simulation_device_update_flag_power) != 0), state->power,
+                                             ((*p3 & k_simulation_device_update_flag_power_group) != 0),
+                                             state->power_group);
+                *p3 &= ~k_simulation_device_update_flag_all;
             }
         }
         result = object_index;
@@ -419,14 +442,15 @@ long c_simulation_device_entity_definition::create_object(long p1, const void *p
 void c_simulation_device_entity_definition::apply_object_update(long p0, unsigned long p1, long p2, void const *p3)
 {
     const s_simulation_device_state_data *state_data = (const s_simulation_device_state_data *)p3;
-    long update_mask = p1 & 0x3fff;
+    long update_mask = p1 & k_simulation_device_object_update_flag_mask;
     if (update_mask != 0)
         this->object_apply_update(p0, update_mask, (const s_simulation_object_state_data *)p3);
-    if (!(p1 & (1u << 14)) && !(p1 & (1u << 15)) && !(p1 & (1u << 16)) && !(p1 & (1u << 17)))
+    if (!(p1 & k_simulation_device_update_flag_all))
         return;
-    apply_device_position_update(p0, false, (p1 & (1u << 14)) != 0, state_data->position, (p1 & (1u << 15)) != 0,
-                                 state_data->position_group, (p1 & (1u << 16)) != 0, state_data->power,
-                                 (p1 & (1u << 17)) != 0, state_data->power_group);
+    apply_device_position_update(p0, false, (p1 & k_simulation_device_update_flag_position) != 0, state_data->position,
+                                 (p1 & k_simulation_device_update_flag_position_group) != 0, state_data->position_group,
+                                 (p1 & k_simulation_device_update_flag_power) != 0, state_data->power,
+                                 (p1 & k_simulation_device_update_flag_power_group) != 0, state_data->power_group);
 }
 
 bool c_simulation_device_entity_definition::entity_update_encode(bool initial_update, unsigned long update_mask,
@@ -437,7 +461,7 @@ bool c_simulation_device_entity_definition::entity_update_encode(bool initial_up
 {
     const s_simulation_device_state_data *state = (const s_simulation_device_state_data *)state_data;
     bool result = false;
-    unsigned long object_update_mask = update_mask & 0x3fff;
+    unsigned long object_update_mask = update_mask & k_simulation_device_object_update_flag_mask;
     long object_minimum_bits = minimum_bits + 4;
     if (c_simulation_object_entity_definition::object_update_encode(
             initial_update, object_update_mask, update_mask_written, telemetry,
@@ -445,9 +469,9 @@ bool c_simulation_device_entity_definition::entity_update_encode(bool initial_up
             ensure_object_position_update_quantization_inside_bsp(), force))
     {
         c_entity_update_encode_helper helper;
-        long first_component = 14;
+        long first_component = _simulation_device_update_flag_position_bit;
         long component_count = 4;
-        unsigned long device_update_mask = update_mask & 0x3c000;
+        unsigned long device_update_mask = update_mask & k_simulation_device_update_flag_all;
         if (helper.make_room_for_update(packet, minimum_bits, first_component, component_count, device_update_mask))
         {
             if (helper.write_component_header(14, "position-exists"))

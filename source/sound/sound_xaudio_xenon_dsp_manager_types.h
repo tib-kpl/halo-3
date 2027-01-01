@@ -28,7 +28,6 @@ class c_xenon_audio_dsp_manager
 {
 public:
     IXAudioSubmixVoice *create_remote_voice_output(long ring_index);
-    // March 82d222f0 returns no chain without reading this or channel_count.
     __forceinline const XAUDIOVOICEFXCHAIN *get_per_source_effect_chain(long channel_count) { return 0; }
 
     XAUDIOFXINIT m_effects[k_xaudio_dsp_effect_count];

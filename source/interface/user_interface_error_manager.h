@@ -6,7 +6,6 @@
 #include "shell/shell.h"
 #include <stddef.h>
 
-// March queued-error asserts attest interface/user_interface_error_manager.h.
 // Categories for grouping queued GUI errors.
 enum e_gui_error_category
 {

@@ -1,6 +1,6 @@
 // port/sdk/bink (both hosts): the complex-FFT helpers of Bink's real FFT (binkxenon fft.obj: Takuya Ooura's split
 // radix FFT in single precision, include/bink/fft.h). The game's own units define rdft, rftfsub, rftbsub, cftrec1 and
-// cftrec2 (tu/binkxenon/fft.cpp); these are the rest of the package: makewt, makect, cftfsub, cftbsub, cftexp1,
+// cftrec2 (third_party/bink/fft.cpp); these are the rest of the package: makewt, makect, cftfsub, cftbsub, cftexp1,
 // cftexp2, cftmdl1, cftmdl2. Built like the game (the declarations of include/bink/fft.h).
 //
 // What the game's code relies on (rdft, cftrec1, cftrec2 call these with Ooura's arguments):

@@ -7,6 +7,21 @@ struct s_damage_model_material;
 struct s_model_damage_info;
 union real_vector3d;
 
+enum e_damage_response_flags
+{
+    _damage_response_body_depleted_bit = 0,
+    _damage_response_hard_ping_bit = 1,
+    _damage_response_delete_object_bit = 2,
+    _damage_response_shield_depleted_bit = 3,
+    _damage_response_friendly_fire_bit = 4,
+    _damage_response_difficulty_scaled_bit = 5,
+    _damage_response_killed_instantly_bit = 6,
+    _damage_response_headshot_bit = 7,
+    _damage_response_primary_target_bit = 8,
+    _damage_response_ping_bit = 9,
+    _damage_response_ignore_delay_bit = 10
+};
+
 struct s_damage_response_data
 {
     union

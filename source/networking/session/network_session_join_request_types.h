@@ -5,9 +5,7 @@
 #include "networking/transport/transport_security.h"
 #include <stddef.h>
 
-// The join request a peer sends to a session's host (s_network_message_join_request::join_request; March encode
-// asserts "message->join_request.joining_peer_count"; member names from that encoder's stream labels). No assert names
-// its header: kept beside the session that holds it in m_local_state_data (location dispute). 0x878 bytes.
+// Session join request payload types (0x878 bytes total in s_network_session_join_request).
 struct s_network_session_join_request_peer // 0x38
 {
     s_transport_secure_address address; // "joining-peer-address"
@@ -25,7 +23,7 @@ struct s_network_session_join_request_player // 0x40
     s_queried_player_global_statistics global_statistics;
     s_queried_player_hopper_statistics hopper_statistics;
 };
-struct s_network_session_join_request_payload // 0xdc (March type name: join_remote_session's argument)
+struct s_network_session_join_request_payload
 {
     long payload_type; // "payload-type"
     char payload_data[0xdc - 4]; // the payload_type's data (raw until typed)
@@ -34,7 +32,7 @@ struct s_network_session_join_request
 {
     unsigned __int64 join_nonce; // "join-nonce"
     unsigned __int64 join_party_nonce; // "join-party-nonce"
-    long joining_peer_count; // March assert
+    long joining_peer_count;
     s_network_session_join_request_peer joining_peers[16];
     long joining_player_count; // "joining-player-count"
     s_network_session_join_request_player joining_players[16];

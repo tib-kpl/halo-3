@@ -36,22 +36,29 @@ void control_toggle(long object_index)
     {
         s_device_group_datum *group =
             &((s_device_group_datum *)g_device_groups_data->data)[(unsigned short)group_index];
+        enum e_control_type
+        {
+            _control_type_toggle_switch = 0,
+            _control_type_on_button = 1,
+            _control_type_off_button = 2,
+            _control_type_call_button = 3
+        };
         float value;
         switch (definition->type)
         {
-        case 0:
+        case _control_type_toggle_switch:
             if (group->actual_value > 0.5f)
                 value = 0.0f;
             else
                 value = 1.0f;
             break;
-        case 1:
+        case _control_type_on_button:
             value = 1.0f;
             break;
-        case 2:
+        case _control_type_off_button:
             value = 0.0f;
             break;
-        case 3:
+        case _control_type_call_button:
             value = definition->call_value;
             break;
         default:

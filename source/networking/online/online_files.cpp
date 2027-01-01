@@ -1,4 +1,5 @@
 #include "tag_files/string_ids.h"
+#include "tag_files/string_id_defines.h"
 #include "saved_games/saved_game_item_metadata.h"
 #include "interface/c_player_marketplace.h"
 #include "networking/online/online_file_string_specializations.h"
@@ -101,11 +102,16 @@ enum
 {
     _transfer_state_none = 0,
     _transfer_state_enumerating_files = 1,
+    _transfer_state_compressing = 2,
+    _transfer_state_uploading = 3,
+    _transfer_state_downloading = 4,
+    _transfer_state_decompressing = 5
 };
 
 enum
 {
     _tracker_state_none = 0,
+    _tracker_state_enumerating = 1
 };
 
 enum memory_stage;
@@ -279,10 +285,10 @@ __forceinline void c_online_files_active_transfer_tracker::update()
         {
             start_enumerate_files();
             m_status_dirty = false;
-            m_state = 1;
+            m_state = _tracker_state_enumerating;
         }
         break;
-    case 1:
+    case _tracker_state_enumerating:
         if (online_files_synchronized_get(&m_task_done))
         {
             m_task_id = -1;
@@ -647,14 +653,14 @@ void c_online_file_manager::enqueue_for_transfer(e_queued_work_item_type type,
 
 extern "C" unsigned char online_files_is_transfer_ready(c_online_file_manager *manager)
 {
-    bool result = manager->m_active && simulation_starting_up() && tls_game_globals()->options.game_mode == 3 &&
+    bool result = manager->m_active && game_in_progress() && tls_game_globals()->options.game_mode == _game_mode_mainmenu &&
                   online_files_is_catalogue_ready() && manager->m_http_client.get_upstream_quota() > 0;
     return result;
 }
 
 void c_online_file_manager::update()
 {
-    if (m_active && simulation_starting_up() && tls_game_globals()->options.game_mode == 3 &&
+    if (m_active && game_in_progress() && tls_game_globals()->options.game_mode == _game_mode_mainmenu &&
         online_files_is_catalogue_ready())
     {
         switch (m_state)
@@ -694,7 +700,7 @@ void c_online_file_manager::update()
                 }
             }
             break;
-        case 3:
+        case _transfer_state_uploading:
             if (online_files_synchronized_get(&m_task_done.value))
             {
                 m_task_id = -1;
@@ -714,7 +720,7 @@ void c_online_file_manager::update()
                 }
             }
             break;
-        case 4:
+        case _transfer_state_downloading:
             if (online_files_synchronized_get(&m_task_done.value))
             {
                 m_task_id = -1;
@@ -734,8 +740,8 @@ void c_online_file_manager::update()
                 }
             }
             break;
-        case 2:
-        case 5:
+        case _transfer_state_compressing:
+        case _transfer_state_decompressing:
             if (online_files_synchronized_get(&m_task_done.value))
             {
                 m_refresh_queue = true;
@@ -1586,7 +1592,7 @@ extern "C" void online_files_cleanup_transfer_task(s_work_item_transfer_task *ta
     }
 }
 
-static __forceinline bool online_files_catalogue_flag_1_set(const c_content_catalogue *catalogue)
+static __forceinline bool online_files_catalogue_is_enumerated(const c_content_catalogue *catalogue)
 {
     return (bool)(_rotl(catalogue->m_flags.value, 31) & 1);
 }
@@ -1605,7 +1611,7 @@ extern "C" unsigned char online_files_is_catalogue_ready(void)
             continue;
         any_catalogue = 1;
         int ok = (catalogue != 0) && content_catalogue_has_storage_device(catalogue) &&
-                 online_files_catalogue_flag_1_set(catalogue) && !content_catalogue_has_pending_tasks(catalogue);
+                 online_files_catalogue_is_enumerated(catalogue) && !content_catalogue_has_pending_tasks(catalogue);
         all_ok = all_ok & ok;
     }
     int result = any_catalogue != 0 && all_ok != 0;
@@ -2969,7 +2975,7 @@ gui_start_menu_hq_service_record_file_share_update_enumerator(c_gui_start_menu_h
         }
         if (file_share_screen->m_flag_7b0c)
         {
-            c_gui_widget *list = ((c_gui_widget *)file_share_screen)->get_child_widget(_gui_list_widget, 0x1010a);
+            c_gui_widget *list = ((c_gui_widget *)file_share_screen)->get_child_widget(_gui_list_widget, STRING_ID(gui, sidebar));
             if (list)
                 ((c_gui_screen_widget *)file_share_screen)
                     ->transfer_focus_to_list((c_gui_list_widget *)list, 0, false, false);

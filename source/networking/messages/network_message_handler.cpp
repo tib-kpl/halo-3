@@ -510,18 +510,29 @@ void c_network_message_handler::handle_out_of_band_message(const transport_addre
         if (channel && !channel->closed() && channel->get_state() != _network_channel_state_connected &&
             channel->m_identifier == message->remote_identifier)
         {
+            enum e_network_connect_refuse_reason
+            {
+                _network_connect_refuse_reason_none = 0,
+                _network_connect_refuse_reason_invalid_identifier = 1,
+                _network_connect_refuse_reason_no_channel_available = 2,
+                _network_connect_refuse_reason_channel_connecting = 3,
+                _network_connect_refuse_reason_channel_connected = 4,
+                _network_connect_refuse_reason_observer_refused = 5,
+                _network_connect_refuse_reason_security_failed = 6,
+                _network_connect_refuse_reason_stale_identifier = 7
+            };
             switch (message->reason)
             {
-            case 0:
-            case 1:
-            case 2:
-            case 5:
-            case 6:
+            case _network_connect_refuse_reason_none:
+            case _network_connect_refuse_reason_invalid_identifier:
+            case _network_connect_refuse_reason_no_channel_available:
+            case _network_connect_refuse_reason_observer_refused:
+            case _network_connect_refuse_reason_security_failed:
                 channel->close(_network_channel_closure_reason_connect_refused);
                 break;
-            case 3:
-            case 4:
-            case 7:
+            case _network_connect_refuse_reason_channel_connecting:
+            case _network_connect_refuse_reason_channel_connected:
+            case _network_connect_refuse_reason_stale_identifier:
                 break;
             default:
                 __assume(0);

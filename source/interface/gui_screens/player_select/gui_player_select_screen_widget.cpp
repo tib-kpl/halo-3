@@ -248,19 +248,27 @@ bool c_player_select_primary_skulls_datasource::get_string_id_value(long index, 
         switch (property)
         {
         case _player_select_string_skull_status:
+        {
+            enum
+            {
+                _skull_state_locked = 0,
+                _skull_state_on = 1,
+                _skull_state_off = 2,
+            };
             switch ((unsigned long)value)
             {
-            case 0:
+            case _skull_state_locked:
                 *out_value = _player_select_string_skulls_locked_title;
                 break;
-            case 1:
+            case _skull_state_on:
                 *out_value = _player_select_string_status_on;
                 break;
-            case 2:
+            case _skull_state_off:
                 *out_value = _player_select_string_status_off;
                 break;
             }
             break;
+        }
         case _player_select_string_skull_description:
             if (value == 0)
                 *out_value = _player_select_string_skulls_locked;
@@ -343,19 +351,27 @@ bool c_player_select_secondary_skulls_datasource::get_string_id_value(long index
         switch (property)
         {
         case _player_select_string_skull_status:
+        {
+            enum
+            {
+                _skull_state_locked = 0,
+                _skull_state_on = 1,
+                _skull_state_off = 2,
+            };
             switch ((unsigned long)value)
             {
-            case 0:
+            case _skull_state_locked:
                 *out_value = _player_select_string_skulls_locked_title;
                 break;
-            case 1:
+            case _skull_state_on:
                 *out_value = _player_select_string_status_on;
                 break;
-            case 2:
+            case _skull_state_off:
                 *out_value = _player_select_string_status_off;
                 break;
             }
             break;
+        }
         case _player_select_string_skull_description:
             if (value == 0)
                 *out_value = _player_select_string_skulls_locked;
@@ -704,19 +720,25 @@ extern "C" void player_select_set_focused_list_state(c_gui_screen_widget *screen
     bool second = false;
     bool third = false;
     c_gui_widget *focus_list = 0;
+    enum
+    {
+        _scoring_focus_select = 1,
+        _scoring_focus_team = 2,
+        _scoring_focus_other = 3,
+    };
     switch (state)
     {
-    case 1:
+    case _scoring_focus_select:
         third = false;
         focus_list = select_list;
         second = false;
         break;
-    case 2:
+    case _scoring_focus_team:
         second = true;
         third = false;
         focus_list = team_list;
         break;
-    case 3:
+    case _scoring_focus_other:
         third = true;
         focus_list = other_list;
         second = false;
@@ -870,7 +892,6 @@ bool c_gui_player_select_screen_widget::get_emblem_info_for_widget(c_gui_widget 
     return result;
 }
 
-// 0x4d0010 parse_xml_target_player_name (dev name ?parse_xml_target_player_name@@YA_NPAXPA_WJ@Z): the target player's name
 bool parse_xml_target_player_name(void *context, wchar_t *out, long size)
 {
     bool success = false;
@@ -930,7 +951,6 @@ bool parse_xml_target_player_grade(void *context, wchar_t *out, long size)
     return success;
 }
 
-// 0x4d0278 parse_xml_target_player_highest_skill (dev name ?parse_xml_target_player_highest_skill@@YA_NPAXPA_WJ@Z): the player's highest skill value
 bool parse_xml_target_player_highest_skill(void *context, wchar_t *out, long size)
 {
     c_gui_player_select_screen_widget *self = static_cast<c_gui_player_select_screen_widget *>(context);
@@ -944,7 +964,6 @@ bool parse_xml_target_player_highest_skill(void *context, wchar_t *out, long siz
     return true;
 }
 
-// 0x4d01d8 parse_xml_target_player_xp (dev name ?parse_xml_target_player_xp@@YA_NPAXPA_WJ@Z): the target player's experience points
 bool parse_xml_target_player_xp(void *context, wchar_t *out, long size)
 {
     c_gui_player_select_screen_widget *self = static_cast<c_gui_player_select_screen_widget *>(context);
@@ -956,7 +975,6 @@ bool parse_xml_target_player_xp(void *context, wchar_t *out, long size)
     return true;
 }
 
-// 0x4d0310 parse_xml_target_player_ranked_games (dev name ?parse_xml_target_player_ranked_games@@YA_NPAXPA_WJ@Z): the target player's ranked games count
 bool parse_xml_target_player_ranked_games(void *context, wchar_t *out, long size)
 {
     c_gui_player_select_screen_widget *self = static_cast<c_gui_player_select_screen_widget *>(context);
@@ -996,7 +1014,6 @@ bool parse_xml_target_player_custom_games(void *context, wchar_t *out, long size
     return true;
 }
 
-// 0x4d04f0 parse_xml_target_player_kills (dev name ?parse_xml_target_player_kills@@YA_NPAXPA_WJ@Z): the player's kill count
 bool parse_xml_target_player_kills(void *context, wchar_t *out, long size)
 {
     c_gui_player_select_screen_widget *self = static_cast<c_gui_player_select_screen_widget *>(context);
@@ -1014,7 +1031,6 @@ bool parse_xml_target_player_kills(void *context, wchar_t *out, long size)
     return true;
 }
 
-// 0x4d05c8 parse_xml_target_player_deaths (dev name ?parse_xml_target_player_deaths@@YA_NPAXPA_WJ@Z): the player's death count
 bool parse_xml_target_player_deaths(void *context, wchar_t *out, long size)
 {
     c_gui_player_select_screen_widget *self = static_cast<c_gui_player_select_screen_widget *>(context);
@@ -1152,7 +1168,6 @@ extern "C" void player_select_update_rank_display(c_gui_player_select_screen_wid
         }
     }
 }
-// 0x4d08c8 parse_xml_target_player_headshots (dev name in March 0x823d8b98 differs): the player's headshot total over the implement counters
 bool parse_xml_target_player_headshots(void *context, wchar_t *out, long size)
 {
     c_gui_player_select_screen_widget *self = static_cast<c_gui_player_select_screen_widget *>(context);
@@ -1385,8 +1400,8 @@ extern "C" void player_select_actions_datasource_rebuild(c_player_select_actions
                                                                        target_silver_or_gold_live && !target_guest);
         datasource->add_action(_player_select_string_gamercard,
                                online && silver_or_gold_live && target_silver_or_gold_live && !target_guest);
-        datasource->add_action(_player_select_string_abdicate_leadership, game_is_map_active() &&
-                                                                              !game_is_cooperative() && squad_leader &&
+        datasource->add_action(_player_select_string_abdicate_leadership, game_options_valid() &&
+                                                                              !game_is_playback() && squad_leader &&
                                                                               squad_player_valid && !target_local);
         datasource->add_action(_player_select_string_boot_from_squad, squad_leader && squad_player_valid &&
                                                                           !target_local &&
@@ -1730,7 +1745,7 @@ bool c_gui_screen_campaign_settings::handle_controller_input_message(const c_con
         {
             switch (message->get_event_type())
             {
-            case 1:
+            case _event_type_tab_up:
                 if (!teams)
                     continue;
                 if (players && players->get_item_count(0) > 0 && teams->within_focus_chain())
@@ -1753,7 +1768,7 @@ bool c_gui_screen_campaign_settings::handle_controller_input_message(const c_con
                     state = 2;
                 }
                 break;
-            case 3:
+            case _event_type_tab_down:
                 if (!teams)
                     continue;
                 if (players && teams->get_item_count(0) > 0 && players->within_focus_chain())
@@ -2150,7 +2165,7 @@ bool c_gui_player_select_screen_widget::handle_controller_input_message(const c_
     bool handled = false;
     switch (message->get_event_type())
     {
-    case 2:
+    case _event_type_tab_left:
     {
         c_gui_list_widget *actions =
             (c_gui_list_widget *)get_child_widget(_gui_list_widget, _player_select_string_player_select);
@@ -2181,7 +2196,7 @@ bool c_gui_player_select_screen_widget::handle_controller_input_message(const c_
         }
         break;
     }
-    case 4:
+    case _event_type_tab_right:
     {
         c_gui_list_widget *medals =
             (c_gui_list_widget *)get_child_widget(_gui_list_widget, _player_select_string_medals_list);

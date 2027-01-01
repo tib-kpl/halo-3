@@ -202,6 +202,14 @@ struct s_oddball_globals
     c_static_array<long, 5> ball_drop_ticks;
 };
 
+enum e_game_engine_globals_flags
+{
+    _game_engine_globals_dirty_scores_bit = 0,
+    _game_engine_globals_sudden_death_bit = 1,
+    _game_engine_globals_initialized_bit = 2,
+    _game_engine_globals_teams_enabled_bit = 3,
+};
+
 struct s_game_engine_globals /* tls game_engine_globals */
 {
     __forceinline s_juggernaut_spawn_state &juggernaut();

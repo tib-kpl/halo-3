@@ -10,7 +10,6 @@ class c_dialog_result_message;
 class c_gui_list_item_widget;
 class c_gui_data;
 
-// The service-tag keyboard is a member here; March had it in c_start_menu_settings.
 class c_start_menu_settings_appearance : public c_start_menu_pane_screen_widget
 {
 public:

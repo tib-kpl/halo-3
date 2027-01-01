@@ -19,7 +19,7 @@ enum e_sound_speaker
     k_number_of_positional_speakers_plus_center
 };
 
-// Unit vectors toward each positional speaker (.rdata 0x82035cfc).
+// Unit vectors toward each positional speaker.
 extern "C"
 {
     extern const real_vector3d k_positional_speaker_positions[k_number_of_positional_speakers_plus_center];

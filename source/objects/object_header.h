@@ -15,7 +15,6 @@ static __forceinline void *object_header_block_get(const void *object, const s_o
     return (char *)object + reference->offset;
 }
 
-// The block of the object an index names (March objects.obj object_header_block_get(long, const object_header_block_reference *)).
 static __forceinline void *object_header_block_get(datum_index object_index,
                                                    const object_header_block_reference *reference)
 {

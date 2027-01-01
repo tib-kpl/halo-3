@@ -134,7 +134,6 @@
 #include "render/render_lighting_types.h"
 #include "render/views/player_view_types.h"
 #include "render/render_visibility_collection_imports.h"
-#include "rasterizer/rasterizer_skinning_memory_types.h"
 #include "math/matrix_math_functions.h"
 #include "objects/object_marker_globals_types.h"
 #include "visibility/visibility_collection.h"
@@ -160,10 +159,7 @@ extern "C" void port_vk_apply_antialiasing(int x0, int y0, int x1, int y1);
 #include "objects/object_node_matrices_inline.h"
 #include "tag_files/tag_groups.h"
 #include "interface/chud/chud_user_data_types.h"
-// tmp/probe (GAME-CHANGES F53, the site e32eedf45 left): retail 0x828c4330 is one datum, which rasterizer_dx9_dynamic_
-// geometry.cpp now defines as its static g_rasterizer_tiling_globals behind rasterizer_tiling_get_state(); this unit
-// still names it g_render_tiling_state (rasterizer_tiling_state_header.h), which no unit defines, so on the PC it read
-// a zeroed stub (tiling never enabled for the HDR target and UI choices). Read through the accessor.
+// Read shared tiling state through rasterizer_tiling_get_state() so HDR target and UI choices stay in sync.
 #include "rasterizer/rasterizer_tiling_globals.h"
 // s_rasterizer_tiling_state derives from s_rasterizer_tiling_state_header, its first and only base (offset 0).
 #define g_render_tiling_state (*(volatile s_rasterizer_tiling_state_header *)rasterizer_tiling_get_state())
@@ -412,7 +408,7 @@ extern "C" void render_objects_update_element_weights(s_cluster_reference cluste
     s_sky_atm_parameters_definition *element_tag =
         (s_sky_atm_parameters_definition *)tag_get(0, scenario->sky_parameters.index);
 
-    if (game_globals->options.game_mode == 2 && scenario->atmosphere.count <= 1)
+    if (game_globals->options.game_mode == _game_mode_multiplayer && scenario->atmosphere.count <= 1)
     {
         render_objects_clear_element_weights(element_tag);
         const char *name;
@@ -500,9 +496,9 @@ extern "C" void render_objects_add_instance_mesh_part(s_mesh_part_counter *count
                                                    definition->instance_starting_mesh_index, -1, -1, -1, flags | 8);
     }
 }
-long c_object_renderer::add_context_mesh_part(struct s_mesh_part_counter *counter, struct s_render_object_info *_sym_p1,
+long c_object_renderer::add_context_mesh_part(struct s_mesh_part_counter *counter, struct s_render_object_info *info,
                                               unsigned long *data, long mesh_index, long part_index, long region_index,
-                                              long render_method_index, long _sym_p7)
+                                              long render_method_index, long render_mask_flags)
 {
     s_render_object_globals *globals = g_render_object_globals;
     long result = -1;
@@ -516,8 +512,8 @@ long c_object_renderer::add_context_mesh_part(struct s_mesh_part_counter *counte
         result = globals->mesh_part_count;
         long index = globals->mesh_part_count++;
         s_context_mesh_part *part = &globals->mesh_parts[index];
-        part->flags = ((unsigned long)_sym_p7);
-        part->object_info = _sym_p1;
+        part->flags = ((unsigned long)render_mask_flags);
+        part->object_info = info;
         part->data = data;
         part->part_index = part_index;
         part->mesh_index = mesh_index;
@@ -603,7 +599,7 @@ void c_object_renderer::render_object_widgets(e_entry_point entry_point)
                                                                   c_visible_items::get_objects_starting_index());
     for (; object != 0; object = render_objects_visible_list_next(&c_visible_items::m_items.objects, &index))
     {
-        if ((object->render_setup.flags & 2) != 0)
+        if ((object->render_setup.flags & _render_object_setup_has_widgets) != 0)
             widgets_render_opaque(object->render_setup.object_index, entry_point);
     }
 }
@@ -634,7 +630,7 @@ void c_object_renderer::submit_visibility(long render)
         render_objects_visible_hierarchy_new(hierarchies, &index, c_visible_items::get_root_objects_starting_index());
     for (; hierarchy != 0; hierarchy = render_objects_visible_hierarchy_next(hierarchies, &index))
     {
-        if ((hierarchy->flags & 8) != 0)
+        if ((hierarchy->flags & FLAG(_object_hierarchy_render_bit)) != 0)
         {
             if (hierarchy->object_count != 0)
             {
@@ -1412,7 +1408,7 @@ extern "C" void render_objects_render_transparent_pass(c_player_view *view)
     render_player_view_sort_transparents();
     c_transparency_renderer::render(true);
     g_active_camo_resolve_pending = false;
-    bool using_albedo_sampler = rasterizer_is_surface_resolved((c_rasterizer::e_surface)17);
+    bool using_albedo_sampler = rasterizer_is_surface_resolved(c_rasterizer::_surface_albedo);
     g_rasterizer_using_albedo_sampler = using_albedo_sampler;
     int sampler_value = (using_albedo_sampler == 0);
     D3DDevice_SetPixelShaderConstantB(g_rasterizer_device, 0, &sampler_value, 1);
@@ -1449,7 +1445,7 @@ void c_object_renderer::render_active_camo_object_context(const void *context, l
     {
         const bool saved_hdr_alpha_blend = c_rasterizer::g_HDR_alpha_blend;
         c_rasterizer::g_HDR_alpha_blend = false;
-        c_rasterizer::resolve_surface((c_rasterizer::e_surface)13, 0, &g_active_camo_resolve_bounds,
+        c_rasterizer::resolve_surface(c_rasterizer::_surface_accum_LDR, 0, &g_active_camo_resolve_bounds,
                                       g_active_camo_resolve_bounds.x0, g_active_camo_resolve_bounds.y0);
         c_rasterizer::g_HDR_alpha_blend = saved_hdr_alpha_blend;
         g_active_camo_resolve_pending = false;
@@ -1773,16 +1769,16 @@ extern "C" void render_objects_submit_primary_hierarchy(long *visibility_object_
     bool submit_transparent = (submit_flags & 1) != 0;
     unsigned char lighting_flag = (submit_flags >> 3) & 1;
     bool shield_impact = submit_transparent && (submit_flags & 4) == 0 &&
-                         (((visibility->render_setup.flags & 8) != 0 &&
+                         (((visibility->render_setup.flags & _render_object_setup_shield_impact_on_damage) != 0 &&
                            ((s_shader_extern_info *)object_info->shader_extern_info)->shield_damage) ||
                           ((s_shader_extern_info *)object_info->shader_extern_info)->shield);
     long active_camo_value = inherited_active_camo;
     if (((s_shader_extern_info *)object_info->shader_extern_info)->camouflage != 0)
         active_camo_value = ((s_shader_extern_info *)object_info->shader_extern_info)->camouflage;
-    if ((visibility->render_setup.flags & 4) != 0 || (submit_flags & 2) != 0)
+    if ((visibility->render_setup.flags & _render_object_setup_active_camo_disabled) != 0 || (submit_flags & 2) != 0)
         active_camo_value = 0;
     bool submit_mesh_parts = false;
-    if ((visibility->render_setup.flags & 1) != 0)
+    if ((visibility->render_setup.flags & _render_object_setup_visible) != 0)
     {
         if (active_camo_value > 0)
         {
@@ -1816,9 +1812,9 @@ extern "C" void render_objects_submit_primary_hierarchy(long *visibility_object_
             submit_mesh_parts = false;
             *special_contexts |= 4;
         }
-        if ((visibility->render_setup.flags & 16) != 0)
+        if ((visibility->render_setup.flags & _render_object_setup_has_transparents) != 0)
         {
-            if ((visibility->render_setup.flags & 32) != 0)
+            if ((visibility->render_setup.flags & _render_object_setup_has_distortions) != 0)
                 flags = (flags & ~0x300) | 0x100;
             else
                 flags = (flags & ~0x300) | 0x200;
@@ -1867,9 +1863,9 @@ extern "C" void render_objects_submit_special_hierarchy(long *visibility_object_
     s_object_render_context *context = 0;
     if ((visibility->render_setup.flags & 1) != 0)
     {
-        if ((visibility->render_setup.flags & 16) != 0)
+        if ((visibility->render_setup.flags & _render_object_setup_has_transparents) != 0)
         {
-            if ((visibility->render_setup.flags & 32) != 0)
+            if ((visibility->render_setup.flags & _render_object_setup_has_distortions) != 0)
                 flags = (flags & ~0x300) | 0x100;
             else
                 flags = (flags & ~0x300) | 0x200;
@@ -2212,7 +2208,7 @@ static __forceinline void render_objects_build_lighting(c_lights_view *data, lon
 static __forceinline D3DSurface *render_objects_get_hdr_surface()
 {
     c_rasterizer::g_HDR_alpha_blend = true;
-    return g_rasterizer_surface_groups[13].get_specialized_surface((c_rasterizer::e_surface)13)->surface;
+    return g_rasterizer_surface_groups[13].get_specialized_surface(c_rasterizer::_surface_accum_LDR)->surface;
 }
 static __forceinline void render_objects_set_hdr_alpha_blend(bool enabled)
 {
@@ -2397,7 +2393,7 @@ void c_player_view::render()
         D3DSurface *surface0 = render_objects_get_hdr_surface();
         D3DSurface *surface1 = render_objects_get_hdr_surface();
         D3DSurface *surface2 =
-            g_rasterizer_surface_groups[3].get_specialized_surface((c_rasterizer::e_surface)3)->surface;
+            g_rasterizer_surface_groups[3].get_specialized_surface(c_rasterizer::_surface_depth_stencil)->surface;
         render_objects_build_lighting(&lights_view, view_index, user_index, surface0, surface1, surface2);
     }
     if (albedo)
@@ -2427,7 +2423,7 @@ void c_player_view::render()
         if (water || g_water_camera_in_water != 0)
         {
             render_objects_set_hdr_alpha_blend(false);
-            c_rasterizer::resolve_surface((c_rasterizer::e_surface)13, 0, 0, 0, 0);
+            c_rasterizer::resolve_surface(c_rasterizer::_surface_accum_LDR, 0, 0, 0, 0);
             rasterizer_set_global_shader_parameter(45);
             rasterizer_set_global_shader_parameter(3);
             water_renderer_draw_composite();
@@ -2453,7 +2449,7 @@ void c_player_view::render()
         {
             rasterizer_main_setup_hdr_render_targets(false, true);
             render_player_view_set_exposure_constants(1.0f, 1.0f, 1.0f, true);
-            c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)0);
+            c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
             render_objects_render_hud_damage(hud_user_index);
         }
         render_setup_window(get_rasterizer_camera(), get_rasterizer_projection());
@@ -2489,7 +2485,7 @@ void c_player_view::render()
     const long debug_user_index = view_index;
     render_objects_render_game_engine_debug(debug_user_index);
     c_rasterizer::set_viewport(g_rasterizer_last_rectangles.viewport, 0.0f, 1.0f);
-    c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)7);
+    c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_depth_stencil_nontiled);
     if (window_count > 1)
     {
         rectangle2d bounds = get_rasterizer_camera()->window_pixel_bounds;

@@ -16,7 +16,6 @@ public:
     __forceinline bool contains_movement_data() const { return m_movement_data_size != 0; }
     __forceinline bool contains_pill_offset_data() const { return m_pill_offset_data_size != 0; }
     __forceinline long get_pill_offset_data_size() const { return m_pill_offset_data_size; }
-    // March 827f9ad8/827f9b18 and 827f9dd0/827f9e10.
     __forceinline long get_animated_node_flags_data_size() const { return m_animated_node_flags_data_size; }
     __forceinline long get_animated_node_flags_data_offset() const
     {
@@ -61,13 +60,11 @@ public:
     void get_pill_offset_for_frame(long frame_index, real_point3d *position, real_vector3d *position_delta) const;
     __forceinline bool contains_pill_offset_data() const { return m_sizes->contains_pill_offset_data(); }
     __forceinline const unsigned char *get_data(long offset, long size) const { return m_data + offset; }
-    // March animation_data.h:307 (827f9b78): the two component sizes are real locals.
     __forceinline const unsigned char *get_flag_data(long offset, long size, long component) const
     {
         long aligned_component_size = ((m_node_count + 31) >> 5) * 4;
         offset += aligned_component_size * component;
         long component_size = size / 3;
-        // March asserts component_size * 3 == size.
         return get_data(offset, component_size);
     }
     __forceinline const unsigned long *get_animated_rotation_flags() const
@@ -100,7 +97,6 @@ public:
         return (const unsigned long *)get_flag_data(m_sizes->get_static_node_flags_data_offset(),
                                                     m_sizes->get_static_node_flags_data_size(), 2);
     }
-    // March 82870988; the flag words are indexed by node, least-significant bit first.
     __forceinline bool node_contains_animated_translation_data(short node_index) const
     {
         return (get_animated_translation_flags()[node_index >> 5] & (1 << (node_index & 31))) != 0;

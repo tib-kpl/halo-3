@@ -13,7 +13,11 @@ enum e_ctf_option_b
 };
 enum e_ctf_option_c
 {
-    _ctf_option_c_default = 0
+    _ctf_option_c_default = 0,
+    _ctf_respawn_on_capture_disabled = 0,
+    _ctf_respawn_on_capture_ally = 1,
+    _ctf_respawn_on_capture_enemy = 2,
+    _ctf_respawn_on_capture_any = 3,
 };
 enum e_ctf_variant_flags
 {

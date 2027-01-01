@@ -21,7 +21,7 @@ public:
     virtual void deallocate(void *allocation);
 };
 
-// The game-state proc handler that game_state_procs installs as handlers[0] (vftable 0x82040d30).
+// The game-state proc handler that game_state_procs installs as handlers[0].
 struct s_async_xoverlapped_memory : public c_game_state_proc_handler
 {
     s_async_xoverlapped_memory(memory_stage stage) : allocator(stage), pool(NULL) {}

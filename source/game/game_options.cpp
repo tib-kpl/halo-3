@@ -135,13 +135,11 @@ long c_game_engine_slayer_variant::get_score_to_win_round() const
     return this->get_score_to_win();
 }
 
-// March game_options.obj: direct score-field load, same bytes as the slayer twin above.
 long c_game_engine_juggernaut_variant::get_score_to_win_round() const
 {
     return m_score_to_win;
 }
 
-// March game_options.obj: direct score-field load, same bytes as the slayer twin above.
 long c_game_engine_vip_variant::get_score_to_win_round() const
 {
     return m_score_to_win_round;
@@ -180,7 +178,6 @@ long c_game_engine_king_variant::get_score_to_win_round() const
     return this->get_score_to_win();
 }
 
-// March game_options.obj calls get_score_to_win(), same bytes as the king twin above.
 long c_game_engine_oddball_variant::get_score_to_win_round() const
 {
     return this->get_score_to_win();
@@ -272,7 +269,6 @@ long c_game_engine_ctf_variant::get_score_to_win_round() const
     return m_option_f;
 }
 
-// March game_options.obj calls get_score_to_win(); m_score_to_win sits at ctf's m_option_f
 // offset, so this folds onto the ctf twin above.
 long c_game_engine_assault_variant::get_score_to_win_round() const
 {
@@ -420,24 +416,24 @@ extern "C" long game_variant_get_size(const c_game_variant *variant, long engine
 #endif
     switch (variant->engine_type)
     {
-    case 0:
+    case _game_engine_none:
         return 0x1b0 + vptr_extra;
-    case 1:
-    case 4:
+    case _game_engine_ctf:
+    case _game_engine_king:
         return 0x1d8 + vptr_extra;
-    case 2:
-    case 3:
-    case 7:
+    case _game_engine_slayer:
+    case _game_engine_oddball:
+    case _game_engine_juggernaut:
         return 0x1e0 + vptr_extra;
     case _game_engine_infection:
         return 0x230 + vptr_extra;
-    case 8:
+    case _game_engine_territories:
         return 0x1f0 + vptr_extra;
-    case 9:
+    case _game_engine_assault:
         return 0x200 + vptr_extra;
-    case 6:
+    case _game_engine_vip:
         return 0x218 + vptr_extra;
-    case 5:
+    case _game_engine_sandbox:
         return 0x1d0 + vptr_extra;
     default:
         __assume(0);
@@ -449,17 +445,19 @@ bool c_game_variant::get_rules_are_symmetric() const
 {
     switch (engine_type)
     {
-    case 9:
-        return ((const c_game_engine_assault_variant *)variant_storage)->m_game_type != 1;
-    case 1:
+    case _game_engine_assault:
+        return ((const c_game_engine_assault_variant *)variant_storage)->m_game_type != _assault_game_type_one_bomb;
+    case _game_engine_ctf:
         return ((const c_game_engine_ctf_variant *)variant_storage)->m_option_b != 1;
-    case 7:
+    case _game_engine_juggernaut:
     case _game_engine_infection:
         return false;
-    case 8:
-        return (static_cast<short>(((const c_game_engine_territories_variant *)variant_storage)->flags) & 1) == 0;
-    case 6:
-        return (((const c_game_engine_vip_variant *)variant_storage)->m_variant_flags & 1) == 0;
+    case _game_engine_territories:
+        return (static_cast<short>(((const c_game_engine_territories_variant *)variant_storage)->flags) &
+                (1 << c_game_engine_territories_variant::_territories_flags_one_sided)) == 0;
+    case _game_engine_vip:
+        return (((const c_game_engine_vip_variant *)variant_storage)->m_variant_flags &
+                (1 << c_game_engine_vip_variant::_vip_variant_single_vip)) == 0;
     default:
         return true;
     }

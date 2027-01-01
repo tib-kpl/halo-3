@@ -228,12 +228,29 @@ long c_geometry_sampler::find_render_method_index_from_collision(long bsp_index,
 c_rasterizer_vertex_buffer *render_geometry_get_vertex_buffer(const s_render_geometry *geometry,
                                                               long vertex_buffer_index)
 {
+#if defined(HALO3_64BIT)
+    if (!geometry || vertex_buffer_index < 0 || !g_geometry_globals.manager)
+        return 0;
+#endif
     long resource_index = geometry->api_resource_handle;
+#if defined(HALO3_64BIT)
+    if (resource_index == -1)
+        return 0;
+#endif
     s_geometry_storage_member *member = &g_geometry_globals.manager->m_resource_cache.m_geometry_storage;
     s_geometry_second_base *base = member;
     const c_tag_resource_cache_file_access_cache *cache = base->m_per_thread_access_cache[get_current_thread_index()];
+#if defined(HALO3_64BIT)
+    const long absolute_index = datum_index_to_absolute_index(resource_index);
+    if (!cache || !cache->m_resource_values.begin() || absolute_index < 0 || absolute_index >= cache->m_resource_values.count())
+        return 0;
+#endif
     const s_geometry_block *block =
         static_cast<const s_geometry_block *>(cache->m_resource_values[datum_index_to_absolute_index(resource_index)]);
+#if defined(HALO3_64BIT)
+    if (!block || !block->vertex_entries || vertex_buffer_index >= block->vertex_buffer_count)
+        return 0;
+#endif
     return block->vertex_entries[vertex_buffer_index].vertex_buffer;
 }
 

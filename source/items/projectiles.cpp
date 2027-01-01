@@ -2,6 +2,7 @@
 #include "math/real_math_constant_pool.h"
 #include "simulation/simulation_queue_event_types.h"
 #include "physics/collision_types.h"
+#include "physics/collision_bsp_types.h"
 #include "math/matrix_math_types.h"
 #include "math/matrix_math_functions.h"
 #include "math/real_math_types.h"
@@ -169,7 +170,7 @@ static_assert(offsetof(projectile_definition, attached_impact_damage.index) == 0
 static __forceinline short game_player_count(void)
 {
     game_globals_storage *globals = game_globals;
-    return globals->options.game_mode == 1 ? globals->options.campaign_difficulty : 1;
+    return globals->options.game_mode == _game_mode_campaign ? globals->options.campaign_difficulty : 1;
 }
 
 float projectile_definition_get_velocity_multiplier(long tag_index)
@@ -260,7 +261,7 @@ extern "C" long projectile_count_attached_to_object_for_supercombine(long index,
     long result = 0;
     s_projectile_object_datum *datum = projectile_object_get_datum(index);
     long projectile_index = -1;
-    while (datum->parent != -1 && !((1 << datum->object_type) & 1))
+    while (datum->parent != -1 && !((1 << datum->object_type) & _object_mask_biped))
     {
         index = datum->parent;
         datum = projectile_object_get_datum(index);
@@ -490,7 +491,7 @@ void projectile_calculate_maximum_damage_distance(long projectile_index)
 {
     s_projectile_object_datum *projectile = projectile_object_get_datum(projectile_index);
     const projectile_definition *definition = (const projectile_definition *)tag_get(0, projectile->definition_index);
-    if ((unsigned char)((projectile->object_flags >> 3) & 1) != 0)
+    if ((unsigned char)((projectile->object_flags >> _object_data_flag_3) & 1) != 0)
         projectile->maximum_damage_distance = definition->maximum_damage_distance_flagged;
     else
         projectile->maximum_damage_distance = definition->maximum_damage_distance_default;
@@ -561,7 +562,7 @@ static __forceinline bool projectile_supercombine_flags_test(unsigned long flags
 }
 static __forceinline bool projectile_supercombine_game_is_campaign()
 {
-    return game_globals->options.game_mode == 1;
+    return game_globals->options.game_mode == _game_mode_campaign;
 }
 static __forceinline bool projectile_supercombine_game_is_predicted()
 {
@@ -1228,7 +1229,7 @@ void projectile_get_effects_by_projectile(long object_index, const real_point3d 
     {
         bool skip_proximity_check = false;
         s_projectile_object_datum *object = projectile_object_get_datum(object_index);
-        if (game_globals->options.game_mode == 2 && !projectile_game_is_playback() && object->gamestate_index != -1)
+        if (game_globals->options.game_mode == _game_mode_multiplayer && !projectile_game_is_playback() && object->gamestate_index != -1)
             skip_proximity_check = true;
         material_effect_find_effects(skip_proximity_check, point, material_effects_index,
                                      k_global_material_type_invalid, material_type, underwater, effect_type,
@@ -2006,7 +2007,12 @@ void projectile_cause_impact_damage(long projectile_index, const real_point3d *p
 {
     s_projectile_object_datum *projectile = projectile_object_get_datum(projectile_index);
     const projectile_definition *definition = (const projectile_definition *)tag_get(0, projectile->definition_index);
-    if (!projectile_supercombine_game_is_predicted() && !TEST_BIT(projectile->flags_d6, 1))
+    enum e_object_simulation_flags
+    {
+        _object_simulation_multiplayer_cinematic_bit = 1
+    };
+    if (!projectile_supercombine_game_is_predicted() &&
+        !TEST_BIT(projectile->flags_d6, _object_simulation_multiplayer_cinematic_bit))
     {
         long damage_effect_index;
         if (super_detonation)
@@ -2151,18 +2157,53 @@ static __forceinline void projectiles_old_flags_set(c_flags_no_init<t_enum, t_st
         flags->m_storage &= ~mask;
 }
 
+namespace
+{
+enum e_projectile_detonation_timer_starts
+{
+    _projectile_detonation_timer_starts_immediately = 0,
+    _projectile_detonation_timer_starts_after_first_bounce = 1,
+    _projectile_detonation_timer_starts_when_at_rest = 2,
+    _projectile_detonation_timer_starts_after_first_bounce_off_any_surface = 3
+};
+
+enum e_projectile_material_response
+{
+    _projectile_material_response_impact_detonate = 0,
+    _projectile_material_response_fizzle = 1,
+    _projectile_material_response_overpenetrate = 2,
+    _projectile_material_response_attach = 3,
+    _projectile_material_response_bounce = 4,
+    _projectile_material_response_bounce_dud = 5,
+    _projectile_material_response_fizzle_ricochet = 6
+};
+
+enum e_projectile_scale_effects_by
+{
+    _projectile_scale_effects_by_damage = 0,
+    _projectile_scale_effects_by_angle = 1
+};
+
+enum e_projectile_action
+{
+    _projectile_action_none = 0,
+    _projectile_action_detonate = 1,
+    _projectile_action_fizzle = 2
+};
+} // namespace
+
 static inline void projectile_record_timer_start_condition(s_projectile_object_datum *projectile, short timer_start)
 {
     unsigned long flags;
     switch (timer_start)
     {
-    case 1:
+    case _projectile_detonation_timer_starts_after_first_bounce:
         flags = projectile->flags | (1 << _projectile_grounded_bit);
         break;
-    case 2:
+    case _projectile_detonation_timer_starts_when_at_rest:
         flags = projectile->flags | (1 << _projectile_stopped_bit);
         break;
-    case 3:
+    case _projectile_detonation_timer_starts_after_first_bounce_off_any_surface:
         flags = projectile->flags | (1 << _projectile_collided_bit);
         break;
     default:
@@ -2286,7 +2327,7 @@ bool projectile_collision(long projectile_index, collision_result *collision, re
                 if (object_index != -1)
                 {
                     s_projectile_object_datum *object = projectile_object_get_datum(object_index);
-                    if (!projectile_flag_test(object->damage_flags, 2) &&
+                    if (!projectile_flag_test(object->damage_flags, _object_damage_body_depleted_bit) &&
                         projectile->damage_owner.object_index != object_index)
                     {
                         if (object->shield_vitality > 0.0f)
@@ -2335,29 +2376,35 @@ bool projectile_collision(long projectile_index, collision_result *collision, re
                     response_angle <= response->incidence_angle.upper;
     if (response->velocity.upper != 0.0f)
         potential = potential && speed >= response->velocity.lower && speed <= response->velocity.upper;
+    enum e_projectile_material_response_potential_flags
+    {
+        _projectile_material_response_only_against_units_bit = 0,
+        _projectile_material_response_never_against_units_bit = 1,
+        _projectile_material_response_only_against_bipeds_in_campaign_bit = 2
+    };
     long create_impact_effect = true;
-    if (TEST_BIT(response->potential_flags, 1))
+    if (TEST_BIT(response->potential_flags, _projectile_material_response_never_against_units_bit))
         potential =
             potential &&
             (collision->type != 4 ||
              !(FLAG(projectiles_collision_type(projectiles_collision_ultimate_parent(collision->object_index))) & 3));
-    if (TEST_BIT(response->potential_flags, 0))
+    if (TEST_BIT(response->potential_flags, _projectile_material_response_only_against_units_bit))
         potential =
             potential && collision->type == 4 &&
             (FLAG(projectiles_collision_type(projectiles_collision_ultimate_parent(collision->object_index))) & 3);
-    if (TEST_BIT(response->potential_flags, 2))
+    if (TEST_BIT(response->potential_flags, _projectile_material_response_only_against_bipeds_in_campaign_bit))
     {
         bool player = false;
         long object_index = collision->object_index;
-        short difficulty = projectiles_collision_game_get()->options.game_mode == 1
+        short difficulty = projectiles_collision_game_get()->options.game_mode == _game_mode_campaign
                                ? projectiles_collision_game_get()->options.campaign_difficulty
                                : 1;
-        if (projectiles_collision_game_get()->options.game_mode == 1 && collision->type == 4 && difficulty <= 1 &&
+        if (projectiles_collision_game_get()->options.game_mode == _game_mode_campaign && collision->type == 4 && difficulty <= 1 &&
             object_index != -1)
         {
-            if (!(FLAG(projectiles_collision_type(object_index)) & 0x1003))
+            if (!(FLAG(projectiles_collision_type(object_index)) & _object_mask_unit))
                 object_index = projectiles_collision_ultimate_parent(object_index);
-            if ((FLAG(projectiles_collision_type(object_index)) & 0x1003) &&
+            if ((FLAG(projectiles_collision_type(object_index)) & _object_mask_unit) &&
                 ((const unit_datum *)projectile_object_get_datum(object_index))->unit.player_index != -1)
                 player = true;
         }
@@ -2367,7 +2414,7 @@ bool projectile_collision(long projectile_index, collision_result *collision, re
         potential = potential && projectiles_random_real() < response->chance;
 
     short response_type = potential ? response->potential_response : response->response;
-    if (collision->type == 4 && projectiles_collision_game_get()->options.game_mode == 2 &&
+    if (collision->type == 4 && projectiles_collision_game_get()->options.game_mode == _game_mode_multiplayer &&
         projectile_flag_test(definition->targeting_flags, 19))
     {
         long object_index = collision->object_index;
@@ -2385,26 +2432,26 @@ bool projectile_collision(long projectile_index, collision_result *collision, re
     e_effect_type effect_type = (e_effect_type)NONE;
     switch (response_type)
     {
-    case 0:
+    case _projectile_material_response_impact_detonate:
         projectiles_old_flags_set(&projectile->flags, _projectile_impact_effect_created_bit, true);
         effect_type = _effect_type_impact;
         break;
-    case 1:
+    case _projectile_material_response_fizzle:
         effect_type = _effect_type_fizzle;
         break;
-    case 2:
+    case _projectile_material_response_overpenetrate:
         effect_type = _effect_type_overpenetrate;
         create_impact_effect = false;
         break;
-    case 3:
+    case _projectile_material_response_attach:
         effect_type = _effect_type_attach;
         break;
-    case 4:
+    case _projectile_material_response_bounce:
         effect_type = _effect_type_bounce;
         create_impact_effect = false;
         break;
-    case 5:
-    case 6:
+    case _projectile_material_response_bounce_dud:
+    case _projectile_material_response_fizzle_ricochet:
         effect_type = _effect_type_ricochet;
         create_impact_effect = false;
         break;
@@ -2412,10 +2459,15 @@ bool projectile_collision(long projectile_index, collision_result *collision, re
     if (effect_type != (e_effect_type)NONE)
         projectile_get_effects_by_projectile(projectile_index, point, definition, effect_type, material, true, effects);
 
-    if (!projectile_supercombine_game_is_predicted() &&
-        !TEST_BIT(projectile_object_get_datum(projectile_index)->flags_d6, 1))
+    enum e_object_simulation_flags
     {
-        if ((collision->type == 1 || collision->type == 3) && TEST_BIT(collision->flags, 3))
+        _object_simulation_multiplayer_cinematic_bit = 1
+    };
+    if (!projectile_supercombine_game_is_predicted() &&
+        !TEST_BIT(projectile_object_get_datum(projectile_index)->flags_d6, _object_simulation_multiplayer_cinematic_bit))
+    {
+        if ((collision->type == 1 || collision->type == 3) &&
+            TEST_BIT(collision->flags, _collision_surface_breakable_bit))
         {
             s_damage_data damage;
             damage_data_new(&damage, definition->collision_damage.index);
@@ -2534,10 +2586,10 @@ bool projectile_collision(long projectile_index, collision_result *collision, re
     }
     switch (response->scale_effects_by)
     {
-    case 0:
+    case _projectile_scale_effects_by_damage:
         effect_scale = damage_scale;
         break;
-    case 1:
+    case _projectile_scale_effects_by_angle:
         effect_scale = response_angle * 0.63661975f;
         effect_scale = PIN(effect_scale, 0.0f, 1.0f);
         break;
@@ -2630,17 +2682,17 @@ bool projectile_collision(long projectile_index, collision_result *collision, re
     bool result = false;
     switch (response_type)
     {
-    case 6:
+    case _projectile_material_response_fizzle_ricochet:
         result = true;
-        projectiles_collision_set_action(projectile_index, 2);
+        projectiles_collision_set_action(projectile_index, _projectile_action_fizzle);
         break;
-    case 1:
-        projectiles_collision_set_action(projectile_index, 2);
+    case _projectile_material_response_fizzle:
+        projectiles_collision_set_action(projectile_index, _projectile_action_fizzle);
         break;
-    case 0:
-        projectiles_collision_set_action(projectile_index, 1);
+    case _projectile_material_response_impact_detonate:
+        projectiles_collision_set_action(projectile_index, _projectile_action_detonate);
         break;
-    case 3:
+    case _projectile_material_response_attach:
         if (collision->type != 4 || projectile->parent != collision->object_index)
         {
             if (definition->brute_grenade.count != 0)
@@ -2651,8 +2703,8 @@ bool projectile_collision(long projectile_index, collision_result *collision, re
                               collision->node_index, position, &collision->location, false);
         }
         break;
-    case 4:
-    case 5:
+    case _projectile_material_response_bounce:
+    case _projectile_material_response_bounce_dud:
         result = true;
         break;
     }
@@ -2801,7 +2853,8 @@ void projectile_detonate(long projectile_index, long object_index, bool force, f
                     projectile_damage_data_new(damage_data_new, &damage, damage_effect_index);
                     damage.scale[0] = damage_scale;
                     damage.reporting_info = (unsigned char)(_rotl(definition->damage_reporting_flags, 2) | 2);
-                    damage.flags |= 0x1008;
+                    damage.flags |=
+                        FLAG(_damage_data_direct_to_object_bit) | FLAG(_damage_data_projectile_attached_bit);
                     object_get_orientation(projectile_index, &damage.direction, 0);
                     object_get_origin(projectile_index, &damage.origin);
                     damage.position = damage.origin;
@@ -2902,10 +2955,15 @@ void projectile_detonate(long projectile_index, long object_index, bool force, f
             {
                 if (air_detonation)
                     event_flags |= 16;
+                enum e_projectile_detonate_event_flags
+                {
+                    _projectile_detonate_event_super_detonation_bit = 1
+                };
                 real_vector3d hit_normal;
-                simulation_action_projectile_detonate(projectile_index, event_flags, &material,
-                                                      projectile_hit_normal_get(projectile_index, &hit_normal),
-                                                      (const s_projectile_hit *)&location, TEST_BIT(event_flags, 1));
+                simulation_action_projectile_detonate(
+                    projectile_index, event_flags, &material, projectile_hit_normal_get(projectile_index, &hit_normal),
+                    (const s_projectile_hit *)&location,
+                    TEST_BIT(event_flags, _projectile_detonate_event_super_detonation_bit));
             }
             projectile_cause_impact_damage(projectile_index, &origin, super_detonation, damage_scale, &forward,
                                            object_index, 0);
@@ -3051,13 +3109,13 @@ void projectile_translate(long projectile_index, real_vector3d *unswept_velocity
     bool timer_started;
     switch (definition->timer_start)
     {
-    case 1:
+    case _projectile_detonation_timer_starts_after_first_bounce:
         timer_started = projectile->flags.test(_projectile_grounded_bit);
         break;
-    case 3:
+    case _projectile_detonation_timer_starts_after_first_bounce_off_any_surface:
         timer_started = projectile->flags.test(_projectile_collided_bit);
         break;
-    case 2:
+    case _projectile_detonation_timer_starts_when_at_rest:
         timer_started = projectile->flags.test(_projectile_stopped_bit);
         break;
     default:
@@ -3082,7 +3140,7 @@ void projectile_translate(long projectile_index, real_vector3d *unswept_velocity
            (projectile->action == 0 ||
             (projectile->action == 1 && projectile->action_timer_rate != 0.0f && projectile->scale_b < 1.0f)) &&
            !projectile->flags.test(_projectile_perception_attached_bit) &&
-           !projectile_flag_test(projectile->physics_flags, 9) && !projectile->flags.test(_projectile_at_rest_bit) &&
+           !projectile_flag_test(projectile->physics_flags, _object_physics_at_rest_bit) && !projectile->flags.test(_projectile_at_rest_bit) &&
            projectile->parent == -1)
     {
         float speed = projectiles_translate_magnitude3d(&projectile->linear_velocity);
@@ -3105,7 +3163,7 @@ void projectile_translate(long projectile_index, real_vector3d *unswept_velocity
             float angular_velocity =
                 definition->minimum_angular_velocity +
                 (projectile->tracking_angular_velocity - definition->minimum_angular_velocity) * angular_scale;
-            if ((1 << target->object_type) & 0x1003)
+            if ((1 << target->object_type) & _object_mask_unit)
             {
                 short flags = 12;
                 if (!projectile_flag_test(_rotl(_rotl(_rotl(definition->targeting_flags, 0), 0), 0), 12))
@@ -3313,15 +3371,15 @@ void projectile_translate(long projectile_index, real_vector3d *unswept_velocity
     }
     switch (projectile->action)
     {
-    case 1:
+    case _projectile_action_detonate:
         if (!projectile->flags.test(_projectile_supercombine_deferred_bit) && !distance_exceeded && !detonate &&
             projectile->action_timer_rate != 0.0f && projectile->scale_b < 1.0f)
             break;
         if (projectiles_translate_is_predicted(projectile_index))
-            projectiles_translate_set_action(projectile_index, 2);
+            projectiles_translate_set_action(projectile_index, _projectile_action_fizzle);
         else
             projectile_detonate(projectile_index, collision_object_index, collision_count == 0, time_remaining);
-    case 2:
+    case _projectile_action_fizzle:
         if (projectile->ignore_object_index != -1)
         {
             weapon_datum *object = (weapon_datum *)projectile_object_get_datum(projectile->ignore_object_index);

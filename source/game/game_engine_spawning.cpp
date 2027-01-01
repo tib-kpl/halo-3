@@ -1,4 +1,5 @@
 #include "memory/tls_globals.h"
+#include "objects/object_types.h"
 #include "cseries/long_sort.h"
 #include "units/weapon_addition_method_types.h"
 #include "physics/havok_group_types.h"
@@ -136,7 +137,7 @@ bool game_engine_unit_can_spawn_at_location_unobstructed(long unit_definition_in
     bool result = false;
     if (unit_definition_index != -1)
     {
-        if (tls_game_globals()->options.game_mode == 1)
+        if (tls_game_globals()->options.game_mode == _game_mode_campaign)
         {
             result = true;
         }
@@ -177,7 +178,7 @@ long game_engine_find_best_player_respawn_object_index(long player_index, bool)
 
     long best = -1;
     player_datum *player = (player_datum *)tls_player_data()->data + (player_index & 0xffff);
-    bool flag = ((player->flags >> 3) & 1) != 0;
+    bool flag = ((player->flags >> _player_initial_spawn_bit) & 1) != 0;
     unsigned char first_spawn = (unsigned char)flag;
     long match_flags = first_spawn ? 4 : 2;
     long initial_count;
@@ -289,7 +290,7 @@ static __forceinline void game_engine_spawning_add_starting_weapon(long unit_ind
 
 void game_engine_add_starting_equipment(long unit_index)
 {
-    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, 0x2003);
+    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
     unsigned char maximum_grenade_counts[4];
     unsigned char initial_grenade_counts[4];
     memset(initial_grenade_counts, 0, sizeof(initial_grenade_counts));
@@ -308,7 +309,7 @@ void game_engine_add_starting_equipment(long unit_index)
         maximum_grenade_counts[0] = (unsigned char)runtime->maximum_fragmentation_grenades;
         maximum_grenade_counts[1] = (unsigned char)runtime->maximum_plasma_grenades;
     }
-    unit_datum *player_unit = (unit_datum *)object_try_and_get_and_verify_type(unit_index, 0x1003);
+    unit_datum *player_unit = (unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit);
     long player_index = -1;
     if (player_unit)
         player_index = player_unit->unit.player_index;

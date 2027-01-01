@@ -3,6 +3,12 @@
 
 #include "physics/havok_contact_point_reference.h"
 
+enum e_character_physics_move_output_flags
+{
+    _character_physics_move_output_ground_contact_bit = 0,
+    _character_physics_move_output_landed_bit = 1
+};
+
 // 16-byte result of a character physics move, consumed by the biped motor system.
 struct s_character_physics_move_output_datum
 {

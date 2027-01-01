@@ -50,7 +50,7 @@ static_assert(sizeof(void *) != 4 || ((offsetof(c_gui_level_selected_item, m_sor
               "campaign_selection_campaign_offset");
 static_assert(sizeof(void *) != 4 || ((offsetof(c_gui_level_selected_item, m_map_id) == 0x194)),
               "campaign_selection_map_offset");
-static_assert(sizeof(void *) != 4 || ((offsetof(c_gui_level_selected_item, m_flag3) == 0x198)),
+static_assert(sizeof(void *) != 4 || ((offsetof(c_gui_level_selected_item, m_locked) == 0x198)),
               "campaign_selection_locked_offset");
 static_assert(sizeof(void *) != 4 || ((offsetof(c_gui_level_selected_item, m_extra) == 0x19a)),
               "campaign_selection_insertion_offset");
@@ -99,8 +99,6 @@ bool c_gui_campaign_insertion_datasource::initialize(long name)
     return 1;
 }
 #define TEST_BIT16(flags, bit) (_rotl((flags), 32 - (bit)) & 1)
-
-// The existing field-disputes.tsv entry records the discrepancy with difficulty at +0xc0.
 
 static __forceinline bool gui_screen_campaign_select_level_insertion_unlocked(const c_player_profile_interface *profile,
                                                                               short level_index, short insertion_index)
@@ -313,9 +311,6 @@ bool c_gui_screen_campaign_select_level::handle_dialog_result(const c_dialog_res
     return handled;
 }
 
-// March: constructor c_load_campaign_select_difficulty_screen_message(e_controller_index, e_window_index, long,
-// e_gui_campaign_difficulty_setup_mode, e_campaign_id, e_map_id, e_campaign_difficulty_level).
-
 static __forceinline void gui_screen_campaign_select_level_transition_out(c_gui_screen_campaign_select_level *screen,
                                                                           long transition_type, bool immediate)
 {
@@ -351,9 +346,14 @@ extern "C" void gui_screen_campaign_select_level_handle_selection(c_gui_screen_c
                 item.m_extra = (short)(insertion_list)->get_focused_element_handle();
             else
                 item.m_extra = 0;
+            enum
+            {
+                _campaign_level_mode_select_difficulty = 0,
+                _campaign_level_mode_lobby = 1,
+            };
             switch (screen->m_mode)
             {
-            case 0:
+            case _campaign_level_mode_select_difficulty:
             {
                 c_player_profile_interface *profile =
                     (c_player_profile_interface *)controller_get((e_controller_index)controller_index)
@@ -376,7 +376,7 @@ extern "C" void gui_screen_campaign_select_level_handle_selection(c_gui_screen_c
                 }
                 break;
             }
-            case 1:
+            case _campaign_level_mode_lobby:
                 g_pregame_setup_manager.set_selected_item((e_controller_index)controller_index,
                                                           (const c_gui_selected_item *)&item, false, -1);
                 gui_screen_campaign_select_level_transition_out(screen, 0, true);

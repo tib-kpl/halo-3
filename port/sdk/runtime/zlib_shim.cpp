@@ -42,16 +42,33 @@ static const unsigned short k_dext[30] = {
 };
 
 static constexpr unsigned k_window_size = 32768;
+static constexpr unsigned k_huff_fast_bits = 9;
+static constexpr unsigned k_huff_fast_size = 1u << k_huff_fast_bits;
+static constexpr unsigned k_huff_fast_mask = k_huff_fast_size - 1u;
 
 struct huff_table {
     unsigned short counts[16];
     unsigned short symbols[320];
+    // 9-bit root lookup table indexed by LSB-first bitstream peek: 0 = slow path (>9 bits or invalid),
+    // otherwise (code_len << 12) | symbol. Adds only 1 KiB per table (~2 KiB total in inflate_ctx).
+    unsigned short fast[k_huff_fast_size];
 };
+
+static unsigned reverse_bits(unsigned value, unsigned count)
+{
+    unsigned result = 0;
+    while (count--) {
+        result = (result << 1) | (value & 1u);
+        value >>= 1;
+    }
+    return result;
+}
 
 static int build_huff(huff_table *h, const unsigned char *lengths, int num)
 {
     for (int i = 0; i < 16; i++)
         h->counts[i] = 0;
+    __builtin_memset(h->fast, 0, sizeof(h->fast));
     for (int i = 0; i < num; i++) {
         if (lengths[i] > 15)
             return -1;
@@ -76,6 +93,21 @@ static int build_huff(huff_table *h, const unsigned char *lengths, int num)
     for (int sym = 0; sym < num; sym++) {
         if (lengths[sym] != 0)
             h->symbols[offs[lengths[sym]]++] = (unsigned short)sym;
+    }
+
+    // Populate 9-bit root lookup table for all codes of length 1..9.
+    unsigned code = 0;
+    unsigned idx = 0;
+    for (int len = 1; len <= (int)k_huff_fast_bits; ++len) {
+        const unsigned count = h->counts[len];
+        const unsigned step = 1u << len;
+        for (unsigned j = 0; j < count; ++j) {
+            const unsigned short entry = (unsigned short)(((unsigned)len << 12) | h->symbols[idx++]);
+            const unsigned rev = reverse_bits(code++, (unsigned)len);
+            for (unsigned fill = rev; fill < k_huff_fast_size; fill += step)
+                h->fast[fill] = entry;
+        }
+        code <<= 1;
     }
     return left;
 }
@@ -338,6 +370,188 @@ static void inflate_byte(z_streamp strm, inflate_ctx *c, unsigned char byte)
         ++c->history;
 }
 
+static void append_window_bulk(inflate_ctx *c, const Bytef *src, unsigned len)
+{
+    if (!len)
+        return;
+    if (len >= k_window_size) {
+        __builtin_memcpy(c->window, src + (len - k_window_size), k_window_size);
+        c->write_pos = 0;
+        c->history = k_window_size;
+        return;
+    }
+    const unsigned pos = c->write_pos & (k_window_size - 1);
+    const unsigned first = k_window_size - pos;
+    if (len <= first) {
+        __builtin_memcpy(c->window + pos, src, len);
+    } else {
+        __builtin_memcpy(c->window + pos, src, first);
+        __builtin_memcpy(c->window, src + first, len - first);
+    }
+    c->write_pos += len;
+    const unsigned hist = c->history + len;
+    c->history = hist > k_window_size ? k_window_size : hist;
+}
+
+static int decode_huff_fast(const huff_table *h, unsigned long long &bitbuf, unsigned &bitcnt)
+{
+    const unsigned short fast = h->fast[bitbuf & k_huff_fast_mask];
+    if (fast) {
+        const unsigned len = fast >> 12;
+        bitbuf >>= len;
+        bitcnt -= len;
+        return fast & 0xfff;
+    }
+    int code = 0, first = 0, index = 0;
+    for (int len = 1; len <= 15; ++len) {
+        code |= (int)(bitbuf & 1u);
+        bitbuf >>= 1;
+        --bitcnt;
+        const int count = h->counts[len];
+        if (code - count < first)
+            return h->symbols[index + (code - first)];
+        index += count;
+        first += count;
+        first <<= 1;
+        code <<= 1;
+    }
+    return -1;
+}
+
+// Fast-path Huffman + bulk LZ77 loop when enough contiguous input/output is available
+// and no staged partial-header bytes or pending run remain. Returns:
+//   1 = end-of-block reached, 0 = need slow path (low input/output), -1 = invalid data.
+static int inflate_codes_fast(z_streamp strm, inflate_ctx *c)
+{
+    if (c->staged_size || c->run || c->bitcnt >= 8 || strm->avail_in < 16 || strm->avail_out < 258)
+        return 0;
+
+    const Bytef *const in_start = strm->next_in;
+    const Bytef *in = in_start;
+    const Bytef *const in_safe_end = in_start + strm->avail_in - 16;
+    Bytef *const out_start = strm->next_out;
+    Bytef *out = out_start;
+    Bytef *const out_safe_end = out_start + strm->avail_out - 258;
+
+    unsigned long long bitbuf = c->bitbuf;
+    unsigned bitcnt = c->bitcnt;
+    const unsigned window_limit = c->window_limit;
+    const unsigned base_history = c->history;
+    const unsigned base_write_pos = c->write_pos;
+    int status = 0;
+
+    while (in <= in_safe_end && out <= out_safe_end) {
+        if (bitcnt <= 32) {
+            unsigned v;
+            __builtin_memcpy(&v, in, 4);
+            bitbuf |= (unsigned long long)v << bitcnt;
+            in += 4;
+            bitcnt += 32;
+        }
+        const int sym = decode_huff_fast(&c->lengths, bitbuf, bitcnt);
+        if (sym < 256) {
+            if (sym < 0) {
+                status = -1;
+                break;
+            }
+            *out++ = (Bytef)sym;
+            continue;
+        }
+        if (sym == 256) {
+            status = 1;
+            break;
+        }
+        const int length_code = sym - 257;
+        if (length_code >= 29) {
+            status = -1;
+            break;
+        }
+        const unsigned lext = k_lext[length_code];
+        const unsigned len = k_lens[length_code] + (unsigned)(bitbuf & ((1u << lext) - 1u));
+        bitbuf >>= lext;
+        bitcnt -= lext;
+
+        if (bitcnt <= 32) {
+            unsigned v;
+            __builtin_memcpy(&v, in, 4);
+            bitbuf |= (unsigned long long)v << bitcnt;
+            in += 4;
+            bitcnt += 32;
+        }
+        const int dist_code = decode_huff_fast(&c->distances, bitbuf, bitcnt);
+        if (dist_code < 0 || dist_code >= 30) {
+            status = -1;
+            break;
+        }
+        const unsigned dext = k_dext[dist_code];
+        const unsigned distance = k_dists[dist_code] + (unsigned)(bitbuf & ((1u << dext) - 1u));
+        bitbuf >>= dext;
+        bitcnt -= dext;
+
+        const unsigned produced = (unsigned)(out - out_start);
+        if (distance > window_limit || (distance > produced && distance - produced > base_history)) {
+            status = -1;
+            break;
+        }
+
+        if (distance <= produced) {
+            if (distance >= len) {
+                __builtin_memcpy(out, out - distance, len);
+                out += len;
+            } else if (distance == 1) {
+                __builtin_memset(out, out[-1], len);
+                out += len;
+            } else {
+                const Bytef *src = out - distance;
+                unsigned rem = len;
+                while (rem--)
+                    *out++ = *src++;
+            }
+        } else {
+            const unsigned from_window_off = distance - produced;
+            const unsigned from_window = len < from_window_off ? len : from_window_off;
+            unsigned win_pos = (base_write_pos - from_window_off) & (k_window_size - 1);
+            unsigned first = k_window_size - win_pos;
+            if (from_window <= first) {
+                __builtin_memcpy(out, c->window + win_pos, from_window);
+            } else {
+                __builtin_memcpy(out, c->window + win_pos, first);
+                __builtin_memcpy(out + first, c->window, from_window - first);
+            }
+            out += from_window;
+            unsigned rem = len - from_window;
+            if (rem) {
+                const Bytef *src = out - distance;
+                while (rem--)
+                    *out++ = *src++;
+            }
+        }
+    }
+
+    // Put back any whole unused bytes into strm->next_in so c->bitcnt stays < 8.
+    const unsigned put_back = bitcnt >> 3;
+    in -= put_back;
+    bitcnt &= 7u;
+    bitbuf &= (1u << bitcnt) - 1u;
+
+    const unsigned consumed = (unsigned)(in - in_start);
+    consume_input(strm, consumed);
+    c->bitbuf = (unsigned)bitbuf;
+    c->bitcnt = bitcnt;
+
+    const unsigned produced = (unsigned)(out - out_start);
+    if (produced) {
+        append_window_bulk(c, out_start, produced);
+        strm->next_out = out;
+        strm->avail_out -= produced;
+        strm->total_out += produced;
+    }
+
+    if (status == 1)
+        end_block(c);
+    return status;
+}
+
 static int inflate_data(z_streamp strm, inflate_ctx *c, Bytef *output, unsigned output_size)
 {
     for (;;) {
@@ -364,23 +578,39 @@ static int inflate_data(z_streamp strm, inflate_ctx *c, Bytef *output, unsigned 
                 return result < 0 ? Z_DATA_ERROR : stage_bits(bc);
             break;
         }
-        case inflate_ctx::stored:
+        case inflate_ctx::stored: {
             if (!c->run) {
                 end_block(c);
                 break;
             }
             if (!strm->avail_out)
                 return Z_OK;
-            while (c->run && strm->avail_out && strm->avail_in) {
-                inflate_byte(strm, c, *strm->next_in);
-                consume_input(strm, 1);
-                --c->run;
+            unsigned chunk = c->run;
+            if (strm->avail_out < chunk)
+                chunk = strm->avail_out;
+            if (strm->avail_in < chunk)
+                chunk = strm->avail_in;
+            if (chunk) {
+                __builtin_memcpy(strm->next_out, strm->next_in, chunk);
+                append_window_bulk(c, strm->next_in, chunk);
+                strm->next_out += chunk;
+                strm->avail_out -= chunk;
+                strm->total_out += chunk;
+                consume_input(strm, chunk);
+                c->run -= chunk;
             }
             if (c->run)
                 return Z_OK;
             break;
+        }
         case inflate_ctx::codes:
             if (!c->run) {
+                const int fast_res = inflate_codes_fast(strm, c);
+                if (fast_res < 0)
+                    return Z_DATA_ERROR;
+                if (fast_res > 0)
+                    break;
+                bc = { strm, c, 0, c->bitbuf, c->bitcnt };
                 const int result = inflate_symbol(bc, c);
                 if (result <= 0)
                     return result < 0 ? Z_DATA_ERROR : stage_bits(bc);
@@ -450,16 +680,6 @@ static void byte_align(deflate_ctx *c)
 {
     if (c->bitcnt)
         write_bits(c, 0, 8 - c->bitcnt);
-}
-
-static unsigned reverse_bits(unsigned value, unsigned count)
-{
-    unsigned result = 0;
-    while (count--) {
-        result = (result << 1) | (value & 1);
-        value >>= 1;
-    }
-    return result;
 }
 
 static void write_fixed_symbol(deflate_ctx *c, unsigned symbol)

@@ -1,4 +1,5 @@
 #include "render/render_static_lighting_storage.h"
+#include "objects/object_types.h"
 #include "camera/saved_film_director_storage.h"
 #include "objects/cinematic_light_globals.h"
 #include "main/main_loop_globals.h"
@@ -430,7 +431,7 @@ void render_object_update_change_colors(long object_index, bool force)
     }
     else
     {
-        object_datum *object = (object_datum *)object_try_and_get_and_verify_type(object_index, 0xffffffff);
+        object_datum *object = (object_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_all);
         if (object)
         {
             s_object_definition *definition =
@@ -1371,7 +1372,7 @@ void render_object_calculate_alphas(long object_index, const real_point3d *posit
             fade[2] = (unsigned char)((1.0f - factor) * (float)fade[2]);
         }
     }
-    if (fade[2] != 0 && ((1 << object_type) & 0x1003) != 0)
+    if (fade[2] != 0 && ((1 << object_type) & _object_mask_unit) != 0)
     {
         float function_value = 0.0f;
         bool active = false;
@@ -1513,8 +1514,8 @@ extern "C" long render_objects_add_visible_object(long object_index, unsigned lo
                 &c_visible_items::m_items.objects.entries[result].render_setup;
             object_datum *object = object_get(object_index);
             bool visible = true;
-            bool model_flag1 = false;
-            bool model_flag2 = false;
+            bool active_camo_disabled = false;
+            bool shield_impact_on_damage = false;
             s_object_definition *definition =
                 (s_object_definition *)global_tag_instances[datum_index_to_absolute_index(object->definition_index)]
                     .definition;
@@ -1523,8 +1524,8 @@ extern "C" long render_objects_add_visible_object(long object_index, unsigned lo
                 s_model_definition *model =
                     (s_model_definition *)global_tag_instances[datum_index_to_absolute_index(definition->model.index)]
                         .definition;
-                model_flag1 = (model->flags & 2) != 0;
-                model_flag2 = (model->flags & 4) != 0;
+                active_camo_disabled = (model->flags & 2) != 0;
+                shield_impact_on_damage = (model->flags & 4) != 0;
             }
             if (test_visibility)
             {
@@ -1538,21 +1539,21 @@ extern "C" long render_objects_add_visible_object(long object_index, unsigned lo
             render_object_initialize_setup(info);
             info->object_index = object_index;
             if (visible)
-                info->flags |= 1;
+                info->flags |= _render_object_setup_visible;
             else
-                info->flags &= ~1;
+                info->flags &= ~_render_object_setup_visible;
             if (object->first_widget_index != -1)
-                info->flags |= 2;
+                info->flags |= _render_object_setup_has_widgets;
             else
-                info->flags &= ~2;
-            if (model_flag1)
-                info->flags |= 4;
+                info->flags &= ~_render_object_setup_has_widgets;
+            if (active_camo_disabled)
+                info->flags |= _render_object_setup_active_camo_disabled;
             else
-                info->flags &= ~4;
-            if (model_flag2)
-                info->flags |= 8;
+                info->flags &= ~_render_object_setup_active_camo_disabled;
+            if (shield_impact_on_damage)
+                info->flags |= _render_object_setup_shield_impact_on_damage;
             else
-                info->flags &= ~8;
+                info->flags &= ~_render_object_setup_shield_impact_on_damage;
             if (!render_visibility_update_object(object_index, distance, lighting_distance, view_index,
                                                  (s_render_object_info *)info))
                 --c_visible_items::m_items.objects.count;
@@ -1758,17 +1759,17 @@ extern "C" bool render_objects_sample_lighting(long object_index, bool flag, s_g
         long flags = 0;
         long needs_fallback = false;
         bool vertical_only = false;
-        if (definition->object_type == 1)
+        if (definition->object_type == _object_type_vehicle)
         {
             if ((1 << vehicle_get_type(object_index)) & 0x94)
                 vertical_only = true;
         }
-        else if (definition->object_type == 0)
+        else if (definition->object_type == _object_type_biped)
         {
             if (((const biped_datum *)object_get(object_index))->biped.physics.get_mode() == 2)
                 vertical_only = true;
         }
-        else if (definition->object_type == 11)
+        else if (definition->object_type == _object_type_creature)
         {
             const object_datum *giant = object_get(object_index);
             const s_giant_definition *giant_definition =
@@ -1988,8 +1989,8 @@ extern "C" void render_objects_refresh_lighting(long cached_index, long object_i
                 fraction /= (radius > k_render_objects_static_lighting_refresh_epsilon ? radius : 1.0f);
                 fraction = PIN(fraction, 0.0f, 1.0f);
                 float rate = fraction * k_render_objects_static_lighting_refresh_rate;
-                rate *= (simulation_starting_up() ? game_time_globals->rate_scale : 1.0f) *
-                        (game_is_cooperative() ? g_saved_film_timer_globals.playback_speed : 1.0f);
+                rate *= (game_in_progress() ? game_time_globals->rate_scale : 1.0f) *
+                        (game_is_playback() ? g_saved_film_timer_globals.playback_speed : 1.0f);
                 rate = MAX(rate, 0.08f);
                 state->converged = render_objects_interpolate_lightprobe(&lighting->sample, &target->sample,
                                                                          MAX(0.0f, MIN(rate, 1.0f)), 0);

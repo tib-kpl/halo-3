@@ -771,22 +771,22 @@ extern "C" void gui_pregame_setup_manager_apply_pending_setup(c_gui_pregame_setu
                 user_interface_session_set_name(name, name);
                 break;
             }
-            switch (controller + 1)
+            switch (controller)
             {
-            case 0:
-                next = 0;
+            case _controller_none:
+                next = _controller0;
                 break;
-            case 1:
-                next = 1;
+            case _controller0:
+                next = _controller1;
                 break;
-            case 2:
-                next = 2;
+            case _controller1:
+                next = _controller2;
                 break;
-            case 3:
-                next = 3;
+            case _controller2:
+                next = _controller3;
                 break;
             default:
-                next = -1;
+                next = _controller_none;
                 break;
             }
             controller = next;
@@ -860,22 +860,22 @@ extern "C" void gui_pregame_setup_manager_apply_pending_setup(c_gui_pregame_setu
                 user_interface_session_set_name(name, name);
                 break;
             }
-            switch (controller + 1)
+            switch (controller)
             {
-            case 0:
-                next = 0;
+            case _controller_none:
+                next = _controller0;
                 break;
-            case 1:
-                next = 1;
+            case _controller0:
+                next = _controller1;
                 break;
-            case 2:
-                next = 2;
+            case _controller1:
+                next = _controller2;
                 break;
-            case 3:
-                next = 3;
+            case _controller2:
+                next = _controller3;
                 break;
             default:
-                next = -1;
+                next = _controller_none;
                 break;
             }
             controller = next;
@@ -1228,7 +1228,7 @@ void c_gui_pregame_setup_manager::set_selected_item(e_controller_index controlle
                                       parent_screen_index);
             parent_screen_index = -1;
             break;
-        case 5:
+        case _network_mode_choice_offline:
             if (get_alpha_is_internal_beta())
             {
                 g_gui_error_manager.post_error(STRING_ID(gui_alert, alpha_network_mode_disabled), controller_index,

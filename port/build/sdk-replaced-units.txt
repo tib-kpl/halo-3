@@ -4,7 +4,7 @@
 # not exist on the PC: linked, every one of those callees would be a function stub. One repo-relative unit per line.
 #
 # d3dx9.lib's image encoders, which only D3DXSaveSurfaceToFile* reach. port/sdk/d3d/d3dx_image.cpp writes JPEG and PNG
-# with port/sdk/d3d/d3dx_encode.cpp instead (GAME-CHANGES F58). Linked, these four left 29 function stubs: IJG
+# with port/sdk/d3d/d3dx_encode.cpp instead. Linked, these four left 29 function stubs: IJG
 # libjpeg's jinit_* / emit_dht / emit_sof, libpng's png_write_* / png_*crc / png_error / png_malloc / png_z*, zlib's
 # deflate_* / _tr_* / flush_pending, all in namespace D3DX.
 third_party/xdk/d3dx9/deflate.cpp

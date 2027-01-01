@@ -99,7 +99,7 @@ extern "C"
             {{1, 0, 2}, {0, 1, 2}},
         };
 
-        /* global_projection3d_inverse_mappings (owned by real_math.obj, data at 0x8203ab54): the inverse permutations */
+        /* global_projection3d_inverse_mappings: the inverse permutations */
         const short global_projection3d_inverse_mappings[3][2][3] = {
             {{2, 1, 0}, {2, 0, 1}},
             {{0, 2, 1}, {1, 2, 0}},

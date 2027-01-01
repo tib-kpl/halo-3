@@ -1,4 +1,5 @@
 #include "math/real_math_types.h"
+#include "objects/object_types.h"
 #include "animations/animation_id.h"
 #include "units/motor_enums.h"
 #include "units/motor_program_state.h"
@@ -11,6 +12,7 @@
 #include "motor/mover.h"
 #include "objects/mover_datum.h"
 #include "units/unit_animation.h"
+#include "units/unit_animation_types.h"
 #include "units/unit_types.h"
 #include "units/units.h"
 #include "motor/motor_programs.h"
@@ -40,7 +42,7 @@ bool mover_is_in_entering_state(long object_index)
     s_object_header *header = object_header_get(object_index);
     mover_datum *object = (mover_datum *)header->datum;
     bool found;
-    if ((1 << header->object_type) & 0x1003)
+    if ((1 << header->object_type) & _object_mask_unit)
     {
         long state =
             ((c_animation_manager *)object_header_block_get(object, &object->object.animation))->get_state_name();
@@ -204,7 +206,7 @@ static __forceinline void *mover_update_block_get(long object_index, const s_obj
     mover_datum *object = mover_update_object_get(object_index);
     return object_header_block_get(object, reference);
 }
-static __forceinline c_animation_channel *mover_update_channel3_get(long object_index)
+static __forceinline c_animation_channel *mover_update_secondary_weapon_channel_get(long object_index)
 {
     mover_datum *object = mover_update_object_get(object_index);
     object_type_definition *type_definition = object_type_definitions[mover_update_object_type_get(object_index)];
@@ -273,7 +275,7 @@ bool mover_update(long object_index)
                         unit_datum *unit = (unit_datum *)mover;
                         unsigned short *animation_flags =
                             (unsigned short *)object_header_block_get(unit, &unit->unit.animation_storage);
-                        *animation_flags = (unsigned short)(*animation_flags & 0xfdff);
+                        *animation_flags &= (unsigned short)~FLAG(_unit_animation_flag_constant_overlay_unknown);
                         unit_animation_locate_constant_overlay(object_index);
                     }
                 }
@@ -317,7 +319,7 @@ bool mover_update(long object_index)
     if (!manager->paused())
     {
         c_motor_task *task3 = mover_update_task_get(object_index, 3);
-        c_animation_channel *channel3 = mover_update_channel3_get(object_index);
+        c_animation_channel *channel3 = mover_update_secondary_weapon_channel_get(object_index);
         if (channel3 != 0 && mover_channel_valid(channel3))
         {
             long saved_definition = channel3->m_definition_index;

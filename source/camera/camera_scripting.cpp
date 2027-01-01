@@ -1,4 +1,5 @@
 #include "objects/object_name_list.h"
+#include "objects/object_types.h"
 #include "math/real_math_constants.h"
 #include "interface/chud/chud_dispose_state_types.h"
 #include "cutscene/cinematic_new_globals_types.h"
@@ -125,7 +126,7 @@ long scripted_camera_get_first_person_camera_object(void)
     if (state->active && state->mode == 4)
     {
         long object_index = state->object_index;
-        if (object_try_and_get_and_verify_type(object_index, 0x1003))
+        if (object_try_and_get_and_verify_type(object_index, _object_mask_unit))
             result = object_index;
     }
     return result;
@@ -243,7 +244,7 @@ void scripted_camera_set_animation_relative(long graph_index, long animation_nam
                                            (float)game_seconds_to_ticks_round(duration) * start_fraction);
                 state->looping = looping;
                 g_camera_script_globals->animation_duration = game_seconds_to_ticks_round(duration);
-                if (object_index != -1 && object_try_and_get_and_verify_type(object_index, 0x1003) &&
+                if (object_index != -1 && object_try_and_get_and_verify_type(object_index, _object_mask_unit) &&
                     unit_is_playing_custom_animation(object_index))
                     g_camera_script_globals->object_index = object_index;
                 else
@@ -638,7 +639,7 @@ bool scripted_camera_is_object_valid_for_players(long cinematic_index, long scen
         if (object)
         {
             long player_count = 0;
-            if (game_globals->options.game_mode == 1)
+            if (game_globals->options.game_mode == _game_mode_campaign)
             {
                 player_count = players_get_active_and_in_game_count(true);
             }
@@ -697,24 +698,23 @@ s_cluster_reference scripted_camera_get_deterministic_cluster_reference(void)
     s_cluster_reference result;
     result.value() = -1;
     s_camera_script_globals *state = g_camera_script_globals;
-    int mode = (short)state->mode - 1;
     real_matrix4x3 matrix;
     real_point3d position;
     real_vector3d forward;
     float time;
-    switch (mode)
+    switch ((short)state->mode)
     {
-    case 0:
+    case _camera_script_mode_point:
         result = scenario_cluster_reference_from_point(&state->position);
         break;
-    case 1:
+    case _camera_script_mode_pan:
         result = scenario_cluster_reference_from_point(&state->pan.position);
         break;
-    case 2:
+    case _camera_script_mode_animated:
         if (scripted_camera_get_deterministic_animated_camera_matrix(&matrix, &time))
             result = scenario_cluster_reference_from_point(&matrix.position);
         break;
-    case 3:
+    case _camera_script_mode_first_person:
     {
         long object_index = scripted_camera_get_first_person_camera_object();
         if (object_index != -1)
@@ -724,7 +724,7 @@ s_cluster_reference scripted_camera_get_deterministic_cluster_reference(void)
         }
         break;
     }
-    case 4:
+    case _camera_script_mode_cinematic:
         if (state->cinematic_flag_index != -1)
         {
             scripted_camera_get_deterministic_cinematic_camera_matrix(0, &matrix);
@@ -749,7 +749,7 @@ bool scripted_camera_get_deterministic_animated_camera_matrix(real_matrix4x3 *ma
             const c_model_animation *animation = graph->get_animation(animation_id);
             long object_index = g_camera_script_globals->object_index;
             float animation_time;
-            if (object_index != -1 && object_try_and_get_and_verify_type(object_index, 0x1003) &&
+            if (object_index != -1 && object_try_and_get_and_verify_type(object_index, _object_mask_unit) &&
                 action_executing(object_index, _action_custom_animation))
             {
                 object_datum *object =
@@ -954,7 +954,7 @@ extern "C" void scripted_camera_start_object_animation(long cinematic_index, lon
                 long relative_object_index = cinematic_object_get(scene->name);
                 unit_start_user_animation_relative(object_index, entry->animation_graph.index, animation_name, false,
                                                    relative_object_index);
-                unit_scripting_set_component_flag_8(object_index, true);
+                unit_scripting_set_facial_animation_override(object_index, true);
             }
         }
     }
@@ -1045,7 +1045,7 @@ extern "C" void scripted_camera_hide_object(long cinematic_index, long scene_ind
             if ((type_bits & 0x1003) != 0 && (type_bits & 64) == 0 && (type_bits & 0x2000) == 0)
             {
                 action_submit_event(object_index, 2);
-                unit_scripting_set_component_flag_8(object_index, false);
+                unit_scripting_set_facial_animation_override(object_index, false);
             }
         }
     }
@@ -1188,21 +1188,21 @@ void scripted_camera_update(void *, const s_camera_control *, s_observer_command
     float speed = camera_scripting_update_get_speed();
     command->flags = 0;
     command->field_of_view = scripted_camera_get_field_of_view();
-    command->flags |= 8;
+    command->flags |= (1 << _observer_command_cut_bit);
     if (game_time_is_paused())
-        command->flags |= 128;
+        command->flags |= (1 << _observer_command_paused_bit);
     else
-        command->flags &= ~128;
+        command->flags &= ~(1 << _observer_command_paused_bit);
     s_camera_script_globals *state = g_camera_script_globals;
     switch ((short)state->mode)
     {
-    case 1:
+    case _camera_script_mode_point:
     {
         s_scripted_camera_state *scripted = camera_scripting_get_scripted_state();
         long object_index = state->object_index;
         if (object_index != -1)
         {
-            object_datum *object = (object_datum *)object_try_and_get_and_verify_type(object_index, ~0u);
+            object_datum *object = (object_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_all);
             if (object)
             {
                 scripted_camera_get_relative_object_space(object_index, &command->focus_matrix);
@@ -1213,7 +1213,7 @@ void scripted_camera_update(void *, const s_camera_control *, s_observer_command
                     command->focus_matrix.up = *global_up3d;
                     command->focus_matrix.left = *global_left3d;
                 default:
-                    command->flags |= 0x100;
+                    command->flags |= (1 << _observer_command_use_focus_matrix_bit);
                     break;
                 case _scenario_camera_type_2:
                 {
@@ -1228,7 +1228,7 @@ void scripted_camera_update(void *, const s_camera_control *, s_observer_command
                     scale = vector_intersect_plane3d(&target->position, &target->side, &plane);
                     camera_scripting_update_point_from_line(&target->position, &target->side, scale,
                                                             &command->focus_matrix.position);
-                    command->flags |= 0x100;
+                    command->flags |= (1 << _observer_command_use_focus_matrix_bit);
                     break;
                 }
                 }
@@ -1270,11 +1270,11 @@ void scripted_camera_update(void *, const s_camera_control *, s_observer_command
                 command->crosshair_type = -1;
             }
             command->position = state->position;
-            command->flags |= 1;
+            command->flags |= (1 << _observer_command_valid_bit);
         }
         break;
     }
-    case 2:
+    case _camera_script_mode_pan:
     {
         s_camera_scripting_pan *pan = &state->pan;
         float scale = pan->navigator.evaluate(camera_scripting_update_get_time() - pan->time);
@@ -1294,10 +1294,10 @@ void scripted_camera_update(void *, const s_camera_control *, s_observer_command
         command->up = matrix.up;
         camera_scripting_update_points_interpolate(&g_camera_script_globals->position, &pan->position,
                                                    CAMERA_PIN(scale, 0.0f, 1.0f), &command->position);
-        command->flags |= 1;
+        command->flags |= (1 << _observer_command_valid_bit);
         break;
     }
-    case 3:
+    case _camera_script_mode_animated:
     {
         float animation_time = 0.0f;
         real_matrix4x3 matrix;
@@ -1308,12 +1308,13 @@ void scripted_camera_update(void *, const s_camera_control *, s_observer_command
             command->forward = matrix.forward;
             command->up = matrix.up;
             command->position = matrix.position;
-            command->flags |= 25;
+            command->flags |= (1 << _observer_command_valid_bit) | (1 << _observer_command_cut_bit) |
+                              (1 << _observer_command_ignore_collision_bit);
             command->crosshair_type = -1;
         }
         break;
     }
-    case 4:
+    case _camera_script_mode_first_person:
     {
         long object_index = scripted_camera_get_first_person_camera_object();
         if (object_index != -1)
@@ -1326,7 +1327,7 @@ void scripted_camera_update(void *, const s_camera_control *, s_observer_command
                 command);
         break;
     }
-    case 5:
+    case _camera_script_mode_cinematic:
     {
         s_camera_script_globals::s_camera_track *track = &state->camera_track;
         bool texture_camera = false;
@@ -1408,7 +1409,8 @@ void scripted_camera_update(void *, const s_camera_control *, s_observer_command
                     }
                 }
                 command->crosshair_type = -1;
-                command->flags |= 25;
+                command->flags |= (1 << _observer_command_valid_bit) | (1 << _observer_command_cut_bit) |
+                                  (1 << _observer_command_ignore_collision_bit);
                 for (long object_index = 0; object_index < definition->object_shots.count; ++object_index)
                 {
                     s_object_shot_set *objects = (s_object_shot_set *)definition->object_shots.address;
@@ -1485,7 +1487,7 @@ void scripted_camera_update(void *, const s_camera_control *, s_observer_command
     g_camera_script_globals->animation_changed = false;
     command->parameter_timers[4] = 0.0f;
     command->parameter_flags[4] = 3;
-    command->flags |= 0x800;
+    command->flags |= (1 << _observer_command_custom_fov_bit);
     observer_validate_camera_command(command);
 }
 

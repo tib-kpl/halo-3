@@ -4,7 +4,7 @@
 struct s_online_arbitration_result;
 extern "C" unsigned char online_arbitration_registration_get_result(s_online_arbitration_result *result);
 
-// Data defined in tu/networkinglibxbox/online_arbitration_xenon.cpp that other units use.
+// Data defined in source/networking/online/online_arbitration_xenon.cpp that other units use.
 
 struct s_online_arbitration_globals;
 

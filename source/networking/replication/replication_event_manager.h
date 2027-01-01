@@ -9,7 +9,6 @@ class c_replication_event_manager_view;
 class c_replication_outgoing_event;
 class c_simulation_event_handler;
 
-// March initialize/register_view identify the entity-manager pointer and
 // view mask before the fifteen view pointers.
 class c_replication_event_manager
 {

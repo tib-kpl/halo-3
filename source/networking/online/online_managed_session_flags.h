@@ -1,6 +1,8 @@
 #ifndef NETWORKING_ONLINE_ONLINE_MANAGED_SESSION_FLAGS_H
 #define NETWORKING_ONLINE_ONLINE_MANAGED_SESSION_FLAGS_H
 
+#include "networking/online/managed_session_status_flags.h"
+
 enum e_online_managed_session_flags
 {
     _online_managed_session_created_bit = 0,
@@ -16,6 +18,7 @@ enum e_online_managed_session_flags
 enum e_online_managed_session_operation_flags
 {
     _online_managed_session_operation_delete_bit = 0,
+    _online_managed_session_operation_free_bit = 1,
     _online_managed_session_operation_create_bit = 2,
     _online_managed_session_operation_delete_host_migration_bit = 3,
     _online_managed_session_operation_create_host_migration_bit = 4,

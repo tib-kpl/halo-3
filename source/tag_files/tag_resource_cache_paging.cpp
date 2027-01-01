@@ -237,22 +237,31 @@ extern "C" void tag_resource_paging_controller_reset(c_tag_resource_cache_contro
     }
 }
 
+enum e_tag_resource_page_flags
+{
+    _tag_resource_page_flag_allocated_bit = 0,
+    _tag_resource_page_flag_read_failure_bit = 1,
+    _tag_resource_page_flag_hash_failure_bit = 2,
+    _tag_resource_page_flag_necessary_bit = 3,
+};
+
 extern "C" void tag_resource_page_handle_pending_flags(c_tag_resource_error_receiver *pending_flag_receiver,
                                                        c_tag_resource_page_datum page_datum)
 {
     s_tag_resource_page_datum *p = page_datum.m_page;
-    bool b1 = (p->flags & 4) != 0 || (p->flags & 2) != 0;
+    bool b1 = (p->flags & (1 << _tag_resource_page_flag_hash_failure_bit)) != 0 ||
+              (p->flags & (1 << _tag_resource_page_flag_read_failure_bit)) != 0;
     if (b1)
     {
         bool b2 = p->io_references >= 3;
         if (b2)
         {
             pending_flag_receiver->report_page_failure();
-            if ((p->flags & 2) != 0)
+            if ((p->flags & (1 << _tag_resource_page_flag_read_failure_bit)) != 0)
             {
                 pending_flag_receiver->report_read_failure();
             }
-            if ((p->flags & 4) != 0)
+            if ((p->flags & (1 << _tag_resource_page_flag_hash_failure_bit)) != 0)
             {
                 pending_flag_receiver->report_hash_failure();
             }
@@ -300,7 +309,7 @@ namespace
 {
 static __forceinline bool page_is_unreferenced(const s_tag_resource_page_datum *page)
 {
-    return page->io_references == 0 && (page->flags & 8) != 0;
+    return page->io_references == 0 && (page->flags & (1 << _tag_resource_page_flag_necessary_bit)) != 0;
 }
 } // namespace
 
@@ -449,7 +458,7 @@ extern "C" void tag_resource_page_table_dispose_minimum_size(c_tag_resource_page
             c_tag_resource_page_allocator *allocator = table->m_page_allocator;
             s_tag_resource_page_datum *page =
                 &((s_tag_resource_page_datum *)table->m_pages->data)[(unsigned short)handle];
-            if (!page_is_unavailable(page) && (page->flags & 1) != 0)
+            if (!page_is_unavailable(page) && (page->flags & (1 << _tag_resource_page_flag_allocated_bit)) != 0)
             {
                 tag_resource_page_table_dispose_page(table, handle);
                 long size = allocator->get_page_size(handle);
@@ -483,14 +492,14 @@ extern "C" void tag_resource_page_table_reset_page(c_tag_resource_page_table *ta
 {
     long index = handle & 0xffff;
     s_tag_resource_page_datum *page = &((s_tag_resource_page_datum *)table->m_pages->data)[index];
-    if (((s_tag_resource_page_datum *)table->m_pages->data)[index].flags & 8)
+    if (((s_tag_resource_page_datum *)table->m_pages->data)[index].flags & (1 << _tag_resource_page_flag_necessary_bit))
     {
-        page->flags &= ~8;
+        page->flags &= ~(1 << _tag_resource_page_flag_necessary_bit);
     }
-    if (page->flags & 1)
+    if (page->flags & (1 << _tag_resource_page_flag_allocated_bit))
     {
         lruv_block_delete(table->m_lruv_cache.m_cache, handle, false);
-        page->flags &= ~1;
+        page->flags &= ~(1 << _tag_resource_page_flag_allocated_bit);
     }
     long old_state = ((s_tag_resource_page_datum *)table->m_pages->data)[index].state;
     ((s_tag_resource_page_datum *)table->m_pages->data)[index].state = 0;
@@ -1089,19 +1098,28 @@ extern "C" float tag_resource_page_table_get_loading_progress(c_tag_resource_pag
     return MIN(MAX(progress, 0.0f), 1.0f);
 }
 
-extern "C" void tag_resource_page_table_set_page_ready(c_tag_resource_page_table *table, long handle, bool verify,
-                                                       c_tag_resource_controller_page_table_io_listener *listener)
+static void tag_resource_page_table_set_page_ready_ex(c_tag_resource_page_table *table, long handle, bool verify,
+                                                      c_tag_resource_controller_page_table_io_listener *listener,
+                                                      bool already_host_order)
 {
     c_tag_resource_page_datum page = table->get_resource_page_from_handle(handle);
     if (verify && !tag_resource_page_is_hash_valid(&page))
     {
         table->set_page_state(handle, 1);
-        page.set_flag(2, true);
+        page.set_flag(_tag_resource_page_flag_hash_failure_bit, true);
     }
     else
     {
-        cache_file_resource_page_to_host(&g_cache_file_globals.header, g_cache_file_globals.tag_cache_base_address,
-                                         &page);
+        if (already_host_order)
+        {
+            cache_file_resource_page_moved(page.m_page->buffer.m_address,
+                                           page.m_datum_handler->get_page_size(page.m_handle));
+        }
+        else
+        {
+            cache_file_resource_page_to_host(&g_cache_file_globals.header, g_cache_file_globals.tag_cache_base_address,
+                                             &page);
+        }
         table->set_page_state(handle, 3);
         c_tag_resource_cache_new *owner = listener->m_owner;
         long index = handle & 0xffff;
@@ -1119,6 +1137,12 @@ extern "C" void tag_resource_page_table_set_page_ready(c_tag_resource_page_table
     }
 }
 
+extern "C" void tag_resource_page_table_set_page_ready(c_tag_resource_page_table *table, long handle, bool verify,
+                                                       c_tag_resource_controller_page_table_io_listener *listener)
+{
+    tag_resource_page_table_set_page_ready_ex(table, handle, verify, listener, false);
+}
+
 extern "C" void tag_resource_page_table_update_required_pages(c_tag_resource_page_table *table,
                                                               c_tag_resource_paging_page_filter *filter)
 {
@@ -1131,7 +1155,7 @@ extern "C" void tag_resource_page_table_update_required_pages(c_tag_resource_pag
         c_tag_resource_page_datum page = table->get_resource_page_from_handle(iterator.get_index());
         if (filter->page_is_necessary(page.m_handle))
         {
-            page.set_flag(3, true);
+            page.set_flag(_tag_resource_page_flag_necessary_bit, true);
             if (page.is_unreferenced())
             {
                 table->m_required_bytes += page.get_page_size();
@@ -1140,7 +1164,7 @@ extern "C" void tag_resource_page_table_update_required_pages(c_tag_resource_pag
             }
         }
         else
-            page.set_flag(3, false);
+            page.set_flag(_tag_resource_page_flag_necessary_bit, false);
     }
 }
 
@@ -1177,7 +1201,7 @@ void c_tag_resource_page_table::lruv_delete_tag_resource_page_thunk(void *contex
     c_tag_resource_page_datum page = table->get_resource_page_from_handle(handle);
     if (release)
         table->m_published_interface->release_address(handle);
-    page.set_flag(0, false);
+    page.set_flag(_tag_resource_page_flag_allocated_bit, false);
     table->set_page_state(handle, 0);
     page.m_page->buffer.m_address = 0;
     page.m_page->buffer.m_size = 0;
@@ -1225,7 +1249,7 @@ __forceinline void c_tag_resource_page_table::set_page_reservation(long handle,
     c_tag_resource_page_datum page = get_resource_page_from_handle(handle);
     long old_reservation = page.get_reservation();
     page.set_reservation(reservation);
-    if (page.test_flag(0))
+    if (page.test_flag(_tag_resource_page_flag_allocated_bit))
     {
         if (old_reservation < 2 && reservation >= 2)
             tag_resource_cache_paging_lruv_set_block_locked(m_lruv_cache.m_cache, handle, true);
@@ -1619,7 +1643,7 @@ void *c_tag_resource_page_table::allocate_page_storage(long handle, unsigned lon
         *out_size = tag_resource_cache_paging_lruv_block_size(lruv, block_index);
         if (address != 0)
         {
-            page.set_flag(0, true);
+            page.set_flag(_tag_resource_page_flag_allocated_bit, true);
             if (tag_resource_page_datum_is_unavailable(&page))
                 tag_resource_cache_paging_lruv_block(m_lruv_cache.m_cache, handle)->flags |= 2;
         }
@@ -1697,9 +1721,8 @@ extern "C" void tag_resource_page_table_read_page(c_tag_resource_page_table *tab
                 reader->request_data(handle, &request))
             {
                 table->set_page_state(handle, 2);
-                page.set_flag(2, false);
-                unsigned char *flags = &page.m_page->flags;
-                *flags &= ~2;
+                page.set_flag(_tag_resource_page_flag_hash_failure_bit, false);
+                page.set_flag(_tag_resource_page_flag_read_failure_bit, false);
             }
         }
     }
@@ -1791,7 +1814,7 @@ void c_tag_resource_page_table::update_async_requests(c_tag_resource_controller_
         else if (status == 0)
         {
             set_page_state(handle, 1);
-            page.set_flag(1, true);
+            page.set_flag(_tag_resource_page_flag_read_failure_bit, true);
             if (page.is_unreferenced())
                 m_loaded_bytes += tag_resource_page_datum_get_size(&page);
             ::datum_delete(m_async_requests, iterator.get_index());
@@ -1801,7 +1824,8 @@ void c_tag_resource_page_table::update_async_requests(c_tag_resource_controller_
 
 static __forceinline bool tag_resource_cache_paging_has_pending_flags(const c_tag_resource_page_datum &page)
 {
-    return page.test_flag(2) || page.test_flag(1);
+    return page.test_flag(_tag_resource_page_flag_hash_failure_bit) ||
+           page.test_flag(_tag_resource_page_flag_read_failure_bit);
 }
 extern "C" bool tag_resource_page_table_read_required_pages(c_tag_resource_page_table *table,
                                                             c_tag_resource_controller_page_table_io_listener *listener,
@@ -2014,7 +2038,7 @@ bool c_tag_resource_page_table::load_required_pages(c_tag_resource_controller_pa
             else
             {
                 set_page_state(handle, 1);
-                page.set_flag(1, true);
+                page.set_flag(_tag_resource_page_flag_read_failure_bit, true);
                 complete = false;
             }
             if (tag_resource_cache_paging_has_pending_flags(page))
@@ -3228,14 +3252,15 @@ tag_resource_cache_paging_lruv_new_block(c_tag_resource_page_table::c_tag_resour
 // told by its hash, which covers the bytes as on disc. The hash alone is not enough: the 8 MB first page of 005_intro
 // matches it in both orders. Returns whether the page must still be verified: only a page matching its hash in
 // neither order, which then fails verification and is read again.
-static bool tag_resource_page_relocated_to_disc_order(c_tag_resource_page_datum *page)
+static bool tag_resource_page_relocated_to_disc_order(c_tag_resource_page_datum *page, bool *out_already_host_order)
 {
+    *out_already_host_order = false;
     const s_cache_file_header *header = &g_cache_file_globals.header;
     const void *tag_buffer = g_cache_file_globals.tag_cache_base_address;
     unsigned long size = page->m_datum_handler->get_page_size(page->m_handle);
     if (port_resource_page_is_host_order(page->m_page->buffer.m_address, size))
     {
-        cache_file_resource_page_to_big_endian(header, tag_buffer, page);
+        *out_already_host_order = true;
         return false;
     }
     s_tag_resource_page_hash_pair expected;
@@ -3289,12 +3314,13 @@ extern "C" void tag_resource_page_table_new_page(c_tag_resource_page_table *tabl
         unsigned long size = tag_resource_cache_paging_lruv_block_size(&table->m_lruv_cache, handle);
         page.m_page->buffer.m_address = page_buffer.m_address;
         page.m_page->buffer.m_size = size;
-        page.set_flag(0, true);
+        page.set_flag(_tag_resource_page_flag_allocated_bit, true);
         if (tag_resource_page_datum_is_unavailable(&page))
             tag_resource_cache_paging_lruv_block(table->m_lruv_cache.m_cache, handle)->flags |= 2;
         table->set_page_state(handle, 2);
-        verify = tag_resource_page_relocated_to_disc_order(&page);
-        tag_resource_page_table_set_page_ready(table, handle, verify, listener);
+        bool already_host_order = false;
+        verify = tag_resource_page_relocated_to_disc_order(&page, &already_host_order);
+        tag_resource_page_table_set_page_ready_ex(table, handle, verify, listener, already_host_order);
     }
 }
 
@@ -3379,15 +3405,22 @@ extern "C" void tag_resource_cache_paging_decoder_decode_dynamic_tables(tag_reso
 
 extern "C" void tag_resource_cache_paging_decoder_decode_block_header(tag_resource_cache_paging_decoder_state *state)
 {
+    enum
+    {
+        _deflate_block_stored = 0,
+        _deflate_block_fixed_huffman = 1,
+        _deflate_block_dynamic_huffman = 2,
+        _deflate_block_reserved = 3
+    };
     switch (tag_resource_cache_paging_decoder_get_bits(state, 2))
     {
-    case 0:
+    case _deflate_block_stored:
         if ((state->end_of_stream & 0x40) != 0)
             tag_resource_cache_paging_decoder_decode_stored_window(state);
         else
             tag_resource_cache_paging_decoder_decode_stored_output(state);
         return;
-    case 1:
+    case _deflate_block_fixed_huffman:
         XMemSet(&state->literal_lengths[0], 8, _deflate_fixed_8bit_literal_count);
         XMemSet(&state->literal_lengths[144], 9, _deflate_fixed_9bit_literal_count);
         XMemSet(&state->literal_lengths[256], 7, _deflate_fixed_7bit_literal_count);
@@ -3395,10 +3428,10 @@ extern "C" void tag_resource_cache_paging_decoder_decode_block_header(tag_resour
         XMemSet(state->distance_lengths, 5, sizeof(state->distance_lengths));
         tag_resource_cache_paging_decoder_decode_huffman_block(state);
         return;
-    case 2:
+    case _deflate_block_dynamic_huffman:
         tag_resource_cache_paging_decoder_decode_dynamic_tables(state);
         return;
-    case 3:
+    case _deflate_block_reserved:
         tag_resource_cache_paging_decoder_fail(state, -3);
         return;
     }

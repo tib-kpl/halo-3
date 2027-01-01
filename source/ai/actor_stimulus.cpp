@@ -1,4 +1,5 @@
 #include "memory/tls_globals.h"
+#include "objects/object_types.h"
 #include "ai/behavior_stimulus_types.h"
 #include "memory/data_types.h"
 #include <string.h>
@@ -275,9 +276,9 @@ void actor_stimulus_acknowledged_danger_zone(long actor_index, long prop_ref_ind
     {
         squad_datum *squad = datum_get<squad_datum>(tls_squad_data(), actor->squad_index);
         if (prop->type == 1)
-            squad->flags |= 0x10;
+            squad->flags |= _squad_flag_combat_sighted;
         if (prop->enemy)
-            squad->flags |= 8;
+            squad->flags |= _squad_flag_enemy_sighted;
     }
     if (view)
         ::actor_perception_unassailable(actor_index, prop_ref_index, false, true);
@@ -286,9 +287,9 @@ void actor_stimulus_acknowledged_danger_zone(long actor_index, long prop_ref_ind
     short dialogue_index = NONE;
     if (view && prop_ref_index == actor->target_prop_index &&
         (float)(game_time_get() - view->orphaned_time) * game_time_globals_get()->tick_length > 2.0f &&
-        ((view->flags & 0x10) || view->pursuit_type == 1))
+        ((view->flags & _prop_view_flag_search_abandoned) || view->pursuit_type == 1))
         dialogue_index = 12;
-    prop_dialogue_event_internal(actor_index, prop_ref_index, prop_dialogue_event_5, dialogue_index, 0.3f);
+    prop_dialogue_event_internal(actor_index, prop_ref_index, _prop_dialogue_event_sighted, dialogue_index, 0.3f);
 }
 
 static __forceinline void actor_stimulus_force_combat_status(long actor_index, short combat_status)
@@ -361,7 +362,7 @@ extern "C"
 
 static __forceinline unsigned long actor_stimulus_campaign_flags()
 {
-    return tls_game_globals()->options.game_mode == 1 ? tls_game_globals()->options.campaign_skulls : 0;
+    return tls_game_globals()->options.game_mode == _game_mode_campaign ? tls_game_globals()->options.campaign_skulls : 0;
 }
 
 static __forceinline actor_stimulus_projectile_definition *actor_stimulus_projectile_definition_get(long tag_index)
@@ -417,7 +418,7 @@ void actor_stimulus_tracking_or_locking(long actor_index, long object_index, sho
             {
                 unit_datum *source =
                     (unit_datum *)object_try_and_get_and_verify_type(projectile->damage_owner.object_index, NONE);
-                if (source && ((1 << source->object.type) & 0x1003))
+                if (source && ((1 << source->object.type) & _object_mask_unit))
                 {
                     source_object_index = projectile->damage_owner.object_index;
                     if (actor->unit_index != NONE && source_object_index == actor->unit_index)
@@ -455,15 +456,15 @@ void actor_stimulus_switched_danger_zone(long actor_index, long object_index)
         {
             actor->danger_zone.evade = true;
         }
-        if (actor->danger_zone.danger_type != 2)
+        if (actor->danger_zone.danger_type != _danger_zone_projectile)
             actor->danger_zone.active = true;
         switch (actor->danger_zone.danger_type)
         {
-        case 1:
+        case _danger_zone_melee:
             actor_dialogue_event(actor_index, 95, object_index, 0);
             break;
-        case 3:
-            if ((1 << object_get_type(object_index)) & 2)
+        case _danger_zone_explosive:
+            if ((1 << object_get_type(object_index)) & FLAG(_object_type_vehicle))
                 actor_dialogue_event(actor_index, 96, object_index, 0);
             break;
         }
@@ -527,9 +528,9 @@ void actor_stimulus_heard_shooting(long actor_index, long prop_ref_index, long s
         if (shooter_actor_index != NONE)
             shooter = datum_get<actor_datum>(actor_data, shooter_actor_index);
         if (prop_ref)
-            unit = (unit_datum *)object_get_and_verify_type(prop_ref->object_index, 0x1003);
+            unit = (unit_datum *)object_get_and_verify_type(prop_ref->object_index, _object_mask_unit);
         else if (shooter)
-            unit = (unit_datum *)object_get_and_verify_type(shooter->unit_index, 0x1003);
+            unit = (unit_datum *)object_get_and_verify_type(shooter->unit_index, _object_mask_unit);
         if (unit)
         {
             if (unit->unit.player_index != NONE)
@@ -539,11 +540,11 @@ void actor_stimulus_heard_shooting(long actor_index, long prop_ref_index, long s
                 {
                     if (player->last_shot_at_time + game_seconds_to_ticks_round(3.0f) >= game_time_get() &&
                         object_try_and_get_and_verify_type(player->last_shot_at_object_index, NONE) &&
-                        ((1 << object_get_type(player->last_shot_at_object_index)) & 0x1003))
+                        ((1 << object_get_type(player->last_shot_at_object_index)) & _object_mask_unit))
                     {
                         actor_datum *actor = datum_get<actor_datum>(actor_data, actor_index);
                         unit_datum *target_unit =
-                            (unit_datum *)object_get_and_verify_type(player->last_shot_at_object_index, 0x1003);
+                            (unit_datum *)object_get_and_verify_type(player->last_shot_at_object_index, _object_mask_unit);
                         if (game_team_is_enemy((e_game_team)actor->team, (e_game_team)target_unit->unit.team))
                             ::prop_perceive(actor_index, player->last_shot_at_object_index, 1, (e_prop_stimulus)NONE, 0,
                                             NONE, NONE, NONE);
@@ -596,7 +597,7 @@ void actor_stimulus_vehicle_eviction(long actor_index, long player_index)
     if (actor->root_vehicle_index != NONE)
     {
         player_datum *player = player_get(player_index);
-        unit_datum *unit = (unit_datum *)object_get_and_verify_type(actor->unit_index, 8195);
+        unit_datum *unit = (unit_datum *)object_get_and_verify_type(actor->unit_index, _object_mask_unit);
         long unit_field_246 = unit->unit.parent_seat_index;
         long unit_field_10 = unit->object.parent_object_index;
         short dialogue_event;
@@ -664,13 +665,13 @@ void actor_stimulus_prop_sighted(long actor_index, long prop_ref_index, bool for
     if (view && (!already_sighted || force))
     {
         view->sighting_count = 0;
-        view->flags |= 0x80;
+        view->flags |= _prop_view_flag_orphaned_once;
         view->sighting_position = state->position;
         actor_stimulus_record_awareness(view, prop_ref->awareness);
         ::prop_ref_reset_search(prop_ref_index, true);
         view->sighting_ticks = (short)(long)((float)game_time_globals_get()->ticks_per_second * 30.0f + 0.5f);
         view->orphaned_time = game_time_get();
-        view->flags &= ~1;
+        view->flags &= ~_prop_view_flag_unassailable;
         view->sighting_status = 0;
         if (view->tracking_index >= 0)
         {
@@ -693,7 +694,7 @@ void actor_stimulus_prop_sighted(long actor_index, long prop_ref_index, bool for
     if (!already_sighted)
     {
         if (prop_ref->type == 1)
-            prop_dialogue_event_internal(actor_index, prop_ref_index, prop_dialogue_event_3,
+            prop_dialogue_event_internal(actor_index, prop_ref_index, _prop_dialogue_event_lost,
                                          (short)-(prop_ref_index == actor->target_prop_index), 2.0f);
     }
     if (!already_sighted)

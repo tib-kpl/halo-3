@@ -3,7 +3,7 @@
 // Zero-dependency Win32 GUI (/subsystem:windows, x86_64):
 //   - Zero black console window when double-clicked or launched from Start Menu / Desktop
 //   - Dark Halo 3 branded setup window with drag-and-drop, native ISO/folder pickers,
-//     and live progress bar reading `PROGRESS <pct> <msg>` from xiso.exe and shaderpack.exe
+//     and live progress bar reading `PROGRESS <pct> <msg>` from embedded setup tools
 //   - Stores all user game data in %LOCALAPPDATA%\halo3 (OS-standard; matches storage_windows.c)
 //     and config in %APPDATA%\Halo3\halo3.ini (matches config_windows.c)
 //   - Hold Shift while launching (or pass --setup) to open Setup / Maintenance anytime
@@ -15,7 +15,10 @@
 #define COBJMACROS
 
 #include <windows.h>
+#include <assert.h>
 #include <commdlg.h>
+#include <fcntl.h>
+#include <io.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <stdarg.h>
@@ -26,14 +29,75 @@
 #include <wchar.h>
 
 #include "../sdk/kernel/storage.h"
+#include "launcher_windows.h"
+#include "updater_windows.h"
+#include "zlib/zlib.h"
 #ifdef HALO3_HAS_WEBP
 #include "hd_map_icons_unpack.h"
 #endif
 
-#define IDI_HALO3 101
+extern int z_deflateInit2_(z_streamp strm, int level, int method, int window_bits,
+                           int mem_level, int strategy, const char *version, int stream_size);
+extern int z_deflate(z_streamp strm, int flush);
+extern int z_deflateEnd(z_streamp strm);
+extern int halo3_win_tool_main(int argc, char **argv);
+extern int halo3_extract_odst_dlc_main(int argc, char **argv);
 
-__declspec(dllexport) DWORD NvOptimusEnablement = 0x00000001u;
-__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+static voidpf tool_zalloc(voidpf opaque, uInt items, uInt size)
+{
+    (void)opaque;
+    return calloc(items, size);
+}
+
+static void tool_zfree(voidpf opaque, voidpf address)
+{
+    (void)opaque;
+    free(address);
+}
+
+int port_tool_zlib_compress(const void *src, uint32_t src_len, void *dst, uint32_t *dst_len)
+{
+    if (!dst || !dst_len) return -1;
+    z_stream strm;
+    memset(&strm, 0, sizeof(strm));
+    strm.zalloc = tool_zalloc;
+    strm.zfree = tool_zfree;
+    if (z_deflateInit2_(&strm, 9, Z_DEFLATED, MAX_WBITS, 8, Z_DEFAULT_STRATEGY,
+                        ZLIB_VERSION, (int)sizeof(strm)) != Z_OK)
+        return -1;
+    strm.next_in = (Bytef *)src;
+    strm.avail_in = src_len;
+    strm.next_out = (Bytef *)dst;
+    strm.avail_out = *dst_len;
+    int rc = z_deflate(&strm, Z_FINISH);
+    uint32_t produced = (uint32_t)strm.total_out;
+    z_deflateEnd(&strm);
+    if (rc != Z_STREAM_END) return -1;
+    *dst_len = produced;
+    return 0;
+}
+
+static const UpdaterProduct g_updater_product = {
+    "summers-aaron/halo-3",
+    "HALO3",
+    "halo3-pc-updater",
+    "Halo3-Windows-Portable.zip",
+    "Halo3-Windows.zip",
+    "Halo3-Windows-Portable",
+    "Halo3-Windows",
+    "Halo3-Setup.msi",
+    L"Halo3.exe",
+    L"h3botnav.dll",
+    L"bin\\halo3_shaders_performance.pack",
+    L".halo3-update.lock",
+    L".halo3-update-",
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Halo3PCPort",
+    L"Software\\Halo3PCPort",
+    L"{A4B7F1E2-8C3D-4E5A-9F1B-2D6C8A0E3F41}",
+    L"Halo 3\\Uninstall Halo 3.lnk"
+};
+
+#define IDI_HALO3 101
 
 #define IDC_BTN_ISO     1001
 #define IDC_BTN_FOLDER  1002
@@ -63,6 +127,23 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 #define CMD_CAP 12288
 #define GAMERTAG_MAX 15
 #define PROFILE_LIST_MAX 64
+
+// Keep msvcrt's cached _environ in sync with Win32 SetEnvironmentVariableW so
+// in-process game getenv() calls see every launcher/CLI override.
+static BOOL launcher_set_env_w(const wchar_t *name, const wchar_t *value) {
+    char key_u8[256];
+    if (WideCharToMultiByte(CP_UTF8, 0, name, -1, key_u8, sizeof(key_u8), NULL, NULL)) {
+        if (value && value[0]) {
+            char val_u8[PATH_CAP * 3];
+            if (WideCharToMultiByte(CP_UTF8, 0, value, -1, val_u8, sizeof(val_u8), NULL, NULL))
+                _putenv_s(key_u8, val_u8);
+        } else {
+            _putenv_s(key_u8, "");
+        }
+    }
+    return SetEnvironmentVariableW(name, value);
+}
+#define SetEnvironmentVariableW launcher_set_env_w
 
 #include "launcher_theme.h"
 #include "launcher_lang.h"
@@ -147,6 +228,7 @@ typedef struct {
     int      original_compile_job;
     int      ready_to_play;
     int      dlc_loaded;
+    int      has_performance, has_xbox_shaders;
     int      prewarming;
     HANDLE   prewarm_progress;
     int      prewarm_finished, prewarm_visible;
@@ -1049,6 +1131,13 @@ static int managed_pack_current(void) {
     return 1;
 }
 
+// Validate shader files when setup changes, outside the paint loop.
+static void refresh_setup_assets(void) {
+    g_ui.dlc_loaded = check_odst_dlc_installed();
+    g_ui.has_performance = !g_cfg.custom_shader_pack && bundled_performance_pack(NULL, 0);
+    g_ui.has_xbox_shaders = !g_cfg.custom_shader_pack && managed_pack_current();
+}
+
 static int check_setup_ready(wchar_t *reason_out, size_t reason_cap) {
     if (reason_out && reason_cap) reason_out[0] = 0;
     if (g_cfg.iso_path[0]) {
@@ -1152,6 +1241,11 @@ static int build_command_line(wchar_t *out, size_t cap, const wchar_t *const arg
 
 // Run a windowless child, parsing the setup or prewarm progress protocol.
 static void prewarm_progress(const char *line);
+
+static int launcher_self_exe(wchar_t out[PATH_CAP]) {
+    DWORD n = GetModuleFileNameW(NULL, out, PATH_CAP);
+    return n > 0 && n < PATH_CAP;
+}
 
 static int run_tool_with_progress(const wchar_t *const argv[], HANDLE log_file,
                                   int pct_start, int pct_end, const wchar_t *stage_label,
@@ -1473,13 +1567,13 @@ static DWORD WINAPI setup_worker_proc(LPVOID param) {
     if (g_cfg.odst_dlc_src[0]) {
         wchar_t dlc_out[PATH_CAP], odst_tool[PATH_CAP];
         if (!join_path(dlc_out, PATH_CAP, dlc_root, L"odst_mythic") ||
-            !join_path(odst_tool, PATH_CAP, g_cfg.bin_dir, L"extract-odst-dlc.exe"))
+            !launcher_self_exe(odst_tool))
             goto staging_failed;
         ensure_dir_recursive(dlc_out);
         int odst_hi = (need_extract || (has_base && want_original)) ? 38 : 99;
         const wchar_t *label = L"Extracting Halo 3: ODST Disc 2 DLC";
         ui_set_status(2, 0, label, L"Reading Mythic disc maps and achievements...");
-        const wchar_t *argv[] = { odst_tool, g_cfg.odst_dlc_src, dlc_out, NULL };
+        const wchar_t *argv[] = { odst_tool, L"--extract-odst-dlc", g_cfg.odst_dlc_src, dlc_out, NULL };
         rc = run_tool_with_progress(argv, log_file, 2, odst_hi, label, last_err, 512);
         if (setup_cancelled()) goto cancelled;
         if (rc != 0) {
@@ -1503,7 +1597,7 @@ static DWORD WINAPI setup_worker_proc(LPVOID param) {
             goto finish;
         }
         wchar_t xiso[PATH_CAP], disc_tmp[PATH_CAP];
-        if (!join_path(xiso, PATH_CAP, g_cfg.bin_dir, L"xiso.exe") ||
+        if (!launcher_self_exe(xiso) ||
             !join_path(disc_tmp, PATH_CAP, g_cfg.data_dir, L"disc.tmp") ||
             !join_path(backup_dir, PATH_CAP, g_cfg.data_dir, L"disc.bak"))
             goto staging_failed;
@@ -1514,7 +1608,7 @@ static DWORD WINAPI setup_worker_proc(LPVOID param) {
         const wchar_t *label = want_original ? L"Step 1 of 2 - Extracting Halo 3 ISO" : L"Extracting Halo 3 ISO";
         int extract_hi = want_original ? 55 : 92;
         ui_set_status(did_odst ? 38 : 1, 0, label, L"Scanning Xbox 360 disc image...");
-        const wchar_t *argv[] = { xiso, L"extract", L"--progress", g_cfg.iso_path, disc, NULL };
+        const wchar_t *argv[] = { xiso, L"--xiso", L"extract", L"--progress", g_cfg.iso_path, disc, NULL };
         last_err[0] = 0;
         rc = run_tool_with_progress(argv, log_file, did_odst ? 38 : 0, extract_hi, label, last_err, 512);
         if (setup_cancelled()) goto cancelled;
@@ -1540,7 +1634,7 @@ static DWORD WINAPI setup_worker_proc(LPVOID param) {
     if (need_pe) {
         wchar_t xex2pe[PATH_CAP];
         SetupFile *output = &files[count++];
-        if (!join_path(xex2pe, PATH_CAP, g_cfg.bin_dir, L"xex2pe.exe") ||
+        if (!launcher_self_exe(xex2pe) ||
             !prepare_setup_file(output, g_cfg.data_dir, L"default.pe"))
             goto staging_failed;
         pe = output->tmp;
@@ -1548,7 +1642,7 @@ static DWORD WINAPI setup_worker_proc(LPVOID param) {
         int unpack_start = need_extract ? (want_original ? 56 : 93) : (did_odst ? 38 : 2);
         int unpack_end = want_original ? (unpack_start + 2) : 99;
         ui_set_status(unpack_start, 0, label, L"Preparing the retail executable...");
-        const wchar_t *argv[] = { xex2pe, xex, pe, NULL };
+        const wchar_t *argv[] = { xex2pe, L"--xex2pe", xex, pe, NULL };
         last_err[0] = 0;
         rc = run_tool_with_progress(argv, log_file, unpack_start, unpack_end, label, last_err, 512);
         if (setup_cancelled()) goto cancelled;
@@ -1566,7 +1660,7 @@ static DWORD WINAPI setup_worker_proc(LPVOID param) {
         ensure_dir_recursive(pack_dir);
         SetupFile *output = &files[count++];
         if (!join_path(maps, PATH_CAP, disc, L"maps") ||
-            !join_path(shaderpack, PATH_CAP, g_cfg.bin_dir, L"shaderpack.exe") ||
+            !launcher_self_exe(shaderpack) ||
             !prepare_setup_file(output, pack_dir, L"halo3_shaders.pack") ||
             !format_wide(jobs, 32, L"%d", g_cfg.jobs) ||
             !format_wide(abi, 8, L"%d", XE_ABI_VERSION))
@@ -1576,11 +1670,11 @@ static DWORD WINAPI setup_worker_proc(LPVOID param) {
             goto staging_failed;
         }
         if (!remove_setup_file(pack_manifest)) goto staging_failed;
-        const wchar_t *argv[17] = { shaderpack, L"--xenos", L"--xenos-abi", abi, L"--all", L"--progress",
+        const wchar_t *argv[18] = { shaderpack, L"--shaderpack", L"--xenos", L"--xenos-abi", abi, L"--all", L"--progress",
                                  L"--maps-dir", maps, L"--executable", pe, L"--out", output->tmp, L"-j", jobs };
         if (dir_exists(dlc_root)) {
-            argv[14] = L"--dlc-dir";
-            argv[15] = dlc_root;
+            argv[15] = L"--dlc-dir";
+            argv[16] = dlc_root;
         }
         const wchar_t *label = L"Compiling Xbox 360 Shaders";
         int shader_start = need_extract ? 58 : (did_odst ? 40 : 5);
@@ -1727,8 +1821,9 @@ static void update_button_states(void) {
                   ready ? L"Change disc ISO" : L"Select Halo 3 ISO", idle, TRUE);
     place_control(g_ui.btn_folder, ready ? ui_change_folder : ui_folder,
                   ready ? L"Choose folder" : L"Choose extracted folder", idle, TRUE);
-    place_control(g_ui.btn_rebuild, ui_rebuild, NULL, rebuild, TRUE);
-    place_control(g_ui.btn_odst, rebuild ? ui_odst_narrow : ui_odst, NULL, TRUE, idle);
+    place_control(g_ui.btn_odst, ui_odst, g_ui.dlc_loaded ? L"Change ODST Disc 2 ISO (DLC installed)" :
+                  L"Add DLC maps from ODST Disc 2 ISO", idle, TRUE);
+    place_control(g_ui.btn_rebuild, ui_rebuild, NULL, TRUE, rebuild);
     place_control(g_ui.btn_data, ui_data, NULL, TRUE, TRUE);
     place_control(g_ui.btn_cancel, ui_close, idle ? L"Close" : L"Cancel", TRUE, TRUE);
     place_control(g_ui.edit_profile, (UiRect){UI_INP_X + 10, UI_INP_Y + 8, UI_INP_W - 20, 21},
@@ -1778,7 +1873,7 @@ static DWORD WINAPI prewarm_worker(LPVOID unused) {
     (void)unused;
     wchar_t exe[PATH_CAP], error[128];
     const wchar_t *argv[] = {exe, NULL};
-    if (join_path(exe, PATH_CAP, g_cfg.bin_dir, L"halo3.exe"))
+    if (launcher_self_exe(exe))
         run_tool_with_progress(argv, NULL, 0, 100, NULL, error, 128);
     EnterCriticalSection(&g_ui.lock);
     g_ui.prewarm_finished = 1;
@@ -1922,19 +2017,19 @@ static void release_buffers(void) {
 
 static void paint_static_labels(HDC dc) {
     label(dc, (UiRect){25, 22, 48, 48}, g_ui.font_section, COL_TEXT, L"H3", LINE_TEXT | DT_CENTER);
-    SetTextCharacterExtra(dc, s_px(3));
-    label(dc, (UiRect){88, 20, 280, 52}, g_ui.font_title, COL_TEXT, L"HALO 3", LINE_TEXT);
+    SetTextCharacterExtra(dc, s_px(UI_TITLE_SPACING));
+    label(dc, ui_text_title, g_ui.font_title, COL_TEXT, L"HALO 3", LINE_TEXT);
     SetTextCharacterExtra(dc, 0);
     if (!g_ui.can_switch_version) {
         label(dc, (UiRect){284, 20, 492, 52}, g_ui.font_small, COL_TEXT_DIM, g_ui.version_tag, LINE_TEXT | DT_RIGHT);
     }
-    label(dc, (UiRect){480, 101, 276, 36}, g_ui.font_section, COL_TEXT, L"Player profile", LINE_TEXT);
-    label(dc, (UiRect){480, 137, 120, 27}, g_ui.font_body, COL_TEXT_DIM, L"Gamertag", LINE_TEXT);
-    label(dc, (UiRect){600, 137, 156, 27}, g_ui.font_small, COL_TEXT_DIM, L"1–15 characters", LINE_TEXT | DT_RIGHT);
-    label(dc, (UiRect){508, UI_CHK_Y + 20, 248, 26}, g_ui.font_small, COL_TEXT_DIM, L"Hold Shift on launch to reopen.", LINE_TEXT);
-    label(dc, (UiRect){44, 380, 382, 36}, g_ui.font_section, COL_TEXT, L"DLC Map Packs", LINE_TEXT);
-    label(dc, (UiRect){480, 380, 276, 36}, g_ui.font_section, COL_TEXT, L"Data folder", LINE_TEXT);
-    label(dc, (UiRect){480, 408, 276, 23}, g_ui.font_small, COL_TEXT_DIM, g_cfg.data_dir,
+    label(dc, ui_text_profile, g_ui.font_section, COL_TEXT, L"Player profile", LINE_TEXT);
+    label(dc, ui_text_gamertag, g_ui.font_body, COL_TEXT_DIM, L"Gamertag", LINE_TEXT);
+    label(dc, ui_text_limit, g_ui.font_small, COL_TEXT_DIM, L"1–15 characters", LINE_TEXT | DT_RIGHT);
+    label(dc, ui_text_reopen, g_ui.font_small, COL_TEXT_DIM, L"Hold Shift on launch to reopen.", LINE_TEXT);
+    label(dc, ui_text_extra, g_ui.font_section, COL_TEXT, L"Shader Cache", LINE_TEXT);
+    label(dc, ui_text_data, g_ui.font_section, COL_TEXT, L"Data folder", LINE_TEXT);
+    label(dc, ui_text_path, g_ui.font_small, COL_TEXT_DIM, g_cfg.data_dir,
           DT_VCENTER | DT_SINGLELINE | DT_PATH_ELLIPSIS);
 }
 
@@ -2050,12 +2145,14 @@ static void paint_status(HDC dc) {
     SIZE extent;
     GetTextExtentPoint32W(dc, stage, (int)wcslen(stage), &extent);
     SelectObject(dc, old);
-    label(dc, (UiRect){44, 101, 382, 38}, extent.cx > s_px(382) ? g_ui.font_section : g_ui.font_stage,
+    label(dc, ui_text_stage, extent.cx > s_px(ui_text_stage.w) ? g_ui.font_section : g_ui.font_stage,
           err ? COL_ERR : COL_TEXT, stage, LINE_TEXT);
-    label(dc, (UiRect){44, 143, 382, g_ui.busy ? 85 : 50}, err ? g_ui.font_small : g_ui.font_body, COL_TEXT_DIM, detail,
+    UiRect details = ui_text_detail;
+    if (g_ui.busy) details.h = 85;
+    label(dc, details, err ? g_ui.font_small : g_ui.font_body, COL_TEXT_DIM, detail,
           DT_WORDBREAK | DT_END_ELLIPSIS);
     if (g_ui.busy) {
-        UiRect bar = {44,256,382,8};
+        UiRect bar = ui_progress_bar;
         draw_round_rect(dc, scaled_rect(bar), 4, COL_BAR_BG, COL_LINE);
         if (pct > 0) {
             bar.w = bar.w * pct / 100;
@@ -2063,7 +2160,7 @@ static void paint_status(HDC dc) {
         }
         wchar_t percent[16];
         format_wide(percent, 16, L"%d%%", pct);
-        label(dc, (UiRect){44, 268, 382, 28}, g_ui.font_body, COL_ACCENT, percent, LINE_TEXT | DT_RIGHT);
+        label(dc, ui_text_percent, g_ui.font_body, COL_ACCENT, percent, LINE_TEXT | DT_RIGHT);
     }
 }
 
@@ -2089,7 +2186,7 @@ static void paint_profile(HDC dc) {
         SelectObject(dc, old);
         DeleteObject(pen);
     }
-    label(dc, (UiRect){508, UI_CHK_Y - 5, 248, 29}, g_ui.font_body, g_ui.busy ? COL_TEXT_DIS : COL_TEXT,
+    label(dc, ui_text_skip, g_ui.font_body, g_ui.busy ? COL_TEXT_DIS : COL_TEXT,
           L"Skip launcher on startup", LINE_TEXT);
 
     BOOL orig_en = !g_ui.busy && !g_cfg.custom_shader_pack;
@@ -2108,11 +2205,11 @@ static void paint_profile(HDC dc) {
     }
     const wchar_t *orig_sub = g_cfg.custom_shader_pack ? L"Using custom shader pack." :
                               !g_cfg.original_shaders ? L"Only select this if you're having shader problems." :
-                              managed_pack_current() ? L"Installed. Toggle with F10 in-game." :
+                              g_ui.has_xbox_shaders ? L"Installed. Toggle with F10 in-game." :
                               L"Will compile from your Halo 3 disc.";
-    label(dc, (UiRect){508, UI_ORIG_CHK_Y - 5, 248, 29}, g_ui.font_body, orig_en ? COL_TEXT : COL_TEXT_DIS,
+    label(dc, ui_text_shaders, g_ui.font_body, orig_en ? COL_TEXT : COL_TEXT_DIS,
           L"Xbox 360 Shaders", LINE_TEXT);
-    label(dc, (UiRect){508, UI_ORIG_CHK_Y + 24, 248, 36}, g_ui.font_small, COL_TEXT_DIM, orig_sub,
+    label(dc, ui_text_shader_hint, g_ui.font_small, COL_TEXT_DIM, orig_sub,
           DT_WORDBREAK | DT_END_ELLIPSIS);
 }
 
@@ -2132,10 +2229,14 @@ static void paint_window(HWND hwnd) {
     if (RectVisible(dc, &status)) paint_status(dc);
     RECT profile = scaled_rect((UiRect){UI_INP_X, UI_INP_Y, 276, 180});
     if (RectVisible(dc, &profile)) paint_profile(dc);
-    RECT library = scaled_rect((UiRect){44, 408, 382, 23});
-    if (RectVisible(dc, &library))
-        label(dc, (UiRect){44, 408, 382, 23}, g_ui.font_small, COL_TEXT_DIM,
-              g_ui.dlc_loaded ? L"ODST Disc 2 (13 maps) installed" : L"13 extra maps from Halo 3: ODST Disc 2", LINE_TEXT);
+    RECT cache = scaled_rect(ui_text_extra_detail);
+    if (RectVisible(dc, &cache)) {
+        const wchar_t *shader_status = g_cfg.custom_shader_pack ? L"Using custom Vulkan shader pack" :
+            !g_cfg.original_shaders && g_ui.has_performance ? L"Using built-in Performance shaders" :
+            g_ui.has_xbox_shaders ? L"Xbox 360 Shaders cached" :
+            g_cfg.original_shaders ? L"Xbox 360 Shaders compile from disc" : L"Bundled Performance shaders missing";
+        label(dc, ui_text_extra_detail, g_ui.font_small, COL_TEXT_DIM, shader_status, LINE_TEXT);
+    }
     RestoreDC(dc, saved);
     copy_rect(screen, dc, dirty);
     EndPaint(hwnd, &ps);
@@ -2187,9 +2288,8 @@ static int version_eq_w(const wchar_t *a, const wchar_t *b) {
 static int can_switch_version_win(void) {
     wchar_t managed[2];
     if (GetEnvironmentVariableW(L"RECOMPLAUNCHER", managed, 2) == 1 && managed[0] == L'1') return 0;
-    wchar_t ps1[PATH_CAP];
-    join_path(ps1, PATH_CAP, g_cfg.bin_dir, L"update.ps1");
-    return file_exists(ps1) ? 1 : 0;
+    wchar_t ver[PATH_CAP];
+    return join_path(ver, PATH_CAP, g_cfg.here_dir, L"VERSION") && file_exists(ver) ? 1 : 0;
 }
 
 static void load_pinned_version_win(void) {
@@ -2255,73 +2355,10 @@ static void format_version_label_win(void) {
 
 static DWORD WINAPI version_list_worker_win(LPVOID unused) {
     (void)unused;
-    wchar_t ps1[PATH_CAP], system_dir[PATH_CAP], powershell[PATH_CAP];
-    join_path(ps1, PATH_CAP, g_cfg.bin_dir, L"update.ps1");
-    UINT system_len = GetSystemDirectoryW(system_dir, PATH_CAP);
     wchar_t tags[VERSION_LIST_MAX][64];
     int is_pre[VERSION_LIST_MAX] = {0};
-    int count = 0;
-    if (file_exists(ps1) && system_len && system_len < PATH_CAP &&
-        join_path(powershell, PATH_CAP, system_dir, L"WindowsPowerShell\\v1.0\\powershell.exe")) {
-        wchar_t cmd[CMD_CAP];
-        const wchar_t *argv[] = {
-            powershell, L"-NoProfile", L"-NonInteractive", L"-WindowStyle", L"Hidden", L"-ExecutionPolicy",
-            L"Bypass", L"-File", ps1, L"-InstallDir", g_cfg.here_dir, L"-ListVersions", NULL
-        };
-        if (build_command_line(cmd, CMD_CAP, argv)) {
-            SECURITY_ATTRIBUTES sa = { sizeof(sa), NULL, TRUE };
-            HANDLE rd = NULL, wr = NULL;
-            if (CreatePipe(&rd, &wr, &sa, 0)) {
-                SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
-                STARTUPINFOW si;
-                ZeroMemory(&si, sizeof(si));
-                si.cb = sizeof(si);
-                si.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
-                si.hStdOutput = wr;
-                si.hStdError = wr;
-                si.wShowWindow = SW_HIDE;
-                PROCESS_INFORMATION pi;
-                ZeroMemory(&pi, sizeof(pi));
-                BOOL ok = CreateProcessW(powershell, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, g_cfg.here_dir, &si, &pi);
-                CloseHandle(wr);
-                if (ok) {
-                    char buf[4096];
-                    DWORD total = 0, got = 0;
-                    while (total < sizeof(buf) - 1 && ReadFile(rd, buf + total, (DWORD)(sizeof(buf) - 1 - total), &got, NULL) && got > 0) {
-                        total += got;
-                    }
-                    buf[total] = 0;
-                    WaitForSingleObject(pi.hProcess, 5000);
-                    CloseHandle(pi.hProcess);
-                    CloseHandle(pi.hThread);
-                    char *p = buf;
-                    while (*p && count < VERSION_LIST_MAX) {
-                        char *nl = strchr(p, '\n');
-                        if (nl) *nl = 0;
-                        size_t len = strlen(p);
-                        while (len > 0 && (p[len - 1] == '\r' || p[len - 1] == ' ' || p[len - 1] == '\t')) p[--len] = 0;
-                        if (p[0]) {
-                            int pre = 0;
-                            char *tab = strchr(p, '\t');
-                            if (tab) {
-                                *tab = 0;
-                                if (strcmp(tab + 1, "pre") == 0) pre = 1;
-                            }
-                            if (p[0]) {
-                                MultiByteToWideChar(CP_UTF8, 0, p, -1, tags[count], 63);
-                                tags[count][63] = 0;
-                                is_pre[count] = pre;
-                                count++;
-                            }
-                        }
-                        if (!nl) break;
-                        p = nl + 1;
-                    }
-                }
-                CloseHandle(rd);
-            }
-        }
-    }
+    int count = updater_win_list_versions(&g_updater_product, g_cfg.here_dir,
+                                          g_cfg.local_version, tags, is_pre, VERSION_LIST_MAX);
     EnterCriticalSection(&g_ui.lock);
     g_ui.ver_count = count;
     for (int i = 0; i < count; ++i) {
@@ -2353,40 +2390,15 @@ static DWORD WINAPI version_switch_worker_win(LPVOID unused) {
     stage[127] = 0;
     ui_set_status(35, 0, stage, L"Downloading release and verifying SHA-256 checksum...");
 
-    wchar_t ps1[PATH_CAP], system_dir[PATH_CAP], powershell[PATH_CAP];
-    join_path(ps1, PATH_CAP, g_cfg.bin_dir, L"update.ps1");
-    UINT system_len = GetSystemDirectoryW(system_dir, PATH_CAP);
-    DWORD code = 1;
-    if (file_exists(ps1) && system_len && system_len < PATH_CAP &&
-        join_path(powershell, PATH_CAP, system_dir, L"WindowsPowerShell\\v1.0\\powershell.exe")) {
-        wchar_t cmd[CMD_CAP];
-        const wchar_t *argv[] = {
-            powershell, L"-NoProfile", L"-NonInteractive", L"-WindowStyle", L"Hidden", L"-ExecutionPolicy",
-            L"Bypass", L"-File", ps1, L"-InstallDir", g_cfg.here_dir, L"-CurrentVersion",
-            g_cfg.local_version, L"-TargetVersion", target[0] ? target : L"latest", NULL
-        };
-        if (build_command_line(cmd, CMD_CAP, argv)) {
-            STARTUPINFOW si;
-            ZeroMemory(&si, sizeof(si));
-            si.cb = sizeof(si);
-            si.dwFlags = STARTF_USESHOWWINDOW;
-            si.wShowWindow = SW_HIDE;
-            PROCESS_INFORMATION pi;
-            ZeroMemory(&pi, sizeof(pi));
-            if (CreateProcessW(powershell, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, g_cfg.here_dir, &si, &pi)) {
-                EnterCriticalSection(&g_ui.lock);
-                g_ui.active_child = pi.hProcess;
-                LeaveCriticalSection(&g_ui.lock);
-                if (WaitForSingleObject(pi.hProcess, INFINITE) == WAIT_OBJECT_0)
-                    GetExitCodeProcess(pi.hProcess, &code);
-                EnterCriticalSection(&g_ui.lock);
-                g_ui.active_child = NULL;
-                LeaveCriticalSection(&g_ui.lock);
-                CloseHandle(pi.hProcess);
-                CloseHandle(pi.hThread);
-            }
-        }
-    }
+    int code = updater_win_run_update(
+        &g_updater_product,
+        g_cfg.here_dir,
+        g_cfg.local_version,
+        target[0] ? target : L"latest",
+        NULL,
+        0,
+        1,
+        &g_ui.cancel_requested);
 
     if (code == 10) {
         g_ui.ver_switch_relaunch = 1;
@@ -2501,12 +2513,12 @@ static void size_fonts(void) {
         SendMessageW(g_ui.edit_profile, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), FALSE);
         delete_fonts();
     }
-    g_ui.font_title = make_font(28, FW_MEDIUM);
-    g_ui.font_stage = make_font(25, FW_SEMIBOLD);
-    g_ui.font_section = make_font(20, FW_SEMIBOLD);
-    g_ui.font_body = make_font(15, FW_NORMAL);
-    g_ui.font_small = make_font(13, FW_NORMAL);
-    g_ui.font_action = make_font(16, FW_SEMIBOLD);
+    g_ui.font_title = make_font(UI_FONT_TITLE, FW_MEDIUM);
+    g_ui.font_stage = make_font(UI_FONT_STAGE, FW_SEMIBOLD);
+    g_ui.font_section = make_font(UI_FONT_SECTION, FW_SEMIBOLD);
+    g_ui.font_body = make_font(UI_FONT_BODY, FW_NORMAL);
+    g_ui.font_small = make_font(UI_FONT_SMALL, FW_NORMAL);
+    g_ui.font_action = make_font(UI_FONT_ACTION, FW_SEMIBOLD);
     if (g_ui.edit_profile) SendMessageW(g_ui.edit_profile, WM_SETFONT, (WPARAM)g_ui.font_body, TRUE);
 }
 
@@ -2820,7 +2832,7 @@ static LRESULT CALLBACK setup_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
             save_launcher_prefs();
         }
         g_ui.original_compile_job = 0;
-        g_ui.dlc_loaded = check_odst_dlc_installed();
+        refresh_setup_assets();
         g_ui.ready_to_play = check_setup_ready(NULL, 0);
         refresh_disc_languages_win();
         update_button_states();
@@ -2968,7 +2980,7 @@ static int run_setup_gui(HINSTANCE hInst, int auto_start) {
     if (!g_ui.prewarming) {
         wchar_t reason[256];
         g_ui.ready_to_play = check_setup_ready(reason, 256);
-        g_ui.dlc_loaded = check_odst_dlc_installed();
+        refresh_setup_assets();
         if (g_ui.ready_to_play && !auto_start) {
             ui_set_status(0, 0, L"Ready to play",
                           g_cfg.custom_shader_pack ? L"Retail disc and custom shader pack ready." :
@@ -2982,9 +2994,9 @@ static int run_setup_gui(HINSTANCE hInst, int auto_start) {
     g_ui.btn_play = make_button(hwnd, hInst, IDC_BTN_PLAY, L"Play Halo 3");
     g_ui.btn_iso = make_button(hwnd, hInst, IDC_BTN_ISO, L"Select Halo 3 ISO");
     g_ui.btn_folder = make_button(hwnd, hInst, IDC_BTN_FOLDER, L"Choose extracted folder");
-    g_ui.btn_rebuild = make_button(hwnd, hInst, IDC_BTN_REBUILD, L"Rebuild shaders");
+    g_ui.btn_rebuild = make_button(hwnd, hInst, IDC_BTN_REBUILD, L"Rebuild Shaders");
     g_ui.btn_data = make_button(hwnd, hInst, IDC_BTN_DATA, L"Open data folder");
-    g_ui.btn_odst = make_button(hwnd, hInst, IDC_BTN_ODST, L"Add ODST Disc 2 (MP) ISO");
+    g_ui.btn_odst = make_button(hwnd, hInst, IDC_BTN_ODST, L"");
     g_ui.btn_cancel = make_button(hwnd, hInst, IDC_BTN_CANCEL, L"Close");
     update_button_states();
 
@@ -3017,6 +3029,7 @@ cleanup:
     if (g_ui.icon_big) DestroyIcon(g_ui.icon_big);
     if (g_ui.icon_small) DestroyIcon(g_ui.icon_small);
     g_ui.hwnd = NULL;
+    UnregisterClassW(L"Halo3SetupWindow", hInst);
     CoUninitialize();
     if (g_ui.ver_switch_relaunch) {
         relaunch_self_after_update();
@@ -3055,10 +3068,13 @@ static void relaunch_self_after_update(void) {
 static void maybe_auto_update(void) {
     wchar_t managed[2];
     if (GetEnvironmentVariableW(L"RECOMPLAUNCHER", managed, 2) == 1 && managed[0] == L'1') return;
+    const wchar_t *handoff_tag = NULL;
     wchar_t relaunched[2];
     if (GetEnvironmentVariableW(L"HALO3_UPDATE_RELAUNCHED", relaunched, 2) == 1 && relaunched[0] == L'1') {
         SetEnvironmentVariableW(L"HALO3_UPDATE_RELAUNCHED", NULL);
-        return;
+        // A ZIP-only predecessor just delivered this launcher to an installed copy.
+        if (updater_win_install_mode(&g_updater_product, g_cfg.here_dir, g_cfg.local_version) != UPDATER_MIGRATE) return;
+        handoff_tag = g_cfg.local_version;
     }
     if (g_cfg.do_update < 0) return;
     wchar_t env_buf[32] = {0};
@@ -3067,57 +3083,18 @@ static void maybe_auto_update(void) {
     }
     if (g_cfg.headless && g_cfg.do_update == 0) return;
 
-    wchar_t ps1[PATH_CAP];
-    join_path(ps1, PATH_CAP, g_cfg.bin_dir, L"update.ps1");
-    if (!file_exists(ps1)) return;
-
-    wchar_t system_dir[PATH_CAP], powershell[PATH_CAP];
-    UINT system_len = GetSystemDirectoryW(system_dir, PATH_CAP);
-    if (!system_len || system_len >= PATH_CAP ||
-        !join_path(powershell, PATH_CAP, system_dir, L"WindowsPowerShell\\v1.0\\powershell.exe")) return;
-
     wchar_t pin_path[PATH_CAP];
     join_path(pin_path, PATH_CAP, g_cfg.data_dir, L"pinned_version.txt");
 
-    wchar_t cmd[CMD_CAP];
-    const wchar_t *argv[20];
-    int narg = 0;
-    argv[narg++] = powershell;
-    argv[narg++] = L"-NoProfile";
-    argv[narg++] = L"-NonInteractive";
-    argv[narg++] = L"-WindowStyle";
-    argv[narg++] = L"Hidden";
-    argv[narg++] = L"-ExecutionPolicy";
-    argv[narg++] = L"Bypass";
-    argv[narg++] = L"-File";
-    argv[narg++] = ps1;
-    argv[narg++] = L"-InstallDir";
-    argv[narg++] = g_cfg.here_dir;
-    argv[narg++] = L"-CurrentVersion";
-    argv[narg++] = g_cfg.local_version;
-    argv[narg++] = L"-PinnedVersionFile";
-    argv[narg++] = pin_path;
-    if (g_cfg.include_prereleases) argv[narg++] = L"-IncludePrereleases";
-    if (g_cfg.do_update > 0) argv[narg++] = L"-Force";
-    argv[narg] = NULL;
-    if (!build_command_line(cmd, CMD_CAP, argv)) return;
-
-    STARTUPINFOW si;
-    ZeroMemory(&si, sizeof(si));
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_USESHOWWINDOW;
-    si.wShowWindow = SW_HIDE;
-    PROCESS_INFORMATION pi;
-    ZeroMemory(&pi, sizeof(pi));
-    if (!CreateProcessW(powershell, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, g_cfg.here_dir, &si, &pi)) {
-        return;
-    }
-    // The script bounds the release check. Wait for any file replacement to finish.
-    DWORD code = 0;
-    if (WaitForSingleObject(pi.hProcess, INFINITE) == WAIT_OBJECT_0)
-        GetExitCodeProcess(pi.hProcess, &code);
-    CloseHandle(pi.hProcess);
-    CloseHandle(pi.hThread);
+    int code = updater_win_run_update(
+        &g_updater_product,
+        g_cfg.here_dir,
+        g_cfg.local_version,
+        handoff_tag,
+        pin_path,
+        g_cfg.include_prereleases,
+        g_cfg.do_update > 0,
+        NULL);
 
     if (code == 10) {
         relaunch_self_after_update();
@@ -3166,13 +3143,6 @@ static int launch_game(void) {
         }
     }
 
-    wchar_t game_exe[PATH_CAP];
-    join_path(game_exe, PATH_CAP, g_cfg.bin_dir, L"halo3.exe");
-    if (!file_exists(game_exe)) {
-        launcher_error(L"bin\\halo3.exe was not found next to Halo3.exe.", L"Halo 3 - Missing Binary");
-        return 1;
-    }
-
     if (!g_ui.prewarming) {
         start_prewarm();
         HANDLE events[] = {g_ui.worker_thread, g_ui.prewarm_progress};
@@ -3185,68 +3155,39 @@ static int launch_game(void) {
             g_ui.worker_thread = NULL;
         }
     }
-    if (g_ui.prewarm_progress) CloseHandle(g_ui.prewarm_progress);
+    if (g_ui.prewarm_progress) {
+        CloseHandle(g_ui.prewarm_progress);
+        g_ui.prewarm_progress = NULL;
+    }
     if (g_ui.cancel_requested) return 0;
     SetEnvironmentVariableW(L"HALO3_PREWARM_ONLY", NULL);
 
-    wchar_t cmd[CMD_CAP];
-    const wchar_t *argv[] = { game_exe, NULL };
-    if (!build_command_line(cmd, CMD_CAP, argv)) return 1;
-
-    STARTUPINFOW si;
-    ZeroMemory(&si, sizeof(si));
-    si.cb = sizeof(si);
-    HANDLE log_file = INVALID_HANDLE_VALUE;
-    DWORD flags = 0;
-
     if (!g_cfg.headless) {
         wchar_t log_path[PATH_CAP];
-        join_path(log_path, PATH_CAP, g_cfg.data_dir, L"halo3.log");
-        SECURITY_ATTRIBUTES sa = { sizeof(sa), NULL, TRUE };
-        log_file = CreateFileW(log_path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa,
-                               CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-        if (log_file != INVALID_HANDLE_VALUE) {
-            // No STARTF_USESHOWWINDOW: Windows would apply its wShowWindow to the game's first ShowWindow call
-            // and hide the game window. CREATE_NO_WINDOW alone keeps a console from appearing.
-            si.dwFlags = STARTF_USESTDHANDLES;
-            si.hStdOutput = log_file;
-            si.hStdError = log_file;
-            si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+        if (join_path(log_path, PATH_CAP, g_cfg.data_dir, L"halo3.log")) {
+            // Preserve the previous session's log before truncating so a relaunch never wipes a crash trace.
+            if (file_exists(log_path)) {
+                wchar_t prev_path[PATH_CAP];
+                if (join_path(prev_path, PATH_CAP, g_cfg.data_dir, L"halo3.prev.log"))
+                    MoveFileExW(log_path, prev_path, MOVEFILE_REPLACE_EXISTING);
+            }
+            HANDLE log_file = CreateFileW(log_path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                                          CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+            if (log_file != INVALID_HANDLE_VALUE) {
+                SetStdHandle(STD_OUTPUT_HANDLE, log_file);
+                SetStdHandle(STD_ERROR_HANDLE, log_file);
+                int fd = _open_osfhandle((intptr_t)log_file, _O_WRONLY);
+                if (fd >= 0) {
+                    _dup2(fd, 1);
+                    _dup2(fd, 2);
+                    if (fd != 1 && fd != 2) _close(fd);
+                }
+            }
         }
-        flags = CREATE_NO_WINDOW;
     }
 
-    ULONGLONG t0 = GetTickCount64();
-    PROCESS_INFORMATION pi;
-    ZeroMemory(&pi, sizeof(pi));
-    if (!CreateProcessW(game_exe, cmd, NULL, NULL, (log_file != INVALID_HANDLE_VALUE),
-                        flags, NULL, g_cfg.here_dir, &si, &pi)) {
-        DWORD err = GetLastError();
-        if (log_file != INVALID_HANDLE_VALUE) CloseHandle(log_file);
-        wchar_t msg[512];
-        format_wide(msg, 512, L"Failed to start Halo 3 (Windows error %lu).", err);
-        launcher_error(msg, L"Halo 3 - Launch Failed");
-        return 1;
-    }
-
-    WaitForSingleObject(pi.hProcess, INFINITE);
-    DWORD exit_code = 0;
-    GetExitCodeProcess(pi.hProcess, &exit_code);
-    CloseHandle(pi.hProcess);
-    CloseHandle(pi.hThread);
-    if (log_file != INVALID_HANDLE_VALUE) CloseHandle(log_file);
-
-    ULONGLONG elapsed = GetTickCount64() - t0;
-    if (!g_cfg.headless && exit_code != 0 && elapsed < 5000) {
-        wchar_t msg[PATH_CAP + 256];
-        format_wide(msg, PATH_CAP + 256,
-                   L"Halo 3 exited immediately (code %lu).\n\n"
-                   L"If this is your first launch, ensure your GPU drivers support Vulkan 1.3.\n\n"
-                   L"Log file:\n%ls\\halo3.log",
-                   exit_code, g_cfg.data_dir);
-        launcher_error(msg, L"Halo 3 - Launch Error");
-    }
-    return (int)exit_code;
+    SetCurrentDirectoryW(g_cfg.here_dir);
+    return PORT_LAUNCH_PLAY;
 }
 
 static int init_defaults(void) {
@@ -3265,8 +3206,19 @@ static int init_defaults(void) {
     join_path(f, PATH_CAP, g_cfg.here_dir, L"SHADER_ABI");
     read_small_text_file(f, g_cfg.shader_abi, 64);
 
-    join_path(f, PATH_CAP, g_cfg.here_dir, L"portable.txt");
-    g_cfg.portable_mode = file_exists(f);
+    // Clean up legacy update.ps1 from pre-native-updater installs.
+    if (join_path(f, PATH_CAP, g_cfg.bin_dir, L"update.ps1") && file_exists(f)) {
+        DeleteFileW(f);
+    }
+
+    // Old EXE installers can leave the ZIP marker during the first handoff.
+    // Never let another installation of the same title claim a portable copy.
+    UpdaterInstallMode mode = updater_win_install_mode(&g_updater_product, g_cfg.here_dir, g_cfg.local_version);
+    if (join_path(f, PATH_CAP, g_cfg.here_dir, L"portable.txt") && mode != UPDATER_PORTABLE)
+        DeleteFileW(f);
+    g_cfg.portable_mode = mode == UPDATER_PORTABLE && file_exists(f);
+    if (mode == UPDATER_MSI || mode == UPDATER_PORTABLE)
+        updater_win_finish_migration(&g_updater_product, g_cfg.here_dir, g_cfg.local_version);
 
     len = GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA", g_cfg.data_dir, PATH_CAP);
     if (!len) len = GetEnvironmentVariableW(L"HALO3_DATA", g_cfg.data_dir, PATH_CAP);
@@ -3473,11 +3425,49 @@ game_path_error:
     return 1;
 }
 
-int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdShow) {
-    (void)hPrev; (void)lpCmdLine; (void)nCmdShow;
+static int dispatch_embedded_tool(int argc, LPWSTR *wide) {
+    int is_odst = (wcscmp(wide[1], L"--extract-odst-dlc") == 0);
+    int is_odin = (wcscmp(wide[1], L"--shaderpack") == 0 ||
+                   wcscmp(wide[1], L"--xex2pe") == 0 ||
+                   wcscmp(wide[1], L"--xiso") == 0);
+    if (!is_odst && !is_odin) return -1;
 
+    char **utf8_argv = (char **)calloc((size_t)argc + 1, sizeof(*utf8_argv));
+    int bytes = (int)wcslen(GetCommandLineW()) * 3 + argc;
+    char *storage = bytes > 0 ? (char *)malloc((size_t)bytes) : NULL;
+    int code = 1;
+    if (utf8_argv && storage) {
+        int used = 0, i = 0;
+        for (; i < argc; ++i) {
+            utf8_argv[i] = storage + used;
+            int n = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide[i], -1,
+                                        utf8_argv[i], bytes - used, NULL, NULL);
+            if (!n) break;
+            used += n;
+        }
+        if (i == argc) {
+            code = is_odst ? halo3_extract_odst_dlc_main(argc - 1, utf8_argv + 1)
+                           : halo3_win_tool_main(argc, utf8_argv);
+        }
+    }
+    free(storage);
+    free(utf8_argv);
+    return code;
+}
+
+// port_entry deliberately omits MinGW CRT startup and enters here before any game constructor.
+int port_launcher(void) {
+    HINSTANCE hInst = GetModuleHandleW(NULL);
     int argc = 0;
     LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) return 1;
+    if (argc >= 2) {
+        int tool_rc = dispatch_embedded_tool(argc, argv);
+        if (tool_rc >= 0) {
+            LocalFree(argv);
+            return tool_rc;
+        }
+    }
     // Easy Setup passes the mode first. Initialization errors must be windowless too.
     prepare_only = argc > 1 && _wcsicmp(argv[1], L"--prepare") == 0;
     direct_play = argc > 1 && _wcsicmp(argv[1], L"--play") == 0;
@@ -3488,55 +3478,67 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdSh
     }
 
     int pr = parse_args(argc, argv);
-    if (argv) LocalFree(argv);
+    LocalFree(argv);
     if (pr == 100) return 0;
     if (pr != 0) return pr;
 
     InitializeCriticalSection(&g_ui.lock);
     load_launcher_prefs();
+    int rc = 0;
     if (prepare_only) {
-        DWORD rc = setup_worker_proc(NULL);
-        return (int)rc;
-    }
-    if (direct_play) {
+        rc = (int)setup_worker_proc(NULL);
+    } else if (direct_play) {
         wchar_t reason[256];
         if (!prepared_version_current()) wcscpy(reason, L"Run Easy Setup to prepare Halo 3.");
-        else if (check_setup_ready(reason, 256)) return launch_game();
+        else if (check_setup_ready(reason, 256)) {
+            rc = launch_game();
+            goto done;
+        }
         launcher_error(reason, L"Halo 3 Setup Required");
-        return 78;
+        rc = 78;
+    } else {
+        // Hold Shift on launch to reopen launcher even when "Skip launcher" is checked
+        if (!g_cfg.headless && (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) {
+            g_cfg.force_setup = 1;
+        }
+
+        maybe_auto_update();
+
+        int ready = check_setup_ready(NULL, 0);
+
+        if (g_cfg.headless) {
+            if (!ready || g_cfg.odst_dlc_src[0]) {
+                DWORD wrc = setup_worker_proc(NULL);
+                if (wrc != 0) {
+                    rc = (int)wrc;
+                    goto done;
+                }
+            }
+            rc = launch_game();
+            goto done;
+        }
+
+        if (!ready || g_cfg.force_setup || g_cfg.odst_dlc_src[0] || !g_cfg.skip_launcher) {
+            // Auto-start setup if we already have an ISO, ODST DLC ISO, or valid disc
+            int auto_start = 0;
+            if (!ready || g_cfg.odst_dlc_src[0]) {
+                if (g_cfg.odst_dlc_src[0] && !g_cfg.iso_path[0] && !ready) g_ui.odst_only_job = 1;
+                auto_start = g_cfg.iso_path[0] || g_cfg.odst_dlc_src[0] || select_setup_disc();
+            }
+            if (!run_setup_gui(hInst, auto_start)) {
+                rc = 0;
+                goto done;
+            }
+            if (!check_setup_ready(NULL, 0)) {
+                rc = 1;
+                goto done;
+            }
+        }
+
+        rc = launch_game();
     }
 
-    // Hold Shift on launch to reopen launcher even when "Skip launcher" is checked
-    if (!g_cfg.headless && (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) {
-        g_cfg.force_setup = 1;
-    }
-
-    maybe_auto_update();
-
-    int ready = check_setup_ready(NULL, 0);
-
-    if (g_cfg.headless) {
-        if (!ready || g_cfg.odst_dlc_src[0]) {
-            DWORD rc = setup_worker_proc(NULL);
-            if (rc != 0) return (int)rc;
-        }
-        return launch_game();
-    }
-
-    if (!ready || g_cfg.force_setup || g_cfg.odst_dlc_src[0] || !g_cfg.skip_launcher) {
-        // Auto-start setup if we already have an ISO, ODST DLC ISO, or valid disc
-        int auto_start = 0;
-        if (!ready || g_cfg.odst_dlc_src[0]) {
-            if (g_cfg.odst_dlc_src[0] && !g_cfg.iso_path[0] && !ready) g_ui.odst_only_job = 1;
-            auto_start = g_cfg.iso_path[0] || g_cfg.odst_dlc_src[0] || select_setup_disc();
-        }
-        if (!run_setup_gui(hInst, auto_start)) {
-            return 0;
-        }
-        if (!check_setup_ready(NULL, 0)) {
-            return 1;
-        }
-    }
-
-    return launch_game();
+done:
+    DeleteCriticalSection(&g_ui.lock);
+    return rc;
 }

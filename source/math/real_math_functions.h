@@ -116,7 +116,7 @@ void matrix4x3_inverse_kinematics_adjust_matrices_new(real_matrix4x3 *target, re
 extern "C" void vectors_interpolate_toward(const real_vector3d *a, const real_vector3d *b, float fraction,
                                            real_vector3d *out);
 
-// Data defined in tu/blamlibxbox/real_math.cpp that other units use.
+// Data defined in source/math/real_math.cpp that other units use.
 extern const real_matrix4x3 *global_identity4x3;
 
 void interpolate_scalar(float *value, float target, float rate);

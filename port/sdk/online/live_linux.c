@@ -237,7 +237,7 @@ void live_host_tcp_close(live_host_socket sock)
 }
 
 #ifndef __ANDROID__ // Android supplies live_host_tls_* in live_android.c.
-// Public OpenSSL 1.1/3 ABI. The release build needs neither OpenSSL headers nor link libraries.
+// Public OpenSSL 1.1/3 ABI. Linux loads system libraries and macOS links static archives.
 typedef struct ssl_st SSL;
 typedef struct ssl_ctx_st SSL_CTX;
 typedef struct ssl_method_st SSL_METHOD;
@@ -327,6 +327,28 @@ static long tls_bio_ctrl(BIO *bio, int cmd, long arg, void *ptr)
     return cmd == BIO_FLUSH;
 }
 
+static int tls_init_socket_bio(void)
+{
+    int index = g_ssl.BIO_get_new_index();
+    BIO_METHOD *bio = index >= 0 ? g_ssl.BIO_meth_new(index | 0x0400 /* BIO_TYPE_SOURCE_SINK */, "Live TCP") : 0;
+    if (bio && g_ssl.BIO_meth_set_read(bio, tls_bio_read) && g_ssl.BIO_meth_set_write(bio, tls_bio_write) &&
+        g_ssl.BIO_meth_set_ctrl(bio, tls_bio_ctrl)) {
+        g_ssl.socket_bio = bio;
+        return 1;
+    }
+    g_ssl.BIO_meth_free(bio);
+    return 0;
+}
+
+#ifdef __APPLE__
+static void tls_load(void)
+{
+#define TLS_LINK(lib, type, name, params) extern type name params; g_ssl.name = name;
+    TLS_FUNCTIONS(TLS_LINK)
+#undef TLS_LINK
+    tls_init_socket_bio();
+}
+#else
 static int load_tls_pair(const char *ssl_name, const char *crypto_name)
 {
     void *ssl = dlopen(ssl_name, RTLD_NOW | RTLD_LOCAL);
@@ -338,14 +360,8 @@ static int load_tls_pair(const char *ssl_name, const char *crypto_name)
 #define TLS_LOAD(lib, type, name, params) if (!(g_ssl.name = dlsym(lib, #name))) goto failed;
     TLS_FUNCTIONS(TLS_LOAD)
 #undef TLS_LOAD
-    int index = g_ssl.BIO_get_new_index();
-    BIO_METHOD *bio = index >= 0 ? g_ssl.BIO_meth_new(index | 0x0400 /* BIO_TYPE_SOURCE_SINK */, "Live TCP") : 0;
-    if (bio && g_ssl.BIO_meth_set_read(bio, tls_bio_read) && g_ssl.BIO_meth_set_write(bio, tls_bio_write) &&
-        g_ssl.BIO_meth_set_ctrl(bio, tls_bio_ctrl)) {
-        g_ssl.socket_bio = bio;
+    if (tls_init_socket_bio())
         return 1;
-    }
-    g_ssl.BIO_meth_free(bio);
 failed:
     if (crypto)
         dlclose(crypto);
@@ -358,6 +374,7 @@ static void tls_load(void)
     if (!load_tls_pair("libssl.so.3", "libcrypto.so.3"))
         load_tls_pair("libssl.so.1.1", "libcrypto.so.1.1");
 }
+#endif
 
 enum { TLS_HANDSHAKE, TLS_READ, TLS_WRITE };
 enum { SSL_WANT_READ = 2, SSL_WANT_WRITE = 3, SSL_ZERO_RETURN = 6 };

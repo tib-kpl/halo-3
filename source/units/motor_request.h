@@ -69,7 +69,6 @@ public:
         m_valid = true;
     }
 
-    // March: relaxation_type is c_motor_request::e_force_relaxation_type (its values are not attested).
     void setup_force_relaxation_state(e_action action_index, long relaxation_type, bool interrupt)
     {
         action = action_index;
@@ -161,7 +160,6 @@ public:
         m_valid = true;
     }
 
-    // March: config is e_unit_weapon_config (no shared header defines it yet).
     void setup_weapon_animation(e_action action_index, long animation, long config, float interpolation)
     {
         action = action_index;
@@ -449,7 +447,7 @@ public:
         {
             short first;
             short second;
-        } resurrect; // 20 (March: m_resurrect)
+        } resurrect;
         struct
         {
             long target_unit_index;

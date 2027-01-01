@@ -7,10 +7,38 @@
 #include "../xam/guide.h"
 #include "../xam/guide_ingame.h"
 #include "../xam/xam_ui.h"
+#ifdef HALO3_DEV_MODE
+#include "../../dev/dev_bridge.h"
+#endif
+#ifdef _WIN32
+#include "../kernel/win32_host.h"
+PORT_HOST_IMPORT(int, QueryPerformanceCounter, 4, (long long *count));
+PORT_HOST_IMPORT(int, QueryPerformanceFrequency, 4, (long long *frequency));
+#else
+#include <time.h>
+#endif
 
 extern char *getenv(const char *name);
 extern PORT_MS_ABI unsigned long GetTickCount(void);
 PORT_MS_ABI void port_write_error(const char *text);
+
+static double mouse_now_ms(void)
+{
+#ifdef _WIN32
+    static long long s_freq;
+    if (s_freq == 0)
+        host_QueryPerformanceFrequency(&s_freq);
+    long long now;
+    if (s_freq > 0 && host_QueryPerformanceCounter(&now))
+        return (double)now * 1000.0 / (double)s_freq;
+    return (double)GetTickCount();
+#else
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0)
+        return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec * 1e-6;
+    return (double)GetTickCount();
+#endif
+}
 
 // The host window implementations share this lock with the input sampler. Poll with it held.
 void port_window_input_lock(void);
@@ -39,7 +67,7 @@ static volatile int g_raw_dx, g_raw_dy;
 static volatile int g_raw_source;
 static double g_raw_residual_x, g_raw_residual_y; // part of a unit retained across window events (no drift)
 static volatile unsigned long g_raw_last_motion; // GetTickCount of the last raw look that turned
-static volatile unsigned long g_raw_last_poll;   // GetTickCount of the last port_input_mouse_look call (for accel dt)
+static double g_raw_last_poll_ms;                // high-res monotonic ms of the last port_input_mouse_look call (accel dt)
 static volatile int g_raw_moved;               // a raw look turned at least once
 static volatile int g_attached;
 static volatile unsigned g_report_context = PORT_KBM_CONTEXT_FOOT;
@@ -127,12 +155,12 @@ static double sqrt_approx(double x)
 
 // Effective mouse sensitivity for gameplay look: base sensitivity, optional velocity-based acceleration (0.0 is an exact
 // no-op), and zoom / vehicle seat multipliers.
-static float mouse_look_scale(double dx, double dy, unsigned long dt_ms)
+static float mouse_look_scale(double dx, double dy, double dt_ms)
 {
     float scale = sensitivity();
     const float accel = mouse_acceleration();
     if (accel > 0.0f) {
-        const double dt = dt_ms < 1ul ? 1.0 : dt_ms > 100ul ? 16.0 : (double)dt_ms;
+        const double dt = dt_ms < 0.25 ? 0.25 : dt_ms > 100.0 ? 16.0 : dt_ms;
         const double speed = sqrt_approx(dx * dx + dy * dy) / dt;
         double gain = 1.0 + (double)accel * speed * 0.1;
         if (gain > 6.0)
@@ -177,6 +205,10 @@ static void queue_ui_event(enum port_ui_mouse_action action)
 
 PORT_MS_ABI void port_input_mouse_position(int x, int y, int win_w, int win_h)
 {
+#ifdef HALO3_DEV_MODE
+    if (port_dev_enabled() && port_dev_on_mouse_position(x, y, win_w, win_h))
+        return;
+#endif
     const int moved = g_pointer.width == 0 || x != g_pointer.x || y != g_pointer.y;
     g_pointer.x = x;
     g_pointer.y = y;
@@ -278,6 +310,16 @@ static int port_settings_capture_key(int code)
 
 PORT_MS_ABI void port_input_key(enum e_port_key key, int down)
 {
+#ifdef HALO3_DEV_MODE
+    if (port_dev_enabled()) {
+        const int prev_wants = port_dev_wants_mouse();
+        const int consumed = port_dev_on_key((int)key, down);
+        if (port_dev_wants_mouse() != prev_wants)
+            port_window_cursor_mode_changed();
+        if (consumed)
+            return;
+    }
+#endif
     if (key > k_port_key_none && key < k_port_key_count) {
         if (!down) g_capture_held[key] = 0;
         if (down && !g_keys[key] && (g_capture_held[key] || port_settings_capture_key(key))) {
@@ -302,6 +344,16 @@ PORT_MS_ABI int port_input_take_shader_pack_toggle(void)
 
 PORT_MS_ABI void port_input_mouse_button(enum e_port_mouse_button button, int down)
 {
+#ifdef HALO3_DEV_MODE
+    if (port_dev_enabled()) {
+        const int prev_wants = port_dev_wants_mouse();
+        const int consumed = port_dev_on_mouse_button((int)button, down);
+        if (port_dev_wants_mouse() != prev_wants)
+            port_window_cursor_mode_changed();
+        if (consumed)
+            return;
+    }
+#endif
     if ((unsigned)button < k_port_mouse_button_count) {
         if (g_mouse_held[button] == !!down)
             return;
@@ -324,6 +376,10 @@ PORT_MS_ABI void port_input_mouse_button(enum e_port_mouse_button button, int do
 
 PORT_MS_ABI void port_input_mouse_wheel(int notches)
 {
+#ifdef HALO3_DEV_MODE
+    if (port_dev_enabled() && port_dev_on_mouse_wheel(notches))
+        return;
+#endif
     if (notches == 0 || port_settings_capture_key(notches > 0 ? PORT_KBM_WHEEL_UP : PORT_KBM_WHEEL_DOWN))
         return;
     __atomic_store_n(&g_last_source_is_kbm, 1, __ATOMIC_RELAXED);
@@ -346,6 +402,10 @@ PORT_MS_ABI void port_input_mouse_wheel(int notches)
 
 PORT_MS_ABI void port_input_mouse_motion(int dx, int dy)
 {
+#ifdef HALO3_DEV_MODE
+    if (port_dev_enabled() && port_dev_on_mouse_motion(dx, dy))
+        return;
+#endif
     const int adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
     if (adx + ady >= PORT_INPUT_MOUSE_SOURCE_THRESHOLD)
         __atomic_store_n(&g_last_source_is_kbm, 1, __ATOMIC_RELAXED);
@@ -379,6 +439,10 @@ int port_input_mouse_capture(void)
 {
     if (g_capture_env < 0)
         g_capture_env = env_int("HALO3_MOUSE_CAPTURE", 0) == 1;
+#ifdef HALO3_DEV_MODE
+    if (port_dev_enabled() && port_dev_wants_mouse())
+        return 0;
+#endif
     return !g_ui_cursor && !guide_showing() && !port_xam_ui_showing() && (g_capture_env || port_input_mouse_raw());
 }
 
@@ -390,6 +454,10 @@ PORT_MS_ABI int port_input_mouse_raw(void)
 
 PORT_MS_ABI void port_input_mouse_raw_motion(double dx, double dy)
 {
+#ifdef HALO3_DEV_MODE
+    if (port_dev_enabled() && port_dev_on_mouse_motion((int)dx, (int)dy))
+        return;
+#endif
     if (g_ui_cursor)
         return;
     __atomic_store_n(&g_raw_source, 1, __ATOMIC_RELAXED);
@@ -454,14 +522,16 @@ PORT_MS_ABI int port_input_mouse_look(unsigned int user, float *right_radians, f
     }
     port_window_input_unlock();
     const unsigned long now = GetTickCount();
-    const unsigned long prev_poll = __atomic_exchange_n(&g_raw_last_poll, now, __ATOMIC_RELAXED);
+    const double now_ms = mouse_now_ms();
+    const double prev_poll_ms = g_raw_last_poll_ms;
+    g_raw_last_poll_ms = now_ms;
     constrain_rotation(&dx, &dy);
     if (dx == 0.0 && dy == 0.0)
         return 0;
     const double adx = dx < 0.0 ? -dx : dx, ady = dy < 0.0 ? -dy : dy;
     if (adx + ady >= (double)PORT_INPUT_MOUSE_SOURCE_THRESHOLD)
         __atomic_store_n(&g_last_source_is_kbm, 1, __ATOMIC_RELAXED);
-    const unsigned long dt_ms = prev_poll != 0 ? now - prev_poll : 16ul;
+    const double dt_ms = prev_poll_ms > 0.0 ? now_ms - prev_poll_ms : 16.0;
     __atomic_store_n(&g_raw_last_motion, now, __ATOMIC_RELAXED);
     __atomic_store_n(&g_raw_moved, 1, __ATOMIC_RELAXED);
     // 0.022 degrees a count at sensitivity 1.0 (Quake / Source m_yaw)
@@ -920,6 +990,7 @@ static void translate(const unsigned char *down, int dx, int dy, unsigned long d
             sample.controls |= g_layout[code].controls;
             sample.actions |= g_layout[code].actions;
             sample.hold |= g_layout[code].hold;
+            sample.bindings |= g_layout[code].bindings;
         }
     }
     port_input_kbm_state *s = &g_actions;
@@ -957,6 +1028,8 @@ static void translate(const unsigned char *down, int dx, int dy, unsigned long d
     s->move_y = y * (movement / 32767.0f);
     s->down = sample.actions;
     s->hold = sample.hold;
+    s->action_only = (sample.bindings & (1u << PORT_KBM_ACTION)) != 0 &&
+                     (sample.bindings & (1u << PORT_KBM_RELOAD)) == 0;
     const unsigned pressed = sample.actions & ~g_previous_actions;
     g_previous_actions = sample.actions;
     const long unit = g_report_unit;

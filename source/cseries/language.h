@@ -4,7 +4,6 @@
 #include "cseries/cseries.h"
 #include "cseries/crt_xdk.h"
 
-// The language the game runs in: -1 until get_current_language first asks the system. March keeps it as a
 // cached value that get_current_language fills on first use.
 extern "C" e_language g_current_language;
 

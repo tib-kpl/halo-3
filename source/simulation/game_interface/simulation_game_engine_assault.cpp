@@ -9,6 +9,19 @@
 
 struct s_game_engine_state_data;
 
+enum e_simulation_assault_update_flag
+{
+    _simulation_assault_update_flag_defensive_team_bit = 6,
+    _simulation_assault_update_flag_helper_flags_bit = 11,
+    _simulation_assault_update_flag_bomb_arming_timers_bit = 12,
+    _simulation_assault_update_flag_bomb_reset_timers_bit = 13,
+    _simulation_assault_update_flag_bomb_weapon_flags_bit = 14,
+    _simulation_assault_update_flag_player_that_placed_bombs_bit = 15,
+    k_simulation_assault_update_flag_count = 16,
+    k_simulation_assault_global_update_mask = 0x3f,
+    k_simulation_assault_update_mask = 0xffc0
+};
+
 long c_simulation_assault_engine_globals_definition::state_data_size()
 {
     return 136;
@@ -60,27 +73,33 @@ long c_simulation_assault_engine_globals_definition::update_minimum_required_bit
     assault_update_mask = (unsigned int)update_data->update_mask;
     minimum_bits = global_update_minimum_required_bits(update_data);
     minimum_bits = minimum_bits + 10;
-    if (((assault_update_mask & 0x40) != 0) && (0x14 <= (int)minimum_bits))
+    if (((assault_update_mask & (1u << _simulation_assault_update_flag_defensive_team_bit)) != 0) &&
+        (0x14 <= (int)minimum_bits))
     {
         minimum_bits = 0x14;
     }
-    if (((assault_update_mask & 0x2000) != 0) && (0x58 <= (int)minimum_bits))
+    if (((assault_update_mask & (1u << _simulation_assault_update_flag_bomb_reset_timers_bit)) != 0) &&
+        (0x58 <= (int)minimum_bits))
     {
         minimum_bits = 0x58;
     }
-    if (((assault_update_mask & 0x1000) != 0) && (0x6a <= (int)minimum_bits))
+    if (((assault_update_mask & (1u << _simulation_assault_update_flag_bomb_arming_timers_bit)) != 0) &&
+        (0x6a <= (int)minimum_bits))
     {
         minimum_bits = 0x6a;
     }
-    if (((assault_update_mask & 0x4000) != 0) && (0x2b <= (int)minimum_bits))
+    if (((assault_update_mask & (1u << _simulation_assault_update_flag_bomb_weapon_flags_bit)) != 0) &&
+        (0x2b <= (int)minimum_bits))
     {
         minimum_bits = 0x2b;
     }
-    if (((assault_update_mask & 0x8000) != 0) && (0x3d <= (int)minimum_bits))
+    if (((assault_update_mask & (1u << _simulation_assault_update_flag_player_that_placed_bombs_bit)) != 0) &&
+        (0x3d <= (int)minimum_bits))
     {
         minimum_bits = 0x3d;
     }
-    if (((assault_update_mask & 0x800) != 0) && (0xf <= (int)minimum_bits))
+    if (((assault_update_mask & (1u << _simulation_assault_update_flag_helper_flags_bit)) != 0) &&
+        (0xf <= (int)minimum_bits))
     {
         minimum_bits = 0xf;
     }
@@ -96,17 +115,20 @@ bool c_simulation_assault_engine_globals_definition::entity_update_encode(
 {
     const s_assault_engine_state_data *state = (const s_assault_engine_state_data *)state_data;
     bool result = false;
-    if (global_update_encode(update_mask & 63, updated_mask, (const s_game_engine_state_data *)state, packet,
-                             maximum_bits + 10))
+    if (global_update_encode(update_mask & k_simulation_assault_global_update_mask, updated_mask,
+                             (const s_game_engine_state_data *)state, packet, maximum_bits + 10))
     {
         c_entity_update_encode_helper helper;
-        if (helper.make_room_for_update(packet, maximum_bits, 6, 10, update_mask & 0xffc0))
+        if (helper.make_room_for_update(packet, maximum_bits, _simulation_assault_update_flag_defensive_team_bit, 10,
+                                        update_mask & k_simulation_assault_update_mask))
         {
-            if (helper.write_component_header(6, "defensive-team-exists"))
+            if (helper.write_component_header(_simulation_assault_update_flag_defensive_team_bit,
+                                              "defensive-team-exists"))
                 packet->write_integer("defensive-team", state->defensive_team + 1, 4);
             helper.finish_component();
 
-            if (helper.write_component_header(13, "bomb-reset-timers"))
+            if (helper.write_component_header(_simulation_assault_update_flag_bomb_reset_timers_bit,
+                                              "bomb-reset-timers"))
             {
                 for (long timer_index = 0; timer_index < 9; ++timer_index)
                 {
@@ -117,7 +139,8 @@ bool c_simulation_assault_engine_globals_definition::entity_update_encode(
             }
             helper.finish_component();
 
-            if (helper.write_component_header(12, "bomb-arming-timers"))
+            if (helper.write_component_header(_simulation_assault_update_flag_bomb_arming_timers_bit,
+                                              "bomb-arming-timers"))
             {
                 for (long timer_index = 0; timer_index < 9; ++timer_index)
                 {
@@ -128,7 +151,8 @@ bool c_simulation_assault_engine_globals_definition::entity_update_encode(
             }
             helper.finish_component();
 
-            if (helper.write_component_header(14, "bomb-weapon-flags"))
+            if (helper.write_component_header(_simulation_assault_update_flag_bomb_weapon_flags_bit,
+                                              "bomb-weapon-flags"))
             {
                 for (long flag_index = 0; flag_index < 9; ++flag_index)
                 {
@@ -139,7 +163,8 @@ bool c_simulation_assault_engine_globals_definition::entity_update_encode(
             }
             helper.finish_component();
 
-            if (helper.write_component_header(15, "player-that-placed-bombs"))
+            if (helper.write_component_header(_simulation_assault_update_flag_player_that_placed_bombs_bit,
+                                              "player-that-placed-bombs"))
             {
                 for (long player_index = 0; player_index < 9; ++player_index)
                     packet->write_integer("player-that-placed-bomb", state->player_that_placed_bombs[player_index] + 1,
@@ -147,7 +172,7 @@ bool c_simulation_assault_engine_globals_definition::entity_update_encode(
             }
             helper.finish_component();
 
-            if (helper.write_component_header(11, "helper-flags-exist"))
+            if (helper.write_component_header(_simulation_assault_update_flag_helper_flags_bit, "helper-flags-exist"))
                 packet->write_integer("helper-flags", state->helper_flags, 3);
             helper.finish_component();
 
@@ -178,7 +203,7 @@ bool c_simulation_assault_engine_globals_definition::entity_update_decode(bool i
         {
             success = (success && defensive_team >= 0) ? (defensive_team < 8) : 0;
         }
-        mask = decoded_mask | 0x40;
+        mask = decoded_mask | (1u << _simulation_assault_update_flag_defensive_team_bit);
     }
     else
     {
@@ -198,7 +223,7 @@ bool c_simulation_assault_engine_globals_definition::entity_update_decode(bool i
                 state->bomb_reset_timers[timer_index] = -1;
             }
         }
-        mask |= 0x2000;
+        mask |= (1u << _simulation_assault_update_flag_bomb_reset_timers_bit);
     }
 
     if (packet->read_bool("bomb-arming-timers"))
@@ -214,7 +239,7 @@ bool c_simulation_assault_engine_globals_definition::entity_update_decode(bool i
                 state->bomb_arming_timers[timer_index] = -1;
             }
         }
-        mask |= 0x1000;
+        mask |= (1u << _simulation_assault_update_flag_bomb_arming_timers_bit);
     }
 
     if (packet->read_bool("bomb-weapon-flags"))
@@ -230,7 +255,7 @@ bool c_simulation_assault_engine_globals_definition::entity_update_decode(bool i
                 state->bomb_weapon_flags[flag_index] = 0;
             }
         }
-        mask |= 0x4000;
+        mask |= (1u << _simulation_assault_update_flag_bomb_weapon_flags_bit);
     }
 
     if (packet->read_bool("player-that-placed-bombs"))
@@ -239,13 +264,13 @@ bool c_simulation_assault_engine_globals_definition::entity_update_decode(bool i
         {
             state->player_that_placed_bombs[player_index] = packet->read_integer("player-that-placed-bomb", 5) - 1;
         }
-        mask |= 0x8000;
+        mask |= (1u << _simulation_assault_update_flag_player_that_placed_bombs_bit);
     }
 
     if (packet->read_bool("helper-flags-exist"))
     {
         state->helper_flags = (unsigned short)packet->read_integer("helper-flags", 3);
-        mask |= 0x800;
+        mask |= (1u << _simulation_assault_update_flag_helper_flags_bit);
     }
 
     success = success && mask != 0;

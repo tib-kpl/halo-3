@@ -127,15 +127,15 @@ bool recorded_animation_play_internal(long unit_index, short animation_index, un
                         (unsigned char *)tag_data_get_pointer(&definition->recorded_animation_event_stream, 0,
                                                               definition->recorded_animation_event_stream.size);
                     thread->codec_index = definition->version - 1;
-                    thread->flags &= ~1;
+                    thread->flags &= ~_animation_thread_flag_finished;
                     k_recorded_animation_codecs[thread->codec_index]->initialize(
                         &thread->playback_controller, &thread->control_data, &thread->event_stream,
                         definition->unit_control_data_version);
                     unit_set_actively_controlled(unit_index, true);
                     if (recorded_animations_unit_controllable(unit_index))
-                        thread->flags |= 4;
+                        thread->flags |= _animation_thread_flag_was_controllable;
                     else
-                        thread->flags &= ~4;
+                        thread->flags &= ~_animation_thread_flag_was_controllable;
                     recorded_animations_unit_set_controllable(unit_index, false);
                     recorded_animations_unit_set_possessed(unit_index, true);
                     thread->flags = thread->flags | play_flags;
@@ -155,7 +155,7 @@ bool recorded_animation_controlling_unit(long unit_index)
     while (iterator.next())
     {
         animation_thread *thread = iterator.get_datum();
-        if (thread->unit_index == unit_index && (thread->flags & 1) == 0)
+        if (thread->unit_index == unit_index && (thread->flags & _animation_thread_flag_finished) == 0)
         {
             result = true;
             break;
@@ -196,7 +196,7 @@ void recorded_animations_update()
             (unit_datum *)object_try_and_get_and_verify_type_inline(thread->unit_index, _object_mask_unit);
         if (unit != 0)
         {
-            if ((thread->flags & 1) == 0)
+            if ((thread->flags & _animation_thread_flag_finished) == 0)
             {
                 bool finished;
                 unit_control_data *control = &thread->control_data;
@@ -207,22 +207,23 @@ void recorded_animations_update()
                 thread->relative_ticks = thread->relative_ticks + 1;
                 unit_control(thread->unit_index, control);
                 if (finished)
-                    thread->flags |= 1;
+                    thread->flags |= _animation_thread_flag_finished;
                 else
-                    thread->flags &= ~1;
+                    thread->flags &= ~_animation_thread_flag_finished;
             }
             else
             {
-                recorded_animations_unit_set_controllable(thread->unit_index, (thread->flags & 4) != 0);
+                recorded_animations_unit_set_controllable(
+                    thread->unit_index, (thread->flags & _animation_thread_flag_was_controllable) != 0);
                 recorded_animations_unit_set_possessed(thread->unit_index, false);
                 unit_set_actively_controlled(thread->unit_index, false);
-                if ((thread->flags & 8) != 0)
+                if ((thread->flags & _animation_thread_flag_delete_unit_on_finish) != 0)
                 {
                     long unit_index = thread->unit_index;
                     if (unit_index != -1 && !object_is_or_contains_player(unit_index))
                         object_delete(unit_index);
                 }
-                if ((thread->flags & 16) != 0)
+                if ((thread->flags & _animation_thread_flag_hover_vehicle_on_finish) != 0)
                     vehicle_hover(thread->unit_index, true);
                 ::datum_delete(animation_threads_data(), iterator.get_index());
             }

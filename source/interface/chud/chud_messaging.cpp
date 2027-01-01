@@ -106,7 +106,6 @@ extern "C" void chud_messaging_set_text(c_chud_messaging_manager *block, const w
 }
 
 // The direct CHUD pairing for 0x39d7b8 is spurious. The network_utilities
-// debug body at 0x82497a18 supplies the source order and actual signature.
 
 static __forceinline long chud_messaging_seconds_to_ticks_round(float seconds)
 {
@@ -288,7 +287,7 @@ static __forceinline long chud_messaging_user_is_outside(long user_index)
 
 void chud_messaging_special_load(bool p0)
 {
-    if (game_globals->options.game_mode == 1)
+    if (game_globals->options.game_mode == _game_mode_campaign)
     {
         long string_index = (p0 == 0) + _string_id_hud_loading_begin;
         for (long user_index = chud_messaging_first_active_user(); user_index != -1;
@@ -307,7 +306,7 @@ void chud_messaging_special_load(bool p0)
 
 extern "C" void chud_messaging_special_save(bool p0)
 {
-    if (game_globals->options.game_mode == 1)
+    if (game_globals->options.game_mode == _game_mode_campaign)
     {
         long string_index = (p0 == 0) + _string_id_hud_autosave_begin;
         for (long user_index = chud_messaging_first_active_user(); user_index != -1;
@@ -326,7 +325,7 @@ extern "C" void chud_messaging_special_save(bool p0)
 
 extern "C" void chud_messaging_special_progress(bool p0)
 {
-    if (game_globals->options.game_mode == 1)
+    if (game_globals->options.game_mode == _game_mode_campaign)
     {
         long string_index = (p0 == 0) + _string_id_hud_saving_begin;
         for (long user_index = chud_messaging_first_active_user(); user_index != -1;
@@ -674,9 +673,28 @@ void chud_post_action_response(long user_index)
     }
     else
     {
+        enum e_chud_interaction_type
+        {
+            _chud_interaction_weapon_pickup = 1,
+            _chud_interaction_equipment_pickup = 2,
+            _chud_interaction_device_control = 3,
+            _chud_interaction_vehicle_enter = 4,
+            _chud_interaction_vehicle_board = 5,
+            _chud_interaction_weapon_exchange_ai = 7,
+            _chud_interaction_vehicle_enter_alternate = 8,
+            _chud_interaction_weapon_dual_wield = 9,
+            _chud_interaction_vehicle_flip = 10
+        };
+        enum e_chud_interaction_weapon_flags
+        {
+            _chud_interaction_weapon_flag_pickup = 1,
+            _chud_interaction_weapon_flag_swap = 2,
+            _chud_interaction_weapon_flag_pickup_dual_wield = 4,
+            _chud_interaction_weapon_flag_swap_dual_wield = 8
+        };
         switch (interaction->type)
         {
-        case 2:
+        case _chud_interaction_equipment_pickup:
             if (player_interaction_exists(player_index, _object_mask_equipment, interaction))
             {
                 long string = chud_post_definition<s_item_definition>(interaction->object_index)->swap_message;
@@ -687,21 +705,21 @@ void chud_post_action_response(long user_index)
                 }
             }
             break;
-        case 1:
-        case 9:
+        case _chud_interaction_weapon_pickup:
+        case _chud_interaction_weapon_dual_wield:
             if (player_interaction_exists(player_index, _object_mask_weapon, interaction))
             {
                 s_item_definition *definition = chud_post_definition<s_item_definition>(interaction->object_index);
                 long primary_string = 0;
                 long secondary_string = 0;
                 long flags = interaction->weapon_flags;
-                if ((flags & 1) != 0)
+                if ((flags & _chud_interaction_weapon_flag_pickup) != 0)
                     primary_string = definition->pickup_message;
-                else if ((flags & 2) != 0)
+                else if ((flags & _chud_interaction_weapon_flag_swap) != 0)
                     primary_string = definition->swap_message;
-                if ((flags & 4) != 0)
+                if ((flags & _chud_interaction_weapon_flag_pickup_dual_wield) != 0)
                     secondary_string = definition->pickup_or_dual_wield_message;
-                else if ((flags & 8) != 0)
+                else if ((flags & _chud_interaction_weapon_flag_swap_dual_wield) != 0)
                     secondary_string = definition->swap_or_dual_wield_message;
                 if (secondary_string != 0)
                 {
@@ -715,7 +733,7 @@ void chud_post_action_response(long user_index)
                 }
             }
             break;
-        case 3:
+        case _chud_interaction_device_control:
             if (player_interaction_exists(player_index, _object_mask_terminal | _object_mask_control, interaction))
             {
                 long string = chud_device_get_action_string(interaction->object_index);
@@ -726,9 +744,9 @@ void chud_post_action_response(long user_index)
                 }
             }
             break;
-        case 4:
-        case 5:
-        case 8:
+        case _chud_interaction_vehicle_enter:
+        case _chud_interaction_vehicle_board:
+        case _chud_interaction_vehicle_enter_alternate:
             if (player_interaction_exists(player_index, _object_mask_unit, interaction))
             {
                 unit_definition *definition = chud_post_definition<unit_definition>(interaction->object_index);
@@ -740,7 +758,7 @@ void chud_post_action_response(long user_index)
                 primary_posted = true;
             }
             break;
-        case 10:
+        case _chud_interaction_vehicle_flip:
             if (player_interaction_exists(player_index, _object_mask_vehicle, interaction))
             {
                 chud_messaging_set_text_from_string(
@@ -749,7 +767,7 @@ void chud_post_action_response(long user_index)
                 primary_posted = true;
             }
             break;
-        case 7:
+        case _chud_interaction_weapon_exchange_ai:
             if (object_try_and_get_and_verify_type(interaction->object_index, _object_mask_unit) != 0)
             {
                 unit_datum *unit = chud_post_object(interaction->object_index);

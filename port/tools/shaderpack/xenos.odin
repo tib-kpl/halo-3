@@ -2,7 +2,7 @@ package main
 
 // shaderpack --xenos: the shader pack of version 3, translated ahead of time from the retail Xenos microcode itself
 // (port/tools/xenos_spirv, the AOT Xenos microcode -> Vulkan 1.3 SPIR-V translator) instead of compiled from Bungie's
-// DX11 HLSL with DXC (version 2, the rest of this tool). No stage.sh, HLSL tree or DXC: every unique retail vertex and
+// DX11 HLSL with DXC (version 2, the rest of this tool). No HLSL tree or DXC: every unique retail vertex and
 // pixel shader of the given maps (and the executable's embedded D3D shader functions with --executable) becomes one
 // SPIR-V module that reads the Xbox register files directly through the universal pipeline layout of
 // port/shaders/xenos_spirv_abi.h, so the pack has no gathers, cbuffer tables or sampler maps: only the microcode table
@@ -22,7 +22,6 @@ import "core:strings"
 import "core:sync"
 import "core:thread"
 import "core:time"
-import "vendor:zlib"
 import xenos "../xenos_spirv"
 
 XENOS_PACK_VERSION :: 3
@@ -302,11 +301,7 @@ xenos_build :: proc(mc: ^Microcode_Set, maps: int) {
 			i := sync.atomic_add(&pool.next, 1)
 			if i >= total {return}
 			m := &pool.modules[i]
-			bound := zlib.compressBound(zlib.uLong(len(m.code)))
-			out := make([]u8, int(bound))
-			out_len := zlib.uLongf(bound)
-			if zlib.compress2(raw_data(out), &out_len, raw_data(m.code), zlib.uLong(len(m.code)), 9) != zlib.OK {fail("zlib compress2 failed")}
-			m.compressed = out[:int(out_len)]
+			m.compressed = pack_compress(m.code)
 			if opts.progress && total > 0 {
 				done := sync.atomic_add(&pool.done, 1) + 1
 				pct := pool.base_pct + (done * pool.span_pct) / total

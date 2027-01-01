@@ -35,7 +35,7 @@ class c_gui_selected_item;
 void c_gui_screen_in_progress::update(unsigned long current_milliseconds)
 {
     c_gui_screen_widget::update(current_milliseconds);
-    set_text_widget_string_id(0x29d, m_title);
+    set_text_widget_string_id(STRING_ID(global, title), m_title);
     set_text_widget_string_id(STRING_ID(gui, message), m_message);
 }
 
@@ -57,7 +57,7 @@ void c_gui_screen_spartan_milestone_dialog::update(unsigned long current_millise
         if (element != -1)
         {
             long title;
-            while (!data->get_integer_value(element, 0x10a, &title) || title != m_milestone)
+            while (!data->get_integer_value(element, STRING_ID(global, value), &title) || title != m_milestone)
             {
                 element = data->get_next_element_handle(element);
                 if (element == -1)
@@ -65,10 +65,10 @@ void c_gui_screen_spartan_milestone_dialog::update(unsigned long current_millise
             }
             if (element != -1)
             {
-                c_gui_widget *sprite = get_child_widget(_gui_bitmap_widget, 0x3f5);
+                c_gui_widget *sprite = get_child_widget(_gui_bitmap_widget, STRING_ID(global, image));
                 if (sprite != 0)
                 {
-                    if (data->get_integer_value(element, 0x3f5, &title))
+                    if (data->get_integer_value(element, STRING_ID(global, image), &title))
                     {
                         sprite->set_visible(true);
                         ((c_gui_bitmap_widget *)sprite)->set_sprite_frame(title);
@@ -78,10 +78,12 @@ void c_gui_screen_spartan_milestone_dialog::update(unsigned long current_millise
                         sprite->set_visible(false);
                     }
                 }
-                set_text_widget_string_id_from_datasource(0x29d, STRING_ID(gui, spartan_milestone_items), element,
-                                                          0x29d);
-                set_text_widget_string_id_from_datasource(0x29e, STRING_ID(gui, spartan_milestone_items), element,
-                                                          0x29e);
+                set_text_widget_string_id_from_datasource(STRING_ID(global, title),
+                                                          STRING_ID(gui, spartan_milestone_items), element,
+                                                          STRING_ID(global, title));
+                set_text_widget_string_id_from_datasource(STRING_ID(global, description),
+                                                          STRING_ID(gui, spartan_milestone_items), element,
+                                                          STRING_ID(global, description));
             }
         }
     }
@@ -279,7 +281,7 @@ extern "C" void gui_screen_in_progress_update_title(c_gui_screen_widget *screen)
 extern "C" void gui_screen_in_progress_update_rank_widget(c_gui_widget *widget, unsigned int row, unsigned int column)
 {
     wchar_t text[1024];
-    c_gui_widget *sprite = widget->get_child_widget(_gui_bitmap_widget, 0x3f5);
+    c_gui_widget *sprite = widget->get_child_widget(_gui_bitmap_widget, STRING_ID(global, image));
     if (sprite != 0)
     {
         int frame = -1;
@@ -295,7 +297,7 @@ extern "C" void gui_screen_in_progress_update_rank_widget(c_gui_widget *widget, 
             sprite->set_visible(false);
         }
     }
-    c_gui_widget *text_widget = widget->get_child_widget(_gui_text_widget, 0x29d);
+    c_gui_widget *text_widget = widget->get_child_widget(_gui_text_widget, STRING_ID(global, title));
     if (text_widget != 0)
     {
         text[0] = 0;

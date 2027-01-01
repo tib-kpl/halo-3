@@ -183,7 +183,6 @@ enum e_pregame_lobby_string_id
 class c_game_variant;
 class c_gui_roster_list_widget;
 
-// Shared lobby storage from the owning unit. March's method inventory attests
 // this base, which holds the countdown and widget visibility state.
 class __declspec(novtable) c_gui_screen_pregame_lobby : public c_gui_screen_widget
 {

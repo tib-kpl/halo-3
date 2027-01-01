@@ -13,6 +13,17 @@
 #include "simulation/simulation_entity_types.h"
 struct s_game_engine_state_data;
 
+enum e_simulation_oddball_update_flag
+{
+    _simulation_oddball_update_flag_spawn_timers_bit = 6,
+    _simulation_oddball_update_flag_spawn_positions_bit = 7,
+    _simulation_oddball_update_flag_reset_timers_bit = 8,
+    _simulation_oddball_update_flag_ownership_bit = 9,
+    k_simulation_oddball_update_flag_count = 10,
+    k_simulation_oddball_global_update_mask = 0x3f,
+    k_simulation_oddball_update_mask = 0x3c0
+};
+
 namespace
 {
 struct s_oddball_compare_state
@@ -38,19 +49,19 @@ long c_simulation_oddball_engine_globals_definition::update_minimum_required_bit
     update_flags = update_data->update_mask;
     minimum_bits = global_update_minimum_required_bits(update_data);
     minimum_bits = minimum_bits + 4;
-    if (((update_flags & 0x40) != 0) && (0x32 <= minimum_bits))
+    if (((update_flags & (1u << _simulation_oddball_update_flag_spawn_timers_bit)) != 0) && (0x32 <= minimum_bits))
     {
         minimum_bits = 0x32;
     }
-    if (((update_flags & 0x80) != 0) && (0xff <= minimum_bits))
+    if (((update_flags & (1u << _simulation_oddball_update_flag_spawn_positions_bit)) != 0) && (0xff <= minimum_bits))
     {
         minimum_bits = 0xff;
     }
-    if (((update_flags & 0x100) != 0) && (0x32 <= minimum_bits))
+    if (((update_flags & (1u << _simulation_oddball_update_flag_reset_timers_bit)) != 0) && (0x32 <= minimum_bits))
     {
         minimum_bits = 0x32;
     }
-    if (((update_flags & 0x200) != 0) && (0x46 <= minimum_bits))
+    if (((update_flags & (1u << _simulation_oddball_update_flag_ownership_bit)) != 0) && (0x46 <= minimum_bits))
     {
         minimum_bits = 0x46;
     }
@@ -78,13 +89,14 @@ bool c_simulation_oddball_engine_globals_definition::entity_update_encode(
 {
     const s_oddball_engine_state_data *state = (const s_oddball_engine_state_data *)state_data;
     bool result = false;
-    if (global_update_encode(update_mask & 63, written_update_mask, (const s_game_engine_state_data *)state, packet,
-                             maximum_bits + 4))
+    if (global_update_encode(update_mask & k_simulation_oddball_global_update_mask, written_update_mask,
+                             (const s_game_engine_state_data *)state, packet, maximum_bits + 4))
     {
         c_entity_update_encode_helper helper;
-        if (helper.make_room_for_update(packet, maximum_bits, 6, 4, update_mask & 0x3c0))
+        if (helper.make_room_for_update(packet, maximum_bits, _simulation_oddball_update_flag_spawn_timers_bit, 4,
+                                        update_mask & k_simulation_oddball_update_mask))
         {
-            if (helper.write_component_header(6, "spawn-timers-exist"))
+            if (helper.write_component_header(_simulation_oddball_update_flag_spawn_timers_bit, "spawn-timers-exist"))
             {
                 for (long i = 0; i < 5; ++i)
                 {
@@ -94,7 +106,8 @@ bool c_simulation_oddball_engine_globals_definition::entity_update_encode(
                 }
             }
             helper.finish_component();
-            if (helper.write_component_header(7, "spawn-positions-exist"))
+            if (helper.write_component_header(_simulation_oddball_update_flag_spawn_positions_bit,
+                                              "spawn-positions-exist"))
             {
                 for (long i = 0; i < 5; ++i)
                 {
@@ -107,7 +120,7 @@ bool c_simulation_oddball_engine_globals_definition::entity_update_encode(
                 }
             }
             helper.finish_component();
-            if (helper.write_component_header(8, "reset-timers-exist"))
+            if (helper.write_component_header(_simulation_oddball_update_flag_reset_timers_bit, "reset-timers-exist"))
             {
                 for (long i = 0; i < 5; ++i)
                 {
@@ -117,7 +130,7 @@ bool c_simulation_oddball_engine_globals_definition::entity_update_encode(
                 }
             }
             helper.finish_component();
-            if (helper.write_component_header(9, "ownership-exists"))
+            if (helper.write_component_header(_simulation_oddball_update_flag_ownership_bit, "ownership-exists"))
             {
                 for (long i = 0; i < 5; ++i)
                 {
@@ -151,7 +164,7 @@ bool c_simulation_oddball_engine_globals_definition::entity_update_decode(bool, 
             else
                 state->spawn_timers[i] = 0;
         }
-        flags = local | 64;
+        flags = local | (1u << _simulation_oddball_update_flag_spawn_timers_bit);
     }
     else
     {
@@ -166,7 +179,7 @@ bool c_simulation_oddball_engine_globals_definition::entity_update_decode(bool, 
             else
                 state->spawn_positions[i] = *global_origin3d;
         }
-        flags |= 128;
+        flags |= (1u << _simulation_oddball_update_flag_spawn_positions_bit);
     }
     if (stream->read_bool("reset-timers-exist"))
     {
@@ -177,7 +190,7 @@ bool c_simulation_oddball_engine_globals_definition::entity_update_decode(bool, 
             else
                 state->reset_timers[i] = 0;
         }
-        flags |= 256;
+        flags |= (1u << _simulation_oddball_update_flag_reset_timers_bit);
     }
     if (stream->read_bool("ownership-exists"))
     {
@@ -186,7 +199,7 @@ bool c_simulation_oddball_engine_globals_definition::entity_update_decode(bool, 
             state->owner_player_indices[i] = (short)(stream->read_integer("owner-player-absolute-index", 5) - 1);
             state->ball_seconds[i] = (char)stream->read_integer("ball-seconds", 7);
         }
-        flags |= 512;
+        flags |= (1u << _simulation_oddball_update_flag_ownership_bit);
     }
     {
         bool result = valid && flags != 0;

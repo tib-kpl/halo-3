@@ -1,6 +1,22 @@
 #ifndef AI_ACTOR_LOOKING_H
 #define AI_ACTOR_LOOKING_H
 
+enum e_actor_look_mode
+{
+    _actor_look_mode_none = 0,
+    _actor_look_mode_idle = 1,
+    _actor_look_mode_target = 2,
+    _actor_look_mode_movement = 3,
+    _actor_look_mode_forced = 4
+};
+
+enum e_actor_aim_mode
+{
+    _actor_aim_mode_none = 0,
+    _actor_aim_mode_default = 1,
+    _actor_aim_mode_explicit = 2
+};
+
 void actor_look_affect_movement(long actor_index);
 bool aiming_at_target(long actor_index);
 void actor_look_update(long actor_index);

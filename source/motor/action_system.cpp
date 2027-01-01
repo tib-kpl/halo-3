@@ -254,10 +254,10 @@ extern "C" void unit_handle_message_from_weapon(long unit_index, long weapon_ind
 {
     switch (message)
     {
-    case 1:
-    case 2:
-    case 3:
-    case 4:
+    case _unit_message_fire_1:
+    case _unit_message_fire_2:
+    case _unit_message_misfire_1:
+    case _unit_message_misfire_2:
     {
         unit_datum *unit = (unit_datum *)object_get(unit_index);
         if (parameter == 0)

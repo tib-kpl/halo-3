@@ -9,7 +9,6 @@
 
 struct real_decibel;
 
-// March 360cache_debug:runtime_platform.obj names this type and global;
 // its enumerators are not recoverable, so the list stays empty.
 enum e_runtime_platform_type
 {

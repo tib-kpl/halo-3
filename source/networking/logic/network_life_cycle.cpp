@@ -162,7 +162,6 @@ __forceinline bool c_network_session_parameter_session_mode::request_change(e_ne
 }
 
 #pragma optimize("t", on)
-/* natural 0x8b8a0: no March name or pairing is available; the squad-session twin of network_life_cycle_in_group_session. */
 extern "C" bool network_life_cycle_try_and_get_squad_session(c_network_session **session)
 {
     bool result = false;

@@ -21,7 +21,7 @@ struct s_atom_definition
 // Per-atom-type side table parallel to g_atom_definitions.
 struct s_atom_info
 {
-    long pad0; // never read by cl_engine.obj; March 360cache_debug has no name for it
+    long pad0;
     long slot_index;
     unsigned char swarm_allowed;
 };

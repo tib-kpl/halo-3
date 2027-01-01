@@ -15,7 +15,24 @@ struct sound_class_ducker
 
 // One sound class of the sound classes tag ('sncl', sound_classes::classes; 0x98 bytes).
 // Gain, ducker and transmission fields are read by the sound manager.
-// March: sound_class_definition::is_deterministic() const (828a1d28) is inline.
+
+enum e_sound_class_flags
+{
+    _sound_class_plays_during_pause_bit = 0,
+    _sound_class_dry_stereo_mix_bit,
+    _sound_class_no_object_obstruction_bit,
+    _sound_class_use_center_speaker_unspatialized_bit,
+    _sound_class_send_mono_to_lfe_bit,
+    _sound_class_deterministic_bit,
+    _sound_class_use_huge_transmission_bit,
+    _sound_class_always_use_speakers_bit,
+    _sound_class_dont_strip_from_mainmenu_bit,
+    _sound_class_ignore_stereo_headroom_bit,
+    _sound_class_loop_fade_out_linear_bit,
+    _sound_class_stop_when_object_dies_bit,
+    _sound_class_ignores_master_gain_bit,
+    k_number_of_sound_class_flags
+};
 
 struct sound_class_definition
 {
@@ -68,11 +85,11 @@ struct sound_class_definition
     float reverb_rate;
     float reserved94;
 
-    __forceinline bool loop_fade_out_linear() const { return (flags & (1 << 10)) != 0; }
+    __forceinline bool loop_fade_out_linear() const { return (flags & (1 << _sound_class_loop_fade_out_linear_bit)) != 0; }
 
     __forceinline bool is_deterministic() const
     {
-        unsigned char result = (flags >> 5) & 1;
+        unsigned char result = (flags >> _sound_class_deterministic_bit) & 1;
         return result;
     }
 };

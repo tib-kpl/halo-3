@@ -5,6 +5,37 @@
 #include "tag_files/tag_types.h"
 
 // AI dialogue (adlg) tag layouts.
+enum e_ai_dialogue_danger_level
+{
+    _ai_dialogue_danger_none = 0,
+    _ai_dialogue_danger_broadly_facing = 1,
+    _ai_dialogue_danger_shooting_near = 2,
+    _ai_dialogue_danger_shooting_at = 3,
+    _ai_dialogue_danger_extremely_close = 4,
+    _ai_dialogue_danger_shield_damage = 5,
+    _ai_dialogue_danger_extended_shield_damage = 6,
+    _ai_dialogue_danger_body_damage = 7,
+    _ai_dialogue_danger_extended_body_damage = 8
+};
+
+enum e_dialogue_reply_speaker_type
+{
+    _dialogue_reply_speaker_nearby_non_enemy = 0,
+    _dialogue_reply_speaker_nearby_enemy = 1,
+    _dialogue_reply_speaker_other_unit = 2,
+    _dialogue_reply_speaker_joint_member = 3,
+    _dialogue_reply_speaker_nearby_non_enemy_same_type = 4,
+    _dialogue_reply_speaker_squad_leader = 5,
+    _dialogue_reply_speaker_nearby_non_enemy_delayed = 6
+};
+
+enum e_vocalization_sound_source
+{
+    _vocalization_sound_source_none = 0,
+    _vocalization_sound_source_speaker = 1,
+    _vocalization_sound_source_listener = 2
+};
+
 struct s_involuntary_vocalization
 {
     short vocalization_index;

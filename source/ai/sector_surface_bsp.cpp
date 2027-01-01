@@ -55,9 +55,13 @@ long sector_bsp2d_traverse(const pathfinding_data *data, const collision_bsp *bs
 
 long recursive_traverse_sector_bsp2d_node(const pathfinding_data *data, long node_index, const real_point2d *point)
 {
-    if (node_index != -1 && (node_index & FLAG(31)) != 0)
+    enum
     {
-        long bsp2d_node_index = node_index & ~FLAG(31);
+        _bsp2d_node_internal_flag_bit = 31
+    };
+    if (node_index != -1 && (node_index & FLAG(_bsp2d_node_internal_flag_bit)) != 0)
+    {
+        long bsp2d_node_index = node_index & ~FLAG(_bsp2d_node_internal_flag_bit);
         if (bsp2d_node_index >= 0 && bsp2d_node_index < data->bsp2d_nodes.count)
         {
             const sector_bsp2d_node *node =

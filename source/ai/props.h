@@ -4,6 +4,14 @@
 #include "ai/clump_importance_types.h"
 #include "ai/prop_stimulus_types.h"
 
+enum e_prop_perceive_type
+{
+    _prop_perceive_none = 0,
+    _prop_perceive_damage = 1,
+    _prop_perceive_visual = 2,
+    _prop_perceive_sound = 3
+};
+
 extern e_clump_importance g_stimulus_clump_importance[];
 
 struct actor_position_data;

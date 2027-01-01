@@ -14,7 +14,6 @@ public:
     virtual phys_bool should_remove_terminal(unsigned int id, const unsigned int *properties);
     virtual void add_terminal_remove_signal(int x);
 };
-// March 0x8353c688 constructs the OBB machine before the modification state.
 class phys_bvh_modify_vm : public phys_bvh_obb_vm
 {
 public:

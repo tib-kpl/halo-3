@@ -4,7 +4,7 @@
   <name>Halo 3</name>
   <summary>Native 64-bit PC port of Halo 3 (Xbox 360)</summary>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>LicenseRef-proprietary</project_license>
+  <project_license>LicenseRef-MIT-Amended</project_license>
   <launchable type="desktop-id">io.github.summers_aaron.Halo3.desktop</launchable>
   <description>
     <p>

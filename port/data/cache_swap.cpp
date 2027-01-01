@@ -697,7 +697,7 @@ static int lookup_resource_slice_target(const s_swap_ctx *ctx, const uint8_t *fi
 }
 
 /*
- * Swaps a c_function_definition blob (tu/blamlibxbox/function_definitions.cpp):
+ * Swaps a c_function_definition blob (source/math/function_definitions.cpp):
  *   0x00..0x03: u8 type, u8 flags, u8 constant/color_count, u8 pad (preserved)
  *   0x04..0x1f: 7 x u32 (colors[4] or lower/upper, excluded_lower, excluded_upper, compact_data_size)
  *   0x20..    : compact_data ((flags & 1) ? 2 : 1 compact function blocks)
@@ -1078,7 +1078,7 @@ static uint32_t swap_mopp_code_sequence(s_swap_ctx *ctx, uint8_t *blob, uint32_t
 
 /*
  * Swaps serialized hkMoppCode headers inside s_physics_model_definition::mopp_codes
- * (tu/blamlibxbox/physics_model_definitions.cpp:513-522, 601-615).
+ * (source/physics/physics_model_definitions.cpp:513-522, 601-615).
  * Host fields of `phmo_def` are already in host LE when called.
  */
 static void swap_phmo_mopp_data(s_swap_ctx *ctx, uint8_t *phmo_def) {
@@ -1322,7 +1322,7 @@ extern "C" void PORT_MS_ABI port_cache_swap_header(void *header_0x3000) {
     swap32_n(h + 0x46c, 16);  /* section_address_to_offsets[4] + sections[4] + trailing_fields[4] */
     /*
      * The tag resource file header that follows trailing_fields (s_cache_file_tag_resource_file_header,
-     * tu/blamlibxbox/cache_file_tag_resource_runtime.cpp; the page table occupies trailing_fields + 0x28..0x2328): a
+     * source/cache/cache_file_tag_resource_runtime.cpp; the page table occupies trailing_fields + 0x28..0x2328): a
      * map reads it from the header of each shared map it streams from (game_state_xenon_try_and_get_data). Fixed
      * size, so the conversion stays an involution; zone_count is a byte.
      */

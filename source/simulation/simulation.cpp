@@ -1,4 +1,5 @@
 #include "tag_files/files.h"
+#include "objects/object_types.h"
 #include "simulation/simulation_watcher_types.h"
 #include "saved_games/saved_film_work_types.h"
 #include "cseries/crt_xdk.h"
@@ -106,7 +107,7 @@ struct s_world_update_queue;
 
 __declspec(thread) s_data_array *g_simulation_gamestate_entity_data;
 
-bool simulation_starting_up(void)
+bool game_in_progress(void)
 {
     bool result = false;
     game_globals_storage *game_globals = tls_game_globals();
@@ -120,33 +121,34 @@ bool simulation_aborted()
     return g_simulation_globals.initialized && g_simulation_globals.aborted;
 }
 
-extern "C" bool simulation_is_pending_start(void)
+extern "C" bool simulation_starting_up(void)
 {
     bool result = false;
     if (g_simulation_globals.initialized && !g_simulation_globals.aborted &&
-        g_simulation_globals.world->m_world_type != 0)
-        result = g_simulation_globals.world->m_world_state != 4;
+        g_simulation_globals.world->m_world_type != _simulation_world_type_none)
+        result = g_simulation_globals.world->m_world_state != _simulation_world_state_active;
     return result;
 }
 
-static __forceinline bool game_step_a(void)
+static __forceinline bool simulation_game_world_active(void)
 {
-    return simulation_starting_up() && tls_game_globals()->active_structure_bsp_mask != 0;
+    return game_in_progress() && tls_game_globals()->active_structure_bsp_mask != 0;
 }
-static __forceinline bool game_step_b(void)
+static __forceinline bool simulation_game_not_aborted(void)
 {
-    return game_step_a() && !g_simulation_globals.aborted;
+    return simulation_game_world_active() && !g_simulation_globals.aborted;
 }
-static __forceinline bool game_step_c(void)
+static __forceinline bool simulation_ready_to_step(void)
 {
-    return game_step_b() && !g_simulation_globals.film_update_pending;
+    return simulation_game_not_aborted() && !g_simulation_globals.film_update_pending;
 }
 bool simulation_in_progress(void)
 {
     bool result = false;
     if (g_simulation_globals.initialized)
-        result = game_step_c() && g_simulation_globals.world->m_world_type != 0 &&
-                 g_simulation_globals.world->m_world_state == 4;
+        result = simulation_ready_to_step() &&
+                 g_simulation_globals.world->m_world_type != _simulation_world_type_none &&
+                 g_simulation_globals.world->m_world_state == _simulation_world_state_active;
     return result;
 }
 
@@ -245,11 +247,11 @@ static __forceinline void simulation_gamestate_entities_dispose()
         g_simulation_gamestate_entity_data = 0;
 }
 } // namespace
-static __forceinline bool simulation_world_type_is_client(long type)
+static __forceinline bool simulation_world_type_is_authority(long type)
 {
     return type != 4 && type != 6 && type != 8;
 }
-static __forceinline bool simulation_world_type_is_networked(long type)
+static __forceinline bool simulation_world_type_is_playback(long type)
 {
     return type == 2 || type == 5 || type == 6;
 }
@@ -526,7 +528,7 @@ void simulation_initialize_for_new_map(void)
         g_simulation_globals.film_update_pending = false;
         g_simulation_globals.shutdown_requested = false;
         simulation_film_start_recording();
-        if (game_simulation::game_is_distributed() && !game_is_cooperative())
+        if (game_simulation::game_is_distributed() && !game_is_playback())
             distributed_world = (c_simulation_distributed_world *)network_shared_memory_globals.distributed_world;
         c_simulation_world *world = (c_simulation_world *)g_simulation_globals.world;
         c_simulation_watcher *watcher = (c_simulation_watcher *)g_simulation_globals.watcher;
@@ -678,7 +680,7 @@ void simulation_add_view_to_world(int view_type, const unsigned char *machine_id
     }
 }
 
-extern "C" bool simulation_get_machine_bandwidth_events(const s_machine_identifier *machine)
+extern "C" bool simulation_get_machine_active_in_game(const s_machine_identifier *machine)
 {
     bool active = false;
     if (g_simulation_globals.initialized)
@@ -703,7 +705,7 @@ extern "C" bool simulation_get_machine_bandwidth_events(const s_machine_identifi
         active = true;
     return active;
 }
-extern "C" unsigned long simulation_player_left_game(const c_simulation_world *w)
+extern "C" unsigned long simulation_world_get_acknowledged_player_mask(const c_simulation_world *w)
 {
     unsigned long mask = 0;
     const c_simulation_world *world = (const c_simulation_world *)w;
@@ -767,7 +769,7 @@ void simulation_initialize_for_saved_game(long flags)
         else
         {
             simulation_dispose_from_old_map();
-            if (game_simulation::game_is_distributed() && !game_is_cooperative())
+            if (game_simulation::game_is_distributed() && !game_is_playback())
             {
                 simulation_game_engine_detach_from_simulation();
                 simulation_objects_detach_from_simulation();
@@ -778,49 +780,49 @@ void simulation_initialize_for_saved_game(long flags)
     }
     switch (((c_simulation_world *)g_simulation_globals.world)->m_world_type)
     {
-    case 3:
+    case _simulation_world_type_synchronous_authority:
         game_simulation_set(_game_simulation_synchronous_server);
         break;
-    case 4:
+    case _simulation_world_type_synchronous_client:
         game_simulation_set(_game_simulation_synchronous_client);
         break;
-    case 7:
+    case _simulation_world_type_distributed_authority:
         game_simulation_set(_game_simulation_distributed_server);
         break;
-    case 8:
+    case _simulation_world_type_distributed_client:
         game_simulation_set(_game_simulation_distributed_client);
         break;
-    case 1:
+    case _simulation_world_type_local:
         game_simulation_set(_game_simulation_local);
         break;
-    case 0:
+    case _simulation_world_type_none:
         game_simulation_set(_game_simulation_none);
         break;
-    case 2:
-    case 5:
-    case 6:
+    case _simulation_world_type_local_playback:
+    case _simulation_world_type_synchronous_playback_authority:
+    case _simulation_world_type_synchronous_playback_client:
         break;
     default:
         __assume(0);
     }
     switch (((c_simulation_world *)g_simulation_globals.world)->m_world_type)
     {
-    case 0:
-    case 1:
-    case 3:
-    case 4:
-    case 7:
-    case 8:
-        tls_game_globals()->options.game_playback = 0;
+    case _simulation_world_type_none:
+    case _simulation_world_type_local:
+    case _simulation_world_type_synchronous_authority:
+    case _simulation_world_type_synchronous_client:
+    case _simulation_world_type_distributed_authority:
+    case _simulation_world_type_distributed_client:
+        tls_game_globals()->options.game_playback = _game_playback_none;
         break;
-    case 2:
-        tls_game_globals()->options.game_playback = 1;
+    case _simulation_world_type_local_playback:
+        tls_game_globals()->options.game_playback = _game_playback_local;
         break;
-    case 5:
-        tls_game_globals()->options.game_playback = 2;
+    case _simulation_world_type_synchronous_playback_authority:
+        tls_game_globals()->options.game_playback = _game_playback_network_server;
         break;
-    case 6:
-        tls_game_globals()->options.game_playback = 3;
+    case _simulation_world_type_synchronous_playback_client:
+        tls_game_globals()->options.game_playback = _game_playback_network_client;
         break;
     default:
         __assume(0);
@@ -829,8 +831,8 @@ void simulation_initialize_for_saved_game(long flags)
     ((c_simulation_watcher *)g_simulation_globals.watcher)->handle_new_gamestate(flags);
     ((c_simulation_world *)g_simulation_globals.world)
         ->recreate_players((e_game_simulation_type)simulation_game_simulation_type_get());
-    if (game_is_cooperative())
-        players_remap_cooperative_users(1);
+    if (game_is_playback())
+        players_remap_playback_users(1);
     g_simulation_globals.loading_saved_game = false;
 }
 
@@ -863,7 +865,7 @@ extern "C" unsigned char simulation_film_read_updates(long maximum_updates, long
             memset(&update, 0, sizeof(update));
             memset(&metadata, 0, sizeof(metadata));
             metadata.async_buffer_position = size;
-            metadata.flags |= 4;
+            metadata.flags |= FLAG(_simulation_update_metadata_flag_film_update_bit);
             metadata.film_storage_used = g_saved_film_timer_globals.film.get_storage_used();
             c_saved_film *film = &g_saved_film_timer_globals.film;
             if (film->read_simulation_update(&film_update, &update))
@@ -904,10 +906,24 @@ extern "C" unsigned char simulation_film_read_updates(long maximum_updates, long
     return success;
 }
 
+#if defined(HALO3_64BIT)
+#include "cseries/cseries.h"
+extern "C" void port_write_error(const char *text);
+#endif
+
 void simulation_abort_immediate(e_simulation_abort_reason reason)
 {
     if (simulation_world_exists(g_simulation_globals.world) && !g_simulation_globals.aborted)
     {
+#if defined(HALO3_64BIT)
+        char buf[160];
+        c_simulation_world *w_log = (c_simulation_world *)g_simulation_globals.world;
+        csnzprintf(buf, sizeof(buf),
+                   "port: simulation_abort_immediate: reason=%d out_of_sync=%d det_fail=%d next_update=%ld\n",
+                   (int)reason, (int)w_log->m_out_of_sync, (int)w_log->m_out_of_sync_determinism_failure,
+                   w_log->next_update_number);
+        port_write_error(buf);
+#endif
         g_simulation_globals.aborted = true;
         g_simulation_globals.abort_reason = reason;
         g_simulation_globals.abort_time = network_time_get();
@@ -1090,23 +1106,31 @@ bool simulation_compute_connection_rating(long index, const s_simulation_connect
     {
         valid = true;
     }
-    for (unsigned long metric = 0; metric < 4; ++metric)
+    enum e_simulation_connection_rating_metric
+    {
+        _simulation_connection_rating_metric_rtt_msec = 0,
+        _simulation_connection_rating_metric_packet_loss = 1,
+        _simulation_connection_rating_metric_bandwidth_kbps = 2,
+        _simulation_connection_rating_metric_quality = 3,
+        k_simulation_connection_rating_metric_count = 4
+    };
+    for (unsigned long metric = 0; metric < k_simulation_connection_rating_metric_count; ++metric)
     {
         const s_simulation_range *range = &g_network_configuration.ranges[metric];
         float measured;
         switch (metric)
         {
-        case 0:
+        case _simulation_connection_rating_metric_rtt_msec:
             measured = (float)statistics->metrics[0];
             break;
-        case 1:
+        case _simulation_connection_rating_metric_packet_loss:
             measured = (float)statistics->metrics[1] * 0.1f;
             break;
-        case 2:
+        case _simulation_connection_rating_metric_bandwidth_kbps:
             measured = (float)statistics->metrics[2] * 0.1f;
             measured *= 1024.0f;
             break;
-        case 3:
+        case _simulation_connection_rating_metric_quality:
             measured = (float)statistics->metrics[3];
             break;
         default:
@@ -1131,9 +1155,9 @@ extern "C" void simulation_record_snippet_marker(long *p0, long *p1)
         valid = true;
     if (!valid)
         return;
-    if (game_globals->options.game_mode != 2)
+    if (game_globals->options.game_mode != _game_mode_multiplayer)
         return;
-    if (!game_is_cooperative())
+    if (!game_is_playback())
         return;
     if (saved_film_snippet_find_last_recorded_marker(g_saved_film_work_globals.markers) != -1)
     {
@@ -1152,10 +1176,14 @@ extern "C" void simulation_record_snippet_marker(long *p0, long *p1)
 
 static __forceinline bool simulation_async_usable()
 {
+    enum
+    {
+        k_thread_crash_state_crashed = 1
+    };
     bool result;
     switch (g_thread_crashed[3].peek())
     {
-    case 1:
+    case k_thread_crash_state_crashed:
         result = false;
         break;
     default:
@@ -1172,7 +1200,7 @@ extern "C" void simulation_write_snippet_snapshot(bool force)
     bool valid = false;
     if (game_globals && game_globals->game_in_progress && !game_globals->initializing && game_globals->map_active)
         valid = true;
-    if (!valid || game_globals->options.game_mode != 2)
+    if (!valid || game_globals->options.game_mode != _game_mode_multiplayer)
         return;
     bool due =
         g_simulation_globals.world->next_update_number % 300 == 0 && !g_saved_film_work_globals.recording_pending;
@@ -1182,7 +1210,7 @@ extern "C" void simulation_write_snippet_snapshot(bool force)
     long tick = g_saved_film_playback_tick.value;
     if (tick > 0)
         tick++;
-    bool cooperative = game_is_cooperative();
+    bool cooperative = game_is_playback();
     if (cooperative)
     {
         long found = -1;
@@ -1257,12 +1285,12 @@ static __forceinline void simulation_describe_status(char *buffer, long length)
 
 void simulation_update(void)
 {
-    if (g_simulation_globals.initialized && g_simulation_globals.aborted && simulation_starting_up() &&
-        tls_game_globals()->options.game_mode == 3)
+    if (g_simulation_globals.initialized && g_simulation_globals.aborted && game_in_progress() &&
+        tls_game_globals()->options.game_mode == _game_mode_mainmenu)
         main_menu_update_launch_options();
     if (g_simulation_globals.initialized && g_simulation_globals.film_update_pending)
         g_simulation_globals.film_update_pending = saved_film_is_update_pending();
-    if (g_simulation_globals.initialized && !g_simulation_globals.aborted && simulation_starting_up())
+    if (g_simulation_globals.initialized && !g_simulation_globals.aborted && game_in_progress())
     {
         if (g_simulation_globals.fatal_error)
             simulation_abort_immediate(_simulation_abort_reason_fatal_error);
@@ -1272,7 +1300,7 @@ void simulation_update(void)
         if (!g_simulation_globals.aborted)
         {
             long world_type = ((c_simulation_world *)g_simulation_globals.world)->m_world_type;
-            if (simulation_world_type_is_networked(world_type) && g_saved_film_timer_globals.request_pending)
+            if (simulation_world_type_is_playback(world_type) && g_saved_film_timer_globals.request_pending)
                 simulation_abort_immediate(_simulation_abort_reason_film_request_pending);
         }
         if (!g_simulation_globals.aborted && !g_simulation_globals.film_update_pending)
@@ -1292,7 +1320,7 @@ void simulation_update(void)
         if (!g_simulation_globals.aborted && !g_simulation_globals.film_update_pending)
         {
             long world_type = ((c_simulation_world *)g_simulation_globals.world)->m_world_type;
-            if (simulation_world_type_is_networked(world_type) && simulation_world_type_is_client(world_type) &&
+            if (simulation_world_type_is_playback(world_type) && simulation_world_type_is_authority(world_type) &&
                 ((c_simulation_world *)g_simulation_globals.world)->m_time_running &&
                 ((c_simulation_world *)g_simulation_globals.world)->m_world_state == 4 &&
                 !g_simulation_globals.world->is_out_of_sync())
@@ -1342,7 +1370,7 @@ void simulation_update(void)
                 }
             }
         }
-        if (simulation_is_pending_start())
+        if (simulation_starting_up())
             simulation_describe_status(g_simulation_globals.describe_buffer, 256);
     }
     if (g_simulation_globals.initialized && g_simulation_globals.aborted && g_simulation_globals.recording_film)
@@ -1353,7 +1381,7 @@ void simulation_update(void)
     if (g_simulation_globals.initialized && g_simulation_globals.aborted)
     {
         long world_type = ((c_simulation_world *)g_simulation_globals.world)->m_world_type;
-        if (world_type != 0 && simulation_world_type_is_networked(world_type) &&
+        if (world_type != 0 && simulation_world_type_is_playback(world_type) &&
             g_saved_film_timer_globals.film.get_mode() == 0)
             saved_film_dispose();
     }
@@ -1376,7 +1404,7 @@ void simulation_apply_before_game(const struct simulation_update *update)
         if (update->actor_valid_mask & (1 << actor_index))
         {
             long unit_index = unit_indices[actor_index];
-            if (object_try_and_get_and_verify_type(unit_index, 0x1003))
+            if (object_try_and_get_and_verify_type(unit_index, _object_mask_unit))
                 unit_control(unit_index, &update->actor_controls[actor_index]);
         }
     }
@@ -1397,21 +1425,21 @@ void simulation_apply_before_game(const struct simulation_update *update)
     {
         if ((((unsigned short)update->flags) & 1) == 0)
         {
-            if (!game_is_cooperative())
+            if (!game_is_playback())
                 lock_token = tag_resources_lock_game();
         }
         c_simulation_world::apply_simulation_queue(simulation);
         if ((((unsigned short)update->flags) & 1) == 0)
         {
             objects_purge_deleted_objects();
-            if (!game_is_cooperative())
+            if (!game_is_playback())
                 tag_resources_unlock_game(lock_token);
         }
     }
     if ((_rotl(((unsigned short)update->flags), 31) & 1) != 0)
     {
         c_simulation_world *world = (c_simulation_world *)g_simulation_globals.world;
-        if (!simulation_world_type_is_client(world->m_world_type))
+        if (!simulation_world_type_is_authority(world->m_world_type))
         {
             if (!world->m_gamestate_received)
             {
@@ -1435,11 +1463,11 @@ extern "C" void simulation_apply_update_to_film(struct simulation_update *update
                                                 s_simulation_update_metadata *metadata)
 {
     simulation_record_snippet_marker(reinterpret_cast<long *>(update), reinterpret_cast<long *>(metadata));
-    if (simulation_apply_game_in_progress() && game_is_cooperative())
+    if (simulation_apply_game_in_progress() && game_is_playback())
     {
         _InterlockedExchange(&g_saved_film_playback_tick.value, metadata->film_storage_used);
         saved_film_set_replay_metadata(update->camera_valid_mask, &update->film_replay_metadata);
-        if (game_is_film_playback_active())
+        if (game_is_playback_authority())
             saved_film_update_playback_speed(metadata->film_storage_used);
         if (saved_film_is_recording() && !simulation_film_retrieve_updates(update, metadata) &&
             !g_saved_film_timer_globals.request_pending)
@@ -1471,7 +1499,7 @@ bool simulation_update_player_netdebug_data(long player_index, s_simulation_play
             if (machine_index != -1)
             {
                 c_simulation_world *world = (c_simulation_world *)g_simulation_globals.world;
-                if (simulation_world_type_is_client(world->m_world_type))
+                if (simulation_world_type_is_authority(world->m_world_type))
                 {
                     if (machine_index == world->m_local_machine_index)
                     {
@@ -1526,25 +1554,35 @@ bool simulation_film_retrieve_updates(const struct simulation_update *update, s_
 {
     bool success = false;
     long tick = g_saved_film_playback_tick.value;
+    enum e_saved_film_snippet_recording_state
+    {
+        _saved_film_snippet_recording_state_none = 0,
+        _saved_film_snippet_recording_state_starting_record = 1,
+        _saved_film_snippet_recording_state_waiting_for_first_tick = 2,
+        _saved_film_snippet_recording_state_recording = 3,
+        _saved_film_snippet_recording_state_recorded = 4,
+        _saved_film_snippet_recording_state_starting_preview = 5,
+        _saved_film_snippet_recording_state_previewing = 6
+    };
     switch (g_saved_film_recording_globals.state)
     {
-    case 0:
+    case _saved_film_snippet_recording_state_none:
         success = true;
         break;
-    case 1:
-    case 5:
+    case _saved_film_snippet_recording_state_starting_record:
+    case _saved_film_snippet_recording_state_starting_preview:
         break;
-    case 4:
+    case _saved_film_snippet_recording_state_recorded:
         if (g_saved_film_timer_globals.playback_speed == 0.0f)
             success = true;
         break;
-    case 2:
+    case _saved_film_snippet_recording_state_waiting_for_first_tick:
         if (tick == g_saved_film_recording_globals.first_tick)
         {
             saved_film_snippet_set_cameras_from_states(g_saved_film_recording_globals.camera_states);
-            g_saved_film_recording_globals.state = 3;
+            g_saved_film_recording_globals.state = _saved_film_snippet_recording_state_recording;
         }
-    case 3:
+    case _saved_film_snippet_recording_state_recording:
     {
         unsigned long bytes_written = 0;
         union
@@ -1573,13 +1611,13 @@ bool simulation_film_retrieve_updates(const struct simulation_update *update, s_
         }
         break;
     }
-    case 6:
+    case _saved_film_snippet_recording_state_previewing:
         if (tick >= 0 && tick <= g_saved_film_recording_globals.last_tick)
         {
             if (tick == g_saved_film_recording_globals.last_tick)
             {
                 saved_film_set_playback_rate(0.0f, 1);
-                g_saved_film_recording_globals.state = 4;
+                g_saved_film_recording_globals.state = _saved_film_snippet_recording_state_recorded;
                 success = true;
             }
             else
@@ -1614,7 +1652,7 @@ static __forceinline c_simulation_world *simulation_build_update_get_world()
 {
     return (c_simulation_world *)g_simulation_globals.world;
 }
-static __forceinline bool simulation_world_type_is_playback(long type)
+static __forceinline bool simulation_world_type_is_distributed(long type)
 {
     return type == 7 || type == 8;
 }
@@ -1642,8 +1680,8 @@ extern "C" void simulation_build_game_update(bool in_progress, struct simulation
     simulation_write_snippet_snapshot(recording);
     simulation_build_update_get_world()->build_update(in_progress, update, metadata);
     long world_type = simulation_build_update_get_world()->m_world_type;
-    if ((!simulation_world_type_is_client(world_type) || simulation_world_type_is_networked(world_type)) &&
-        (!simulation_world_type_is_playback(world_type) || simulation_world_type_is_networked(world_type)) &&
+    if ((!simulation_world_type_is_authority(world_type) || simulation_world_type_is_playback(world_type)) &&
+        (!simulation_world_type_is_distributed(world_type) || simulation_world_type_is_playback(world_type)) &&
         !simulation_build_update_get_world()->is_out_of_sync())
     {
         bool determinism_failure = false;
@@ -1673,7 +1711,20 @@ extern "C" void simulation_build_game_update(bool in_progress, struct simulation
             }
         }
         if (determinism_failure)
+        {
+#if defined(HALO3_64BIT)
+            const game_time_globals_definition *const ts = (const game_time_globals_definition *)game_time_globals;
+            const unsigned long *const rs = (const unsigned long *)tls_random_seed();
+            char buf[220];
+            csnzprintf(buf, sizeof(buf),
+                       "port: simulation determinism mismatch: upd=%ld(exp %ld) time=%ld(exp %lu) rand=0x%08lx(exp 0x%08lx)\n",
+                       update->update_number, simulation_build_update_get_world()->next_update_number,
+                       update->verify_game_time, (unsigned long)ts->time, (unsigned long)update->verify_random,
+                       (unsigned long)*rs);
+            port_write_error(buf);
+#endif
             simulation_world_set_out_of_sync(simulation_build_update_get_world(), true);
+        }
     }
     simulation_apply_update_to_film(update, metadata);
 }

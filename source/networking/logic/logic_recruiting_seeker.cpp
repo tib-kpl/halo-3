@@ -35,13 +35,39 @@ class c_matchmaking_quality;
 #include "interface/controller_types.h"
 #include "networking/online/online_session_search_types.h"
 #include "networking/network_configuration.h"
-// The flag names are not attested (March's map gives only the type, c_flags<e_recruiting_seeker_flags, unsigned char, 6>).
 
 #include "networking/logic/logic_recruiting_seeker_types.h"
 
 #include "networking/network_time_access.h"
 static_assert(sizeof(s_recruiting_session_search) == 0x2e0, "recruiting_search_size");
 static_assert(offsetof(s_recruiting_session_search, online_query) == 0xb8, "recruiting_search_query_offset");
+
+enum e_recruiting_search_query_flags
+{
+    _recruiting_search_query_filter_language_bit = 0,
+    _recruiting_search_query_filter_gamer_zone_bit = 1,
+    _recruiting_search_query_filter_session_property_bit = 2,
+    _recruiting_search_query_filter_mode_custom_bit = 3,
+    _recruiting_search_query_filter_mode_campaign_bit = 4,
+    _recruiting_search_query_filter_mode_forge_bit = 5,
+    _recruiting_search_query_filter_mode_theater_bit = 6,
+    _recruiting_search_query_filter_activity_0_bit = 7,
+    _recruiting_search_query_filter_activity_1_bit = 8,
+    _recruiting_search_query_filter_activity_2_bit = 9,
+    _recruiting_search_query_filter_style_0_bit = 10,
+    _recruiting_search_query_filter_style_1_bit = 11,
+    _recruiting_search_query_filter_style_2_bit = 12,
+    _recruiting_search_query_filter_category_0_bit = 13,
+    _recruiting_search_query_filter_category_1_bit = 14,
+    _recruiting_search_query_filter_category_2_bit = 15,
+    _recruiting_search_query_filter_category_3_bit = 16,
+    _recruiting_search_query_filter_category_4_bit = 17,
+    _recruiting_search_query_filter_category_5_bit = 18,
+    _recruiting_search_query_filter_category_6_bit = 19,
+    _recruiting_search_query_filter_category_7_bit = 20,
+    _recruiting_search_query_filter_category_8_bit = 21,
+    _recruiting_search_query_filter_category_9_bit = 22
+};
 
 struct s_recruiting_search_name_status
 {
@@ -55,13 +81,13 @@ bool c_recruiting_seeker::search_begin(e_controller_index controller_index, long
     initialize();
     controller = controller_index;
     start_time = network_time_get();
-    flags.set(_recruiting_seeker_flag_bit1, false);
+    flags.set(_recruiting_seeker_strict_filter_bit, false);
     playlist = playlist_index;
     if (!((c_session_tracker *)&session_tracker_globals)->allocate_storage(1, 2, quality))
-        flags.set(_recruiting_seeker_flag_bit5, true);
+        flags.set(_recruiting_seeker_allocation_failed_bit, true);
     else
-        flags.set(_recruiting_seeker_flag_bit0, true);
-    return flags.test(_recruiting_seeker_flag_bit0);
+        flags.set(_recruiting_seeker_searching_bit, true);
+    return flags.test(_recruiting_seeker_searching_bit);
 }
 
 void c_recruiting_seeker::update_session_search()
@@ -69,11 +95,12 @@ void c_recruiting_seeker::update_session_search()
     long session_count;
     long session_index;
     s_network_session_tracker_session_status status;
-    if (!flags.test(_recruiting_seeker_flag_bit2) && !flags.test(_recruiting_seeker_flag_bit4))
+    if (!flags.test(_recruiting_seeker_online_search_in_progress_bit) &&
+        !flags.test(_recruiting_seeker_online_search_results_being_tracked_bit))
         update_online_session_search_initiate();
-    if (flags.test(_recruiting_seeker_flag_bit2))
+    if (flags.test(_recruiting_seeker_online_search_in_progress_bit))
         update_online_session_search();
-    if (flags.test(_recruiting_seeker_flag_bit4))
+    if (flags.test(_recruiting_seeker_online_search_results_being_tracked_bit))
     {
         session_count = session_tracker_globals.count;
         for (session_index = 0; session_index < session_count; ++session_index)
@@ -171,7 +198,7 @@ void c_recruiting_seeker::update_online_session_search()
         }
         else
         {
-            flags.set(_recruiting_seeker_flag_bit4, true);
+            flags.set(_recruiting_seeker_online_search_results_being_tracked_bit, true);
             m_searches[m_current_session_search_index].stats.count = results.count;
             m_searches[m_current_session_search_index].stats.finish = network_time_get();
             time = network_time_get();
@@ -211,7 +238,7 @@ void c_recruiting_seeker::update_online_session_search()
     if (failed)
         mark_current_session_search_query_failed();
     if (cleanup)
-        flags.set(_recruiting_seeker_flag_bit2, false);
+        flags.set(_recruiting_seeker_online_search_in_progress_bit, false);
 }
 
 static __forceinline long logic_recruiting_seeker_session_count()
@@ -248,20 +275,20 @@ void c_recruiting_seeker::update_tracked_session_statistics()
             ->get_session_status(index, (s_network_session_tracker_session_status *)&status);
         switch (status.status)
         {
-        case 1:
+        case _session_tracker_session_status_uncontacted:
             stats->c1++;
             break;
-        case 2:
+        case _session_tracker_session_status_contacting:
             stats->c2++;
             break;
-        case 3:
+        case _session_tracker_session_status_contacted:
             stats->c3++;
             break;
-        case 5:
+        case _session_tracker_session_status_unsuitable:
             stats->c4++;
             stats->by_a[status.unsuitable_reason]++;
             break;
-        case 4:
+        case _session_tracker_session_status_suitable:
             stats->c5++;
             stats->by_b[status.undesirable_reason]++;
             break;
@@ -270,7 +297,7 @@ void c_recruiting_seeker::update_tracked_session_statistics()
         }
     }
     if (stats->c4 + stats->c5 == session_count)
-        flags.set(_recruiting_seeker_flag_bit4, false);
+        flags.set(_recruiting_seeker_online_search_results_being_tracked_bit, false);
 }
 
 static __forceinline long get_gamer_zone(long controller_index)
@@ -289,7 +316,7 @@ void c_recruiting_seeker::update_online_session_search_initiate()
     s_recruiting_session_search *current;
     if (m_current_session_search_index != -1)
     {
-        if (flags.get_unsafe() & 8)
+        if (flags.test(_recruiting_seeker_query_failed_bit))
         {
             long time = m_searches[m_current_session_search_index].stats.failure_time;
             if ((long)network_time_get() - time > g_network_configuration.search_stage_timeout)
@@ -320,7 +347,7 @@ void c_recruiting_seeker::update_online_session_search_initiate()
     if (advance)
     {
         d++;
-        flags.set_unsafe(flags.get_unsafe() & ~8);
+        flags.set(_recruiting_seeker_query_failed_bit, false);
         ((c_session_tracker *)&session_tracker_globals)->clear();
         g = m_contacted_count + g;
         if (repeat)
@@ -342,7 +369,7 @@ void c_recruiting_seeker::update_online_session_search_initiate()
             return;
         }
         m_searches[m_current_session_search_index].stats.start = (long)network_time_get();
-        flags.set_unsafe(flags.get_unsafe() | 4);
+        flags.set(_recruiting_seeker_online_search_in_progress_bit, true);
     }
 }
 
@@ -351,7 +378,7 @@ void c_recruiting_seeker::mark_current_session_search_query_failed()
     m_failure_count++;
     m_searches[m_current_session_search_index].stats.failures++;
     m_searches[m_current_session_search_index].stats.failure_time = network_time_get();
-    flags.set(_recruiting_seeker_flag_bit3, true);
+    flags.set(_recruiting_seeker_query_failed_bit, true);
 }
 
 void c_recruiting_seeker::build_online_query_from_query(const s_recruiting_session_search_query *search_query,
@@ -371,13 +398,13 @@ void c_recruiting_seeker::build_online_query_from_query(const s_recruiting_sessi
     parameters->context_count++;
 
     long value = -1;
-    if (query->flags & (1 << 3))
+    if (TEST_BIT(query->flags, _recruiting_search_query_filter_mode_custom_bit))
         value = 56;
-    else if (query->flags & (1 << 4))
+    else if (TEST_BIT(query->flags, _recruiting_search_query_filter_mode_campaign_bit))
         value = 55;
-    else if (query->flags & (1 << 5))
+    else if (TEST_BIT(query->flags, _recruiting_search_query_filter_mode_forge_bit))
         value = 57;
-    else if (query->flags & (1 << 6))
+    else if (TEST_BIT(query->flags, _recruiting_search_query_filter_mode_theater_bit))
         value = 58;
     if (value != -1)
     {
@@ -386,11 +413,11 @@ void c_recruiting_seeker::build_online_query_from_query(const s_recruiting_sessi
         parameters->context_count++;
     }
     value = -1;
-    if (query->flags & (1 << 7))
+    if (TEST_BIT(query->flags, _recruiting_search_query_filter_activity_0_bit))
         value = 5;
-    else if (query->flags & (1 << 8))
+    else if (TEST_BIT(query->flags, _recruiting_search_query_filter_activity_1_bit))
         value = 6;
-    else if (query->flags & (1 << 9))
+    else if (TEST_BIT(query->flags, _recruiting_search_query_filter_activity_2_bit))
         value = 7;
     if (value != -1)
     {
@@ -399,11 +426,11 @@ void c_recruiting_seeker::build_online_query_from_query(const s_recruiting_sessi
         parameters->context_count++;
     }
     value = -1;
-    if (query->flags & (1 << 10))
+    if (TEST_BIT(query->flags, _recruiting_search_query_filter_style_0_bit))
         value = 8;
-    else if (query->flags & (1 << 11))
+    else if (TEST_BIT(query->flags, _recruiting_search_query_filter_style_1_bit))
         value = 9;
-    else if (query->flags & (1 << 12))
+    else if (TEST_BIT(query->flags, _recruiting_search_query_filter_style_2_bit))
         value = 10;
     if (value != -1)
     {
@@ -412,25 +439,25 @@ void c_recruiting_seeker::build_online_query_from_query(const s_recruiting_sessi
         parameters->context_count++;
     }
     value = -1;
-    if (query->flags & (1 << 13))
+    if (TEST_BIT(query->flags, _recruiting_search_query_filter_category_0_bit))
         value = 12;
-    else if (query->flags & (1 << 14))
+    else if (TEST_BIT(query->flags, _recruiting_search_query_filter_category_1_bit))
         value = 13;
-    else if (query->flags & (1 << 15))
+    else if (TEST_BIT(query->flags, _recruiting_search_query_filter_category_2_bit))
         value = 14;
-    else if (query->flags & (1 << 16))
+    else if (TEST_BIT(query->flags, _recruiting_search_query_filter_category_3_bit))
         value = 15;
-    else if (query->flags & (1 << 17))
+    else if (TEST_BIT(query->flags, _recruiting_search_query_filter_category_4_bit))
         value = 16;
-    else if (query->flags & (1 << 18))
+    else if (TEST_BIT(query->flags, _recruiting_search_query_filter_category_5_bit))
         value = 17;
-    else if (query->flags & (1 << 19))
+    else if (TEST_BIT(query->flags, _recruiting_search_query_filter_category_6_bit))
         value = 18;
-    else if (query->flags & (1 << 20))
+    else if (TEST_BIT(query->flags, _recruiting_search_query_filter_category_7_bit))
         value = 19;
-    else if (query->flags & (1 << 21))
+    else if (TEST_BIT(query->flags, _recruiting_search_query_filter_category_8_bit))
         value = 20;
-    else if (query->flags & (1 << 22))
+    else if (TEST_BIT(query->flags, _recruiting_search_query_filter_category_9_bit))
         value = 21;
     if (value != -1)
     {
@@ -440,7 +467,7 @@ void c_recruiting_seeker::build_online_query_from_query(const s_recruiting_sessi
     }
 
     parameters->property_count = 0;
-    if (query->flags & (1 << 0))
+    if (TEST_BIT(query->flags, _recruiting_search_query_filter_language_bit))
     {
         parameters->properties[parameters->property_count].id = 0;
         c_enum<e_online_data_type, unsigned char, 0, 255> *__restrict type =
@@ -449,7 +476,7 @@ void c_recruiting_seeker::build_online_query_from_query(const s_recruiting_sessi
         parameters->properties[parameters->property_count].value = get_current_language();
         parameters->property_count++;
     }
-    if (query->flags & (1 << 1))
+    if (TEST_BIT(query->flags, _recruiting_search_query_filter_gamer_zone_bit))
     {
         long gamer_zone = MIN(MAX(get_gamer_zone(MIN(MAX(query->controller_index, 0), 3)), 0), 4);
         parameters->properties[parameters->property_count].id = 1;
@@ -457,7 +484,7 @@ void c_recruiting_seeker::build_online_query_from_query(const s_recruiting_sessi
         parameters->properties[parameters->property_count].value = gamer_zone;
         parameters->property_count++;
     }
-    if (query->flags & (1 << 2))
+    if (TEST_BIT(query->flags, _recruiting_search_query_filter_session_property_bit))
     {
         parameters->properties[parameters->property_count].id = 32;
         parameters->properties[parameters->property_count].type = online_constant_get_property_data_type(32);

@@ -21,7 +21,7 @@ struct phys_collision_input;
 struct phys_toi_event;
 
 // A contact manager that only reports contact points to the collision listeners and adds no constraint
-// (tu/hkdynamics/hkReportContactMgr.cpp).
+// (third_party/havok/hkdynamics/hkReportContactMgr.cpp).
 class phys_report_contact_manager : public phys_dynamics_contact_manager
 {
 public:

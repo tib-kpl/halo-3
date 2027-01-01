@@ -65,7 +65,6 @@ static_assert(sizeof(phys_simplex_manifold) == 68, "phys_simplex_manifold_size")
 
 struct phys_simplex_manifold_work
 {
-    // March 0x83567cc8/0x83567cf8: packed manifold vertex offsets are byte offsets.
     __forceinline const phys_vec4 &get_vertex_a(unsigned int vertex_id_x16) const
     {
         return *phys_add_byte_offset_const(&m_vertices[0], vertex_id_x16 * (sizeof(phys_hull_vertex) >> 4));

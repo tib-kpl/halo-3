@@ -24,12 +24,16 @@ void *port_gpu_thread_start(void (*entry)(void *parameter), void *parameter);
 void port_gpu_thread_join(void *thread);
 /* Lower only the calling background worker thread's OS priority so it does not preempt game/render threads. */
 void port_gpu_thread_set_low_priority(void);
+/* Set a short OS thread name (up to 15 chars on Linux/Android) for profilers and crash traces. */
+void port_gpu_thread_set_name(const char *name);
 /* Logical processors available to the process (at least 1). */
 unsigned int port_gpu_cpu_count(void);
 /* The calling thread's CPU time so far, in milliseconds (HALO3_FRAME_TRACE: the draw thread's CPU time a frame, which
  * other processes on the host do not inflate); negative where the host has no such clock fine enough (Windows:
  * GetThreadTimes counts in scheduler quanta). */
 double port_gpu_thread_cpu_ms(void);
+/* Monotonic wall-clock time in nanoseconds (CLOCK_MONOTONIC on Linux/Android; 0 on hosts without it). */
+unsigned long long port_gpu_monotonic_ns(void);
 
 #ifdef __cplusplus
 }

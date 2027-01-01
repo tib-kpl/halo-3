@@ -14,9 +14,7 @@
 
 struct s_data_array;
 
-// "hs runtime globals" (8 bytes). Field roles from March hs_runtime_initialized (+0), hs_runtime_require_gc (+1)
-// and hs_runtime_require_object_list_gc (+2); hs_runtime.cpp clears +3 while global initializers run and keeps the
-// executing thread at +4.
+// HaloScript runtime flags and currently executing thread index.
 struct hs_runtime_globals
 {
     bool initialized;

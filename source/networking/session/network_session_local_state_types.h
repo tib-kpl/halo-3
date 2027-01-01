@@ -9,9 +9,7 @@
 enum e_transport_platform;
 enum e_peer_reestablish_state;
 
-// m_local_state_data: the data of the session's local state, one member per state that has any (March asserts name
 // the members: "m_local_state_data.peer_joining.join_nonce", "...peer_join_abort.join_usable_address",
-// "host_handoff.host_leaving", "host_reestablish.reestablish_host_leaving"). Field sources: the March 2007 bodies of
 // change_local_state_* / idle_* and the bodies in
 // network_session_state.cpp and network_session.cpp. Type names are not attested.
 struct s_network_session_state_peer_creating // state 1
@@ -24,26 +22,26 @@ struct s_network_session_state_peer_creating // state 1
 
 struct s_network_session_state_peer_joining // state 2
 {
-    long observer_channel_index; // March: observer_channel_secure_connection_established(owner, this)
-    s_transport_secure_address join_address; // (March: change_local_state_peer_joining's parameter names)
-    transport_address join_usable_address; // March assert
+    long observer_channel_index;
+    s_transport_secure_address join_address;
+    transport_address join_usable_address;
     bool use_join_nonce; // peer-connect (join_nonce) instead of a join request
-    unsigned __int64 join_nonce; // March assert
-    s_network_session_join_request join_request; // March assert ".join_request.join_nonce"
+    unsigned __int64 join_nonce;
+    s_network_session_join_request join_request;
     unsigned long join_start_timestamp; // network_time_get() in change_local_state_peer_joining
     unsigned long join_holding_in_queue_timestamp; // NONE; set by host_connection_refused(holding_in_queue); idle times
     //       out from it instead of 0x8c0; no request is sent while set
-    unsigned long join_secure_connection_timestamp; // March assert; set once the secure connection is up
+    unsigned long join_secure_connection_timestamp;
     long join_request_count; // incremented for each request sent
     unsigned long join_request_timestamp; // last request sent
 };
 
-struct s_network_session_state_peer_join_abort // state 3 (March memset 120)
+struct s_network_session_state_peer_join_abort
 {
     s_transport_secure_address join_address; // copied from peer_joining.join_address
-    transport_address join_usable_address; // March assert
+    transport_address join_usable_address;
     s_transport_secure_address local_address; // transport_secure_address_get_safe()
-    unsigned __int64 join_nonce; // March assert; use_join_nonce ? join_nonce : join_request.join_nonce
+    unsigned __int64 join_nonce;
     unsigned long join_start_timestamp; // peer_joining.join_start_timestamp
     unsigned long join_abort_start_timestamp; // network_time_get() (idle_peer_join_abort's timeout base)
     unsigned long join_abort_request_timestamp; // last abort sent (check_to_send_peer_join_abort)

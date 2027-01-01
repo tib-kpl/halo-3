@@ -8,14 +8,17 @@
 #include "ai/sector_ref.h"
 #include "animations/animation_id.h"
 
-// March vehicle_reset: c_flags_no_init<e_vehicle_flags, unsigned short, 10>.
 enum e_vehicle_flags
 {
     _vehicle_hover_bit = 2,
     _vehicle_flag_3 = 3,
     _vehicle_alien_scout_trick = 3,
     _guardian_vehicle_boost = 4,
-    _vehicle_alien_scout_boost = 4
+    _vehicle_alien_scout_boost = 4,
+    _vehicle_boost_bit = 4,
+    _vehicle_auto_turret_active_bit = 7,
+    _vehicle_auto_turret_tracking_bit = 8,
+    _vehicle_auto_turret_lost_target_bit = 9
 };
 
 struct _vehicle_datum

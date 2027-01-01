@@ -10,7 +10,7 @@
 
 static_assert(sizeof(s_xenos_d3d_vertex_element) == 12, "D3DVERTEXELEMENT9 is 12 bytes");
 
-// The tables below are tu/graphicslibxbox/rasterizer_resource_definitions.cpp's, token for token (D3DDECLTYPE_X ->
+// The tables below are source/rasterizer/rasterizer_resource_definitions.cpp's, token for token (D3DDECLTYPE_X ->
 // k_xenos_decltype_x, D3DDECLUSAGE_X -> k_xenos_declusage_x, D3DDECLMETHOD_DEFAULT -> 0); only the inner array
 // bound is smaller than the game's 64.
 
@@ -503,7 +503,7 @@ extern "C" int xenos_vertex_declaration_build(uint32_t vertex_type, uint32_t lig
         return 0;
     }
     // s_decorator_vertex (hlsl_vertex_types.fx): "instance data (stream 1)". The Xbox fetches it by index in the
-    // shader; the DX11 shaders read it as instanced vertex input.
+    // shader; the v2 Performance shaders read it as instanced vertex input.
     if (vertex_type == k_shader_pack_vertex_decorator)
         out->instance_stream_mask = 1u << 1;
     return 1;
@@ -575,7 +575,7 @@ extern "C" uint32_t xenos_vertex_input_build(const s_xenos_vertex_declaration *d
                 if (candidate.usage == usage && candidate.usage_index == usage_index)
                     element = &candidate;
             }
-            // s_decorator_vertex's instance data (stream 1, advancing per instance): the DX11 decorators.hlsl reads it as
+            // s_decorator_vertex's instance data (stream 1, advancing per instance): the v2 Performance decorators.hlsl reads it as
             // TEXCOORD1 / 2 / 3; the D3D declaration (and the Xbox shader's vfetch) names it POSITION1 / NORMAL1 / COLOR1
             if (element == 0 && (declaration->instance_stream_mask & (1u << 1)) != 0 &&
                 usage == k_xenos_declusage_texcoord && usage_index >= 1 && usage_index <= 3) {

@@ -6,6 +6,27 @@
 #include "math/matrix_math_types.h"
 #include "camera/observer_depth_of_field_types.h"
 
+enum e_observer_command_flags
+{
+    _observer_command_valid_bit = 0,
+    _observer_command_cut_bit = 3,
+    _observer_command_ignore_collision_bit = 4,
+    _observer_command_update_ignore_objects_bit = 5,
+    _observer_command_use_cached_ignore_objects_bit = 6,
+    _observer_command_paused_bit = 7,
+    _observer_command_use_focus_matrix_bit = 8,
+    _observer_command_focus_offset_in_view_space_bit = 9,
+    _observer_command_has_parent_position_bit = 10,
+    _observer_command_custom_fov_bit = 11,
+    _observer_command_smooth_collision_bit = 12,
+    _observer_command_has_physics_pill_bit = 13,
+};
+
+enum e_observer_parameter_flags
+{
+    _observer_parameter_flag_snap_bit = 1
+};
+
 struct s_observer_command
 {
     unsigned long flags;

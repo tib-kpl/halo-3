@@ -24,7 +24,6 @@
 
 class c_message;
 
-// The debug builds do not supply a name for this forwarding entry point.
 extern "C" void start_menu_pane_screen_widget_handle_controller_input(c_start_menu_pane_screen_widget *screen,
                                                                       const c_controller_input_message *message)
 {
@@ -137,7 +136,7 @@ bool c_start_menu_pane_screen_widget::handle_list_item_chosen(const c_controller
     {
         long unused = -1;
         long element = item->get_element_handle();
-        if (data->get_string_id_value(element, 0x29c, &unused))
+        if (data->get_string_id_value(element, STRING_ID(global, name), &unused))
         {
             long name = -1;
             if (data->get_string_id_value(element, STRING_ID(gui, target), &name) && name != -1 && name != 0)

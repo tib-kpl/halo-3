@@ -81,6 +81,7 @@ typedef struct {
     int  profile_count;
     int  profile_from_cli;
     int  skip_launcher;
+    int  shift_reopens;
     int  original_shaders;
     int  original_shaders_from_cli;
     int  custom_shader_pack;
@@ -128,6 +129,7 @@ typedef struct {
     int             original_compile_job;
     int             ready_to_play;
     int             dlc_loaded;
+    int             has_performance, has_xbox_shaders;
     int             prewarming;
     int             launch_after_ui;
     int             has_error;
@@ -893,6 +895,13 @@ static int managed_pack_current(void) {
     return 1;
 }
 
+// Validate shader files when setup changes, outside the paint loop.
+static void refresh_setup_assets(void) {
+    g_ui.dlc_loaded = check_odst_dlc_installed();
+    g_ui.has_performance = !g_cfg.custom_shader_pack && bundled_performance_pack(NULL, 0);
+    g_ui.has_xbox_shaders = !g_cfg.custom_shader_pack && managed_pack_current();
+}
+
 static int check_setup_ready(char *reason, size_t reason_cap) {
     if (reason && reason_cap) reason[0] = 0;
     if (g_cfg.iso_path[0]) {
@@ -1542,7 +1551,10 @@ static void ft_init(void) {
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
         "/usr/share/fonts/TTF/DejaVuSans.ttf",
-        "fonts/D-DIN.ttf", "fonts/halo3.otf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/google-noto/NotoSans-Regular.ttf",
+        "fonts/halo3.otf",
     };
     for (size_t i = 0; i < sizeof(fonts) / sizeof(fonts[0]); i++) {
         const char *path = fonts[i];
@@ -1937,7 +1949,7 @@ static void dbus_append_iso_filters(DBusMessageIter *dict) {
 typedef void (*PumpExposeFn)(void *ctx);
 
 // Returns: 1 = picked a path, 0 = user cancelled, -1 = portal unavailable (try fallback)
-static int pick_via_portal(Window xwin, int pick_dir, char *out_path, size_t out_cap,
+static int pick_via_portal(Window xwin, int pick_dir, const char *title, char *out_path, size_t out_cap,
                            PumpExposeFn pump, void *pump_ctx) {
     if (!dbus_load()) return -1;
 
@@ -1993,9 +2005,6 @@ static int pick_via_portal(Window xwin, int pick_dir, char *out_path, size_t out
     char parent_str[64] = "";
     if (xwin) snprintf(parent_str, sizeof(parent_str), "x11:%lx", (unsigned long)xwin);
     const char *parent_ptr = parent_str;
-    const char *title = pick_dir
-        ? "Select extracted Halo 3 disc folder (containing default.xex)"
-        : "Select your retail Halo 3 Xbox 360 .ISO";
 
     DBusMessageIter iter, dict;
     g_dbus.dbus_message_iter_init_append(msg, &iter);
@@ -2122,25 +2131,29 @@ static int run_picker_cmd(const char *const argv[], char *out, size_t cap) {
     return 0;
 }
 
-static int pick_path_native(Window xwin, int pick_dir, char *out, size_t cap,
+static int pick_path_native(Window xwin, int button, char *out, size_t cap,
                             PumpExposeFn pump, void *pump_ctx) {
     out[0] = 0;
-    int r = pick_via_portal(xwin, pick_dir, out, cap, pump, pump_ctx);
+    int pick_dir = button == BTN_FOLDER;
+    const char *title = pick_dir ? "Select extracted Halo 3 disc folder (containing default.xex)" :
+                        button == BTN_ODST ? "Select Halo 3: ODST Disc 2 (Halo 3: Mythic) ISO" :
+                        "Select your retail Halo 3 Xbox 360 ISO";
+    int r = pick_via_portal(xwin, pick_dir, title, out, cap, pump, pump_ctx);
     if (r >= 0) return r;
 
     const char *home = getenv("HOME");
     if (!home || !home[0]) home = "/";
     if (pick_dir) {
-        const char *kd[] = { "kdialog", "--title", "Select extracted Halo 3 disc folder", "--getexistingdirectory", home, NULL };
+        const char *kd[] = { "kdialog", "--title", title, "--getexistingdirectory", home, NULL };
         r = run_picker_cmd(kd, out, cap);
         if (r >= 0) return r;
-        const char *zn[] = { "zenity", "--file-selection", "--directory", "--title=Select extracted Halo 3 disc folder", NULL };
+        const char *zn[] = { "zenity", "--file-selection", "--directory", "--title", title, NULL };
         return run_picker_cmd(zn, out, cap);
     } else {
-        const char *kd[] = { "kdialog", "--title", "Select your retail Halo 3 Xbox 360 ISO", "--getopenfilename", home, "*.iso *.ISO|Xbox 360 ISO", NULL };
+        const char *kd[] = { "kdialog", "--title", title, "--getopenfilename", home, "*.iso *.ISO|Xbox 360 ISO", NULL };
         r = run_picker_cmd(kd, out, cap);
         if (r >= 0) return r;
-        const char *zn[] = { "zenity", "--file-selection", "--title=Select your retail Halo 3 Xbox 360 ISO",
+        const char *zn[] = { "zenity", "--file-selection", "--title", title,
                              "--file-filter=Xbox 360 ISO (*.iso) | *.iso *.ISO", "--file-filter=All files | *", NULL };
         return run_picker_cmd(zn, out, cap);
     }
@@ -2527,17 +2540,31 @@ static void xgui_layout_buttons(XGui *g) {
             add_button(g, BTN_ISO, ui_primary, "Select Halo 3 ISO", 1, 1);
             add_button(g, BTN_FOLDER, ui_folder, "Choose extracted folder", 0, 1);
         }
+        add_button(g, BTN_ODST, ui_odst, g_ui.dlc_loaded ? "Change ODST Disc 2 ISO (DLC installed)" :
+                   "Add DLC maps from ODST Disc 2 ISO", 0, 1);
     }
     int rebuild = idle && g_cfg.original_shaders && !g_cfg.custom_shader_pack &&
                   !g_cfg.iso_path[0] && is_valid_disc_dir(g_cfg.disc_path);
-    if (rebuild) add_button(g, BTN_REBUILD, ui_rebuild, "Rebuild shaders", 0, 1);
-    add_button(g, BTN_ODST, rebuild ? ui_odst_narrow : ui_odst, "Add ODST Disc 2 (MP) ISO", 0, idle);
+    add_button(g, BTN_REBUILD, ui_rebuild, "Rebuild Shaders", 0, rebuild);
     add_button(g, BTN_DATA, ui_data, "Open data folder", 0, 1);
 }
 
-static void draw_centered(Surface *s, UiRect r, const char *text, int size, uint32_t color) {
-    int x = r.x + (r.w - text_width_px(s, text, size)) / 2;
-    surf_draw_text(s, x, r.y + (r.h - size) / 2 + 1, size, color, text, r.w);
+static void surf_label(Surface *s, UiRect r, int size, uint32_t color, const char *text, enum UiTextAlign align)
+{
+    int x = r.x;
+    if (align != UI_LEFT) {
+        int gap = r.w - text_width_px(s, text, size);
+        if (gap > 0) x += align == UI_RIGHT ? gap : gap / 2;
+    }
+    if (size == UI_FONT_TITLE) {
+        for (; *text; ++text) {
+            char glyph[] = {*text, 0};
+            surf_draw_text(s, x, r.y + (r.h - size) / 2, size, color, glyph, 0);
+            x += text_width_px(s, glyph, size) + UI_TITLE_SPACING;
+        }
+    } else {
+        surf_draw_text(s, x, r.y + (r.h - size) / 2 + 1, size, color, text, r.w);
+    }
 }
 
 // A round-ended stroke at device resolution for the two small control glyphs.
@@ -2588,13 +2615,8 @@ static void xgui_render(XGui *g) {
     if (probing) return;
     xgui_layout_buttons(g);
     memcpy(s->px, g->backdrop, (size_t)s->w * s->h * sizeof(*s->px));
-    draw_centered(s, (UiRect){25, 22, 48, 48}, "H3", 18, COL_TEXT);
-    int tx = 88;
-    for (const char *c = "HALO 3"; *c; ++c) {
-        char glyph[] = {*c, 0};
-        surf_draw_text(s, tx, 32, 28, COL_TEXT, glyph, 0);
-        tx += text_width_px(s, glyph, 28) + 3;
-    }
+    surf_label(s, (UiRect){25, 22, 48, 48}, 18, COL_TEXT, "H3", UI_CENTER);
+    surf_label(s, ui_text_title, UI_FONT_TITLE, COL_TEXT, "HALO 3", UI_LEFT);
     format_version_pill(g->version, sizeof(g->version), g->can_switch_version);
     int vw = text_width_px(s, g->version, 13);
     if (vw > 460) vw = 460;
@@ -2654,30 +2676,33 @@ static void xgui_render(XGui *g) {
     pthread_mutex_unlock(&g_ui.lock);
     if (pct > 100) pct = 100;
     int busy = g_ui.busy;
-    int width = g_ui.error_only_mode ? 712 : 382;
-    int heading = text_width_px(s, stage, 25) > width ? 19 : 25;
-    surf_draw_text(s, 44, 109, heading, err ? COL_ERR : COL_TEXT, stage, width);
+    UiRect heading = ui_text_stage, details = ui_text_detail;
+    if (g_ui.error_only_mode) heading.w = details.w = 712;
+    int size = text_width_px(s, stage, UI_FONT_STAGE) > heading.w ? UI_FONT_SECTION : UI_FONT_STAGE;
+    surf_label(s, heading, size, err ? COL_ERR : COL_TEXT, stage, UI_LEFT);
     int lines = g_ui.error_only_mode ? 5 : busy ? 4 : err ? 3 : 2;
-    surf_draw_wrapped(s, 44, 144, width, lines, err ? 13 : 15, COL_TEXT_DIM, detail);
+    surf_draw_wrapped(s, details.x, details.y + 1, details.w, lines, err ? UI_FONT_SMALL : UI_FONT_BODY, COL_TEXT_DIM, detail);
     if (busy) {
-        surf_round_rect(s, 44, 256, 382, 8, 4, COL_BAR_BG, COL_LINE);
-        if (pct > 0)
-            paint_shape(s, (UiRect){44, 256, 382 * pct / 100, 8}, 4, 0x609bbc, COL_ACCENT, COL_ACCENT, 0);
+        UiRect bar = ui_progress_bar;
+        surf_round_rect(s, bar.x, bar.y, bar.w, bar.h, 4, COL_BAR_BG, COL_LINE);
+        if (pct > 0) {
+            bar.w = bar.w * pct / 100;
+            paint_shape(s, bar, 4, 0x609bbc, COL_ACCENT, COL_ACCENT, 0);
+        }
         char progress[16];
         snprintf(progress, sizeof(progress), "%d%%", pct);
-        surf_draw_text(s, 426 - text_width_px(s, progress, 14), 276, 14, COL_ACCENT, progress, 0);
+        surf_label(s, ui_text_percent, UI_FONT_BODY, COL_ACCENT, progress, UI_RIGHT);
     }
     if (!g_ui.error_only_mode) {
-        surf_draw_text(s, 480, 110, 21, COL_TEXT, "Player profile", 276);
-        surf_draw_text(s, 480, 144, 14, COL_TEXT_DIM, "Gamertag", 120);
-        surf_draw_text(s, 756 - text_width_px(s, "1–15 characters", 12), 146, 12,
-                       COL_TEXT_DIM, "1–15 characters", 130);
+        surf_label(s, ui_text_profile, UI_FONT_SECTION, COL_TEXT, "Player profile", UI_LEFT);
+        surf_label(s, ui_text_gamertag, UI_FONT_BODY, COL_TEXT_DIM, "Gamertag", UI_LEFT);
+        surf_label(s, ui_text_limit, UI_FONT_SMALL, COL_TEXT_DIM, "1–15 characters", UI_RIGHT);
         uint32_t edge = g->profile_err[0] ? COL_ERR : g->input_focused && !busy ? COL_ACCENT : COL_LINE;
         surf_round_rect(s, UI_INP_X, UI_INP_Y, UI_INP_W, UI_INP_H, 8, COL_BAR_BG, edge);
         const char *name = g_cfg.profile_name[0] ? g_cfg.profile_name : "Player 1";
-        surf_draw_text(s, UI_INP_X + 12, UI_INP_Y + 11, 15, busy ? COL_TEXT_DIS : COL_TEXT, name, UI_INP_W - 24);
+        surf_draw_text(s, UI_INP_X + 12, UI_INP_Y + 11, UI_FONT_BODY, busy ? COL_TEXT_DIS : COL_TEXT, name, UI_INP_W - 24);
         if (g->input_focused && !busy)
-            surf_round_rect(s, UI_INP_X + 13 + text_width_px(s, g_cfg.profile_name, 15), UI_INP_Y + 9,
+            surf_round_rect(s, UI_INP_X + 13 + text_width_px(s, g_cfg.profile_name, UI_FONT_BODY), UI_INP_Y + 9,
                             1, 18, 0, COL_ACCENT, COL_ACCENT);
 
         int drp_en = !busy && g_cfg.profile_count > 1;
@@ -2695,8 +2720,9 @@ static void xgui_render(XGui *g) {
             draw_stroke(s, UI_CHK_X + 4, UI_CHK_Y + 10, UI_CHK_X + 7, UI_CHK_Y + 13, COL_INK);
             draw_stroke(s, UI_CHK_X + 7, UI_CHK_Y + 13, UI_CHK_X + 14, UI_CHK_Y + 6, COL_INK);
         }
-        surf_draw_text(s, 508, UI_CHK_Y + 3, 15, busy ? COL_TEXT_DIS : COL_TEXT, "Skip launcher on startup", 248);
-        surf_draw_text(s, 508, UI_CHK_Y + 26, 13, COL_TEXT_DIM, "Run with --setup to reopen.", 248);
+        surf_label(s, ui_text_skip, UI_FONT_BODY, busy ? COL_TEXT_DIS : COL_TEXT, "Skip launcher on startup", UI_LEFT);
+        surf_label(s, ui_text_reopen, UI_FONT_SMALL, COL_TEXT_DIM,
+                   g_cfg.shift_reopens ? "Hold Shift on launch to reopen." : "Run with --setup to reopen.", UI_LEFT);
 
         int orig_en = !busy && !g_cfg.custom_shader_pack;
         uint32_t ocb = (g_cfg.original_shaders && !g_cfg.custom_shader_pack) ? COL_ACCENT : COL_BAR_BG;
@@ -2708,16 +2734,19 @@ static void xgui_render(XGui *g) {
         }
         const char *orig_sub = g_cfg.custom_shader_pack ? "Using custom shader pack." :
                                !g_cfg.original_shaders ? "Only select this if you're having shader problems." :
-                               managed_pack_current() ? "Installed. Toggle with F10 in-game." :
+                               g_ui.has_xbox_shaders ? "Installed. Toggle with F10 in-game." :
                                "Will compile from your Halo 3 disc.";
-        surf_draw_text(s, 508, UI_ORIG_CHK_Y + 3, 15, orig_en ? COL_TEXT : COL_TEXT_DIS, "Xbox 360 Shaders", 248);
-        surf_draw_wrapped(s, 508, UI_ORIG_CHK_Y + 25, 248, 2, 13, COL_TEXT_DIM, orig_sub);
+        surf_label(s, ui_text_shaders, UI_FONT_BODY, orig_en ? COL_TEXT : COL_TEXT_DIS, "Xbox 360 Shaders", UI_LEFT);
+        surf_draw_wrapped(s, ui_text_shader_hint.x, ui_text_shader_hint.y + 1, ui_text_shader_hint.w, 2, UI_FONT_SMALL, COL_TEXT_DIM, orig_sub);
 
-        surf_draw_text(s, 44, 390, 20, COL_TEXT, "DLC Map Packs", 382);
-        surf_draw_text(s, 44, 414, 13, COL_TEXT_DIM,
-                       g_ui.dlc_loaded ? "ODST Disc 2 (13 maps) installed" : "13 extra maps from Halo 3: ODST Disc 2", 382);
-        surf_draw_text(s, 480, 390, 20, COL_TEXT, "Data folder", 276);
-        surf_draw_text(s, 480, 414, 13, COL_TEXT_DIM, g->data_label, 276);
+        surf_label(s, ui_text_extra, UI_FONT_SECTION, COL_TEXT, "Shader Cache", UI_LEFT);
+        const char *shader_status = g_cfg.custom_shader_pack ? "Using custom Vulkan shader pack" :
+            !g_cfg.original_shaders && g_ui.has_performance ? "Using built-in Performance shaders" :
+            g_ui.has_xbox_shaders ? "Xbox 360 Shaders cached" :
+            g_cfg.original_shaders ? "Xbox 360 Shaders compile from disc" : "Bundled Performance shaders missing";
+        surf_label(s, ui_text_extra_detail, UI_FONT_SMALL, COL_TEXT_DIM, shader_status, UI_LEFT);
+        surf_label(s, ui_text_data, UI_FONT_SECTION, COL_TEXT, "Data folder", UI_LEFT);
+        surf_label(s, ui_text_path, UI_FONT_SMALL, COL_TEXT_DIM, g->data_label, UI_LEFT);
     }
 
     for (int i = 0; i < g->nbtns; ++i) {
@@ -2728,8 +2757,8 @@ static void xgui_render(XGui *g) {
                                    (down ? COL_BTN_DN : hot ? COL_BTN_HI : COL_BTN);
         uint32_t edge = b->primary ? bg : hot && b->enabled ? COL_ACCENT : COL_LINE;
         paint_shape(s, b->rect, 9, bg, bg, edge, 0);
-        draw_centered(s, b->rect, b->label, b->primary ? 16 : 14,
-                      !b->enabled ? COL_TEXT_DIS : b->primary ? COL_INK : COL_TEXT);
+        surf_label(s, b->rect, b->primary ? UI_FONT_ACTION : UI_FONT_BODY,
+                   !b->enabled ? COL_TEXT_DIS : b->primary ? COL_INK : COL_TEXT, b->label, UI_CENTER);
     }
 
     // Floating profile dropdown popup (drawn on top of card & buttons when open)
@@ -3147,7 +3176,7 @@ static int run_setup_gui(int auto_start, int error_only, const char *err_title, 
     if (!g.gc || !attach_ximage(&g)) goto cleanup;
 
     g_ui.error_only_mode = error_only;
-    g_ui.dlc_loaded = check_odst_dlc_installed();
+    if (!error_only) refresh_setup_assets();
     if (error_only) {
         ui_set_status(0, 1, err_title ? err_title : "Halo 3 - Error", err_msg ? err_msg : "");
     } else if (!g_ui.prewarming) {
@@ -3227,7 +3256,7 @@ static int run_setup_gui(int auto_start, int error_only, const char *err_title, 
                 save_launcher_prefs();
             }
             g_ui.original_compile_job = 0;
-            g_ui.dlc_loaded = check_odst_dlc_installed();
+            refresh_setup_assets();
             g_ui.ready_to_play = check_setup_ready(NULL, 0);
             refresh_disc_languages();
             need_draw = 1;
@@ -3705,7 +3734,7 @@ static int run_setup_gui(int auto_start, int error_only, const char *err_title, 
                         if (!commit_selected_profile(g.profile_err, sizeof(g.profile_err))) break;
                         g.profile_err[0] = 0;
                         char picked[PATH_CAP];
-                        int pr = pick_path_native(g.win, 0, picked, sizeof(picked), xgui_pump_expose, &g);
+                        int pr = pick_path_native(g.win, clicked, picked, sizeof(picked), xgui_pump_expose, &g);
                         if (pr == 1) {
                             if (is_odst_dlc_iso(picked)) {
                                 snprintf(g_cfg.odst_dlc_src, sizeof(g_cfg.odst_dlc_src), "%s", picked);
@@ -3725,7 +3754,7 @@ static int run_setup_gui(int auto_start, int error_only, const char *err_title, 
                         if (!commit_selected_profile(g.profile_err, sizeof(g.profile_err))) break;
                         g.profile_err[0] = 0;
                         char picked[PATH_CAP];
-                        int pr = pick_path_native(g.win, 1, picked, sizeof(picked), xgui_pump_expose, &g);
+                        int pr = pick_path_native(g.win, clicked, picked, sizeof(picked), xgui_pump_expose, &g);
                         if (pr == 1) {
                             if (is_odst_dlc_dir(picked)) {
                                 snprintf(g_cfg.odst_dlc_src, sizeof(g_cfg.odst_dlc_src), "%s", picked);
@@ -3750,7 +3779,7 @@ static int run_setup_gui(int auto_start, int error_only, const char *err_title, 
                         start_setup_worker();
                     } else if (clicked == BTN_ODST) {
                         char picked[PATH_CAP];
-                        int pr = pick_path_native(g.win, 0, picked, sizeof(picked), xgui_pump_expose, &g);
+                        int pr = pick_path_native(g.win, clicked, picked, sizeof(picked), xgui_pump_expose, &g);
                         if (pr == 1) {
                             snprintf(g_cfg.odst_dlc_src, sizeof(g_cfg.odst_dlc_src), "%s", picked);
                             g_ui.odst_only_job = 1;
@@ -4384,7 +4413,7 @@ int main(int argc, char **argv) {
     int force_x11 = ws_env && (strcmp(ws_env, "x11") == 0 || strcmp(ws_env, "xlib") == 0 ||
                                strcmp(ws_env, "X11") == 0 || strcmp(ws_env, "XLIB") == 0);
     int force_wayland = ws_env && (strcmp(ws_env, "wayland") == 0 || strcmp(ws_env, "WAYLAND") == 0);
-    int has_wayland = !force_x11 && wl_env && wl_env[0] != 0;
+    g_cfg.shift_reopens = force_x11 || !wl_env || !wl_env[0];
     int has_x11 = x11_env && x11_env[0] != 0;
     if (!g_cfg.headless && force_x11 && !has_x11) {
         show_fatal_error("Halo 3 - X11 Display Required",
@@ -4417,7 +4446,7 @@ int main(int argc, char **argv) {
     }
 
     int show_launcher = !ready || g_cfg.force_setup || g_cfg.odst_dlc_src[0] ||
-                        !g_cfg.skip_launcher || (!has_wayland && x11_shift_held());
+                        !g_cfg.skip_launcher || (g_cfg.shift_reopens && x11_shift_held());
 
     if (show_launcher) {
         int auto_start = 0;

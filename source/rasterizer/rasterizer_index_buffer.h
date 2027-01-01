@@ -1,10 +1,8 @@
 #ifndef RASTERIZER_RASTERIZER_INDEX_BUFFER_H
 #define RASTERIZER_RASTERIZER_INDEX_BUFFER_H
 
-// c_rasterizer_index_buffer: a D3D index buffer with its primitive type. The March 2007 build lists the methods
 // (create, rebuild, release, read_lock, write_lock, unlock, setup, get_index_count, delete_proc) but no assert names
 // a file, so this header's location is a guess. The field getters are written here; write_lock is out of line in
-// March (rasterizer_geometry.cpp) and has no body in the tree yet except decals.cpp's.
 
 #include "tag_files/tag_types.h"
 
@@ -35,7 +33,6 @@ public:
         m_index_count = (unsigned short)index_count;
     }
 
-    // March 82ca8f70: the index count occupies the halfword at +2.
     void rebuild(e_primitive_type primitive_type, long index_count, D3DIndexBuffer *buffer)
     {
         m_d3d_buffer = buffer;

@@ -836,22 +836,39 @@ void c_network_observer::stream_update()
         }
     }
 
+    enum e_stream_expansion_state
+    {
+        _stream_expansion_state_none = 0,
+        _stream_expansion_state_requiring_bandwidth = 1,
+        _stream_expansion_state_growing_all = 2,
+        _stream_expansion_state_growing_single = 3,
+        _stream_expansion_state_updating = 4
+    };
+    enum e_stream_probe_state
+    {
+        _stream_state_idle = 0,
+        _stream_state_probe_initiate = 1,
+        _stream_state_probing = 2,
+        _stream_state_settling = 3,
+        _stream_state_recovering = 4,
+        _stream_state_congested = 5
+    };
     switch (m_stream_expansion_state)
     {
-    case 0:
-        if (m_stream_state == 0 && expansion_state != 0)
+    case _stream_expansion_state_none:
+        if (m_stream_state == _stream_state_idle && expansion_state != _stream_expansion_state_none)
             m_stream_expansion_state = expansion_state;
         break;
-    case 1:
-        if (m_stream_state == 0)
+    case _stream_expansion_state_requiring_bandwidth:
+        if (m_stream_state == _stream_state_idle)
         {
-            if (expansion_state != 1)
+            if (expansion_state != _stream_expansion_state_requiring_bandwidth)
             {
                 m_stream_expansion_state = expansion_state;
             }
             else
             {
-                m_stream_state = 1;
+                m_stream_state = _stream_state_probe_initiate;
                 m_time_of_probe = -1;
                 streams_to_probe = streams_requiring_bandwidth_mask;
                 streams_probeable = streams_requiring_bandwidth_mask;
@@ -871,14 +888,14 @@ void c_network_observer::stream_update()
         overprobe_maximum_bps = m_configuration->stream_parameters[1].overprobe_maximum_bps;
         overprobe_percentage = m_configuration->stream_parameters[1].overprobe_percentage;
         break;
-    case 2:
-        if (m_stream_state == 5)
+    case _stream_expansion_state_growing_all:
+        if (m_stream_state == _stream_state_congested)
         {
-            m_stream_expansion_state = 3;
+            m_stream_expansion_state = _stream_expansion_state_growing_single;
         }
-        else if (m_stream_state == 0)
+        else if (m_stream_state == _stream_state_idle)
         {
-            if (expansion_state != 2)
+            if (expansion_state != _stream_expansion_state_growing_all)
             {
                 m_stream_expansion_state = expansion_state;
             }
@@ -887,7 +904,7 @@ void c_network_observer::stream_update()
                 m_time_of_probe = -1;
                 streams_to_probe = streams_wants_to_grow;
                 probe_all = true;
-                m_stream_state = 1;
+                m_stream_state = _stream_state_probe_initiate;
             }
         }
         growth_base_bps = m_configuration->stream_parameters[2].growth_base_bps;
@@ -903,10 +920,10 @@ void c_network_observer::stream_update()
         overprobe_maximum_bps = m_configuration->stream_parameters[2].overprobe_maximum_bps;
         overprobe_percentage = m_configuration->stream_parameters[2].overprobe_percentage;
         break;
-    case 3:
-        if (m_stream_state == 0)
+    case _stream_expansion_state_growing_single:
+        if (m_stream_state == _stream_state_idle)
         {
-            if (expansion_state != 3)
+            if (expansion_state != _stream_expansion_state_growing_single)
             {
                 m_stream_expansion_state = expansion_state;
             }
@@ -915,7 +932,7 @@ void c_network_observer::stream_update()
                 m_time_of_probe = -1;
                 streams_to_probe = streams_wants_to_grow;
                 probe_all = false;
-                m_stream_state = 1;
+                m_stream_state = _stream_state_probe_initiate;
             }
         }
         growth_base_bps = m_configuration->stream_parameters[3].growth_base_bps;
@@ -931,8 +948,8 @@ void c_network_observer::stream_update()
         overprobe_maximum_bps = m_configuration->stream_parameters[3].overprobe_maximum_bps;
         overprobe_percentage = m_configuration->stream_parameters[3].overprobe_percentage;
         break;
-    case 4:
-        if (m_stream_state == 0)
+    case _stream_expansion_state_updating:
+        if (m_stream_state == _stream_state_idle)
         {
             m_stream_expansion_state = network_observer_update_stream_bandwidth(
                 this, total_bandwidth_bps, stable_bandwidth_bps, streams_unstable == 0 && stream_count > 0,
@@ -944,7 +961,7 @@ void c_network_observer::stream_update()
 
     switch (m_stream_state)
     {
-    case 1:
+    case _stream_state_probe_initiate:
         if (m_stream_settle)
         {
             m_stream_state = 0;
@@ -1121,12 +1138,12 @@ void c_network_observer::stream_update()
 
             m_time_of_probe = network_observer_time_get();
             m_stream_unstable_duration = 0;
-            m_stream_state = 2;
+            m_stream_state = _stream_state_probing;
             m_stream_bandwidth_changed = true;
         }
         break;
 
-    case 2:
+    case _stream_state_probing:
     {
         long probe_elapsed = network_observer_time_since(m_time_of_probe);
         unsigned long probe_congested = congested_streams;
@@ -1266,14 +1283,14 @@ void c_network_observer::stream_update()
                     observer->spike_latency_threshold = -1;
                 }
             }
-            m_stream_state = 0;
+            m_stream_state = _stream_state_idle;
             m_time_of_probe = -1;
             m_time_of_throttle = network_observer_time_get();
         }
         break;
     }
 
-    case 3:
+    case _stream_state_settling:
     {
         bool settled = false;
         if (m_time_of_probe == -1)
@@ -1298,7 +1315,7 @@ void c_network_observer::stream_update()
                     observer->spike_latency_threshold = -1;
                 }
             }
-            m_stream_state = 4;
+            m_stream_state = _stream_state_recovering;
             m_time_of_probe = -1;
         }
         else
@@ -1326,12 +1343,12 @@ void c_network_observer::stream_update()
         break;
     }
 
-    case 4:
+    case _stream_state_recovering:
     {
         bool recovered = false;
         if (congested_streams != 0)
         {
-            m_stream_state = 5;
+            m_stream_state = _stream_state_congested;
             m_time_of_probe = -1;
         }
         else
@@ -1372,7 +1389,7 @@ void c_network_observer::stream_update()
                 if (observer->state != _observer_state_none && observer->voice_active)
                     observer->throttle_count = 0;
             }
-            m_stream_state = 0;
+            m_stream_state = _stream_state_idle;
             m_time_of_probe = -1;
             m_time_of_throttle = network_observer_time_get();
             break;
@@ -1380,7 +1397,7 @@ void c_network_observer::stream_update()
     }
         // fall through
 
-    case 5:
+    case _stream_state_congested:
         if (any_low_priority && congested_streams == active_streams)
         {
             if (m_stream_total_bandwidth_average == -1)
@@ -2405,12 +2422,12 @@ void c_network_observer::update_observer_connection_state(long observer_index)
                 bool connection_failed = false;
                 switch (channel->closure_reason())
                 {
-                case 1:
-                case 2:
-                case 5:
+                case _network_channel_closure_reason_link_destroyed:
+                case _network_channel_closure_reason_link_refused_listen:
+                case _network_channel_closure_reason_connect_refused:
                     connection_failed = true;
                     break;
-                case 9:
+                case _network_channel_closure_reason_destination_unreachable:
                     discard_secure_connection(observer_index, true, _network_channel_closure_reason_none);
                     change_observer_state(observer_index, _observer_state_idle);
                     observer->reconnection_attempts = 0;

@@ -10,8 +10,8 @@ enum e_sound_source_bit
 {
     _sound_source_minimum_distance_valid_bit = 2,
     _sound_source_maximum_distance_valid_bit = 3,
-    _sound_source_bit8 = 8,
-    _sound_source_bit9 = 9
+    _sound_source_use_3d_radio_hack_bit = 8,
+    _sound_source_radio_hack_distances_valid_bit = 9
 };
 
 // Complete sound source layout, also read by the sound manager's source

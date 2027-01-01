@@ -20,9 +20,7 @@
    Jean-loup Gailly        Mark Adler
    jloup@gzip.org          madler@alumni.caltech.edu
 
-   Altered: one function of the library per file for byte-matching the Xbox 360
-   build (functions and tables named by their addresses, headers reduced to
-   what the function uses). */
+   Altered: standalone deflate unit compiled in namespace D3DX with trimmed headers. */
 
 // zlib 1.1.4 deflate.c deflate (in namespace D3DX, as the library's copy is named)
 #include <string.h>

@@ -765,24 +765,31 @@ static __forceinline wchar_t *file_share_item_selected_ustrncpy(wchar_t *dest, c
 extern "C" void
 file_share_selected_update_pending_action(c_gui_start_menu_hq_service_record_file_share_item_selected *screen)
 {
+    enum
+    {
+        _file_share_selected_idle = 0,
+        _file_share_selected_check_overwrite = 3,
+        _file_share_selected_preview = 4,
+        _file_share_selected_waiting_for_keyboard = 6,
+    };
     switch (screen->m_state)
     {
-    case 6:
+    case _file_share_selected_waiting_for_keyboard:
     {
         if (!screen->m_keyboard || screen->m_keyboard->busy())
             return;
         if (screen->m_keyboard->get_task_state() == 4)
         {
             file_share_item_selected_ustrncpy(screen->m_new_name, screen->m_keyboard->m_result_text, 16);
-            screen->m_state = 3;
+            screen->m_state = _file_share_selected_check_overwrite;
         }
         else
-            screen->m_state = 0;
+            screen->m_state = _file_share_selected_idle;
         screen->m_keyboard->reset();
         screen->m_keyboard->m_controller_index = k_no_controller;
         return;
     }
-    case 4:
+    case _file_share_selected_preview:
     {
         s_online_file_description description = screen->m_file_share_slot.description;
         description.named = false;
@@ -804,7 +811,7 @@ file_share_selected_update_pending_action(c_gui_start_menu_hq_service_record_fil
         file_share_selected_screen_dismiss(screen);
         return;
     }
-    case 3:
+    case _file_share_selected_check_overwrite:
     {
         e_saved_game_file_type file_type =
             (e_saved_game_file_type)screen->m_file_share_slot.description.metadata.file_type;

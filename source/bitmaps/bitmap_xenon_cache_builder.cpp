@@ -404,17 +404,17 @@ real_argb_color bitmap_2d_xenon_get_real_pixel(const bitmap_data *bitmap, void *
         }
         switch (bitmap->curve)
         {
-        case 1:
+        case _bitmap_curve_xrgb:
             result.red = convert_xrgb_to_linear(result.red);
             result.green = convert_xrgb_to_linear(result.green);
             result.blue = convert_xrgb_to_linear(result.blue);
             break;
-        case 5:
+        case _bitmap_curve_srgb:
             result.red = pow(result.red, 2.2f);
             result.green = pow(result.green, 2.2f);
             result.blue = pow(result.blue, 2.2f);
             break;
-        case 2:
+        case _bitmap_curve_gamma2:
             result.red = (float)fabs(result.red) * result.red;
             result.green = (float)fabs(result.green) * result.green;
             result.blue = (float)fabs(result.blue) * result.blue;

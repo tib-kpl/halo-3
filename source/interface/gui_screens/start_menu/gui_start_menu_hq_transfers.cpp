@@ -154,24 +154,24 @@ bool c_active_transfers_datasource::get_string_id_value(long element_handle, lon
                 *value = -1;
                 switch (transfer->state)
                 {
-                case 1:
+                case _queued_work_item_status_state_upload_queued:
                     *value = _start_menu_string_upload_pending;
                     break;
-                case 2:
+                case _queued_work_item_status_state_compressing:
                     *value = _start_menu_string_preparing_before_upload;
                     break;
-                case 3:
-                case 4:
+                case _queued_work_item_status_state_compressed:
+                case _queued_work_item_status_state_uploading:
                     *value = _start_menu_string_uploading;
                     break;
-                case 5:
+                case _queued_work_item_status_state_download_queued:
                     *value = _start_menu_string_download_pending;
                     break;
-                case 6:
+                case _queued_work_item_status_state_downloading:
                     *value = _start_menu_string_downloading;
                     break;
-                case 7:
-                case 8:
+                case _queued_work_item_status_state_downloaded:
+                case _queued_work_item_status_state_decompressing:
                     *value = _start_menu_string_preparing_after_download;
                     break;
                 }

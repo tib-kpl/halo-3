@@ -1,6 +1,18 @@
 #ifndef OBJECTS_OBJECT_FLAGS_H
 #define OBJECTS_OBJECT_FLAGS_H
 
+enum e_object_header_flags
+{
+    _object_header_active_bit = 0,
+    _object_header_awake_bit = 1,
+    _object_header_requires_motion_bit = 2,
+    _object_header_post_update_bit = 3,
+    _object_header_being_deleted_bit = 4,
+    _object_header_do_not_update_bit = 5,
+    _object_header_connected_to_map_bit = 6,
+    _object_header_child_bit = 7
+};
+
 // Per-object state flags. Bit positions are fixed; each name describes what its bit controls.
 enum e_object_data_flags
 {
@@ -39,17 +51,26 @@ enum e_object_data_flags
     k_object_data_flags_count = 32
 };
 
-// March vehicle_try_to_join_local_physics uses unsigned-long storage and nineteen bits.
 enum e_object_physics_flags
 {
+    _object_physics_is_early_mover_bit = 0,
     _object_physics_flag_1 = 1,
     _object_physics_flag_2 = 2,
     _object_physics_joined_local_physics_bit = 3,
+    _object_physics_attached_to_early_mover_bit = 4,
     _object_physics_connected_bit = 7,
-    _object_physics_bit9 = 9,
+    _object_physics_has_havok_physics_bit = 8,
+    _object_physics_at_rest_bit = 9,
     _object_physics_in_water_bit = 10,
+    _object_physics_has_script_function_variables_bit = 11,
     _object_physics_phantom_active_bit = 13,
     _object_physics_has_havok_proxy_bit = 14,
+    _object_physics_moved_last_tick_bit = 15,
+    _object_physics_moved_this_tick_bit = 16,
+    _object_physics_phantom_powered_bit = 17,
+    _object_physics_touching_soft_ceiling_bit = 19,
+    _object_physics_early_mover_pending_move_bit = 20,
+    _object_physics_collision_damage_bit = 23,
     k_object_physics_flags_count = 19
 };
 

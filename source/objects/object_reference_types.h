@@ -21,7 +21,6 @@ static __forceinline s_location *location_invalidate(s_location *location)
     return location;
 }
 
-// March name: object_header_block_reference (object_header_block_get takes one).
 struct s_object_block_reference
 {
     short size;

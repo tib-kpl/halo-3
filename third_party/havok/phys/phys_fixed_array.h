@@ -14,7 +14,6 @@ public:
     __forceinline const T *begin() const { return m_data; }
 
 protected:
-    // March 2007: protected and empty (??0?$hkFixedArray@...@@IAA@XZ); hkLocalBuffer sets the pointer.
     __forceinline phys_fixed_array() {}
 };
 

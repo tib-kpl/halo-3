@@ -17,6 +17,7 @@
 #include "physics/havok_component.h"
 #include "physics/physics_model_definitions.h"
 #include "physics/physics_model_constraint_reference.h"
+#include "physics/physics_model_constraint_types.h"
 #include "game/game_engine_base_variant.h"
 #include "game/materials.h"
 #include "cache/cache_files.h"
@@ -308,31 +309,31 @@ s_tag_block *physics_model_constraint_reference_get_tag_block(s_physics_model_de
     s_tag_block *block = 0;
     switch (reference->type)
     {
-    case 0:
+    case _physics_model_constraint_type_hinge:
         block = &model->hinge_constraints;
         *element_size = 120;
         break;
-    case 1:
+    case _physics_model_constraint_type_limited_hinge:
         block = &model->limited_hinge_constraints;
         *element_size = 132;
         break;
-    case 2:
+    case _physics_model_constraint_type_ragdoll:
         block = &model->ragdoll_constraints;
         *element_size = 148;
         break;
-    case 3:
+    case _physics_model_constraint_type_stiff_spring:
         block = &model->stiff_spring_constraints;
         *element_size = 124;
         break;
-    case 4:
+    case _physics_model_constraint_type_ball_and_socket:
         block = &model->ball_and_socket_constraints;
         *element_size = 120;
         break;
-    case 5:
+    case _physics_model_constraint_type_prismatic:
         block = &model->prismatic_constraints;
         *element_size = 132;
         break;
-    case 6:
+    case _physics_model_constraint_type_powered_chain:
         block = &model->powered_chains;
         *element_size = 24;
         break;

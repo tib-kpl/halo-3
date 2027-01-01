@@ -12,6 +12,7 @@
 #include "render/views/render_player_view.h"
 #include "objects/crates.h"
 #include "objects/crate_definitions.h"
+#include "objects/object_pathfinding_policy_types.h"
 #include "models/model_types.h"
 #include "physics/physics_model_types.h"
 #include "scenario/scenario_objects.h"
@@ -82,30 +83,30 @@ void crate_place(long object_index, s_scenario_crate *scenario_crate)
     crate_datum *crate = (crate_datum *)object_get_and_verify_type(object_index, _object_mask_crate);
     crate->object.flag_bits.set(_object_data_flag_22, false);
     crate->object.flag_bits.set(_object_data_flag_23, false);
-    short policy = -1;
+    short policy = _object_pathfinding_policy_none_invalid;
     switch (scenario_crate->pathfinding_policy)
     {
-    case 0:
-    case 1:
-        policy = 2;
+    case _scenario_pathfinding_policy_tag_default:
+    case _scenario_pathfinding_policy_dynamic:
+        policy = _object_pathfinding_policy_dynamic;
         break;
-    case 2:
-        policy = 0;
+    case _scenario_pathfinding_policy_cut_out:
+        policy = _object_pathfinding_policy_cut_out;
         break;
-    case 3:
-        policy = 1;
+    case _scenario_pathfinding_policy_standard:
+        policy = _object_pathfinding_policy_static;
         break;
-    case 4:
-        policy = 3;
+    case _scenario_pathfinding_policy_none:
+        policy = _object_pathfinding_policy_none;
         break;
     }
     switch (policy)
     {
-    case 0:
-    case 3:
+    case _object_pathfinding_policy_cut_out:
+    case _object_pathfinding_policy_none:
         crate->object.flag_bits.set(_object_data_flag_23, true);
         break;
-    case 1:
+    case _object_pathfinding_policy_static:
         crate->object.flag_bits.set(_object_data_flag_22, true);
         object_refresh_reference_frames(object_index);
         crate->object.flag_bits.set(_object_data_flag_23, true);

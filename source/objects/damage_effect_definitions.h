@@ -6,6 +6,29 @@
 #include "sound/game_sound_player_effects_definitions.h"
 #include "tag_files/tag_types.h"
 
+enum e_damage_effect_flags
+{
+    _damage_effect_does_not_ping_bit = 4,
+    _damage_effect_apply_acceleration_unused_bit = 5,
+    _damage_effect_shields_only_bit = 6,
+    _damage_effect_ignores_shields_bit = 9,
+    _damage_effect_infection_form_skip_bit = 10,
+    _damage_effect_does_not_transfer_to_riders_bit = 11,
+    _damage_effect_infection_form_damage_bit = 12,
+    _damage_effect_ignores_seat_damage_scale_bit = 13,
+    _damage_effect_always_causes_reaction_bit = 14,
+    _damage_effect_campaign_friendly_fire_bit = 15,
+    _damage_effect_triggers_ping_bit = 17,
+    _damage_effect_ignores_damage_resistance_bit = 20,
+    _damage_effect_special_death_bit = 21,
+    _damage_effect_biped_acceleration_bit = 22
+};
+
+enum e_damage_effect_aoe_flags
+{
+    _damage_effect_aoe_skip_direct_damage_bit = 16
+};
+
 struct damage_definition
 {
     unsigned short side_effect;

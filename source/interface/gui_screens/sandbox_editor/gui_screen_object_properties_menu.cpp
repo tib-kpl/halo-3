@@ -651,7 +651,7 @@ bool c_sandbox_object_properties_screen_widget::handle_list_item_chosen(const c_
         switch (name)
         {
         case _object_properties_string_respawn_rate:
-            if (!properties->placement_flags.test(_variant_placement_flag1_bit) ||
+            if (!properties->placement_flags.test(_variant_placement_spawn_on_disturbance_bit) ||
                 map_variant_value_pair_get_integer(name, value_index) != 0)
                 properties->spawn_rate = (unsigned char)map_variant_value_pair_get_integer(name, value_index);
             break;
@@ -665,7 +665,7 @@ bool c_sandbox_object_properties_screen_widget::handle_list_item_chosen(const c_
             bool symmetric = map_variant_value_pair_get_integer(name, value_index) == 0;
             if ((signed char)properties->spawn_rate == 0)
                 symmetric = false;
-            properties->placement_flags.set(_variant_placement_flag1_bit, symmetric);
+            properties->placement_flags.set(_variant_placement_spawn_on_disturbance_bit, symmetric);
             break;
         }
         case _object_properties_string_symmetry:

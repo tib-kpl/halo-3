@@ -102,15 +102,21 @@ const char k_game_engine_scoring_keys_mode1[] = {_game_engine_score_key_player_p
                                                  _game_engine_score_key_player_assists,
                                                  '\xff'};
 
+enum e_game_engine_scoring_mode
+{
+    _game_engine_scoring_mode_round = 0,
+    _game_engine_scoring_mode_total = 1,
+};
+
 static __forceinline const char *game_engine_scoring_get_keys(unsigned long mode)
 {
     const char *keys;
     switch (mode)
     {
-    case 0:
+    case _game_engine_scoring_mode_round:
         keys = k_game_engine_scoring_keys_mode0;
         break;
-    case 1:
+    case _game_engine_scoring_mode_total:
         keys = k_game_engine_scoring_keys_mode1;
         break;
     default:
@@ -122,7 +128,7 @@ static __forceinline const char *game_engine_scoring_get_keys(unsigned long mode
 
 static __forceinline bool game_engine_scoring_has_teams()
 {
-    return game_engine_get() && TEST_BIT(tls_game_engine_globals()->flags, 3);
+    return game_engine_get() && TEST_BIT(tls_game_engine_globals()->flags, _game_engine_globals_teams_enabled_bit);
 }
 
 static __forceinline int game_engine_scoring_team_out_of_range(long team)
@@ -238,10 +244,12 @@ long game_engine_scoring_compare_players_by_key(long first, long second, char ke
     {
     case _game_engine_score_key_player_playing:
         if (!game_engine_has_teams())
-            result = ((second_player->flags & 2) == 0) - ((first_player->flags & 2) == 0);
+            result = ((second_player->flags & (1 << _player_left_game_bit)) == 0) -
+                     ((first_player->flags & (1 << _player_left_game_bit)) == 0);
         break;
     case _game_engine_score_key_player_active:
-        result = ((second_player->flags & 1) != 0) - ((first_player->flags & 1) != 0);
+        result = ((second_player->flags & (1 << _player_active_in_game_bit)) != 0) -
+                 ((first_player->flags & (1 << _player_active_in_game_bit)) != 0);
         break;
     case _game_engine_score_key_player_alive:
     {
@@ -444,10 +452,10 @@ extern "C" long game_engine_scoring_compute_team_compound_rank(e_game_team team,
     const char *keys;
     switch (mode)
     {
-    case 0:
+    case _game_engine_scoring_mode_round:
         keys = k_game_engine_scoring_keys_mode0;
         break;
-    case 1:
+    case _game_engine_scoring_mode_total:
         keys = k_game_engine_scoring_keys_mode1;
         break;
     default:
@@ -494,7 +502,7 @@ static __forceinline c_game_engine *game_engine_scoring_leaders_engine()
 static __forceinline bool game_engine_scoring_is_predicted()
 {
     bool result = false;
-    if ((unsigned char)tls_game_globals()->options.game_simulation == 4)
+    if ((unsigned char)tls_game_globals()->options.game_simulation == _game_simulation_distributed_client)
         result = true;
     return result;
 }

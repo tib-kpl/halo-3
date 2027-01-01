@@ -215,20 +215,27 @@ void c_gui_dialog_screen_widget::dispose()
 {
     if (!m_result_sent && m_b_button_action != 0 && m_b_button_action != 1)
     {
-        long choice;
-        switch (m_b_button_action - 2)
+        enum e_dialog_b_button_action
         {
-        case 0:
-            choice = 0;
+            _dialog_b_button_action_choice_first = 2,
+            _dialog_b_button_action_choice_second = 3,
+            _dialog_b_button_action_choice_third = 4,
+            _dialog_b_button_action_choice_fourth = 5
+        };
+        long choice;
+        switch (m_b_button_action)
+        {
+        case _dialog_b_button_action_choice_first:
+            choice = _gui_dialog_choice_first;
             break;
-        case 1:
-            choice = 1;
+        case _dialog_b_button_action_choice_second:
+            choice = _gui_dialog_choice_second;
             break;
-        case 2:
-            choice = 2;
+        case _dialog_b_button_action_choice_third:
+            choice = _gui_dialog_choice_third;
             break;
-        case 3:
-            choice = 3;
+        case _dialog_b_button_action_choice_fourth:
+            choice = _gui_dialog_choice_fourth;
             break;
         default:
             __assume(0);

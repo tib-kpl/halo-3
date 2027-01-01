@@ -13,7 +13,6 @@ public:
         OP_CALLBACKS_SUPPRESS,
         OP_CALLBACKS_FIRE
     };
-    // March 2007 (0x834d58d0).
     static __forceinline int estimate_island_size(int solver_entity_count, int solver_constraint_count)
     {
         return phys_math::max_of_two(solver_entity_count, solver_constraint_count);
@@ -62,7 +61,6 @@ public:
     static void add_actions_to_entity_island(phys_world *, phys_entity *, phys_array<phys_action *> &);
     static void activate_island_internal(phys_world *world, phys_island *island);
     static phys_island *merge_two_islands(phys_world *world, phys_island *island_a, phys_island *island_b);
-    // March 0x834d5a68: merge only two non-fixed entities in different islands.
     static __forceinline void merge_islands_if_needed(phys_entity *listener_entity_a, phys_entity *listener_entity_b)
     {
         if (!listener_entity_a->body_is_fixed() && !listener_entity_b->body_is_fixed() &&

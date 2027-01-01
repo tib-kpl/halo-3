@@ -85,9 +85,9 @@ bool game_engine_tag_defined_variant_get_strings(e_game_engine_type engine_type,
     if (settings)
     {
         c_static_wchar_string_1024 text;
-        switch (engine_type - 1)
+        switch (engine_type)
         {
-        case 1:
+        case _game_engine_slayer:
             if (index >= 0 && index < settings->slayer.count)
             {
                 const s_tag_defined_variant_entry *entry =
@@ -100,7 +100,7 @@ bool game_engine_tag_defined_variant_get_strings(e_game_engine_type engine_type,
                 result = true;
             }
             break;
-        case 2:
+        case _game_engine_oddball:
             if (index >= 0 && index < settings->oddball.count)
             {
                 const s_tag_defined_variant_entry *entry =
@@ -113,7 +113,7 @@ bool game_engine_tag_defined_variant_get_strings(e_game_engine_type engine_type,
                 result = true;
             }
             break;
-        case 0:
+        case _game_engine_ctf:
             if (index >= 0 && index < settings->ctf.count)
             {
                 const s_tag_defined_variant_entry *entry =
@@ -126,7 +126,7 @@ bool game_engine_tag_defined_variant_get_strings(e_game_engine_type engine_type,
                 result = true;
             }
             break;
-        case 8:
+        case _game_engine_assault:
             if (index >= 0 && index < settings->king.count)
             {
                 const s_tag_defined_variant_entry *entry =
@@ -139,7 +139,7 @@ bool game_engine_tag_defined_variant_get_strings(e_game_engine_type engine_type,
                 result = true;
             }
             break;
-        case 9:
+        case _game_engine_infection:
             if (index >= 0 && index < settings->vip.count)
             {
                 const s_tag_defined_variant_entry *entry =
@@ -152,7 +152,7 @@ bool game_engine_tag_defined_variant_get_strings(e_game_engine_type engine_type,
                 result = true;
             }
             break;
-        case 3:
+        case _game_engine_king:
             if (index >= 0 && index < settings->juggernaut.count)
             {
                 const s_tag_defined_variant_entry *entry =
@@ -165,7 +165,7 @@ bool game_engine_tag_defined_variant_get_strings(e_game_engine_type engine_type,
                 result = true;
             }
             break;
-        case 7:
+        case _game_engine_territories:
             if (index >= 0 && index < settings->territories.count)
             {
                 const s_tag_defined_variant_entry *entry =
@@ -178,7 +178,7 @@ bool game_engine_tag_defined_variant_get_strings(e_game_engine_type engine_type,
                 result = true;
             }
             break;
-        case 5:
+        case _game_engine_vip:
             if (index >= 0 && index < settings->infection.count)
             {
                 const s_tag_defined_variant_entry *entry =
@@ -191,7 +191,7 @@ bool game_engine_tag_defined_variant_get_strings(e_game_engine_type engine_type,
                 result = true;
             }
             break;
-        case 6:
+        case _game_engine_juggernaut:
             if (index >= 0 && index < settings->assault.count)
             {
                 const s_tag_defined_variant_entry *entry =
@@ -204,7 +204,7 @@ bool game_engine_tag_defined_variant_get_strings(e_game_engine_type engine_type,
                 result = true;
             }
             break;
-        case 4:
+        case _game_engine_sandbox:
         default:
             __assume(0);
             break;
@@ -310,13 +310,13 @@ bool game_engine_tag_defined_variant_get_built_in_variant(e_game_engine_type eng
     const s_game_engine_settings_definition *settings = game_engine_settings_try_and_get();
     if (settings)
     {
-        switch (engine_type - 1)
+        switch (engine_type)
         {
-        case 1:
+        case _game_engine_slayer:
             if (index >= 0 && index < settings->slayer.count)
             {
                 const void *definition = (const char *)settings->slayer.address + index * 80;
-                char *storage = game_engine_variant_begin_built_in(game_variant, 2);
+                char *storage = game_engine_variant_begin_built_in(game_variant, _game_engine_slayer);
 #ifdef HALO3_64BIT
                 game_engine_variant_set_slayer_preset(
                     reinterpret_cast<c_game_engine_slayer_variant *>(storage),
@@ -328,61 +328,61 @@ bool game_engine_tag_defined_variant_get_built_in_variant(e_game_engine_type eng
                 result = true;
             }
             break;
-        case 2:
+        case _game_engine_oddball:
             if (index >= 0 && index < settings->oddball.count)
             {
                 const void *definition = (const char *)settings->oddball.address + index * 80;
-                char *storage = game_engine_variant_begin_built_in(game_variant, 3);
+                char *storage = game_engine_variant_begin_built_in(game_variant, _game_engine_oddball);
                 game_engine_oddball_variant_set_from_definition(
                     (c_game_engine_oddball_variant *)storage,
                     (const s_game_engine_oddball_variant_definition *)definition);
                 result = true;
             }
             break;
-        case 0:
+        case _game_engine_ctf:
             if (index >= 0 && index < settings->ctf.count)
             {
                 const void *definition = (const char *)settings->ctf.address + index * 80;
-                char *storage = game_engine_variant_begin_built_in(game_variant, 1);
+                char *storage = game_engine_variant_begin_built_in(game_variant, _game_engine_ctf);
                 ((c_game_engine_infection_variant *)storage)
                     ->set((const s_game_engine_infection_variant_definition *)definition);
                 result = true;
             }
             break;
-        case 8:
+        case _game_engine_assault:
             if (index >= 0 && index < settings->king.count)
             {
                 const void *definition = (const char *)settings->king.address + index * 88;
-                char *storage = game_engine_variant_begin_built_in(game_variant, 9);
+                char *storage = game_engine_variant_begin_built_in(game_variant, _game_engine_assault);
                 game_engine_assault_variant_set_from_definition(
                     (c_game_engine_assault_variant *)storage,
                     (const s_game_engine_assault_variant_definition *)definition);
                 result = true;
             }
             break;
-        case 9:
+        case _game_engine_infection:
             if (index >= 0 && index < settings->vip.count)
             {
                 const void *definition = (const char *)settings->vip.address + index * 92;
-                char *storage = game_engine_variant_begin_built_in(game_variant, 10);
+                char *storage = game_engine_variant_begin_built_in(game_variant, _game_engine_infection);
                 game_engine_king_variant_set_from_definition(storage, definition);
                 result = true;
             }
             break;
-        case 3:
+        case _game_engine_king:
             if (index >= 0 && index < settings->juggernaut.count)
             {
                 const void *definition = (const char *)settings->juggernaut.address + index * 76;
-                char *storage = game_engine_variant_begin_built_in(game_variant, 4);
+                char *storage = game_engine_variant_begin_built_in(game_variant, _game_engine_king);
                 ((c_game_engine_king_variant *)storage)->set((const s_game_engine_king_variant_definition *)definition);
                 result = true;
             }
             break;
-        case 4:
+        case _game_engine_sandbox:
             if (index >= 0 && index < settings->sandbox.count)
             {
                 const void *definition = (const char *)settings->sandbox.address + index * 68;
-                char *storage = game_engine_variant_begin_built_in(game_variant, 5);
+                char *storage = game_engine_variant_begin_built_in(game_variant, _game_engine_sandbox);
                 game_engine_zone_variant_set((const s_game_engine_zone_variant_definition *)definition,
                                              (s_game_engine_zone_variant *)storage);
 #ifdef HALO3_64BIT
@@ -391,31 +391,31 @@ bool game_engine_tag_defined_variant_get_built_in_variant(e_game_engine_type eng
                 result = true;
             }
             break;
-        case 7:
+        case _game_engine_territories:
             if (index >= 0 && index < settings->territories.count)
             {
                 const void *definition = (const char *)settings->territories.address + index * 76;
-                char *storage = game_engine_variant_begin_built_in(game_variant, 8);
+                char *storage = game_engine_variant_begin_built_in(game_variant, _game_engine_territories);
                 ((c_game_engine_territories_variant *)storage)
                     ->set((const s_game_engine_territories_variant_definition *)definition);
                 result = true;
             }
             break;
-        case 5:
+        case _game_engine_vip:
             if (index >= 0 && index < settings->infection.count)
             {
                 const void *definition = (const char *)settings->infection.address + index * 92;
-                char *storage = game_engine_variant_begin_built_in(game_variant, 6);
+                char *storage = game_engine_variant_begin_built_in(game_variant, _game_engine_vip);
                 game_engine_territories_variant_set_from_definition(
                     (c_game_engine_vip_variant *)storage, (const s_game_engine_vip_settings_definition *)definition);
                 result = true;
             }
             break;
-        case 6:
+        case _game_engine_juggernaut:
             if (index >= 0 && index < settings->assault.count)
             {
                 const void *definition = (const char *)settings->assault.address + index * 84;
-                char *storage = game_engine_variant_begin_built_in(game_variant, 7);
+                char *storage = game_engine_variant_begin_built_in(game_variant, _game_engine_juggernaut);
                 game_engine_juggernaut_variant_set_from_definition((s_assault_unit_variant *)storage,
                                                                    (const s_assault_unit_definition *)definition);
 #ifdef HALO3_64BIT

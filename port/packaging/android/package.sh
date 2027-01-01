@@ -41,7 +41,9 @@ if [[ -z $code ]]; then
     echo "Set HALO3_ANDROID_VERSION_CODE or build with full Git history." >&2
     exit 1
   fi
-  code=$(git -C "$root" rev-list --count HEAD)
+  # Preserve monotonic Android versionCode upgrades across the clean public history
+  # root (v0.14.0 shipped with versionCode=10251; commit count at v0.14.1 is ~45).
+  code=$(( 10220 + $(git -C "$root" rev-list --count HEAD) ))
 fi
 if [[ ! $code =~ ^[1-9][0-9]{0,9}$ ]] || (( code > 2100000000 )); then
   echo "Android version code must be an integer from 1 to 2100000000." >&2
@@ -70,35 +72,39 @@ else
   signing=(--ks "$key" --ks-pass pass:android --ks-key-alias androiddebugkey)
 fi
 
-cp "$here/assets/pipeline_keys.bin" "$here"/assets/pipeline_keys.v2.*.bin "$here"/assets/menu_pipeline_keys.*.bin "$stage/assets/"
-for seed in "$stage"/assets/pipeline_keys*.bin; do
-  [[ -s $seed ]] || { echo "Empty pipeline seed: $seed" >&2; exit 1; }
-done
-pack=${HALO3_ANDROID_PERFORMANCE_PACK-"$root/tmp/work/performance-shaders/halo3_shaders_performance.pack"}
-if [[ -n $pack && -s $pack ]]; then
-  cp "$pack" "$stage/assets/halo3_shaders_performance.pack"
-  if (( release )); then
-    pack=$stage/assets/halo3_shaders_performance.pack
-    # The source renderer selects its seed by the v2 header's little-endian table CRC.
-    read -r magic format header_size file_size < <(od -An --endian=little -tu4 -N16 "$pack")
-    crc=$(od -An --endian=little -tx4 -j60 -N4 "$pack" | tr -d ' ')
-    if [[ $magic != $((0x50533348)) || $format != 2 || $header_size != 96 ||
-          $file_size != "$(wc -c < "$pack")" || ! -s "$stage/assets/pipeline_keys.v2.$crc.bin" ]]; then
-      echo "Release requires a complete v2 Performance pack and its matching pipeline seed." >&2
-      exit 1
+# Enforce the single latest Performance shader pack & matching v2 pipeline seed pair.
+default_pack="$root/tmp/work/performance-shaders/halo3_shaders_performance.pack"
+if [[ ! -s $default_pack ]] && command -v git >/dev/null 2>&1; then
+  common_dir=$(git -C "$root" rev-parse --git-common-dir 2>/dev/null || true)
+  if [[ -n $common_dir ]]; then
+    main_root=$(cd "$root" && cd "$common_dir/.." && pwd)
+    if [[ -s "$main_root/tmp/work/performance-shaders/halo3_shaders_performance.pack" ]]; then
+      default_pack="$main_root/tmp/work/performance-shaders/halo3_shaders_performance.pack"
     fi
   fi
+fi
+pack=${HALO3_ANDROID_PERFORMANCE_PACK-"$default_pack"}
+if [[ -n $pack && -s $pack ]]; then
+  bash "$root/port/tools/check_shader_pack_freshness.sh" --pack "$pack" --require-pack
+  cp "$pack" "$stage/assets/halo3_shaders_performance.pack"
   (cd "$stage/assets" && sha256sum halo3_shaders_performance.pack > performance.sha256)
 elif (( release )) || [[ -n ${HALO3_ANDROID_PERFORMANCE_PACK:-} ]]; then
   echo "Required Performance shader pack is missing or empty: $pack" >&2
   exit 1
 else
+  bash "$root/port/tools/check_shader_pack_freshness.sh" --allow-missing
   echo "Building without a bundled shader pack. Setup can import or download one."
 fi
+cp "$here"/assets/pipeline_keys.v2.*.bin "$here"/assets/menu_pipeline_keys.v2.*.bin "$stage/assets/"
+for seed in "$stage"/assets/pipeline_keys*.bin "$stage"/assets/menu_pipeline_keys*.bin; do
+  [[ -s $seed ]] || { echo "Empty pipeline seed: $seed" >&2; exit 1; }
+done
 printf '%s\n' "${HALO3_UPDATE_URL:-https://api.github.com/repos/summers-aaron/halo-3/releases?per_page=20}" > "$stage/assets/update-url.txt"
 hd_icons_dir=${HALO3_HD_MAP_ICONS_DIR-"$root/play/userdata/hd_map_icons"}
 if [[ -n $hd_icons_dir && -d $hd_icons_dir ]]; then
-  python3 "$root/port/packaging/encode_hd_map_icons.py" "$hd_icons_dir" "$stage/assets/hd_map_icons_webp"
+  mi_bin="$stage/map_icons_tool"
+  odin build "$root/port/tools/map_icons" -o:speed -out:"$mi_bin"
+  "$mi_bin" encode "$hd_icons_dir" "$stage/assets/hd_map_icons_webp"
   if [[ -s "$stage/assets/hd_map_icons_webp/hd_map_icons.sha256" ]]; then
     mv "$stage/assets/hd_map_icons_webp/hd_map_icons.sha256" "$stage/assets/hd_map_icons.sha256"
   fi
@@ -136,8 +142,9 @@ sources=("$here"/src/io/github/summers_aaron/halo3/*.java "$stage"/generated/io/
   --output "$stage/dex" "$stage/classes.jar"
 "$strip" --strip-unneeded -o "$stage/lib/arm64-v8a/libhalo3.so" "$build/libhalo3.so"
 "$strip" --strip-unneeded -o "$stage/lib/arm64-v8a/libhalo3_settings.so" "$build/libhalo3_settings.so"
+"$strip" --strip-unneeded -o "$stage/lib/arm64-v8a/libhalo3_vk_hook.so" "$build/libhalo3_vk_hook.so"
 (cd "$stage/dex" && zip -q ../unsigned.apk classes.dex)
-(cd "$stage" && zip -q -0 unsigned.apk lib/arm64-v8a/libhalo3{,_settings}.so)
+(cd "$stage" && zip -q -0 unsigned.apk lib/arm64-v8a/libhalo3{,_settings,_vk_hook}.so)
 "$tools/zipalign" -f -P 16 4 "$stage/unsigned.apk" "$stage/aligned.apk"
 "$tools/apksigner" sign "${signing[@]}" --v4-signing-enabled false --out "$stage/signed.apk" "$stage/aligned.apk"
 "$tools/apksigner" verify "$stage/signed.apk"

@@ -28,7 +28,7 @@ struct s_network_shared_memory_globals;
 
 void network_memory_track_physical_allocation(long size, void *address);
 
-// Data defined in tu/networkinglibxbox/network_memory.cpp that other units use.
+// Data defined in source/networking/network_memory.cpp that other units use.
 extern s_network_base_memory_globals network_base_memory_globals;
 extern s_network_shared_memory_globals network_shared_memory_globals;
 

@@ -76,12 +76,20 @@ bool c_simulation_generic_entity_definition::object_required_to_join_game(long o
     return result;
 }
 
+enum e_simulation_generic_update_flag
+{
+    k_simulation_generic_object_update_flag_mask = 0x3fff,
+    _simulation_generic_update_flag_rigid_body_transforms_bit = 14,
+    k_simulation_generic_update_flag_rigid_body_transforms =
+        1u << _simulation_generic_update_flag_rigid_body_transforms_bit
+};
+
 long c_simulation_generic_entity_definition::update_minimum_required_bits(const s_simulation_entity *entity,
                                                                           const s_entity_update_data *update)
 {
     long value;
     object_calculate_update_requirements(entity, update, &value);
-    if ((update->update_mask & 0x4000) != 0 && value > 366)
+    if ((update->update_mask & k_simulation_generic_update_flag_rigid_body_transforms) != 0 && value > 366)
     {
         value = 366;
     }
@@ -181,14 +189,17 @@ bool c_simulation_generic_entity_definition::entity_update_encode(bool initial_u
     const s_simulation_generic_state_data *state = (const s_simulation_generic_state_data *)state_data;
     bool result = false;
     if (c_simulation_object_entity_definition::object_update_encode(
-            initial_update, update_mask & 0x3fff, updated_mask, telemetry,
+            initial_update, update_mask & k_simulation_generic_object_update_flag_mask, updated_mask, telemetry,
             (const s_simulation_object_state_data *)state, packet, maximum_bits + 1,
             ensure_object_position_update_quantization_inside_bsp(), final_update))
     {
         c_entity_update_encode_helper helper;
-        if (helper.make_room_for_update(packet, maximum_bits, 14, 1, update_mask & 0x4000))
+        if (helper.make_room_for_update(packet, maximum_bits,
+                                        _simulation_generic_update_flag_rigid_body_transforms_bit, 1,
+                                        update_mask & k_simulation_generic_update_flag_rigid_body_transforms))
         {
-            if (helper.write_component_header(14, k_simulation_generic_rigid_body_transforms_name))
+            if (helper.write_component_header(_simulation_generic_update_flag_rigid_body_transforms_bit,
+                                              k_simulation_generic_rigid_body_transforms_name))
             {
                 packet->write_integer("rigid-body-mask", state->mask, 8);
                 for (long i = 0; i < 8; i++)
@@ -234,7 +245,7 @@ bool c_simulation_generic_entity_definition::entity_update_decode(bool initial_u
                 valid = valid && valid_real_vector3d_axes2(&forward, &up);
             }
         }
-        *update_mask |= 0x4000;
+        *update_mask |= k_simulation_generic_update_flag_rigid_body_transforms;
     }
     valid = valid && object_valid;
     valid = valid && !packet->overflowed();
@@ -311,7 +322,7 @@ unsigned long c_simulation_generic_entity_definition::handle_object_update(long 
 {
     s_simulation_generic_state_data *state = (s_simulation_generic_state_data *)state_data;
     unsigned long result = 0;
-    if (update_mask & 0x4000)
+    if (update_mask & k_simulation_generic_update_flag_rigid_body_transforms)
     {
         unsigned long rigid_body_mask = simulation_generic_object_get_rigid_body_mask(object_index);
         real_matrix4x3 transforms[8] = {0};
@@ -331,10 +342,10 @@ unsigned long c_simulation_generic_entity_definition::handle_object_update(long 
         {
             state->mask = rigid_body_mask;
             memcpy(state->transforms, transforms, sizeof(transforms));
-            result |= 0x4000;
+            result |= k_simulation_generic_update_flag_rigid_body_transforms;
         }
     }
-    unsigned long object_update_mask = update_mask & 0x3fff;
+    unsigned long object_update_mask = update_mask & k_simulation_generic_object_update_flag_mask;
     result |= c_simulation_object_entity_definition::object_handle_update(object_index, object_update_mask,
                                                                           (s_simulation_object_state_data *)state);
     return result;
@@ -345,10 +356,11 @@ void c_simulation_generic_entity_definition::apply_object_update(long object_ind
                                                                  long state_data_size, const void *state_data)
 {
     const s_simulation_generic_state_data *state = (const s_simulation_generic_state_data *)state_data;
-    if (update_mask & 0x3fff)
-        c_simulation_object_entity_definition::object_apply_update(object_index, update_mask & 0x3fff,
-                                                                   (const s_simulation_object_state_data *)state);
-    if (update_mask & 0x4000)
+    if (update_mask & k_simulation_generic_object_update_flag_mask)
+        c_simulation_object_entity_definition::object_apply_update(
+            object_index, update_mask & k_simulation_generic_object_update_flag_mask,
+            (const s_simulation_object_state_data *)state);
+    if (update_mask & k_simulation_generic_update_flag_rigid_body_transforms)
     {
         object_activate(object_index);
         unsigned long rigid_body_mask = simulation_generic_object_get_rigid_body_mask(object_index);

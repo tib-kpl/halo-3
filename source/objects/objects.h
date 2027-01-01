@@ -202,7 +202,7 @@ struct s_objects_hierarchy_list;
 extern "C" void objects_hierarchy_list_add_cluster(s_objects_hierarchy_list *list, const s_cluster_reference *cluster);
 extern "C" void objects_hierarchy_list_add_object(s_objects_hierarchy_list *list, long object_index);
 
-// Data defined in tu/objectslibxbox/objects.cpp that other units use.
+// Data defined in source/objects/objects.cpp that other units use.
 extern bool object_memory_non_gamestate;
 
 #endif // OBJECTS_OBJECTS_H

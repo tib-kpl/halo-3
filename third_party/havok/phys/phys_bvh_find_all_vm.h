@@ -4,7 +4,6 @@
 #include "phys/phys_bvh_vm.h"
 #include "phys/phys_collide.h"
 
-// March: constructor 8353c5c8, destructor 8353c5f8 and queryAll 8353c620 are inline.
 class phys_bvh_find_all_vm : public phys_bvh_vm
 {
 public:

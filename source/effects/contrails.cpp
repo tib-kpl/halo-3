@@ -672,10 +672,10 @@ float c_editable_property<c_contrail_states>::evaluate(const c_contrail_states *
     {
         switch (m_modifier)
         {
-        case 1:
+        case _property_modifier_add:
             value = states->values[modifier_input] + value;
             break;
-        case 2:
+        case _property_modifier_multiply:
             value = states->values[modifier_input] * value;
             break;
         }

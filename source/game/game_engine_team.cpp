@@ -30,15 +30,16 @@
 
 bool game_engine_has_teams(void)
 {
-    return game_engine_running() && (tls_game_engine_globals()->flags & 8) != 0;
+    return game_engine_running() &&
+           (tls_game_engine_globals()->flags & (1 << _game_engine_globals_teams_enabled_bit)) != 0;
 }
 
-bool game_engine_is_team_active(enum e_game_team _sym_p0)
+bool game_engine_is_team_active(enum e_game_team team)
 {
     bool result = false;
-    if (game_engine_has_teams() && ((unsigned int)_sym_p0) <= 7)
+    if (game_engine_has_teams() && ((unsigned int)team) <= 7)
     {
-        result = (tls_game_engine_globals()->active_teams & (1 << ((unsigned int)_sym_p0))) != 0;
+        result = (tls_game_engine_globals()->active_teams & (1 << ((unsigned int)team))) != 0;
     }
     return result;
 }
@@ -403,7 +404,7 @@ void game_engine_recompute_active_teams(void)
         if (team != -1)
         {
             ever_active_teams |= 1 << team;
-            if (!(player->flags & 2))
+            if (!(player->flags & (1 << _player_left_game_bit)))
                 active_teams |= 1 << player->configuration.host.team_index;
         }
     }

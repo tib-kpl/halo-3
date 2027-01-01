@@ -276,7 +276,7 @@ public:
                                                           bool prefer_current_host, bool exclude_current_host,
                                                           bool unused_flag, long maximum_peer_count,
                                                           long excluded_peer_mask, long ignored_connectivity_mask,
-                                                          bool unused_flag2);
+                                                          bool log_score_key);
     bool has_multiple_potential_hosts();
     bool delay_host_migration();
     bool does_peer_have_gamestate(long peer_index);
@@ -473,7 +473,7 @@ public:
     bool m_time_exists;
     long m_time;
     unsigned long
-        : 32; // never initialized, read, or written: no accessor or assert in the March 2007 build touches these bytes
+        : 32;
     long m_managed_session_index;
     e_network_join_refuse_reason m_join_refuse_reason;
     unsigned __int64 m_host_join_nonce;

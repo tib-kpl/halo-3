@@ -55,7 +55,6 @@ static __forceinline void *sound_cache_get_address(long index)
                           lruv_get_block_address(g_sound_cache_globals.lruv, index));
 }
 
-// March 82a8c230: increment the saturating hardware reference count, return
 // the block address and report its unaligned sample size.
 static __forceinline void *sound_cache_sound_hardware_lock(s_sound_permutation_chunk *permutation, unsigned long *size)
 {
@@ -83,7 +82,6 @@ static __forceinline void sound_cache_sound_hardware_unlock(s_sound_permutation_
         --sound->hardware_reference_count;
 }
 
-// March 82a8da78/82a8dba8; flags 3 and 4 gate the two sample bounds.
 static __forceinline bool sound_cache_sound_uses_xma2(s_sound_permutation_chunk *permutation)
 {
     return permutation->test_flag(5);

@@ -1,7 +1,6 @@
 #ifndef INCLUDE_TAG_FILES_TAG_INDEX_H
 #define INCLUDE_TAG_FILES_TAG_INDEX_H
 
-// March 2007: c_tag_index(), c_tag_index(long), operator long() const.
 // Its methods contain no header assert; this leaf location is inferred.
 class c_tag_index
 {

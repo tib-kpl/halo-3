@@ -3,8 +3,7 @@
 #include "tag_files/tag_types.h"
 #include "cseries/cseries.h"
 #include <stddef.h>
-// One element of the render_model / structure_bsp materials block.
-// Field sequence corroborated by Assembly Halo3 mode.xml/sbsp.xml Materials (elementSize 0x24).
+// One element of the render_model / structure_bsp materials block (0x24 bytes).
 struct geometry_material
 {
     s_tag_reference render_method;

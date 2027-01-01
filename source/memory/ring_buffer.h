@@ -3,7 +3,6 @@
 
 #include <stddef.h>
 
-// March ring_buffer.obj supplies the methods; network_memory's constructor
 // Layout is capacity, first-element index, then live element count.
 class c_ring_buffer
 {

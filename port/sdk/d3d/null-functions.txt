@@ -1,4 +1,4 @@
-# port/sdk/d3d/null-functions.txt: the null graphics backend's quiet functions (plan stage 3: null graphics).
+# port/sdk/d3d/null-functions.txt: the null graphics backend's quiet functions.
 # Each line is a C name prefix. A Direct3D or XG runtime function the port does not implement yet, and whose name
 # starts with one of these, does nothing and returns 0 (S_OK, NULL, FALSE) without reporting itself; the stage-1 stubs
 # report every other missing function. Implementations in port/sdk/d3d take precedence (a defined name is no stub).

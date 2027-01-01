@@ -1,6 +1,6 @@
 // port/sdk/vmx: Xbox 360 VMX128 vector intrinsics (<vectorintrinsics.h>) for 32-bit MS-ABI game and Havok code.
 //
-// Compiled as part of halo3_sdk so struct __vector4 layout and 32-bit MS-ABI struct-return conventions match tu/
+// Compiled as part of halo3_sdk so struct __vector4 layout and 32-bit MS-ABI struct-return conventions match source/ and third_party/
 // identically on both Linux (i686-pc-windows-msvc-elf) and Windows (i686-pc-windows-msvc).
 #define PORT_VMX128_IMPL 1
 #include <xtl.h>

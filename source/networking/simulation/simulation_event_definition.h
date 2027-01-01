@@ -21,7 +21,6 @@ struct s_simulation_event_requirements
 
 // Event definition interface: payload queries, network encode/decode,
 // and gameworld prepare/apply handlers.
-// event_requirements (slot 9) has no March counterpart: the March build reports
 // minimum_required_bits through an output parameter instead.
 // Each registered event definition supplies every interface slot on the PC.
 #if defined(__clang__)

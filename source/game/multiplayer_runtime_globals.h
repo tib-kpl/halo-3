@@ -4,8 +4,7 @@
 #include "tag_files/tag_types.h"
 #include <stddef.h>
 
-// Halo 3 original runtime tag layout; grenade limits are read at +0x10c/+0x110.
-// Field sequence corroborated by TagTool MultiplayerGlobals.MultiplayerRuntimeBlock.
+// Multiplayer runtime globals tag layout; grenade limits are read at +0x10c/+0x110.
 struct s_multiplayer_runtime_globals_definition
 {
     s_tag_reference editor_biped;

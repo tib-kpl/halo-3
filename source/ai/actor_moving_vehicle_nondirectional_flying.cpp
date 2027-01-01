@@ -1,4 +1,5 @@
 #include "memory/tls_globals.h"
+#include "objects/object_types.h"
 #include "game/game_time_inline.h"
 #include "math/real_math.h"
 #include "memory/data.h"
@@ -40,7 +41,7 @@ void stationary_steering_control(long actor_index, long object_index, real_vecto
     {
         memcpy(&direction, &actor->destination_orders.m_destination_facing, sizeof(direction));
     }
-    else if ((actor->flags & 2) != 0)
+    else if ((actor->flags & _actor_flag_steering_to_look) != 0)
     {
         memcpy(&direction, &actor->steering_vector, sizeof(direction));
     }
@@ -62,7 +63,7 @@ void steering_control(long actor_index, long object_index, real_vector3d *input,
                       real_vector3d *result)
 {
     actor_datum *actor = datum_get<actor_datum>(tls_actor_data(), actor_index);
-    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, 8195);
+    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_unit);
     character_vehicle_properties *properties = character_vehicle_properties_get(actor_index, object->definition_index);
     real_vector3d direction = *input;
     direction.k = 0.0f;
@@ -160,14 +161,14 @@ e_movement_result actor_move_calculate_nondirectional_flying_movement(long actor
                                                                       real_vector3d *desired_throttle, short iteration)
 {
     actor_datum *actor = datum_get<actor_datum>(tls_actor_data(), actor_index);
-    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, 8195);
+    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_unit);
     character_vehicle_properties *properties = character_vehicle_properties_get(actor_index, object->definition_index);
     bool facing_destination = true;
     short mode = _nondirectional_flying_movement_mode_none;
     bool last_step = false;
     e_movement_result result = _movement_result_none;
 
-    actor->flags &= ~FLAG(9);
+    actor->flags &= ~FLAG(_actor_flag_allow_facing_override_bit);
     if (iteration == 0)
     {
         actor->previous_yaw = actor->yaw;
@@ -189,7 +190,7 @@ e_movement_result actor_move_calculate_nondirectional_flying_movement(long actor
     {
         actor->turning_in_place = false;
     }
-    else if (!TEST_BIT(actor->flags, 0))
+    else if (!TEST_BIT(actor->flags, _actor_flag_moving_bit))
     {
         real_vector3d linear_velocity;
         object_get_velocities(object_index, &linear_velocity, NULL);
@@ -270,7 +271,7 @@ e_movement_result actor_move_calculate_nondirectional_flying_movement(long actor
             if (actor->turning_in_place)
             {
                 if (dot_product2d(&movement2d, &facing2d) < 0.99 ||
-                    !actor->destination_orders.flags.test(_destination_flag_2) &&
+                    !actor->destination_orders.flags.test(_destination_flag_dont_stop) &&
                         movement_length < half_deceleration_distance)
                 {
                     facing_destination = false;
@@ -291,11 +292,11 @@ e_movement_result actor_move_calculate_nondirectional_flying_movement(long actor
                     point_from_line2d(&origin.xy, &right2d, -turning_radius, &center);
                 if (distance2d(&center, &target.xy) < turning_radius &&
                     (actor->movement_mode != _nondirectional_flying_movement_mode_steer ||
-                     !actor->destination_orders.flags.test(_destination_flag_2)))
+                     !actor->destination_orders.flags.test(_destination_flag_dont_stop)))
                 {
                     facing_destination = false;
                 }
-                else if (!actor->destination_orders.flags.test(_destination_flag_2) &&
+                else if (!actor->destination_orders.flags.test(_destination_flag_dont_stop) &&
                          movement_length < half_deceleration_distance)
                 {
                     facing_destination = false;
@@ -313,7 +314,7 @@ e_movement_result actor_move_calculate_nondirectional_flying_movement(long actor
 
             desired = *movement;
             if (movement_length < properties->side_slip_distance || !facing_destination ||
-                actor->destination_orders.flags.test(_destination_flag_1) || TEST_BIT(actor->flags, 1))
+                actor->destination_orders.flags.test(_destination_flag_destination_facing) || TEST_BIT(actor->flags, _actor_flag_steering_to_look_bit))
             {
                 mode = _nondirectional_flying_movement_mode_turn;
                 actor->holding_position = false;
@@ -338,7 +339,7 @@ e_movement_result actor_move_calculate_nondirectional_flying_movement(long actor
                 {
                     mode = _nondirectional_flying_movement_mode_steer;
                     actor->holding_position = false;
-                    if (!actor->destination_orders.flags.test(_destination_flag_2) &&
+                    if (!actor->destination_orders.flags.test(_destination_flag_dont_stop) &&
                         movement_length < properties->deceleration_distance)
                     {
                         desired.k *= 1.0f - MIN((properties->deceleration_distance - movement_length) /
@@ -408,8 +409,12 @@ e_movement_result actor_move_calculate_nondirectional_flying_movement(long actor
                 actor_move_calculate_free(actor_index, true, &direction, &desired, &throttle);
                 if (mode == _nondirectional_flying_movement_mode_steer)
                 {
+                    enum
+                    {
+                        _character_vehicle_flag_allow_strafe_while_steering_bit = 2
+                    };
                     actor->turning_in_place = false;
-                    if (!TEST_BIT(properties->flags, 2))
+                    if (!TEST_BIT(properties->flags, _character_vehicle_flag_allow_strafe_while_steering_bit))
                     {
                         throttle.i = 1.0f;
                         throttle.j = 0.0f;
@@ -453,7 +458,7 @@ e_movement_result actor_move_calculate_nondirectional_flying_movement(long actor
                 throttle.k = PIN(throttle.k, -1.0f, 1.0f);
             }
 
-            if (actor->boost_allowed && TEST_BIT(actor->flags, 0) && !motor_animation_busy(object_index) &&
+            if (actor->boost_allowed && TEST_BIT(actor->flags, _actor_flag_moving_bit) && !motor_animation_busy(object_index) &&
                 distance > 0.0f &&
                 (mode == _nondirectional_flying_movement_mode_steer ||
                  mode == _nondirectional_flying_movement_mode_turn))
@@ -468,8 +473,8 @@ e_movement_result actor_move_calculate_nondirectional_flying_movement(long actor
     }
 
     if (result == _movement_result_advance && !last_step && actor->destination_orders.type == 3 &&
-        actor->destination_orders.flags.test(_destination_flag_5))
-        actor->destination_orders.flags.set(_destination_flag_4, true);
+        actor->destination_orders.flags.test(_destination_flag_perch_firing_position))
+        actor->destination_orders.flags.set(_destination_flag_hover_approach, true);
     actor->crouch = false;
     actor->moving_crouch = false;
     actor->vehicle_throttle = throttle;

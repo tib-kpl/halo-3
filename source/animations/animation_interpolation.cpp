@@ -61,16 +61,16 @@ float c_interpolator_control::get_ratio() const
         ratio = m_duration > 0.0001f ? m_time / m_duration : 0.0f;
         switch (m_interpolation_type)
         {
-        case 1:
+        case _interpolation_type_ease_in_ease_out:
             ratio = ease_in_ease_out(ratio);
             break;
-        case 2:
+        case _interpolation_type_ease_in_ease_out_heavy:
             ratio = ease_in_ease_out_heavy(ratio);
             break;
-        case 3:
+        case _interpolation_type_ease_out_quadratic:
             ratio = 1.0f - (ratio - 1.0f) * (ratio - 1.0f);
             break;
-        case 4:
+        case _interpolation_type_ease_out_cubic:
             ratio = 1.0f - (1.0f - ratio) * (1.0f - ratio) * (1.0f - ratio);
             break;
         }

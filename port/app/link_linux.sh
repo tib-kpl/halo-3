@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# port/app/link_linux.sh: native 64-bit (x86_64) Linux final link -> tmp/probe64/halo3_probe.
+# port/app/link_linux.sh: native 64-bit (x86_64) Linux final link -> build-pc/lin64/probe/halo3_probe.
 # Reads stage-1 source/ + third_party/ objects from build-pc/lin64 and adds port/app/features (plus port/tests/sim when present).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -10,13 +10,18 @@ build=${PROBE64_BUILD:-$repo/build-pc/lin64}
 probe=${PROBE64_OUT:-$repo/tmp/probe64}
 out=$probe/stage1
 ms_map=$repo/port/sdk/runtime/ms_libc_linux64.map
-jobs=${PROBE64_JOBS:-8}
+jobs=${PROBE64_JOBS:-$(nproc 2>/dev/null || echo 8)}
 mkdir -p "$out" "$probe/obj" "$probe/elf"
 cd "$build"
 
-# Compile the 4 IPC-instrumented units directly from source with -DHALO3_TEST_IPC=1 when port/tests/ipc exists.
+is_release=0
+if grep -qE '^(CMAKE_BUILD_TYPE:STRING=Release|HALO3_RELEASE_BUILD:BOOL=ON)$' "$build/CMakeCache.txt" 2>/dev/null; then
+  is_release=1
+fi
+
+# Compile the 4 IPC-instrumented units directly from source with -DHALO3_TEST_IPC=1 in non-release builds when port/tests/ipc exists.
 has_ipc=0
-if [ -f "$tests_sim/h3_test_ipc.cpp" ] && [ -f "$tests_ipc/hooks.h" ]; then
+if [ "$is_release" = 0 ] && [ -f "$tests_sim/h3_test_ipc.cpp" ] && [ -f "$tests_ipc/hooks.h" ]; then
   has_ipc=1
   ipc_src=$probe/ipc
   mkdir -p "$ipc_src"
@@ -81,8 +86,12 @@ extra_defines=$(get DEFINES)
 extra_includes=$(get INCLUDES)
 extra_flags=$(get FLAGS)
 extra_defs=
-if grep -qE '^(CMAKE_BUILD_TYPE:STRING=Release|HALO3_RELEASE_BUILD:BOOL=ON)$' "$build/CMakeCache.txt" 2>/dev/null; then
+has_dev=0
+if [ "$is_release" = 1 ]; then
   extra_defs="-DHALO3_RELEASE_BUILD=1"
+elif grep -q '^HALO3_DEV_MODE:BOOL=ON$' "$build/CMakeCache.txt" 2>/dev/null && [ -d "$repo/port/dev" ] && [ -d "$repo/third_party/imgui" ]; then
+  has_dev=1
+  extra_defs="-DHALO3_DEV_MODE=1"
 fi
 deps_stale() {
   local obj=$1 dep=$2 f
@@ -115,9 +124,16 @@ compile_extra_one() {
 pids=()
 : > "$out/extra.txt"
 : > "$out/extra-raw.txt"
-for src in "$app"/features/*.cpp "$tests_sim"/*.cpp; do
+ms_extra_srcs=("$app"/features/*.cpp)
+if [ "$is_release" = 0 ]; then
+  ms_extra_srcs+=("$tests_sim"/*.cpp)
+fi
+if [ "$has_dev" = 1 ]; then
+  ms_extra_srcs+=("$repo"/port/dev/game/*.cpp)
+fi
+for src in "${ms_extra_srcs[@]}"; do
   [ -e "$src" ] || continue
-  if [ "$(basename "$src")" = "test_hooks_noop.cpp" ] && [ -f "$tests_sim/sim_scenario.cpp" ] && [ -f "$tests_sim/h3_test_ipc.cpp" ]; then
+  if [ "$is_release" = 0 ] && [ "$(basename "$src")" = "test_hooks_noop.cpp" ] && [ -f "$tests_sim/sim_scenario.cpp" ] && [ -f "$tests_sim/h3_test_ipc.cpp" ]; then
     continue
   fi
   compile_extra_one "$src" &
@@ -157,6 +173,39 @@ if [ "$has_ipc" = 1 ]; then
   echo "$obj" >> "$out/extra-raw.txt"
 fi
 
+# Dev-only Host-ABI ImGui studio overlay and h3dev server (excluded from Release builds).
+if [ "$has_dev" = 1 ]; then
+  dev_host=$probe/dev-host
+  mkdir -p "$dev_host"
+  dev_pids=()
+  for src in "$repo"/port/dev/ui/*.cpp "$repo"/third_party/imgui/*.cpp; do
+    [ -e "$src" ] || continue
+    dname=$(basename "$src")
+    dobj=$dev_host/$dname.o
+    if [ ! "$dobj" -nt "$app/link_linux.sh" ] || [ ! "$dobj" -nt "$src" ] || deps_stale "$dobj" "$dobj.d"; then
+      (
+        echo "link_linux: compile dev-host $dname"
+        clang++ --target=x86_64-linux-gnu -std=c++17 -O2 -g -fPIC -mstackrealign \
+          -fno-exceptions -fno-rtti -fno-threadsafe-statics \
+          -DHALO3_DEV_MODE=1 -DHALO3_64BIT=1 -DIMGUI_DISABLE_TIME_FUNCTIONS \
+          -include "$repo/port/sdk/runtime/port_abi.h" \
+          -I"$repo/third_party/imgui" \
+          -MMD -MF "$dobj.d" -c "$src" -o "$dobj"
+      ) &
+      dev_pids+=($!)
+      if [ "${#dev_pids[@]}" -ge "$jobs" ]; then
+        wait "${dev_pids[0]}"
+        dev_pids=("${dev_pids[@]:1}")
+      fi
+    fi
+    echo "$dobj" >> "$out/extra.txt"
+    echo "$dobj" >> "$out/extra-raw.txt"
+  done
+  for pid in "${dev_pids[@]}"; do
+    wait "$pid"
+  done
+fi
+
 printf '{\n  global: _IO_stdin_used;\n  local: *;\n};\n' > "$out/hide.ver"
 stdcxx=()
 if [ -f "$(clang++ --target=x86_64-linux-gnu -print-file-name=libstdc++.a)" ]; then
@@ -171,11 +220,11 @@ if [ "$has_bitcode" = 1 ]; then
   else
     cp "$build/stage1/objects.txt" "$out/raw-objects.txt"
   fi
-  { grep -v 'ipc/server\.o$' "$out/extra-raw.txt" || true
+  { grep -vE '(ipc/server\.o|/dev-host/[^/]+\.o)$' "$out/extra-raw.txt" || true
     grep -E "($build/CMakeFiles/(halo3_game|halo3_sdk)\\.dir/|$probe/obj(-O0)?/)" "$out/raw-objects.txt" || true
   } > "$out/ms-objects.txt"
   { grep -vE "($build/CMakeFiles/(halo3_game|halo3_sdk)\\.dir/|$probe/obj(-O0)?/)" "$out/raw-objects.txt" || true
-    grep 'ipc/server\.o$' "$out/extra-raw.txt" || true
+    grep -E '(ipc/server\.o|/dev-host/[^/]+\.o)$' "$out/extra-raw.txt" || true
   } > "$out/host-objects.txt"
   "$repo/port/build/lto-ms-elf.sh" \
     --ms-list "$out/ms-objects.txt" \
@@ -193,14 +242,14 @@ if [ "$has_bitcode" = 1 ]; then
   mkdir -p "$build/stage1/lto-cache-host"
   lto_link_flags=(-Wl,--thinlto-jobs="$jobs",--thinlto-cache-dir="$build/stage1/lto-cache-host",--lto-O"$opt_level",--undefined=port_stub_called)
   { cat "$out/ms-elf.txt"
-    grep 'ipc/server\.o$' "$out/host-objects.txt" || true
+    grep -E '(ipc/server\.o|/dev-host/[^/]+\.o)$' "$out/host-objects.txt" || true
   } > "$out/elf-check.txt"
   xargs -a "$out/elf-check.txt" llvm-objdump -r > "$out/relocs.txt"
   xargs -a "$objects" llvm-nm --defined-only --extern-only --format=just-symbols 2>/dev/null | sort -u > "$out/defined.txt"
   {
     awk 'FNR == NR { if ($0 !~ /^#/ && NF) deny[$1] = 1; next } NF >= 3 && ($3 in deny) { print $3 }' \
       "$repo/port/sdk/runtime/host-deny-linux.txt" "$out/relocs.txt"
-    grep -v 'ipc/server\.o$' "$out/host-objects.txt" \
+    grep -vE '(ipc/server\.o|/dev-host/[^/]+\.o)$' "$out/host-objects.txt" \
       | xargs llvm-nm --undefined-only --format=just-symbols 2>/dev/null \
       | awk 'FNR == NR { if ($0 !~ /^#/ && NF) deny[$1] = 1; next } ($1 in deny) { print $1 }' \
           "$repo/port/sdk/runtime/host-deny-linux.txt" -
@@ -242,5 +291,7 @@ clang++ --target=x86_64-linux-gnu -fuse-ld=lld -pie -o "$probe/halo3_probe" @"$o
   "${lto_link_flags[@]}" -Wl,--version-script="$out/hide.ver" -Wl,-Map="$out/halo3.map" > "$out/link.log" 2>&1 \
   || { tail -40 "$out/link.log"; exit 1; }
 # The desktop prewarm probe and runtime both discover packaged keys beside the executable.
+bash "$repo/port/tools/check_shader_pack_freshness.sh" --allow-missing
+rm -f "$probe"/*pipeline_keys.v2.*.bin
 install -m644 "$repo"/port/packaging/android/assets/*pipeline_keys.v2.*.bin "$probe/"
 echo "link_linux: $probe/halo3_probe (0 fillers, 0 stubs)"

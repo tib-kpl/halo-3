@@ -191,6 +191,16 @@ int PORT_MS_ABI ConvertFiberToThread(void)
     return 1;
 }
 
+// Pool recently freed fiber stacks (e.g. tag_resource_cache_paging creates/deletes one per streamed page)
+// to eliminate per-page mmap + mprotect + munmap syscalls and cross-core TLB shootdowns during zone loads.
+#define PORT_FIBER_POOL_CAP 4
+static pthread_mutex_t g_fiber_pool_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct {
+    void *map;
+    unsigned long size;
+} g_fiber_pool[PORT_FIBER_POOL_CAP];
+static int g_fiber_pool_count = 0;
+
 void *PORT_MS_ABI CreateFiber(unsigned long stack_size, void (PORT_MS_ABI *start_address)(void *), void *parameter)
 {
     if (!start_address)
@@ -199,10 +209,23 @@ void *PORT_MS_ABI CreateFiber(unsigned long stack_size, void (PORT_MS_ABI *start
     unsigned long usable = stack_size < 65536ul ? 65536ul : ((stack_size + page - 1ul) & ~(page - 1ul));
     unsigned long total = usable + page; // 1 guard page at bottom
 
-    void *mem = mmap(0, total, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    if (mem == MAP_FAILED)
-        return 0;
-    mprotect(mem, page, PROT_NONE);
+    void *mem = 0;
+    pthread_mutex_lock(&g_fiber_pool_lock);
+    for (int i = g_fiber_pool_count - 1; i >= 0; --i) {
+        if (g_fiber_pool[i].size == total) {
+            mem = g_fiber_pool[i].map;
+            g_fiber_pool[i] = g_fiber_pool[--g_fiber_pool_count];
+            break;
+        }
+    }
+    pthread_mutex_unlock(&g_fiber_pool_lock);
+
+    if (!mem) {
+        mem = mmap(0, total, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        if (mem == MAP_FAILED)
+            return 0;
+        mprotect(mem, page, PROT_NONE);
+    }
 
     port_fiber *f = (port_fiber *)calloc(1, sizeof(port_fiber));
     if (!f) {
@@ -257,8 +280,21 @@ void PORT_MS_ABI DeleteFiber(void *fiber)
         port_current_fiber = 0;
         pthread_exit(0);
     }
-    if (!f->is_thread && f->stack_map)
-        munmap(f->stack_map, f->stack_map_size);
+    if (!f->is_thread && f->stack_map) {
+        int pooled = 0;
+        if (f->stack_map_size <= 256ul * 1024ul) {
+            pthread_mutex_lock(&g_fiber_pool_lock);
+            if (g_fiber_pool_count < PORT_FIBER_POOL_CAP) {
+                g_fiber_pool[g_fiber_pool_count].map = f->stack_map;
+                g_fiber_pool[g_fiber_pool_count].size = f->stack_map_size;
+                g_fiber_pool_count++;
+                pooled = 1;
+            }
+            pthread_mutex_unlock(&g_fiber_pool_lock);
+        }
+        if (!pooled)
+            munmap(f->stack_map, f->stack_map_size);
+    }
     free(f);
 }
 

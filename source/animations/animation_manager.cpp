@@ -817,9 +817,9 @@ bool c_animation_manager::reset_graph(long graph_tag_index, long model_tag_index
     if (valid)
     {
         if (keep)
-            m_flags |= 2;
+            m_flags |= FLAG(_animation_manager_randomness_affects_game_state_bit);
         else
-            m_flags &= 0xfffd;
+            m_flags &= (unsigned short)~FLAG(_animation_manager_randomness_affects_game_state_bit);
         m_graph_tag_index = graph_tag_index;
         m_previous_goal = m_current_goal;
         m_current_goal.weapon_class = -1;
@@ -838,9 +838,9 @@ bool c_animation_manager::reset_graph(long graph_tag_index, long model_tag_index
         result = true;
     }
     if (result)
-        m_flags |= 64;
+        m_flags |= FLAG(_animation_manager_valid_goals_bit);
     else
-        m_flags &= 0xffbf;
+        m_flags &= (unsigned short)~FLAG(_animation_manager_valid_goals_bit);
     return result;
 }
 
@@ -2339,7 +2339,7 @@ bool c_animation_manager::recommend_state_change(long mode, long weapon_class, l
         c_flags<e_goal_settings_comparison_bits, unsigned long, 4> difference =
             ((const s_animation_goal_settings *)&m_current_goal)->compare_goals(filtered);
         if (difference.is_empty() && m_state_channel.valid() && m_state_channel.m_definition_index == actual.state &&
-            !(flags & 0x10))
+            !TEST_BIT(flags, _animation_state_change_force_restart_bit))
         {
             get_current_settings(settings);
             const c_model_animation *current = m_state_channel.get_dominant_animation();
@@ -2360,16 +2360,16 @@ bool c_animation_manager::recommend_state_change(long mode, long weapon_class, l
             settings->primary.m_playback_flags.set_unsafe((unsigned short)playback_flags);
             if (m_state_channel.valid())
             {
-                if (flags & 0x40)
+                if (TEST_BIT(flags, _animation_state_change_invert_playback_ratio_bit))
                     settings->primary.m_playback_ratio = m_state_channel.get_playback_ratio_remaining();
-                else if (flags & 0x20)
+                else if (TEST_BIT(flags, _animation_state_change_match_playback_ratio_bit))
                     settings->primary.m_playback_ratio = m_state_channel.get_playback_ratio();
             }
             if (!settings->primary.m_playback_flags.test(_animation_playback_looping_bit) &&
                 animation_manager_animation_loops(settings->primary.m_definition_index))
                 settings->primary.m_playback_flags.set(_animation_playback_looping_bit, true);
             long blend_state = -1;
-            if (!(flags & 0x100))
+            if (!TEST_BIT(flags, _animation_state_change_disable_blend_bit))
             {
                 c_animation_id blend;
                 blend = locate_blend_animation(filtered.mode, filtered.weapon_class, filtered.weapon_type,
@@ -2395,7 +2395,7 @@ bool c_animation_manager::recommend_state_change(long mode, long weapon_class, l
                     }
                 }
             }
-            if (!(flags & 0x200) && m_state_channel.valid())
+            if (!TEST_BIT(flags, _animation_state_change_disable_transitions_bit) && m_state_channel.valid())
             {
                 long delay = 0;
                 c_animation_id transition;

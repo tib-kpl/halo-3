@@ -25,7 +25,6 @@ struct s_network_storage_file_header
 // Incremented when notify_task_completed cannot build default data, before retrying.
 extern "C" long g_network_storage_default_data_failures;
 
-// March initialize (8266fef8) stores a definition pointer, not a vfptr.
 struct s_network_storage_item_definition
 {
     const char *local_directory;

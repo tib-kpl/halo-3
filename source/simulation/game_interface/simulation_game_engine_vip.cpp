@@ -9,6 +9,15 @@
 
 #include "game/game_types.h"
 
+enum e_simulation_vip_update_flag
+{
+    _simulation_vip_update_flag_first_team_vip_bit = 6,
+    _simulation_vip_update_flag_first_zone_data_bit = 15,
+    _simulation_vip_update_flag_defending_team_bit = 28,
+    k_simulation_vip_update_flag_count = 29,
+    k_simulation_vip_global_update_mask = 0x3f
+};
+
 const char *c_simulation_vip_engine_globals_definition::entity_type_name()
 {
     return "vip-engine-globals";
@@ -25,7 +34,7 @@ long c_simulation_vip_engine_globals_definition::update_minimum_required_bits(co
     for (e_multiplayer_team_designator team = _multiplayer_team_designator_first;
          team < k_multiplayer_team_designator_count; team = (e_multiplayer_team_designator)(team + 1))
     {
-        if ((flags & (1 << (team + 6))) != 0)
+        if ((flags & (1u << (team + _simulation_vip_update_flag_first_team_vip_bit))) != 0)
         {
             long team_bits = 34;
             minimum_bits = team_bits > minimum_bits ? minimum_bits : team_bits;
@@ -33,13 +42,13 @@ long c_simulation_vip_engine_globals_definition::update_minimum_required_bits(co
     }
     for (long player = 0; player < 12; ++player)
     {
-        if ((flags & (1 << (player + 15))) != 0)
+        if ((flags & (1u << (player + _simulation_vip_update_flag_first_zone_data_bit))) != 0)
         {
             long player_bits = 37;
             minimum_bits = player_bits > minimum_bits ? minimum_bits : player_bits;
         }
     }
-    if ((flags & 0x10000000) != 0)
+    if ((flags & (1u << _simulation_vip_update_flag_defending_team_bit)) != 0)
     {
         long vip_bits = 33;
         minimum_bits = vip_bits > minimum_bits ? minimum_bits : vip_bits;
@@ -98,30 +107,33 @@ bool c_simulation_vip_engine_globals_definition::entity_update_encode(bool initi
 {
     const s_vip_engine_state_data *state = (const s_vip_engine_state_data *)state_data;
     bool result = false;
-    unsigned long global_update_mask = update_mask & 63;
+    unsigned long global_update_mask = update_mask & k_simulation_vip_global_update_mask;
     long global_maximum_bits = maximum_bits + 23;
     if (global_update_encode(global_update_mask, updated_mask, (const s_game_engine_state_data *)state, packet,
                              global_maximum_bits))
     {
         c_entity_update_encode_helper helper;
-        long first_component_index = 6;
+        long first_component_index = _simulation_vip_update_flag_first_team_vip_bit;
         long component_count = 23;
         unsigned long vip_update_mask = update_mask & (((1i64 << component_count) - 1) << first_component_index);
         if (helper.make_room_for_update(packet, maximum_bits, first_component_index, component_count, vip_update_mask))
         {
             for (long team = 0; team < 8; ++team)
             {
-                if (helper.write_component_header(team + 6, k_vip_team_vip_component_name))
+                if (helper.write_component_header(team + _simulation_vip_update_flag_first_team_vip_bit,
+                                                  k_vip_team_vip_component_name))
                     packet->write_integer("vip-team-vip", state->team_vip[team] + 1, 5);
                 helper.finish_component();
             }
             for (long zone = 0; zone < 12; ++zone)
             {
-                if (helper.write_component_header(zone + 15, k_vip_zone_data_component_name))
+                if (helper.write_component_header(zone + _simulation_vip_update_flag_first_zone_data_bit,
+                                                  k_vip_zone_data_component_name))
                     packet->write_integer("vip-zone-data", state->zone_data[zone], 8);
                 helper.finish_component();
             }
-            if (helper.write_component_header(28, k_vip_defending_team_component_name))
+            if (helper.write_component_header(_simulation_vip_update_flag_defending_team_bit,
+                                              k_vip_defending_team_component_name))
                 packet->write_integer("vip-defending-team", state->defending_team + 1, 4);
             helper.finish_component();
             helper.finish_update(updated_mask);
@@ -147,7 +159,7 @@ bool c_simulation_vip_engine_globals_definition::entity_update_decode(bool initi
         {
             state->team_vip[team] = (short)(((c_bitstream *)(stream))->read_integer("vip-team-vip", 5) - 1);
             success = (success && state->team_vip[team] >= -1) ? (state->team_vip[team] < 16) : 0;
-            mask |= 1 << (team + 6);
+            mask |= 1u << (team + _simulation_vip_update_flag_first_team_vip_bit);
         }
     }
     for (long zone = 0; zone < 12; zone++)
@@ -155,14 +167,14 @@ bool c_simulation_vip_engine_globals_definition::entity_update_decode(bool initi
         if (((c_bitstream *)(stream))->read_bool("vip-zone-data-exists"))
         {
             state->zone_data[zone] = (unsigned char)((c_bitstream *)(stream))->read_integer("vip-zone-data", 8);
-            mask |= 1 << (zone + 15);
+            mask |= 1u << (zone + _simulation_vip_update_flag_first_zone_data_bit);
         }
     }
     if (((c_bitstream *)(stream))->read_bool("vip-defending-team-exists"))
     {
         state->defending_team = ((c_bitstream *)(stream))->read_integer("vip-defending-team", 4) - 1;
         success = success && state->defending_team >= -1 && state->defending_team < 8;
-        mask |= 1 << 28;
+        mask |= 1u << _simulation_vip_update_flag_defending_team_bit;
     }
     success = success && mask != 0;
     *update_mask = mask;

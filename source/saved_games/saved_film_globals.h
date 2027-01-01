@@ -3,6 +3,11 @@
 
 #include "saved_games/saved_film_recording_types.h"
 
+enum e_saved_film_replay_flags
+{
+    _saved_film_replay_flag_authored_camera_active_bit = 0
+};
+
 struct s_film_replay_metadata
 {
     union
@@ -36,7 +41,7 @@ struct s_saved_film_timer_globals
     bool player_remap_enabled;
     float playback_speed;
     unsigned char playback_flag;
-    bool unknown_10201;
+    bool playback_control_enabled;
     bool timer_active;
     bool sound_fade_complete;
     unsigned long timer_start;
@@ -51,7 +56,7 @@ struct s_saved_film_timer_globals
     bool request_pending;
     long requested_state;
     bool ignore_version;
-    bool unknown_10251;
+    bool ignore_signature;
     bool scoreboard_message_shown;
     bool screen_saver_enabled;
     bool delete_on_level_load;

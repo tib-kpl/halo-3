@@ -42,9 +42,7 @@ class phys_thread_memory
 {
 public:
     phys_thread_memory(phys_memory *memory, int max_free_list_elems);
-    // March 0x8345baa0: system allocation, 16-byte alignment, no named local.
     static __forceinline void *operator new(size_t nbytes) { return phys_system_malloc(static_cast<int>(nbytes), 16); }
-    // March 0x82a6b270 and 0x82a6b2a0.
     static __forceinline void *operator new(size_t, void *p) { return p; }
     static __forceinline void operator delete(void *, void *) {}
     static phys_thread_local_data<phys_thread_memory *> s_threadMemoryInstance;
@@ -117,7 +115,6 @@ public:
         }
     }
 
-    // March 0x82a6b2d8: the free-list pop is FreeList::get, and the pool path is the else arm.
     __forceinline void *allocate_chunk_const_size(int nbytes, phys_memory_class cl)
     {
         if (havok_override_thread_memory_allocations())
@@ -198,7 +195,6 @@ public:
     // offsets and size with unnamed padding in the class.
     struct Stack
     {
-        // March 0x83459240: an empty stack has a sentinel base and no backing buffer.
         __forceinline Stack() : m_current(0), m_prev_link(0), m_base((char *)-1), m_end(0) {}
         char *m_current;
         Stack *m_prev_link;
@@ -209,7 +205,6 @@ public:
 
     struct free_block_list
     {
-        // March 0x83459280.
         __forceinline free_block_list() : m_head(0), m_elem_count(0) {}
         struct free_elem
         {
@@ -283,7 +278,6 @@ template <typename T> __forceinline void phys_free_stack(T *p)
     phys_thread_memory::get_singleton_instance().free_stack(p);
 }
 
-// Aligned heap blocks (March: hkAlignedAllocate<char> 0x834627b0, hkAlignedDeallocate<char> 0x83462808). March also
 // has hkAllocate, hkDeallocate, hkAllocateChunk and hkDeallocateChunk; they wait for the units that keep their own
 // copies of them (hkMonitorStream, hkCollisionDispatcher, hkDynamicsJobs, hkMultithreadedSimulation).
 template <typename T> __forceinline T *phys_aligned_alloc(int alignment, int count, phys_memory_class cl)

@@ -56,7 +56,7 @@ extern "C" long main_write_crash_minidump(unsigned long flags, const char *path,
                                           s_thread_exception_record *exception_record);
 extern "C" void main_demand_update();
 
-// Data defined in tu/blamlibxbox/main.cpp that other units use.
+// Data defined in source/main/main.cpp that other units use.
 
 class c_interlocked_long;
 

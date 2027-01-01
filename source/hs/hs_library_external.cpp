@@ -393,10 +393,10 @@ extern "C" void hs_object_teleport_to_position(long object_index, const real_poi
             object_set_in_limbo(object_index, false);
             object->object.flags &= ~0x8000000;
         }
-        object = (unit_datum *)object_try_and_get_and_verify_type(object_index, 0x1003);
+        object = (unit_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_unit);
         if (object)
         {
-            unit_datum *unit = (unit_datum *)object_try_and_get_and_verify_type(object_index, 0x1003);
+            unit_datum *unit = (unit_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_unit);
             long player_index = -1;
             if (unit)
                 player_index = unit->unit.player_index;
@@ -699,13 +699,13 @@ bool hs_objects_can_see_object(long object_list_index, long target_object_index,
         long iterator = reference_index;
         while (object_index != -1)
         {
-            if (object_try_and_get_and_verify_type(object_index, 0x1003))
+            if (object_try_and_get_and_verify_type(object_index, _object_mask_unit))
             {
                 bool can_see = false;
                 if (target_object_index != -1)
                 {
                     real_point3d target_position;
-                    if (object_try_and_get_and_verify_type(target_object_index, 0x1003))
+                    if (object_try_and_get_and_verify_type(target_object_index, _object_mask_unit))
                         unit_get_head_position(target_object_index, &target_position);
                     else
                         target_position = object_get(target_object_index)->bounding_center;
@@ -760,7 +760,7 @@ bool hs_objects_can_see_flag(long object_list_index, short flag_index, float ang
         scenario *scenario_data = global_scenario;
         while (object_index != -1)
         {
-            if (object_try_and_get_and_verify_type(object_index, 0x1003))
+            if (object_try_and_get_and_verify_type(object_index, _object_mask_unit))
             {
                 short flag = flag_index;
                 bool can_see = false;
@@ -827,7 +827,7 @@ void hs_damage_new(long p0, short p1)
 {
     bool is_predicted = false;
 
-    if (tls_game_globals()->options.game_simulation == 4)
+    if (tls_game_globals()->options.game_simulation == _game_simulation_distributed_client)
         is_predicted = true;
     if (is_predicted == 0 && p0 != -1 && tag_get_group_tag(p0) == 'jpt!')
     {

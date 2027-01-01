@@ -8,7 +8,6 @@ enum e_vehicle_seat_desire;
 enum e_unit_seat_occupancy_type;
 
 // Element of scenario::seat_mappings (12 bytes): hs_match_unit_seat_internal reads the unit definition at +0 and
-// tests the 64 seat bits at +4. March 2007 names the type (hs_compile.obj s_hs_unit_seat_mapping::s_hs_unit_seat_mapping).
 struct s_hs_unit_seat_mapping
 {
     long unit_definition_tag_index;

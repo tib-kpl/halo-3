@@ -9,7 +9,6 @@ class c_motor_request;
 class c_motor_task;
 
 // Shared task table describing each motor task's callbacks.
-// March's named task records have a 0x20-byte stride. The 0x0c slot is not read by these users.
 struct s_motor_task_definition
 {
     e_motor_task task;
@@ -26,7 +25,7 @@ static_assert(sizeof(void *) != 4 || ((sizeof(s_motor_task_definition) == 0x20))
 static_assert(sizeof(void *) != 4 || ((offsetof(s_motor_task_definition, finished) == 0x1c)),
               "motor_task_definition_finished_offset");
 
-// Data defined in tu/objectslibxbox/motor_programs.cpp that other units use.
+// Data defined in source/motor/motor_programs.cpp that other units use.
 
 class c_motor_program_definition;
 

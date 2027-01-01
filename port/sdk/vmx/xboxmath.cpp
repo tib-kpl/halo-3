@@ -8,7 +8,12 @@
 // V - 2pi * round(V / 2pi) (vmulfp, vrfin, vnmsubfp); sin is then the odd Taylor series to V^23 and cos the even one
 // to V^22 with the XDK's coefficients, the powers by vmulfp and each term added by vmaddfp. Lanes are independent.
 // Saved films replay this arithmetic, so it must not be replaced by the host's sinf / cosf.
-#include <vectorintrinsics.h>
+#include <xboxmath.h>
+
+// Keep an out-of-line definition of XMMatrixInverse available for translation units that declare it
+// via source/rasterizer/xenon/xenon_matrix.h without including xboxmath.h (with SSSE3 pshufb vperm,
+// callers that include xboxmath.h inline it completely).
+extern "C" XMMATRIX (*const port_keep_xmmatrix_inverse)(XMVECTOR *, XMMATRIX) = &XMMatrixInverse;
 
 namespace {
 

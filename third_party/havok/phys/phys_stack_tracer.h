@@ -1,7 +1,7 @@
 #ifndef INCLUDE_PHYS_STACK_TRACER_H
 #define INCLUDE_PHYS_STACK_TRACER_H
 
-// hkStackTracer, defined in tu/hkbase/hkStackTracer.cpp.
+// hkStackTracer, defined in third_party/havok/hkbase/hkStackTracer.cpp.
 
 #include "phys/phys_base.h"
 

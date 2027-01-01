@@ -9,9 +9,7 @@
 class c_rasterizer_vertex_buffer;
 struct s_geometry_globals;
 
-// One element of a render geometry API resource's vertex or index buffer block. March reads it as
 // c_typed_tag_interop<s_render_*_buffer_descriptor, s_tag_d3d_*_buffer> (tag_vertex_buffers.cpp): a tag interop
-// whose address is the D3D buffer. March reads nothing past the address.
 struct s_geometry_entry
 {
     TAG_POINTER(void) descriptor;
@@ -41,7 +39,6 @@ __forceinline long c_d3d_resource_allocator::create_d3d_index_buffer(unsigned in
     return result;
 }
 
-// March rasterizer_geometry.cpp:233: the failure path asserts "d3d index buffer creation failed".
 __forceinline bool c_rasterizer_index_buffer_factory_interface::create(
     c_rasterizer_index_buffer *buffer, c_rasterizer_index_buffer::e_primitive_type primitive_type, long index_count)
 {

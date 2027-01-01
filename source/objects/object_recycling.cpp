@@ -625,7 +625,7 @@ static __forceinline bool object_recycling_is_distributed(long index, const game
 {
     bool distributed = false;
     bool distributed_game = false;
-    if (game->options.simulation == 4)
+    if (game->options.simulation == _game_simulation_distributed_client)
         distributed_game = true;
     if (distributed_game)
         distributed = object_get(index)->simulation_entity_index != -1;

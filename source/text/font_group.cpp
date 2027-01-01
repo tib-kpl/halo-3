@@ -284,7 +284,7 @@ static const long k_font_package_header_swap_codes[] = {_byte_swap_array_start,
                                                         _byte_swap_array_end};
 
 // PC: the font-header and kerning-pair swap definitions are retail data of this unit (0x745f44, 0x746040) that the
-// Xbox build reaches at fixed offsets before g_font_package_entry_swap_definition (adjacency, GAME-CHANGES F137).
+// Xbox build reaches at fixed offsets before g_font_package_entry_swap_definition (struct adjacency).
 // On PC those bytes are whatever the linker put there, so one object holds them; the package entry and header are
 // reached by their own names and stay zero here.
 static s_font_byte_swap_storage g_font_byte_swap_storage = {
@@ -405,13 +405,20 @@ long font_unpack_character_pixels(long packed_size, const void *packed_pixels, l
         long count = 0;
         unsigned short pixel = 0;
         long consumed = 0;
+        enum
+        {
+            _font_rle_zero_run = 0,
+            _font_rle_opaque_run = 1,
+            _font_rle_pixel_and_run = 2,
+            _font_rle_two_pixels = 3,
+        };
         long type = (*src >> 6) & 3;
         switch (type)
         {
-        case 0:
-        case 1:
+        case _font_rle_zero_run:
+        case _font_rle_opaque_run:
             count = *src & 0x3f;
-            if (count == 0 && type == 0)
+            if (count == 0 && type == _font_rle_zero_run)
             {
                 unsigned short high = (unsigned short)(src[1] << 8);
                 unsigned short low = src[2];
@@ -426,7 +433,7 @@ long font_unpack_character_pixels(long packed_size, const void *packed_pixels, l
                 unpacked_size += count;
                 if (dest)
                 {
-                    pixel = font_make_pixel(color, 0 == type ? 0 : 7);
+                    pixel = font_make_pixel(color, _font_rle_zero_run == type ? 0 : 7);
                     for (long index = 0; index < count; index++)
                         dest[index] = pixel;
                     dest += count;
@@ -434,7 +441,7 @@ long font_unpack_character_pixels(long packed_size, const void *packed_pixels, l
                 consumed = 1;
             }
             break;
-        case 2:
+        case _font_rle_pixel_and_run:
             unpacked_size++;
             if (dest)
                 *dest++ = font_make_pixel(color, (*src >> 3) & 7);
@@ -483,7 +490,7 @@ long font_unpack_character_pixels(long packed_size, const void *packed_pixels, l
             }
             consumed = 1;
             break;
-        case 3:
+        case _font_rle_two_pixels:
             unpacked_size += 2;
             if (dest)
             {

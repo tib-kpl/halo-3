@@ -289,9 +289,14 @@ void c_network_link::process_packet_internal(const s_link_packet *packet)
     m_game_received_statistics.add_event(packet->game_size);
     m_wire_received_statistics.add_event(size_on_wire);
 
+    enum e_network_link_packet_mode
+    {
+        _network_link_packet_mode_channel = 0,
+        _network_link_packet_mode_out_of_band = 1
+    };
     switch (packet->type)
     {
-    case 0:
+    case _network_link_packet_mode_channel:
     {
         c_network_channel *channel = get_associated_channel(&packet->address);
         if (channel != 0 && !channel->closed())
@@ -310,7 +315,7 @@ void c_network_link::process_packet_internal(const s_link_packet *packet)
         }
         break;
     }
-    case 1:
+    case _network_link_packet_mode_out_of_band:
     {
         c_bitstream packet_data;
         bitstream_initialize(&packet_data, packet->game, packet->game_size);

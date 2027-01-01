@@ -93,6 +93,11 @@ void port_gpu_thread_set_low_priority(void)
     host_SetThreadPriority(host_GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
 }
 
+void port_gpu_thread_set_name(const char *name)
+{
+    (void)name;
+}
+
 unsigned int port_gpu_cpu_count(void)
 {
     const unsigned long count = host_GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
@@ -102,4 +107,9 @@ unsigned int port_gpu_cpu_count(void)
 double port_gpu_thread_cpu_ms(void)
 {
     return -1.0; // GetThreadTimes advances in scheduler quanta (15.6 ms): too coarse for a frame
+}
+
+unsigned long long port_gpu_monotonic_ns(void)
+{
+    return 0ull;
 }

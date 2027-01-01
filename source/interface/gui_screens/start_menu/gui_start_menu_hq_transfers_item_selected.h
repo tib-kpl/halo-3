@@ -15,7 +15,7 @@ public:
                                                                 long screen_name, const char *name,
                                                                 const s_queued_work_item_status *transfer_status,
                                                                 bool first) :
-        c_load_screen_message(0x10090, controller, window, screen_name)
+        c_load_screen_message(STRING_ID(gui, start_menu_hq_transfers_item_selected), controller, window, screen_name)
     {
         m_status = *transfer_status;
         m_enabled = first;

@@ -11,6 +11,15 @@ union real_vector3d;
 struct s_damage_data;
 struct s_location;
 
+enum e_ai_line_of_sight_result
+{
+    _ai_los_clear = 0,
+    _ai_los_partially_blocked = 1,
+    _ai_los_blocked_near = 2,
+    _ai_los_blocked_far = 3,
+    _ai_los_blocked = 4
+};
+
 float ai_chance_this_tick(float chance);
 void ai_erase(long squad_index, bool immediately);
 void ai_initialize_for_saved_game(long saved_game_index);

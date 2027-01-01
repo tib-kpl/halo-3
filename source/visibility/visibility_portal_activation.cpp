@@ -132,7 +132,7 @@ void portal_activation_clear_portals(void)
     while (iterator.next())
     {
         visibility_portal_machine_datum *device =
-            (visibility_portal_machine_datum *)object_get_and_verify_type(iterator.get_index(), 128);
+            (visibility_portal_machine_datum *)object_get_and_verify_type(iterator.get_index(), _object_mask_machine);
         device->portal_index = -1;
         device->portal_flags = 0;
         device->portal_structure_bsp_index = -1;

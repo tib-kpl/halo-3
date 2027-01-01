@@ -797,34 +797,43 @@ void bitstream_decode_unit_vector(long quantization, real_vector3d *vector)
 {
     float a = dequantize_real((quantization >> 3) & 255, -1.0f, 1.0f, 8, true);
     float b = dequantize_real((quantization >> 11) & 255, -1.0f, 1.0f, 8, true);
+    enum
+    {
+        _bitstream_unit_vector_axis_positive_x = 0,
+        _bitstream_unit_vector_axis_positive_y = 1,
+        _bitstream_unit_vector_axis_positive_z = 2,
+        _bitstream_unit_vector_axis_negative_x = 3,
+        _bitstream_unit_vector_axis_negative_y = 4,
+        _bitstream_unit_vector_axis_negative_z = 5
+    };
     switch (quantization & 7)
     {
-    case 0:
+    case _bitstream_unit_vector_axis_positive_x:
         vector->j = a;
         vector->k = b;
         vector->i = 1.0f;
         break;
-    case 3:
+    case _bitstream_unit_vector_axis_negative_x:
         vector->j = a;
         vector->k = b;
         vector->i = -1.0f;
         break;
-    case 1:
+    case _bitstream_unit_vector_axis_positive_y:
         vector->i = a;
         vector->k = b;
         vector->j = 1.0f;
         break;
-    case 4:
+    case _bitstream_unit_vector_axis_negative_y:
         vector->i = a;
         vector->k = b;
         vector->j = -1.0f;
         break;
-    case 2:
+    case _bitstream_unit_vector_axis_positive_z:
         vector->i = a;
         vector->j = b;
         vector->k = 1.0f;
         break;
-    case 5:
+    case _bitstream_unit_vector_axis_negative_z:
         vector->i = a;
         vector->j = b;
         vector->k = -1.0f;

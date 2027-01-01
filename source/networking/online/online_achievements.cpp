@@ -1,4 +1,5 @@
 #include "cseries/crt_xdk.h"
+#include "tag_files/string_id_defines.h"
 #include "shell/shell.h"
 #include <string.h>
 #include <ppcintrinsics.h>
@@ -291,7 +292,7 @@ bool gamer_has_achievement(e_controller_index controller_index, e_achievement ac
 
 void gamer_grant_achievement(e_controller_index controller_index, e_achievement achievement)
 {
-    if (game_is_cooperative())
+    if (game_is_playback())
         return;
     s_controller *controller = controller_get(controller_index);
     if (!((c_controller_interface *)controller)->in_use())
@@ -351,7 +352,7 @@ void achievements_update(float elapsed)
                                            "..\\networking\\online\\online_achievements.cpp", 561))
             globals->enumeration_pending[enumeration_controller] = 0;
     }
-    c_gui_screen_widget *screen = g_window_manager.get_screen_by_name(_console_window, 0x10081);
+    c_gui_screen_widget *screen = g_window_manager.get_screen_by_name(_console_window, STRING_ID(gui, start_menu));
     if (game_time_is_paused() || online_guide_is_active() || screen)
         globals->last_update = 0.0f;
     else if (achievement_game_suppressed())

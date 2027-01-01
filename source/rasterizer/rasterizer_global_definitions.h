@@ -11,10 +11,8 @@ struct s_rasterizer_default_texture
     s_tag_reference bitmap;
 };
 
-// March's accessor asserts name rasterizer/rasterizer_global_definitions.h.
 // The leading blocks hold the texture and shader tables, followed by the GPR limits.
 // The two references after active camo are the performance template and
-// shield-impact definition; March used those slots for noise-texture references.
 class c_rasterizer_globals
 {
 public:

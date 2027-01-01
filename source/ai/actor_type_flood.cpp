@@ -1,4 +1,5 @@
 #include "ai/behavior_info.h"
+#include "objects/object_type_enums.h"
 #include "memory/data.h"
 #include "memory/tls_globals.h"
 #include "ai/actor_type_flood_types.h"
@@ -42,7 +43,7 @@ short behavior_flood_eject_parasite_get_desire(long actor_index, const s_behavio
         volatile actor_datum &volatile_actor = *actor;
         s_object_header *header = object_header_get(volatile_actor.unit_index);
         object_datum *datum = header->datum;
-        if (header->object_type == 0)
+        if (header->object_type == _object_type_biped)
         {
             if (datum->inhibited_flags & 1)
             {

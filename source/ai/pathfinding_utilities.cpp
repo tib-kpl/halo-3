@@ -56,8 +56,12 @@ static __forceinline bool pathfinding_motor_system_in_contact_with_ground(long o
     bool result = false;
     if (object->object_identifier.get_type() == _object_type_biped)
     {
+        enum
+        {
+            _character_physics_flag_airborne_bit = 1
+        };
         biped_datum *biped = (biped_datum *)pathfinding_object_get(object_index, FLAG(_object_type_biped));
-        result = !TEST_BIT(biped->biped.physics.m_flags, 1);
+        result = !TEST_BIT(biped->biped.physics.m_flags, _character_physics_flag_airborne_bit);
     }
     return result;
 }
@@ -229,7 +233,7 @@ static __forceinline long pathfinding_actor_index_from_object(long object_index)
 {
     long actor_index = NONE;
     object_datum *object = pathfinding_object_get(object_index, NONE);
-    if (TEST_BIT(0x1003, object->object_identifier.get_type()))
+    if (TEST_BIT(_object_mask_unit, object->object_identifier.get_type()))
     {
         actor_index = ((unit_datum *)object)->unit.actor_index;
     }
@@ -298,16 +302,22 @@ void prop_find_pathfinding_location(long actor_index, long ref_index)
     }
 }
 
+enum e_unit_pathfinding_flags
+{
+    _unit_pathfinding_flag_attached_sector_bit = 0
+};
+
 static __forceinline bool pathfinding_unit_is_attached(long object_index)
 {
-    return TEST_BIT(((unit_datum *)pathfinding_object_get(object_index, 0x1003))->unit.flags400, 0);
+    return TEST_BIT(((unit_datum *)pathfinding_object_get(object_index, _object_mask_unit))->unit.flags400,
+                    _unit_pathfinding_flag_attached_sector_bit);
 }
 static __forceinline c_sector_ref pathfinding_unit_get_attached_sector(long object_index)
 {
     c_sector_ref result;
     result.clear();
-    unit_datum *unit = (unit_datum *)pathfinding_object_get(object_index, 0x1003);
-    if (TEST_BIT(unit->unit.flags400, 0))
+    unit_datum *unit = (unit_datum *)pathfinding_object_get(object_index, _object_mask_unit);
+    if (TEST_BIT(unit->unit.flags400, _unit_pathfinding_flag_attached_sector_bit))
         result = unit->unit.pathfinding_attached_sector;
     return result;
 }
@@ -325,7 +335,7 @@ void object_get_pathfinding_location(long object_index, c_sector_ref *sector, c_
     short type = (short)object->object_identifier.get_type();
     c_sector_ref location;
     location.clear();
-    if (TEST_BIT(0x1003, type) && pathfinding_unit_is_attached(parent))
+    if (TEST_BIT(_object_mask_unit, type) && pathfinding_unit_is_attached(parent))
     {
         if (point)
         {
@@ -396,7 +406,7 @@ void object_get_giant_pathfinding_location(long object_index, c_sector_ref *sect
     e_object_type type = object->object_identifier.get_type();
     c_sector_ref location;
     location.clear();
-    if (((1 << type) & 0x1003) != 0 && pathfinding_unit_is_attached(parent))
+    if (((1 << type) & _object_mask_unit) != 0 && pathfinding_unit_is_attached(parent))
     {
         if (point)
         {

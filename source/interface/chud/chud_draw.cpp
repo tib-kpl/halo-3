@@ -1,4 +1,6 @@
+#include "tag_files/string_id_defines.h"
 #include "game/player_control_globals.h"
+#include "objects/object_types.h"
 #include "game/game_allegiance_data.h"
 #include "cseries/cseries_unicode.h"
 #include "bitmaps/bitmap_group.h"
@@ -35,6 +37,7 @@
 #include "effects/player_effects.h"
 #include "interface/chud/chud_draw_externs.h"
 #include "interface/chud/chud_draw_types.h"
+#include "interface/chud/chud_external_input_types.h"
 #include <math.h>
 #define XVIDEO_MODE XDK_VIDEO_MODE
 #include <xtl.h>
@@ -105,12 +108,12 @@ struct chud_navpoints_widget_geometry;
 // String ids of the chud text widgets that read the persistent display state.
 enum
 {
-    _string_id_chud_variant_name = 966,
-    _string_id_chud_talking_player_name = 967,
-    _string_id_chud_arming_meter_name = 968,
-    _string_id_chud_time_left = 969,
-    _string_id_chud_training_text = 970,
-    _string_id_chud_campaign_objective_text = 1195,
+    _string_id_chud_variant_name = STRING_ID(global, chud_variant_name),
+    _string_id_chud_talking_player_name = STRING_ID(global, chud_talking_player_name),
+    _string_id_chud_arming_meter_name = STRING_ID(global, chud_arming_meter_name),
+    _string_id_chud_time_left = STRING_ID(global, chud_time_left),
+    _string_id_chud_training_text = STRING_ID(global, chud_training_text),
+    _string_id_chud_campaign_objective_text = STRING_ID(global, chud_campaign_objective_text),
 };
 
 struct s_chud_keyframe_scalar
@@ -268,7 +271,7 @@ static __forceinline void chud_draw_compute_geometry_common_internal(s_widget_ge
 }
 static __forceinline bool chud_draw_game_skull_is_active_secondary(long skull)
 {
-    unsigned long skulls = game_globals->options.game_mode == 1 ? game_globals->options.secondary_skulls : 0;
+    unsigned long skulls = game_globals->options.game_mode == _game_mode_campaign ? game_globals->options.secondary_skulls : 0;
     bool result = false;
     if (skull >= 0 && skull < 5)
         result = ((1 << skull) & skulls) != 0;
@@ -536,22 +539,39 @@ void c_curved_hud_test::inverse_transform(real_point2d *point, float *x, float *
     }
 }
 
+enum e_chud_navpoint_color_type
+{
+    _chud_navpoint_color_default = 0,
+    _chud_navpoint_color_friendly = 1,
+    _chud_navpoint_color_enemy = 2,
+    _chud_navpoint_color_objective = 3,
+};
+
+enum e_chud_navpoint_state
+{
+    _chud_navpoint_state_default = 0,
+    _chud_navpoint_state_damage = 1,
+    _chud_navpoint_state_talking = 2,
+    _chud_navpoint_state_dead = 3,
+    _chud_navpoint_state_objective = 4,
+};
+
 unsigned long c_chud_navpoint_manager::get_managed_navpoint_arrow_color(s_managed_navpoint *navpoint)
 {
     unsigned long color = 0;
 
     switch (navpoint->color_type)
     {
-    case 0:
+    case _chud_navpoint_color_default:
         color = chud_draw_get_skin_color(g_chud_draw_globals.skin_index, 15);
         break;
-    case 1:
+    case _chud_navpoint_color_friendly:
         color = chud_draw_get_skin_color(g_chud_draw_globals.skin_index, 16);
         break;
-    case 2:
+    case _chud_navpoint_color_enemy:
         color = chud_draw_get_skin_color(g_chud_draw_globals.skin_index, 17);
         break;
-    case 3:
+    case _chud_navpoint_color_objective:
         color = chud_draw_get_skin_color(g_chud_draw_globals.skin_index, 18);
         break;
     default:
@@ -560,16 +580,16 @@ unsigned long c_chud_navpoint_manager::get_managed_navpoint_arrow_color(s_manage
 
     switch (navpoint->state)
     {
-    case 1:
+    case _chud_navpoint_state_damage:
         color = chud_draw_get_skin_color(g_chud_draw_globals.skin_index, 24);
         break;
-    case 2:
+    case _chud_navpoint_state_talking:
         color = chud_draw_get_skin_color(g_chud_draw_globals.skin_index, 25);
         break;
-    case 3:
+    case _chud_navpoint_state_dead:
         color = chud_draw_get_skin_color(g_chud_draw_globals.skin_index, 26);
         break;
-    case 4:
+    case _chud_navpoint_state_objective:
         color = chud_draw_get_skin_color(g_chud_draw_globals.skin_index, 27);
         break;
     default:
@@ -585,23 +605,23 @@ unsigned long c_chud_navpoint_manager::get_managed_navpoint_text_color(s_managed
 
     switch (navpoint->color_type)
     {
-    case 0:
+    case _chud_navpoint_color_default:
         color = chud_draw_get_skin_color(g_chud_draw_globals.skin_index, 15);
         break;
-    case 1:
+    case _chud_navpoint_color_friendly:
         color = chud_draw_get_skin_color(g_chud_draw_globals.skin_index, 16);
         break;
-    case 2:
+    case _chud_navpoint_color_enemy:
         color = chud_draw_get_skin_color(g_chud_draw_globals.skin_index, 17);
         break;
-    case 3:
+    case _chud_navpoint_color_objective:
         color = chud_draw_get_skin_color(g_chud_draw_globals.skin_index, 18);
         break;
     default:
         break;
     }
 
-    if (navpoint->state == 4)
+    if (navpoint->state == _chud_navpoint_state_objective)
         color = chud_draw_get_skin_color(g_chud_draw_globals.skin_index, 27);
 
     return color;
@@ -649,7 +669,7 @@ extern "C" long chud_draw_is_coop_vehicle_visible(long user_index)
     if (entry->get_camera()->get_type() == 0)
     {
         long object_index = entry->get_camera()->get_target();
-        if (object_index != -1 && object_try_and_get_and_verify_type(object_index, 0x1003) != 0)
+        if (object_index != -1 && object_try_and_get_and_verify_type(object_index, _object_mask_unit) != 0)
         {
             long last_index;
             long parent_index = object_index;
@@ -710,20 +730,32 @@ float chud_render_data_fetch_scalar_output(short output, const s_chud_widget_ren
 {
     float result = 0.0f;
 
+    enum
+    {
+        _chud_scalar_output_external_0 = 0,
+        _chud_scalar_output_external_1 = 1,
+        _chud_scalar_output_scalar_0 = 2,
+        _chud_scalar_output_scalar_1 = 3,
+        _chud_scalar_output_scalar_2 = 4,
+        _chud_scalar_output_scalar_3 = 5,
+        _chud_scalar_output_unused_0 = 6,
+        _chud_scalar_output_unused_1 = 7,
+    };
+
     switch (output)
     {
-    case 0:
-    case 1:
+    case _chud_scalar_output_external_0:
+    case _chud_scalar_output_external_1:
         result = widget->external_inputs[output];
         break;
-    case 2:
-    case 3:
-    case 4:
-    case 5:
+    case _chud_scalar_output_scalar_0:
+    case _chud_scalar_output_scalar_1:
+    case _chud_scalar_output_scalar_2:
+    case _chud_scalar_output_scalar_3:
         result = render_data->scalar_outputs[output - 2];
         break;
-    case 6:
-    case 7:
+    case _chud_scalar_output_unused_0:
+    case _chud_scalar_output_unused_1:
         result = 0.0f;
         break;
     default:
@@ -1188,7 +1220,7 @@ void chud_expand_pixel32(unsigned long pixel, real_vector4d *color)
 
 void c_chud_cortana_effect::begin_frame()
 {
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)17);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_albedo);
     if (g_rasterizer_alpha_blend_mode != 1)
     {
         D3DDevice *device = g_rasterizer_device;
@@ -1730,31 +1762,42 @@ void c_chud_motion_sensor::blip_build_geometry(s_widget_geometry_quad_fancy *qua
     set_real_point2d(&quad->vertices[2].texcoord, bounds.x1, bounds.y1);
     set_real_point2d(&quad->vertices[3].texcoord, bounds.x0, bounds.y1);
 
+    enum
+    {
+        _chud_radar_blip_friendly = 0,
+        _chud_radar_blip_enemy = 1,
+        _chud_radar_blip_friendly_vehicle = 2,
+        _chud_radar_blip_enemy_vehicle = 3,
+        _chud_radar_blip_empty_vehicle = 4,
+        _chud_radar_blip_objective_friendly = 5,
+        _chud_radar_blip_objective_enemy = 6,
+        _chud_radar_blip_objective_neutral = 7,
+    };
     unsigned long color;
     switch (blip->intensity)
     {
-    case 0:
+    case _chud_radar_blip_friendly:
         color = chud_draw_blip_skin_color(table, g_chud_draw_globals.skin_index, 7);
         break;
-    case 1:
+    case _chud_radar_blip_enemy:
         color = chud_draw_blip_skin_color(table, g_chud_draw_globals.skin_index, 8);
         break;
-    case 4:
+    case _chud_radar_blip_empty_vehicle:
         color = chud_draw_blip_skin_color(table, g_chud_draw_globals.skin_index, 10);
         break;
-    case 2:
+    case _chud_radar_blip_friendly_vehicle:
         color = chud_draw_blip_skin_color(table, g_chud_draw_globals.skin_index, 11);
         break;
-    case 3:
+    case _chud_radar_blip_enemy_vehicle:
         color = chud_draw_blip_skin_color(table, g_chud_draw_globals.skin_index, 9);
         break;
-    case 7:
+    case _chud_radar_blip_objective_neutral:
         color = chud_draw_blip_skin_color(table, g_chud_draw_globals.skin_index, 12);
         break;
-    case 5:
+    case _chud_radar_blip_objective_friendly:
         color = chud_draw_blip_skin_color(table, g_chud_draw_globals.skin_index, 13);
         break;
-    case 6:
+    case _chud_radar_blip_objective_enemy:
         color = chud_draw_blip_skin_color(table, g_chud_draw_globals.skin_index, 14);
         break;
     default:
@@ -1778,7 +1821,7 @@ extern "C" void chud_build_medal_geometry(long user_index, long medal_index, s_w
     game_globals_storage *game = game_globals;
     const ::bitmap_data *bitmap_data;
     s_chud_bitmap_info info;
-    if (game->options.game_mode == 1)
+    if (game->options.game_mode == _game_mode_campaign)
         chud_bitmap_widget_compute_bitmap_info(globals->medal_bitmap.index, medal_index, 0, &info);
     else
         chud_bitmap_widget_compute_bitmap_info(definition->medal_bitmap.index, medal_index, 0, &info);
@@ -1799,7 +1842,7 @@ extern "C" void chud_build_medal_geometry(long user_index, long medal_index, s_w
     geometry->render_type = 3;
     geometry->position.x = (geometry->x1 - geometry->x0) * 0.5f + geometry->x0;
     geometry->position.y = (geometry->y1 - geometry->y0) * 0.5f + geometry->y0;
-    if (game->options.game_mode == 1)
+    if (game->options.game_mode == _game_mode_campaign)
         ::bitmap_group_get_xenon_hardware_format(
             globals->medal_bitmap.index, 0, (c_rasterizer_texture_ref *)&geometry->texture_handle, &bitmap_data, 0);
     else
@@ -1816,22 +1859,22 @@ void chud_apply_widget_animation(s_chud_draw_widget_data *draw, real_matrix4x3 *
         long animation_index;
         switch (runtime->state)
         {
-        case 1:
+        case _chud_widget_state_initializing:
             animation_index = 0;
             break;
-        case 2:
+        case _chud_widget_state_active:
             animation_index = 1;
             break;
-        case 3:
+        case _chud_widget_state_flashing:
             animation_index = 2;
             break;
-        case 4:
+        case _chud_widget_state_turning_on:
             animation_index = 3;
             break;
-        case 5:
+        case _chud_widget_state_turning_off:
             animation_index = 4;
             break;
-        case 6:
+        case _chud_widget_state_disabled:
             animation_index = 5;
             break;
         default:
@@ -1846,32 +1889,47 @@ void chud_apply_widget_animation(s_chud_draw_widget_data *draw, real_matrix4x3 *
             aux.zero = 0.0f;
             s_chud_animation_definition *definition = static_cast<s_chud_animation_definition *>(
                 global_tag_instances[datum_index_to_absolute_index(reference->animation.index)].definition);
+            enum e_chud_animation_input
+            {
+                _chud_animation_input_time = 0,
+                _chud_animation_input_external_0 = 1,
+                _chud_animation_input_external_1 = 2
+            };
+            enum e_chud_animation_playback_flags
+            {
+                _chud_animation_playback_looping = 2,
+                _chud_animation_playback_ping_pong = 4
+            };
+            enum e_chud_animation_entry_flags
+            {
+                _chud_animation_entry_reverse = 1
+            };
             float period = (float)definition->get_period_msec();
             float time = 0.0f;
             switch ((unsigned long)reference->input)
             {
-            case 0:
+            case _chud_animation_input_time:
                 time = (float)runtime->state_time;
                 break;
-            case 1:
+            case _chud_animation_input_external_0:
                 time = runtime->external_inputs[0] * 1000.0f;
                 break;
-            case 2:
+            case _chud_animation_input_external_1:
                 time = runtime->external_inputs[1] * 1000.0f;
                 break;
             }
             if (!(period > 0.0f))
                 time = 0.0f;
-            else if (definition->flags & 2)
+            else if (definition->flags & _chud_animation_playback_looping)
                 time = (float)fmod(time, period);
-            else if (definition->flags & 4)
+            else if (definition->flags & _chud_animation_playback_ping_pong)
             {
                 float cycle = period * 2.0f;
                 time = (float)fmod(time, cycle);
                 if (!(time < period))
                     time = cycle - time;
             }
-            if (reference->flags & 1)
+            if (reference->flags & _chud_animation_entry_reverse)
             {
                 if (!(time <= period))
                     time = period;
@@ -2504,31 +2562,31 @@ extern "C" void chud_render_data_fetch_color_output(long user_index, short outpu
     {
         switch (index)
         {
-        case 0:
+        case _chud_render_color_output_a:
             chud_expand_pixel32(widget->color_outputs[0], output);
             break;
-        case 1:
+        case _chud_render_color_output_b:
             chud_expand_pixel32(widget->color_outputs[1], output);
             break;
-        case 2:
+        case _chud_render_color_output_c:
             chud_expand_pixel32(widget->color_outputs[2], output);
             break;
-        case 3:
+        case _chud_render_color_output_d:
             chud_expand_pixel32(widget->color_outputs[3], output);
             break;
-        case 4:
+        case _chud_render_color_output_e:
             chud_expand_pixel32(0, output);
             break;
-        case 5:
+        case _chud_render_color_output_f:
             chud_expand_pixel32(0, output);
             break;
-        case 6:
+        case _chud_render_color_output_icon_a:
             chud_expand_pixel32(user->icon_4fc, output);
             break;
-        case 7:
+        case _chud_render_color_output_icon_b:
             chud_expand_pixel32(user->icon_500, output);
             break;
-        case 8:
+        case _chud_render_color_output_icon_c:
             chud_expand_pixel32(user->icon_504, output);
             break;
         case _chud_render_color_output_real_a:
@@ -2548,8 +2606,10 @@ extern "C" void chud_render_data_fetch_color_output(long user_index, short outpu
     if (user->equipment_opacity > 0.0f)
     {
         if (MAX(output->i, MAX(output->j, output->k)) > 0.0f &&
-            (widget->external_inputs[0] == 4 || widget->external_inputs[0] == 20 || widget->external_inputs[0] == 22 ||
-             widget->external_inputs[0] == 24))
+            (widget->external_inputs[0] == _chud_external_input_shield_vitality ||
+             widget->external_inputs[0] == _chud_external_input_overshield_vitality_1 ||
+             widget->external_inputs[0] == _chud_external_input_overshield_vitality_2 ||
+             widget->external_inputs[0] == _chud_external_input_overshield_vitality_3))
         {
             real_vector4d color;
             chud_expand_pixel32(
@@ -2971,7 +3031,7 @@ static __forceinline float chud_draw_curve_average(const real_point2d *curve, fl
 
 static __forceinline float chud_draw_aspect_ratio()
 {
-    // PC (port/GAME-CHANGES.md, "Custom resolutions"): the display's (as chud_draw_loading_setup_view's projection)
+    // PC: the display's (as chud_draw_loading_setup_view's projection)
     return rasterizer_main_get_video_aspect_ratio();
 }
 
@@ -3297,9 +3357,9 @@ extern "C" void chud_loading_draw_screen(s_chud_loading_screen *loading_screen, 
     set_real_point2d(&second_anchor, 1.0f, 0.0f);
     emblem_draw_screen_quad(loading_screen, &second_position, &second_anchor, (*emblem_screen_reference)->emblems[0],
                             emblem_scale);
-    c_rasterizer::resolve_surface((c_rasterizer::e_surface)17, 0, 0, 0, 0);
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)1);
-    c_rasterizer::set_aliased_surface_as_texture(0, (c_rasterizer::e_surface)17);
+    c_rasterizer::resolve_surface(c_rasterizer::_surface_albedo, 0, 0, 0, 0);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_display);
+    c_rasterizer::set_aliased_surface_as_texture(0, c_rasterizer::_surface_albedo);
     c_rasterizer::set_sampler_filter_mode(0, c_rasterizer::_sampler_filter_mode_bilinear);
     c_rasterizer::set_sampler_address_mode(0, c_rasterizer::_sampler_address_clamp,
                                            c_rasterizer::_sampler_address_clamp, c_rasterizer::_sampler_address_clamp);
@@ -3338,8 +3398,8 @@ extern "C" void chud_loading_draw_screen(s_chud_loading_screen *loading_screen, 
     rasterizer_draw_quads(quad, 1);
     if (!(far_plane <= 0.0f))
     {
-        c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)67);
-        c_rasterizer::set_aliased_surface_as_texture(0, (c_rasterizer::e_surface)67);
+        c_rasterizer::set_render_target(0, c_rasterizer::_surface_display_post_hud);
+        c_rasterizer::set_aliased_surface_as_texture(0, c_rasterizer::_surface_display_post_hud);
         c_rasterizer::set_sampler_filter_mode(0, c_rasterizer::_sampler_filter_mode_point);
         c_rasterizer::set_sampler_address_mode(0, c_rasterizer::_sampler_address_clamp,
                                                c_rasterizer::_sampler_address_clamp,
@@ -3366,7 +3426,7 @@ extern "C" void chud_loading_draw_screen(s_chud_loading_screen *loading_screen, 
         chud_draw_loading_pixel_bool(5, 1, &projected);
         D3DDevice_DrawVerticesUP(c_rasterizer::get_device(), (D3DPRIMITIVETYPE)13, 4, overlay, sizeof(overlay[0]));
     }
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)1);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_display);
 }
 
 static __forceinline s_chud_text_widget *chud_draw_get_widget_by_index(s_chud_widget_collection *group, long index,
@@ -3399,7 +3459,7 @@ extern "C" void chud_draw_widget(long user_index, s_chud_runtime_widget_datum *w
     unsigned char text_widget;
     draw.widget = chud_draw_get_widget_by_index(group, widget->definition_index, text_widget);
     long can_draw = 1;
-    if (game_is_cooperative() && group->scripting_class == 2)
+    if (game_is_playback() && group->scripting_class == 2)
         can_draw = chud_draw_is_coop_vehicle_visible(user_index);
     if ((unsigned char)can_draw)
     {
@@ -3950,19 +4010,26 @@ void c_chud_messaging_manager::draw(long user_index)
                                      &render_data.chud_color_outputs[1]);
             render_data.chud_scalar_output_abcd.j = state->offset;
             render_data.chud_scalar_output_ef.l *= state->alpha;
+            enum
+            {
+                _chud_state_text_left = 0,
+                _chud_state_text_right = 1,
+                _chud_state_text_top_center = 2,
+                _chud_state_text_bottom_center = 3,
+            };
             float anchor_x = 0.0f;
             switch (state_index)
             {
-            case 1:
+            case _chud_state_text_right:
                 anchor_x = 0.0f;
                 break;
-            case 0:
+            case _chud_state_text_left:
                 anchor_x = 1.0f;
                 break;
-            case 2:
+            case _chud_state_text_top_center:
                 anchor_x = 0.5f;
                 break;
-            case 3:
+            case _chud_state_text_bottom_center:
                 anchor_x = 0.5f;
                 break;
             }
@@ -3982,7 +4049,7 @@ void c_chud_messaging_manager::draw(long user_index)
             long sequence_index;
             long animation_index;
             bool found;
-            if (game_globals->options.game_mode == 1)
+            if (game_globals->options.game_mode == _game_mode_campaign)
             {
                 long value = medal->medal_value;
                 if (chud_globals->medal_bitmap.index != NONE)
@@ -4001,9 +4068,9 @@ void c_chud_messaging_manager::draw(long user_index)
             }
             if (found)
             {
-                float width = game_globals->options.game_mode == 1 ? chud_globals->medal_width
+                float width = game_globals->options.game_mode == _game_mode_campaign ? chud_globals->medal_width
                                                                    : g_chud_draw_globals.curvature_info->medal_width;
-                float height = game_globals->options.game_mode == 1 ? chud_globals->medal_height
+                float height = game_globals->options.game_mode == _game_mode_campaign ? chud_globals->medal_height
                                                                     : g_chud_draw_globals.curvature_info->medal_height;
                 chud_build_medal_geometry(user_index, sequence_index, &medal_geometry);
                 s_chud_render_data render_data;
@@ -4012,7 +4079,7 @@ void c_chud_messaging_manager::draw(long user_index)
                 chud_draw_compute_geometry_common_internal(&medal_geometry, 0.5f, 0.5f, (medal->eased + 0.5f) * height,
                                                            height * -0.5f, width, width);
                 real_matrix4x3 basis;
-                if (game_globals->options.game_mode == 1)
+                if (game_globals->options.game_mode == _game_mode_campaign)
                 {
                     chud_compute_anchor_basis(user_index, 0, _chud_draw_anchor_medal, &basis);
                     medal_geometry.offset.x += chud_globals->medal_offset_x;
@@ -4160,7 +4227,7 @@ extern "C" void chud_draw_damage_indicators_and_curvature(s_directional_damage *
         c_rasterizer::end_high_quality_blend();
         if (chud_apply_render_data(&render_data, false))
         {
-            c_rasterizer::set_aliased_surface_as_texture(1, (c_rasterizer::e_surface)25);
+            c_rasterizer::set_aliased_surface_as_texture(1, c_rasterizer::_surface_chud_directional_damage);
             c_rasterizer::set_sampler_address_mode(1, c_rasterizer::_sampler_address_border,
                                                    c_rasterizer::_sampler_address_border,
                                                    c_rasterizer::_sampler_address_border);

@@ -11,7 +11,6 @@ struct _MINIDUMP_SYSTEM_INFO;
 struct MINIDUMP_EXCEPTION_STREAM;
 struct _MINIDUMP_HEADER;
 
-// March c_minidump_file_output_insecure vtable at 0x82174f64, in slot order.
 class c_minidump_file_output_interface
 {
 public:
@@ -24,7 +23,6 @@ public:
     virtual long tell() = 0;
 };
 
-// March c_retail_minidump_info_provider vtable at 0x8216de28, in slot order.
 class c_minidump_provider_interface
 {
 public:

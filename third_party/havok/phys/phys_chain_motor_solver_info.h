@@ -4,7 +4,7 @@
 #include <stddef.h>
 
 // Chain solver record used by hkPoweredChainSolverUtil, hkSolver and hkSolverExport.
-// This is distinct from hk1dMotorSolverInfo; see field-disputes.tsv, hk1dMotorSolverInfo.
+// This is distinct from hk1dMotorSolverInfo.
 struct motor_1d_solver_info
 {
     float m_max_substep_impulse;
@@ -19,7 +19,6 @@ struct phys_3d_ang_motor_solver_info
     unsigned char m_chain_broken;
     motor_1d_solver_info m_motor_infos[3];
 
-    // March 0x8351dff8 / 0x8351e808, solve/hkSolverInfo.h:194,200.
     __forceinline int get_motor_solver_state(int idx) const { return (m_chain_broken >> (2 * idx)) & 3; }
     __forceinline void set_chain_state(int idx, int value)
     {

@@ -1032,7 +1032,7 @@ bool user_interface_group_try_and_get_session(s_network_session **session)
     return user_interface_session_in_group_session(session) && user_interface_session_peer_established(*session);
 }
 
-enum e_session_game_start_status user_interface_get_session_game_start_status(enum e_session_game_start_error *_sym_p0,
+enum e_session_game_start_status user_interface_get_session_game_start_status(enum e_session_game_start_error *error_out,
                                                                               unsigned long *players_out)
 {
     long status = 0;
@@ -1058,8 +1058,8 @@ enum e_session_game_start_status user_interface_get_session_game_start_status(en
                 status = 2;
         }
     }
-    if (((long *)_sym_p0))
-        *((long *)_sym_p0) = error;
+    if (((long *)error_out))
+        *((long *)error_out) = error;
     if (players_out)
         *players_out = players;
     return (e_session_game_start_status)status;

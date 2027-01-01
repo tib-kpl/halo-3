@@ -1,4 +1,5 @@
 #include "tag_files/string_ids.h"
+#include "cache/cache_file_progress_types.h"
 #include "interface/gui_location_manager.h"
 #include "memory/runtime_state_allocation.h"
 
@@ -113,7 +114,7 @@ static long user_interface_elapsed_milliseconds(float elapsed_seconds)
     return whole_milliseconds;
 }
 
-// tmp/probe (GAME-CHANGES "High-Hz camera"): this main-loop pass's time in the console's frames (one 60 Hz vertical
+// PC port: this main-loop pass's time in the console's frames (one 60 Hz vertical
 // blank each), for c_gui_model_widget right-stick rotation at >60 Hz.
 static float g_user_interface_pass_console_frames = 1.0f;
 
@@ -153,8 +154,8 @@ void user_interface_update(float elapsed_seconds)
         }
         g_window_manager.update(milliseconds);
         gui_error_manager_update(&g_gui_error_manager, milliseconds);
-        if (g_pregame_setup_manager.get_pending_setup()->mode != -1 && simulation_starting_up() &&
-            tls_game_globals()->options.game_mode == 3)
+        if (g_pregame_setup_manager.get_pending_setup()->mode != -1 && game_in_progress() &&
+            tls_game_globals()->options.game_mode == _game_mode_mainmenu)
         {
             gui_pregame_setup_manager_apply_pending_setup(&g_pregame_setup_manager,
                                                           g_pregame_setup_manager.get_pending_setup());
@@ -174,14 +175,14 @@ void user_interface_update(float elapsed_seconds)
         if (user_interface_is_idle_timeout_expired())
             bink_playback_play_idle_movie();
         g_user_interface_globals.main_menu_music.update();
-        if (tls_game_globals()->options.game_mode == 3)
+        if (tls_game_globals()->options.game_mode == _game_mode_mainmenu)
         {
             __lwsync();
             _InterlockedExchange(&clock->shell_last_input.value, milliseconds);
         }
         do
         {
-            if (tls_game_globals()->options.game_mode == 3)
+            if (tls_game_globals()->options.game_mode == _game_mode_mainmenu)
             {
                 if (player_count_changed)
                     user_interface_set_player_count_mode();
@@ -190,7 +191,7 @@ void user_interface_update(float elapsed_seconds)
                 if (network_life_cycle_squad_session_get_ui_game_mode() != 0)
                     break;
             }
-            else if (tls_game_globals()->options.game_mode != 1)
+            else if (tls_game_globals()->options.game_mode != _game_mode_campaign)
                 break;
             if (!clock->error_posted && bink_is_idle_and_drive_empty())
             {
@@ -221,13 +222,13 @@ const s_user_interface_tag_globals *user_interface_tag_globals_try_and_get(void)
             int index = -1;
             switch (global_scenario->type)
             {
-            case 0:
+            case _scenario_type_campaign:
                 index = interface_tags->campaign.index;
                 break;
-            case 1:
+            case _scenario_type_multiplayer:
                 index = interface_tags->multiplayer.index;
                 break;
-            case 2:
+            case _scenario_type_mainmenu:
                 index = interface_tags->mainmenu.index;
                 break;
             }
@@ -314,7 +315,7 @@ void c_user_interface_main_menu_music::change_state_update()
 
 void c_user_interface_main_menu_music::update_game_shell_music_state()
 {
-    if (global_scenario == 0 || global_scenario->type != 2)
+    if (global_scenario == 0 || global_scenario->type != _scenario_type_mainmenu)
     {
         m_game_shell_state = 0;
         return;
@@ -325,17 +326,17 @@ void c_user_interface_main_menu_music::update_game_shell_music_state()
     e_gui_location state = screen->get_gui_location();
     switch (state)
     {
-    case 0:
+    case _gui_location_main_menu:
         if (g_user_interface_globals.exit_start_time != -1)
             return;
         m_game_shell_state = 1;
         return;
-    case 1:
+    case _gui_location_pregame_lobby:
         break;
-    case 2:
-    case 3:
-    case 4:
-    case 5:
+    case _gui_location_matchmaking_searching:
+    case _gui_location_matchmaking_match_found:
+    case _gui_location_in_game:
+    case _gui_location_postgame_lobby:
         m_game_shell_state = 0;
         return;
     default:
@@ -432,7 +433,7 @@ extern "C" bool user_interface_is_idle_timeout_expired(void)
     bool game_active = false;
     if (game != 0 && game->game_in_progress && !game->initializing && game->map_active)
         game_active = true;
-    bool in_main_menu = game_active && game->options.game_mode == 3;
+    bool in_main_menu = game_active && game->options.game_mode == _game_mode_mainmenu;
     if (in_main_menu)
     {
         bool copy_idle = true;
@@ -492,7 +493,7 @@ static __forceinline bool user_interface_unit_cinematic_in_progress()
 
 static __forceinline long user_interface_unit_pick_index()
 {
-    if (tls_game_globals()->options.game_mode != 3)
+    if (tls_game_globals()->options.game_mode != _game_mode_mainmenu)
     {
         if (user_interface_unit_cinematic_in_progress())
             return 2;
@@ -581,7 +582,7 @@ void user_interface_initialize_for_new_map(void)
     int clock_value;
     g_message_globals.initialize_for_new_map();
     g_gui_error_manager.initialize_for_new_map();
-    if (tls_game_globals()->options.game_mode == 3)
+    if (tls_game_globals()->options.game_mode == _game_mode_mainmenu)
     {
         g_gui_custom_bitmap_storage_data.buffer_size = 0xa00000;
         g_gui_custom_bitmap_storage_data.buffer = user_interface_malloc_tracked(0xa00000, 0, 0);
@@ -597,7 +598,7 @@ void user_interface_initialize_for_new_map(void)
     _InterlockedExchange(&g_user_interface_globals.shell_last_input.value, 0);
     user_interface_initialize_global_datasources();
     user_interface_set_player_count_mode();
-    if (tls_game_globals()->options.game_mode == 2)
+    if (tls_game_globals()->options.game_mode == _game_mode_multiplayer)
         network_banhammer_test_map_signature(cache_files_get_header()->signature);
     g_user_interface_networking_globals.start_pending = 0;
     content_catalogue_close_items_for_scenario();

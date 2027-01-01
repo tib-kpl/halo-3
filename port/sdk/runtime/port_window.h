@@ -40,6 +40,12 @@ int port_window_has_viewporter(void);
 /* Handles pending window events without blocking, and puts the window in the mode the settings ask for once the Guide
  * changed it (windowed, borderless, fullscreen). Returns 0 once the user has asked to close the window. */
 int port_window_pump(void);
+#ifdef __APPLE__
+/* Zero total means shader translation. Completing a nonempty queue removes the label. */
+void port_window_warming(unsigned completed, unsigned total);
+/* Effective render pixels, including supersampling, after back buffer creation or resize. */
+void port_window_render_size(unsigned width, unsigned height);
+#endif
 /* The keyboard key (port/sdk/input/kbm_bindings.h e_port_key; k_port_key_none for none) a host key is: an X11 keysym
  * (host_flags == 0) or Linux evdev keycode (host_flags == 1) on Linux, a virtual-key code and its WM_KEYDOWN lParam
  * (which of a left / right pair) on Windows. The guide's own window reads its keys with it too (guide_capture). */

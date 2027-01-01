@@ -15,7 +15,6 @@ struct game_state_digest_payload
 struct s_game_state_scenario
 {
     s_scenario_game_state state;
-    // Bytes 0x1c-0x2b are named by no March game_state assert and read by no in-tree scenario consumer.
     unsigned long : 32;
     unsigned long : 32;
     unsigned long : 32;

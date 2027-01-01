@@ -38,7 +38,7 @@ extern "C" void bink_playback_update_frame(long unused);
 extern "C" void bink_playback_bind_frame_textures(long index);
 extern "C" void bink_playback_abort_movie(void);
 
-// Data defined in tu/blamlibxbox/bink_playback.cpp that other units use.
+// Data defined in source/cutscene/bink_playback.cpp that other units use.
 extern _bink_globals bink_globals;
 
 void bink_playback_initialize();

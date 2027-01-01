@@ -1,4 +1,5 @@
 #include "units/action_request.h"
+#include "objects/object_types.h"
 #include "objects/object_header.h"
 #include "memory/data_types.h"
 #include "math/matrix_math_types.h"
@@ -130,6 +131,22 @@ short custom_animation_update(long actor_index, long atom_index, cs_command *com
     return ((unsigned char)action_executing(atom_index, _action_custom_animation) != 0 ? -1 : 0) & 2;
 }
 
+enum e_cs_movement_command_direction
+{
+    _cs_movement_command_forward = 0,
+    _cs_movement_command_left = 1,
+    _cs_movement_command_right = 2,
+    _cs_movement_command_backward = 3
+};
+
+enum e_cs_direct_direction
+{
+    _cs_direct_direction_forward = 0,
+    _cs_direct_direction_backward = 1,
+    _cs_direct_direction_left = 2,
+    _cs_direct_direction_right = 3
+};
+
 bool move_direction_start(long actor_index, long unit_index, cs_command *command, s_atom_control *control,
                           long command_index)
 {
@@ -138,21 +155,21 @@ bool move_direction_start(long actor_index, long unit_index, cs_command *command
     vector3d_from_angle(&control->direction, command->angle * 0.017453292f);
     control->flags |= 4;
     control->index = -1;
-    if (command->index >= 0 && command->index <= 3)
+    if (command->index >= _cs_movement_command_forward && command->index <= _cs_movement_command_backward)
     {
         switch (command->index)
         {
-        case 0:
-            control->index = 0;
+        case _cs_movement_command_forward:
+            control->index = _cs_direct_direction_forward;
             break;
-        case 1:
-            control->index = 2;
+        case _cs_movement_command_left:
+            control->index = _cs_direct_direction_left;
             break;
-        case 2:
-            control->index = 3;
+        case _cs_movement_command_right:
+            control->index = _cs_direct_direction_right;
             break;
-        case 3:
-            control->index = 1;
+        case _cs_movement_command_backward:
+            control->index = _cs_direct_direction_backward;
             break;
         }
     }
@@ -174,14 +191,14 @@ void cs_directmovement_update_facing(long actor_index, long object_index, s_atom
     type = control->index;
     switch (type)
     {
-    case 0:
+    case _cs_direct_direction_forward:
         control->direction = direction;
         break;
-    case 1:
+    case _cs_direct_direction_backward:
         negate_vector3d(&direction, &control->direction);
         break;
-    case 2:
-    case 3:
+    case _cs_direct_direction_left:
+    case _cs_direct_direction_right:
     {
         const real_vector3d up = {0.0f, 0.0f, 1.0f};
         real_vector3d perpendicular;
@@ -193,7 +210,7 @@ void cs_directmovement_update_facing(long actor_index, long object_index, s_atom
             if (::normalize3d(&perpendicular) == 0.0f)
                 perpendicular = global_identity4x3->forward;
         }
-        if (type == 2)
+        if (type == _cs_direct_direction_left)
             control->direction = perpendicular;
         else
             negate_vector3d(&perpendicular, &control->direction);
@@ -232,18 +249,18 @@ short move_direction_update(long actor_index, long unit_index, cs_command *comma
         real_vector3d movement;
         switch (control->index)
         {
-        case 0:
+        case _cs_direct_direction_forward:
             movement = control->direction;
             break;
-        case 2:
+        case _cs_direct_direction_left:
             cross_product3d(up, &control->direction, &movement);
             normalize3d(&movement);
             break;
-        case 3:
+        case _cs_direct_direction_right:
             cross_product3d(&control->direction, up, &movement);
             normalize3d(&movement);
             break;
-        case 1:
+        case _cs_direct_direction_backward:
             scale_vector3d(&control->direction, -1.0f, &movement);
             break;
         }
@@ -258,7 +275,7 @@ bool approach_object_start(long actor_index, long atom_index, cs_command *comman
 {
     bool result = false;
     long object_index = command->object_index;
-    if (object_index != -1 && object_try_and_get_and_verify_type(object_index, 0xffffffff) != 0)
+    if (object_index != -1 && object_try_and_get_and_verify_type(object_index, _object_mask_all) != 0)
     {
         result = true;
         control->object_index = object_index;
@@ -536,7 +553,7 @@ short approach_update(long actor_index, long unit_index, cs_command *command, s_
         c_sector_ref sector;
         bool destination_found = false;
         s_object_header *header = object_header_get(script->approach_object_index);
-        if (((1 << header->object_type) & 0x1003) != 0)
+        if (((1 << header->object_type) & _object_mask_unit) != 0)
         {
             unit_datum *seat_object = (unit_datum *)header->datum;
             if (!actor->use_object)
@@ -563,7 +580,7 @@ short approach_update(long actor_index, long unit_index, cs_command *command, s_
             if (actor->use_object)
             {
                 s_object_header *header2 = object_header_get(script->approach_object_index);
-                if (((1 << header2->object_type) & 0x1003) != 0)
+                if (((1 << header2->object_type) & _object_mask_unit) != 0)
                     unit_get_head_position(script->approach_object_index, &origin);
                 else
                     object_get_center_of_mass(script->approach_object_index, &origin);
@@ -621,7 +638,6 @@ short behavior_atom_update(long actor_index, long atom_index, cs_command *comman
     return result;
 }
 
-// March 82fb02e8 calls behavior_formation_setup (82ee8ce0).
 inline void ai_atoms_formation_setup(long actor_index, short formation, long ai_index, long point_ref, long seat,
                                      c_formation_data *state)
 {
@@ -765,7 +781,7 @@ bool cs_movement_perform(long actor_index, cs_command *command, long command_ind
             case _ai_atom_fly_by:
             case _ai_atom_fly_to_and_face:
                 orders.to_air_point(&point->position);
-                orders.flags.set(_destination_flag_2, air);
+                orders.flags.set(_destination_flag_dont_stop, air);
                 orders.f24 = command->parameter;
                 break;
             case _ai_atom_go_to:
@@ -778,9 +794,9 @@ bool cs_movement_perform(long actor_index, cs_command *command, long command_ind
                     bool set_radius = air | (command->parameter != 0.0f);
                     orders.to_point(&point->position, sector);
                     if (set_radius)
-                        orders.flags.m_storage |= 4;
+                        orders.flags.m_storage |= (1 << _destination_flag_dont_stop);
                     else
-                        orders.flags.m_storage &= ~4;
+                        orders.flags.m_storage &= ~(1 << _destination_flag_dont_stop);
                     if (set_radius)
                         orders.f20 = command->parameter;
                 }
@@ -817,15 +833,15 @@ bool cs_movement_perform(long actor_index, cs_command *command, long command_ind
                     ai_vector_from_points3d(&point->position, &seat_point->position, &orders.m_destination_facing);
                     if (normalize3d(&orders.m_destination_facing) != 0.0f)
                     {
-                        if (type == 2)
-                            orders.flags.m_storage |= 1;
+                        if (type == _ai_atom_go_by)
+                            orders.flags.m_storage |= (1 << _destination_flag_pass_through_facing);
                         else
-                            orders.flags.m_storage |= 2;
+                            orders.flags.m_storage |= (1 << _destination_flag_destination_facing);
                     }
                 }
                 v = actor_move(actor_index, &orders, 0);
                 if (v)
-                    actor->flags &= ~0x10000000;
+                    actor->flags &= ~_actor_flag_short_path;
             }
         }
     }
@@ -1135,7 +1151,7 @@ bool jump_start(long actor_index, long unit_index, cs_command *command, s_atom_c
     {
         control->flags = (control->flags & ~0xe0) | 0x20;
         bool airborne =
-            unit_index == actor->unit_index ? (actor->flags & 1) != 0 : ai_atoms_jump_object_airborne(unit_index);
+            unit_index == actor->unit_index ? (actor->flags & _actor_flag_moving) != 0 : ai_atoms_jump_object_airborne(unit_index);
         control->index = airborne ? 0
                                   : (long)((float)TLS_GAME_TIME_GLOBALS->ticks_per_second *
                                                ai_atoms_jump_constant(&ai_atoms_jump_delay_fraction) +
@@ -1239,7 +1255,7 @@ short approach_object_update(long actor_index, long unit_index, cs_command *comm
     actor_datum *actor = datum_get<actor_datum>(actor_data, actor_index);
     long target_index = control->object_index;
     short result = 2;
-    if (object_try_and_get_and_verify_type(target_index, 0xffffffff))
+    if (object_try_and_get_and_verify_type(target_index, _object_mask_all))
     {
         if (!actor->swarm)
         {
@@ -1260,9 +1276,9 @@ short approach_object_update(long actor_index, long unit_index, cs_command *comm
                     object_datum *target_object = ai_atoms_approach_object_get(root);
                     float radius = unit->bounding_radius;
                     float target_radius = target_object->bounding_radius;
-                    if (((1 << unit->object_type) & 1) != 0)
+                    if (((1 << unit->object_type) & _object_mask_biped) != 0)
                         radius = TAG_GET('bipd', biped_definition, unit->definition_index)->physics.radius;
-                    if (((1 << target_object->object_type) & 1) != 0)
+                    if (((1 << target_object->object_type) & _object_mask_biped) != 0)
                         target_radius =
                             TAG_GET('bipd', biped_definition, target_object->definition_index)->physics.radius;
                     if (distance - radius - target_radius < k_approach_contact_distance)

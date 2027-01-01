@@ -1,0 +1,1108 @@
+{
+  "m_guardian": {
+    "blf": "m_guardian",
+    "map": "guardian",
+    "tick": 40,
+    "rms_px": 0.697,
+    "med_ncc": 0.818,
+    "pos": [
+      -2.9593,
+      8.24001,
+      24.55208
+    ],
+    "forward": [
+      0.24376,
+      -0.920733,
+      -0.304685
+    ],
+    "up": [
+      0.060777,
+      -0.299041,
+      0.952303
+    ],
+    "yaw_deg": -75.1714,
+    "pitch_deg": -17.7392,
+    "roll_deg": 1.0188,
+    "fov_deg": 70.0,
+    "crop_w": 0.57886,
+    "crop_x": 0.08654,
+    "crop_y": 0.35309,
+    "exposure_ev": 1.25
+  },
+  "m_cyberdyne": {
+    "blf": "m_cyberdyne",
+    "map": "cyberdyne",
+    "tick": 70,
+    "rms_px": 0.204,
+    "med_ncc": 0.916,
+    "landmarks": "51/52",
+    "pos": [
+      7.1266,
+      13.40144,
+      0.19961
+    ],
+    "forward": [
+      0.491421,
+      -0.825184,
+      0.278525
+    ],
+    "up": [
+      -0.149165,
+      0.235333,
+      0.9604
+    ],
+    "yaw_deg": -59.225,
+    "pitch_deg": 16.1722,
+    "roll_deg": 0.4439,
+    "fov_deg": 70.0,
+    "exposure_ev": 0.0,
+    "crop_w": 0.73112,
+    "crop_x": 0.14036,
+    "crop_y": 0.45339
+  },
+  "m_salvation": {
+    "blf": "m_salvation",
+    "map": "salvation",
+    "tick": 251,
+    "rms_px": 0.61,
+    "med_err_px": 0.585,
+    "pos": [
+      1.51492,
+      3.79911,
+      9.07103
+    ],
+    "forward": [
+      -0.455707,
+      0.709833,
+      -0.537092
+    ],
+    "up": [
+      -0.300018,
+      0.445595,
+      0.843466
+    ],
+    "yaw_deg": 122.7001,
+    "pitch_deg": -32.4859,
+    "roll_deg": -0.6726,
+    "fov_deg": 70.0,
+    "exposure_ev": 0.0,
+    "crop_w": 0.74116,
+    "crop_x": 0.17799,
+    "crop_y": 0.05799,
+    "hologram_score": 0.5747
+  },
+  "m_shrine": {
+    "blf": "m_shrine",
+    "map": "shrine",
+    "tick": 384,
+    "rms_px": 0.667,
+    "med_err_px": 0.663,
+    "med_ncc": 0.87,
+    "landmarks": "51/52",
+    "pos": [
+      6.59835,
+      -48.53047,
+      -19.65132
+    ],
+    "forward": [
+      -0.472515,
+      0.869504,
+      0.14385
+    ],
+    "up": [
+      0.066516,
+      -0.127572,
+      0.989596
+    ],
+    "yaw_deg": 118.521,
+    "pitch_deg": 8.2707,
+    "roll_deg": -0.1415,
+    "fov_deg": 70.0,
+    "exposure_ev": -0.25,
+    "crop_w": 0.86407,
+    "crop_x": 0.08967,
+    "crop_y": 0.40848
+  },
+  "m_riverworld": {
+    "blf": "m_riverworld",
+    "map": "riverworld",
+    "tick": 37,
+    "rms_px": 1.189,
+    "med_err_px": 0.703,
+    "med_ncc": 0.75,
+    "landmarks": "39/52",
+    "pos": [
+      73.98147,
+      -117.68038,
+      4.08538
+    ],
+    "forward": [
+      0.479381,
+      -0.860142,
+      0.174213
+    ],
+    "up": [
+      -0.083945,
+      0.152658,
+      0.984707
+    ],
+    "yaw_deg": -60.8679,
+    "pitch_deg": 10.0329,
+    "roll_deg": -0.0568,
+    "fov_deg": 70.0,
+    "exposure_ev": 0.3,
+    "crop_w": 0.88164,
+    "crop_x": 0.00989,
+    "crop_y": 0.3749
+  },
+  "m_snowbound": {
+    "blf": "m_snowbound",
+    "map": "snowbound",
+    "tick": 37,
+    "rms_px": 0.585,
+    "med_err_px": 0.67,
+    "med_ncc": 0.865,
+    "landmarks": "50/52",
+    "pos": [
+      18.82589,
+      11.34331,
+      0.82201
+    ],
+    "forward": [
+      -0.777084,
+      -0.592344,
+      0.212765
+    ],
+    "up": [
+      0.168071,
+      0.130477,
+      0.977102
+    ],
+    "yaw_deg": -142.683,
+    "pitch_deg": 12.2844,
+    "roll_deg": 0.1076,
+    "fov_deg": 70.0,
+    "exposure_ev": -0.35,
+    "crop_w": 0.86755,
+    "crop_x": 0.01562,
+    "crop_y": 0.3731
+  },
+  "m_zanzibar": {
+    "blf": "m_zanzibar",
+    "map": "zanzibar",
+    "tick": 279,
+    "rms_px": 0.448,
+    "med_err_px": 0.386,
+    "med_ncc": 0.902,
+    "landmarks": "50/52",
+    "pos": [
+      21.17811,
+      -20.40376,
+      5.55011
+    ],
+    "forward": [
+      -0.924888,
+      0.347475,
+      0.154414
+    ],
+    "up": [
+      0.144483,
+      -0.054482,
+      0.988006
+    ],
+    "yaw_deg": 159.4091,
+    "pitch_deg": 8.8828,
+    "roll_deg": -0.0107,
+    "fov_deg": 70.0,
+    "exposure_ev": 0.15,
+    "crop_w": 0.92876,
+    "crop_x": 0.07057,
+    "crop_y": 0.26502
+  },
+  "m_construct": {
+    "blf": "m_construct",
+    "map": "construct",
+    "tick": 46,
+    "rms_px": 0.466,
+    "med_err_px": 0.297,
+    "med_ncc": 0.801,
+    "landmarks": "48/52",
+    "pos": [
+      -10.74283,
+      1.34322,
+      8.1767
+    ],
+    "forward": [
+      0.5321,
+      -0.846303,
+      -0.02531
+    ],
+    "up": [
+      0.014279,
+      -0.020919,
+      0.999679
+    ],
+    "yaw_deg": -57.841,
+    "pitch_deg": -1.4503,
+    "roll_deg": -0.0546,
+    "fov_deg": 70.0,
+    "exposure_ev": 0.15,
+    "crop_w": 0.99007,
+    "crop_x": 0.0,
+    "crop_y": 0.3669
+  },
+  "c_010": {
+    "blf": "c_010",
+    "map": "010_jungle",
+    "tick": 620,
+    "rms_px": 0.453,
+    "med_err_px": 0.51,
+    "med_ncc": 0.813,
+    "landmarks": "48/52",
+    "pos": [
+      -50.7616,
+      137.5032,
+      8.56768
+    ],
+    "forward": [
+      -0.98358,
+      -0.166668,
+      0.069224
+    ],
+    "up": [
+      0.068113,
+      0.012381,
+      0.997601
+    ],
+    "yaw_deg": -170.3826,
+    "pitch_deg": 3.9694,
+    "roll_deg": 0.0474,
+    "fov_deg": 70.0,
+    "exposure_ev": -0.5,
+    "crop_w": 0.9853,
+    "crop_x": 0.00938,
+    "crop_y": 0.15913
+  },
+  "c_040": {
+    "blf": "c_040",
+    "map": "040_voi",
+    "tick": 555,
+    "rms_px": 0.987,
+    "med_err_px": 0.802,
+    "med_ncc": 0.785,
+    "landmarks": "47/52",
+    "pos": [
+      -7.88571,
+      -124.82143,
+      -2.33578
+    ],
+    "forward": [
+      -0.16511,
+      0.931719,
+      0.323477
+    ],
+    "up": [
+      0.055434,
+      -0.318694,
+      0.946235
+    ],
+    "yaw_deg": 100.0491,
+    "pitch_deg": 18.8734,
+    "roll_deg": -0.0588,
+    "fov_deg": 70.0,
+    "exposure_ev": -0.5,
+    "crop_w": 0.99175,
+    "crop_x": 0.0,
+    "crop_y": 0.38492
+  },
+  "m_wallocotton": {
+    "blf": "m_wallocotton",
+    "map": "deadlock",
+    "tick": 45,
+    "rms_px": 0.596,
+    "med_err_px": 0.462,
+    "med_ncc": 0.875,
+    "landmarks": "52/52",
+    "pos": [
+      -0.8246,
+      -0.48486,
+      13.67911
+    ],
+    "forward": [
+      -0.883027,
+      0.469276,
+      0.006582
+    ],
+    "up": [
+      0.006579,
+      -0.001646,
+      0.999977
+    ],
+    "yaw_deg": 152.012,
+    "pitch_deg": 0.3771,
+    "roll_deg": 0.0936,
+    "fov_deg": 70.0,
+    "exposure_ev": 0.15,
+    "crop_w": 0.93086,
+    "crop_x": 0.00894,
+    "crop_y": 0.18129,
+    "engine": "assault"
+  },
+  "dlc_docks": {
+    "blf": "dlc_docks",
+    "map": "docks",
+    "tick": 45,
+    "rms_px": 0.545,
+    "med_err_px": 0.489,
+    "med_ncc": 0.837,
+    "landmarks": "51/52",
+    "pos": [
+      -18.6832,
+      34.93567,
+      0.66972
+    ],
+    "forward": [
+      0.578321,
+      -0.814409,
+      0.047775
+    ],
+    "up": [
+      -0.027406,
+      0.039134,
+      0.998858
+    ],
+    "yaw_deg": -54.621,
+    "pitch_deg": 2.7384,
+    "roll_deg": -0.0179,
+    "fov_deg": 70.0,
+    "exposure_ev": -0.15,
+    "crop_w": 0.9311,
+    "crop_x": 0.01382,
+    "crop_y": 0.37508
+  },
+  "dlc_armory": {
+    "blf": "dlc_armory",
+    "map": "armory",
+    "tick": 46,
+    "rms_px": 0.39,
+    "med_err_px": 0.354,
+    "med_ncc": 0.896,
+    "landmarks": "52/52",
+    "pos": [
+      -4.6888,
+      -29.17354,
+      -7.0002
+    ],
+    "forward": [
+      0.869656,
+      0.492047,
+      0.039849
+    ],
+    "up": [
+      -0.033039,
+      -0.022526,
+      0.9992
+    ],
+    "yaw_deg": 29.501,
+    "pitch_deg": 2.2838,
+    "roll_deg": 0.1911,
+    "fov_deg": 70.0,
+    "exposure_ev": 0.75,
+    "crop_w": 0.93131,
+    "crop_x": 0.01525,
+    "crop_y": 0.36706
+  },
+  "c_050": {
+    "blf": "c_050",
+    "map": "050_floodvoi",
+    "tick": 305,
+    "rms_px": 1.35,
+    "med_err_px": 1.178,
+    "med_ncc": 0.8,
+    "landmarks": "46/52",
+    "pos": [
+      -88.26022,
+      -0.26308,
+      0.04401
+    ],
+    "forward": [
+      0.332939,
+      -0.878778,
+      0.341908
+    ],
+    "up": [
+      -0.12075,
+      0.319876,
+      0.939733
+    ],
+    "yaw_deg": -69.25,
+    "pitch_deg": 19.9931,
+    "roll_deg": -0.0236,
+    "fov_deg": 70.0,
+    "exposure_ev": 0.5,
+    "crop_w": 0.99699,
+    "crop_x": 4e-05,
+    "crop_y": 0.32321
+  },
+  "dlc_warehouse": {
+    "blf": "dlc_warehouse",
+    "map": "warehouse",
+    "tick": 46,
+    "rms_px": 0.73,
+    "med_err_px": 0.884,
+    "med_ncc": 0.9,
+    "landmarks": "52/52",
+    "pos": [
+      -10.58469,
+      -2.29317,
+      2.60309
+    ],
+    "forward": [
+      0.761757,
+      0.647727,
+      0.013236
+    ],
+    "up": [
+      -0.010369,
+      -0.008238,
+      0.999912
+    ],
+    "yaw_deg": 40.3747,
+    "pitch_deg": 0.7584,
+    "roll_deg": -0.0253,
+    "fov_deg": 78.0,
+    "exposure_ev": 0.5,
+    "crop_w": 0.91419,
+    "crop_x": 0.01987,
+    "crop_y": 0.35643
+  },
+  "c_030": {
+    "blf": "c_030",
+    "map": "030_outskirts",
+    "tick": 505,
+    "rms_px": 0.822,
+    "med_err_px": 0.722,
+    "med_ncc": 0.827,
+    "landmarks": "49/52",
+    "pos": [
+      85.05331,
+      86.67456,
+      -2.03306
+    ],
+    "forward": [
+      -0.633686,
+      -0.757617,
+      0.156396
+    ],
+    "up": [
+      0.101058,
+      0.119365,
+      0.987694
+    ],
+    "yaw_deg": -129.9098,
+    "pitch_deg": 8.9978,
+    "roll_deg": -0.0536,
+    "fov_deg": 78.0,
+    "exposure_ev": 0.15,
+    "crop_w": 0.95146,
+    "crop_x": 0.02295,
+    "crop_y": 0.37104
+  },
+  "c_120": {
+    "blf": "c_120",
+    "map": "120_halo",
+    "tick": 455,
+    "rms_px": 1.471,
+    "med_err_px": 1.296,
+    "med_ncc": 0.749,
+    "landmarks": "48/52",
+    "pos": [
+      -298.92353,
+      -373.98567,
+      -14.59366
+    ],
+    "forward": [
+      -0.969106,
+      0.201591,
+      0.142109
+    ],
+    "up": [
+      0.138413,
+      -0.032386,
+      0.989845
+    ],
+    "yaw_deg": 168.249,
+    "pitch_deg": 8.1699,
+    "roll_deg": -0.2016,
+    "fov_deg": 78.0,
+    "exposure_ev": 0.75,
+    "crop_w": 0.87624,
+    "crop_x": 0.12357,
+    "crop_y": 0.42892
+  },
+  "dlc_chillout": {
+    "blf": "dlc_chillout",
+    "map": "chillout",
+    "tick": 46,
+    "rms_px": 1.41,
+    "med_err_px": 1.457,
+    "med_ncc": 0.803,
+    "landmarks": "51/52",
+    "pos": [
+      -5.55198,
+      -1.26362,
+      3.84481
+    ],
+    "forward": [
+      -0.818646,
+      0.38844,
+      -0.423004
+    ],
+    "up": [
+      -0.372512,
+      0.201433,
+      0.905902
+    ],
+    "yaw_deg": 154.6161,
+    "pitch_deg": -25.0244,
+    "roll_deg": 1.2776,
+    "fov_deg": 82.0,
+    "exposure_ev": 0.3,
+    "crop_w": 0.93893,
+    "crop_x": 0.00106,
+    "crop_y": 0.31096
+  },
+  "dlc_bunkerworld": {
+    "blf": "dlc_bunkerworld",
+    "map": "bunkerworld",
+    "tick": 45,
+    "rms_px": 1.876,
+    "med_err_px": 1.666,
+    "med_ncc": 0.767,
+    "landmarks": "48/52",
+    "pos": [
+      -22.74755,
+      -12.45063,
+      6.12084
+    ],
+    "forward": [
+      0.773278,
+      0.591035,
+      0.229606
+    ],
+    "up": [
+      -0.191404,
+      -0.127638,
+      0.973177
+    ],
+    "yaw_deg": 37.3915,
+    "pitch_deg": 13.2739,
+    "roll_deg": -0.8493,
+    "fov_deg": 78.0,
+    "exposure_ev": 0.75,
+    "crop_w": 0.96587,
+    "crop_x": 0.0,
+    "crop_y": 0.35076
+  },
+  "m_isolation": {
+    "blf": "m_isolation",
+    "map": "isolation",
+    "tick": 46,
+    "rms_px": 1.062,
+    "med_err_px": 0.936,
+    "med_ncc": 0.764,
+    "landmarks": "47/52",
+    "pos": [
+      -10.53145,
+      -13.17626,
+      -6.93015
+    ],
+    "forward": [
+      0.778869,
+      0.621208,
+      0.086396
+    ],
+    "up": [
+      -0.06946,
+      -0.051468,
+      0.996256
+    ],
+    "yaw_deg": 38.575,
+    "pitch_deg": 4.9563,
+    "roll_deg": -0.1761,
+    "fov_deg": 78.0,
+    "exposure_ev": 0.0,
+    "crop_w": 0.81568,
+    "crop_x": 0.08894,
+    "crop_y": 0.40117
+  },
+  "dlc_ghost_town": {
+    "blf": "dlc_ghost_town",
+    "map": "ghosttown",
+    "tick": 46,
+    "rms_px": 0.573,
+    "med_err_px": 0.496,
+    "med_ncc": 0.787,
+    "landmarks": "50/52",
+    "pos": [
+      12.57021,
+      13.09841,
+      3.69987
+    ],
+    "forward": [
+      -0.66419,
+      -0.747143,
+      0.025071
+    ],
+    "up": [
+      0.016005,
+      0.019317,
+      0.999685
+    ],
+    "yaw_deg": -131.6362,
+    "pitch_deg": 1.4366,
+    "roll_deg": 0.05,
+    "fov_deg": 110.0,
+    "exposure_ev": 1.25,
+    "crop_w": 0.87755,
+    "crop_x": 0.07771,
+    "crop_y": 0.24278
+  },
+  "dlc_citadel": {
+    "blf": "dlc_citadel",
+    "map": "fortress",
+    "tick": 46,
+    "rms_px": 0.447,
+    "med_err_px": 0.387,
+    "med_ncc": 0.828,
+    "landmarks": "49/52",
+    "pos": [
+      -29.84415,
+      2.3146,
+      -19.09396
+    ],
+    "forward": [
+      0.859716,
+      0.508946,
+      -0.043155
+    ],
+    "up": [
+      0.037956,
+      0.020598,
+      0.999067
+    ],
+    "yaw_deg": 30.6252,
+    "pitch_deg": -2.4734,
+    "roll_deg": 0.0923,
+    "fov_deg": 100.0,
+    "exposure_ev": -0.35,
+    "crop_w": 0.892,
+    "crop_x": 0.0608,
+    "crop_y": 0.2158
+  },
+  "c_020": {
+    "blf": "c_020",
+    "map": "020_base",
+    "tick": 575,
+    "rms_px": 0.44,
+    "med_err_px": 0.284,
+    "med_ncc": 0.837,
+    "landmarks": "46/52",
+    "pos": [
+      -55.70504,
+      46.56592,
+      -3.72169
+    ],
+    "forward": [
+      -0.801612,
+      -0.521549,
+      0.292242
+    ],
+    "up": [
+      0.249484,
+      0.152401,
+      0.956311
+    ],
+    "yaw_deg": -146.9509,
+    "pitch_deg": 16.9922,
+    "roll_deg": -0.4764,
+    "fov_deg": 78.0,
+    "exposure_ev": -0.5,
+    "crop_w": 0.85874,
+    "crop_x": 0.07105,
+    "crop_y": 0.42788
+  },
+  "c_100": {
+    "blf": "c_100",
+    "map": "100_citadel",
+    "tick": 2896,
+    "rms_px": 0.799,
+    "med_err_px": 0.761,
+    "med_ncc": 0.805,
+    "landmarks": "51/52",
+    "pos": [
+      242.88862,
+      38.95822,
+      30.58331
+    ],
+    "forward": [
+      -0.91848,
+      -0.263301,
+      0.295073
+    ],
+    "up": [
+      0.282169,
+      0.086455,
+      0.955461
+    ],
+    "yaw_deg": -164.004,
+    "pitch_deg": 17.1619,
+    "roll_deg": 0.3066,
+    "fov_deg": 78.0,
+    "exposure_ev": 0.5,
+    "crop_w": 0.86005,
+    "crop_x": 0.06107,
+    "crop_y": 0.33899
+  },
+  "dlc_lockout": {
+    "blf": "dlc_lockout",
+    "map": "lockout",
+    "tick": 51,
+    "rms_px": 0.749,
+    "med_err_px": 0.606,
+    "med_ncc": 0.752,
+    "landmarks": "49/52",
+    "pos": [
+      4.50894,
+      -0.57806,
+      -7.63288
+    ],
+    "forward": [
+      -0.661281,
+      -0.745586,
+      0.082516
+    ],
+    "up": [
+      0.054582,
+      0.061885,
+      0.99659
+    ],
+    "yaw_deg": -131.5707,
+    "pitch_deg": 4.7332,
+    "roll_deg": 0.0131,
+    "fov_deg": 96.0,
+    "exposure_ev": -0.15,
+    "crop_w": 0.81256,
+    "crop_x": 0.15719,
+    "crop_y": 0.2606,
+    "rms_4k_px": 0.685,
+    "landmarks_4k": "50/52",
+    "luma_mean_4k": 48.1,
+    "luma_mean_2007": 56.8
+  },
+  "dlc_space_camp": {
+    "blf": "dlc_space_camp",
+    "map": "spacecamp",
+    "tick": 51,
+    "rms_px": 0.766,
+    "med_err_px": 0.746,
+    "med_ncc": 0.769,
+    "landmarks": "49/52",
+    "pos": [
+      -6.64447,
+      9.17264,
+      -0.86995
+    ],
+    "forward": [
+      -0.029472,
+      -0.979912,
+      0.197242
+    ],
+    "up": [
+      0.008742,
+      0.197067,
+      0.980351
+    ],
+    "yaw_deg": -91.7227,
+    "pitch_deg": 11.3757,
+    "roll_deg": -0.1612,
+    "fov_deg": 96.0,
+    "exposure_ev": 0.75,
+    "crop_w": 0.87059,
+    "crop_x": 0.04749,
+    "crop_y": 0.34346,
+    "rms_4k_px": 0.756,
+    "landmarks_4k": "49/52",
+    "luma_mean_4k": 46.5,
+    "luma_mean_2007": 56.4
+  },
+  "c_070": {
+    "blf": "c_070",
+    "map": "070_waste",
+    "tick": 506,
+    "rms_px": 0.396,
+    "med_err_px": 0.343,
+    "med_ncc": 0.87,
+    "landmarks": "52/52",
+    "pos": [
+      -18.23095,
+      238.10085,
+      23.47774
+    ],
+    "forward": [
+      0.813859,
+      -0.575403,
+      0.080908
+    ],
+    "up": [
+      -0.065508,
+      0.047495,
+      0.996721
+    ],
+    "yaw_deg": -35.2605,
+    "pitch_deg": 4.6407,
+    "roll_deg": -0.0552,
+    "fov_deg": 108.0,
+    "exposure_ev": -0.25,
+    "crop_w": 0.7189,
+    "crop_x": 0.02906,
+    "crop_y": 0.27544,
+    "notes": "FOV 108 off-center crop; camera sits just outside BSP (inside left rock), render requires warm-up set_camera at a valid pose first (e.g. pos -16.84,236.91,23.75) so the engine keeps a valid cluster"
+  },
+  "c_005": {
+    "blf": "c_005",
+    "map": "005_intro",
+    "tick": 5089,
+    "rms_px": 0.869,
+    "med_err_px": 0.204,
+    "med_ncc": 0.943,
+    "landmarks": "51/52",
+    "pos": [
+      -6.89026,
+      176.22325,
+      4.88011
+    ],
+    "forward": [
+      0.060137,
+      0.993192,
+      0.09977
+    ],
+    "up": [
+      -0.00603,
+      -0.099587,
+      0.995011
+    ],
+    "yaw_deg": 86.535,
+    "pitch_deg": 5.7259,
+    "roll_deg": 0.0,
+    "fov_deg": 79.3093,
+    "exposure_ev": 1.25,
+    "crop_w": 0.76671,
+    "crop_x": 0.02246,
+    "crop_y": 0.15351,
+    "notes": "005_intro opening cinematic (scene -312341524, shot 1), tick 5089 (stepped from load, cinematic NOT skipped), native cinematic camera (no set_camera override); pos/forward/fov read from IPC state camera, roll assumed 0; set_camera override with these values does not reproduce the frame exactly. Crop lies inside cinematic letterbox. Outliers only on DOF-blurred foreground marine."
+  },
+  "dlc_sidewinder": {
+    "blf": "dlc_sidewinder",
+    "map": "sidewinder",
+    "tick": 56,
+    "rms_px": 0.729,
+    "med_err_px": 0.972,
+    "med_ncc": 0.682,
+    "landmarks": "36/52",
+    "pos": [
+      11.35673,
+      0.4327,
+      2.40157
+    ],
+    "forward": [
+      0.822274,
+      -0.568911,
+      -0.014381
+    ],
+    "up": [
+      0.010396,
+      -0.010249,
+      0.999893
+    ],
+    "yaw_deg": -34.6784,
+    "pitch_deg": -0.824,
+    "roll_deg": 0.144,
+    "fov_deg": 94.0,
+    "exposure_ev": 0.0,
+    "crop_w": 0.85032,
+    "crop_x": 0.05453,
+    "crop_y": 0.25709,
+    "source": "custom_batchB_capture",
+    "note": "dolly-in 1.8u toward left rock spire + FOV 94; spire edge aligned (edge-dx tool); 16 spire landmarks never match (2007 rock texture differs); map-placed Ghost/Mongoose visible (all gametypes)",
+    "edge_dx_px": -0.67
+  },
+  "dlc_sandbox": {
+    "blf": "dlc_sandbox",
+    "map": "sandbox",
+    "tick": 50,
+    "rms_px": 2.676,
+    "med_err_px": 1.006,
+    "med_ncc": 0.75,
+    "landmarks": "48/52",
+    "pos": [
+      -7.15936,
+      17.94277,
+      -19.69421
+    ],
+    "forward": [
+      0.654907,
+      -0.738127,
+      0.162065
+    ],
+    "up": [
+      -0.102058,
+      0.126103,
+      0.986753
+    ],
+    "yaw_deg": -48.4188,
+    "pitch_deg": 9.3268,
+    "roll_deg": -0.4212,
+    "fov_deg": 104.0,
+    "exposure_ev": 0.3,
+    "crop_w": 0.91888,
+    "crop_x": 0.01394,
+    "crop_y": 0.37148,
+    "rms_4k_px": 2.753,
+    "landmarks_4k": "48/52",
+    "luma_mean_4k": 86.6,
+    "luma_mean_2007": 90.4
+  },
+  "dlc_descent": {
+    "blf": "dlc_descent",
+    "map": "descent",
+    "tick": 51,
+    "rms_px": 1.408,
+    "med_err_px": 1.121,
+    "med_ncc": 0.763,
+    "landmarks": "51/52",
+    "pos": [
+      12.62384,
+      -8.11809,
+      -16.79321
+    ],
+    "forward": [
+      -0.963714,
+      0.264891,
+      -0.032998
+    ],
+    "up": [
+      -0.032767,
+      0.005291,
+      0.999449
+    ],
+    "yaw_deg": 164.6309,
+    "pitch_deg": -1.891,
+    "roll_deg": -0.2053,
+    "fov_deg": 110.0,
+    "exposure_ev": 0.5,
+    "crop_w": 0.74177,
+    "crop_x": 0.09087,
+    "crop_y": 0.33438
+  },
+  "dlc_midship": {
+    "blf": "dlc_midship",
+    "map": "midship",
+    "tick": 50,
+    "rms_px": 1.256,
+    "med_err_px": 0.897,
+    "med_ncc": 0.473,
+    "landmarks": "27/52",
+    "pos": [
+      1.5628,
+      -0.8598,
+      3.61134
+    ],
+    "forward": [
+      -0.436835,
+      0.898413,
+      0.045051
+    ],
+    "up": [
+      0.015854,
+      -0.042385,
+      0.998976
+    ],
+    "yaw_deg": 115.9304,
+    "pitch_deg": 2.5821,
+    "roll_deg": -0.245,
+    "fov_deg": 94.0,
+    "exposure_ev": 1.0,
+    "crop_w": 0.93743,
+    "crop_x": 0.03854,
+    "crop_y": 0.22064,
+    "rms_4k_px": 2.679,
+    "landmarks_4k": "30/52",
+    "luma_mean_4k": 45.3,
+    "luma_mean_2007": 46.2
+  },
+  "c_110": {
+    "blf": "c_110",
+    "map": "110_hc",
+    "tick": 555,
+    "rms_px": 0.0,
+    "med_err_px": 0.0,
+    "med_ncc": 0.394,
+    "landmarks": "dense_lock",
+    "pos": [
+      36.40743,
+      56.51707,
+      31.01771
+    ],
+    "forward": [
+      0.123111,
+      0.422252,
+      -0.898079
+    ],
+    "up": [
+      0.279219,
+      0.853667,
+      0.439647
+    ],
+    "yaw_deg": 73.7455,
+    "pitch_deg": -63.9068,
+    "roll_deg": 1.6682,
+    "fov_deg": 102.0,
+    "exposure_ev": 1.25,
+    "crop_w": 0.94,
+    "crop_x": 0.0,
+    "crop_y": 0.20052
+  },
+  "m_chill": {
+    "blf": "m_chill",
+    "map": "chill",
+    "tick": 52,
+    "rms_px": 0.0,
+    "med_err_px": 0.0,
+    "med_ncc": 0.333,
+    "landmarks": "dense_lock",
+    "pos": [
+      -1.65,
+      -4.5,
+      62.1
+    ],
+    "forward": [
+      0.125145,
+      0.990275,
+      -0.060781
+    ],
+    "up": [
+      0.033588,
+      0.056999,
+      0.997809
+    ],
+    "yaw_deg": 82.7975,
+    "pitch_deg": -3.4846,
+    "roll_deg": 1.5,
+    "fov_deg": 94.0,
+    "exposure_ev": 0.3,
+    "crop_w": 0.94,
+    "crop_x": 0.06,
+    "crop_y": 0.32854
+  }
+}

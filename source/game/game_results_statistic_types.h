@@ -4,7 +4,6 @@
 #include <stddef.h>
 
 // The result tables use a 16-byte record (g_game_results_statistic_definitions).
-// March game_results_statistics_encode names the bounds and encoding width;
 // the bounds are unsigned halfwords and the encoding width is a word.
 struct s_integer_statistic_definition
 {

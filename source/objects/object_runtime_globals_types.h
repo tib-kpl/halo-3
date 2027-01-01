@@ -34,7 +34,6 @@ static_assert(offsetof(s_object_globals, cinematic_lighting) == 0x20, "object_gl
 static_assert(offsetof(s_object_globals, shadowless_values) == 0x238, "object_globals_shadowless_offset");
 static_assert(offsetof(s_object_globals, warthog_chaingun_light_disabled) == 0x24a, "object_globals_chaingun_offset");
 
-// March 2007 TLS slot 0x831df6b0.
 extern __declspec(thread) s_object_globals *object_globals;
 
 #endif

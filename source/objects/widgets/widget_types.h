@@ -5,7 +5,6 @@
 #include "objects/widgets/widget_type.h"
 #include "objects/object_reference_types.h"
 
-// March widget_get_type_data sign-extends the type at +2.
 struct s_widget_datum
 {
     short identifier;

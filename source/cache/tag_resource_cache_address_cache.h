@@ -73,8 +73,6 @@ public:
     c_wrapped_flags m_available_addresses;
     c_wrapped_flags m_required_resources;
     c_wrapped_flags m_demanded_resources;
-    // Constructed but never allocated or tested: March has only three flag sets
-    // and no shipped-code reference touches this one, so its Bungie name is lost.
     c_wrapped_flags m_unused_flags;
     c_wrapped_array<s_published_resources_state> m_published_states;
     void *m_allocation;

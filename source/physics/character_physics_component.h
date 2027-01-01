@@ -18,7 +18,6 @@ class c_character_physics_mode_sentinel_datum;
 class c_character_physics_component
 {
 public:
-    // March: get_mode asserts IN_RANGE_INCLUSIVE(m_mode, _mode_first, _mode_last); set_mode skips the dispose
     // switch when m_mode is 0. Mode 5 is the second sentinel mode (set_mode passes mode==5 to the sentinel
     // datum's initialize); its name is not attested.
     enum e_mode
@@ -40,7 +39,6 @@ public:
     void move(s_character_physics_move_output_datum *output, const s_character_physics_move_input_datum *input);
     void snap_facing(real_vector3d *forward, real_vector3d *up, const s_character_physics_update_input_datum *input);
 
-    // March: physics\character_physics.cpp:53 (ASSERT m_object_index!=NONE after the stores)
     __forceinline void initialize(long object_index)
     {
         m_object_index = object_index;
@@ -48,7 +46,6 @@ public:
         m_flags = 0;
     }
 
-    // March: physics\character_physics.cpp:137
     __forceinline e_mode get_mode() const { return (e_mode)m_mode; }
 
     __forceinline bool is_sentinel_mode() const
@@ -57,7 +54,6 @@ public:
         return mode == _mode_sentinel || mode == _mode_sentinel_b;
     }
 
-    // March: lbz 3(this); != 0
     __forceinline bool is_immune_to_collision_damage() const { return m_collision_damage_immunity_counter != 0; }
 
     __forceinline c_character_physics_mode_ground_datum *get_mode_ground()
@@ -75,13 +71,12 @@ public:
 private:
     void update_animation(s_character_physics_update_output_datum *output,
                           const s_character_physics_update_input_datum *input);
-    // March: physics\character_physics.cpp:431 (counter = game_seconds_to_ticks_round(k_collision_damage_immunity_duration))
     void ping_collision_damage_immunity_counter();
 
 public:
-    short m_flags; // plain integer: March initialize stores it with sth, no c_flags call
+    short m_flags;
     unsigned char m_mode; // e_mode
-    unsigned char m_collision_damage_immunity_counter; // ticks; March asserts the start value fits UNSIGNED_CHAR_MAX
+    unsigned char m_collision_damage_immunity_counter;
     long m_object_index;
     union
     {

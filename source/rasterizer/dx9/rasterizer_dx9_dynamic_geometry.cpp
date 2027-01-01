@@ -214,7 +214,7 @@ void rasterizer_quad_screenspace(const point2d (&points)[4], unsigned long color
         if (rasterizer_dx9_dynamic_geometry_get_bitmap_hardware_format(bitmap_reference->index, index, &texture_ref))
         {
             rasterizer_quad_screenspace_explicit(points, color, texture_ref, false,
-                                                 (c_rasterizer::e_alpha_blend_mode)3);
+                                                 c_rasterizer::_alpha_blend_alpha_blend);
         }
     }
 }
@@ -646,10 +646,10 @@ extern "C" void rasterizer_draw_fullscreen_pass(long unused, long shader)
     if (c_rasterizer::set_explicit_shaders(shader, _vertex_type_screen, _transfer_vector_vertex_none,
                                            _entry_point_default))
     {
-        c_rasterizer::set_aliased_surface_as_texture(0, (c_rasterizer::e_surface)1);
-        c_rasterizer::set_sampler_address_mode(0, (c_rasterizer::e_sampler_address_mode)(1),
-                                               (c_rasterizer::e_sampler_address_mode)(1),
-                                               (c_rasterizer::e_sampler_address_mode)(1));
+        c_rasterizer::set_aliased_surface_as_texture(0, c_rasterizer::_surface_display);
+        c_rasterizer::set_sampler_address_mode(0, c_rasterizer::_sampler_address_clamp,
+                                               c_rasterizer::_sampler_address_clamp,
+                                               c_rasterizer::_sampler_address_clamp);
         if (g_rasterizer_sampler_filter_modes[0] != 1)
         {
             g_rasterizer_sampler_filter_modes[0] = 1;
@@ -695,9 +695,9 @@ extern "C" void rasterizer_draw_screen_bitmap(const rasterizer_vertex_screen *ve
             &bitmap_group_get_xenon_hardware_format;
         getter(bitmap_group_index, bitmap_index, &texture, &bitmap, NULL);
         c_rasterizer::set_sampler_texture(0, texture);
-        c_rasterizer::set_sampler_address_mode(0, (c_rasterizer::e_sampler_address_mode)(1),
-                                               (c_rasterizer::e_sampler_address_mode)(1),
-                                               (c_rasterizer::e_sampler_address_mode)(1));
+        c_rasterizer::set_sampler_address_mode(0, c_rasterizer::_sampler_address_clamp,
+                                               c_rasterizer::_sampler_address_clamp,
+                                               c_rasterizer::_sampler_address_clamp);
         if (g_rasterizer_sampler_filter_modes[0] != 2)
         {
             g_rasterizer_sampler_filter_modes[0] = 2;
@@ -741,7 +741,7 @@ extern "C" void rasterizer_setup_postprocess_pass()
     constants.k = 0.0f;
     c_rasterizer::get_device()->SetPixelShaderConstantF(5, constants.n, 1);
     rasterizer_draw_fullscreen_pass(1, 50);
-    c_rasterizer::resolve_surface((c_rasterizer::e_surface)1, 0, 0, 0, 0);
+    c_rasterizer::resolve_surface(c_rasterizer::_surface_display, 0, 0, 0, 0);
 }
 
 class c_camera_fx_values;
@@ -779,7 +779,7 @@ rasterizer_render_tiled_grid(rasterizer_dx9_dynamic_geometry_screenshot_paramete
     c_screen_postprocess::s_settings *settings = &c_screen_postprocess::x_editable_settings;
     bool saved_bloom_flag = settings->debug;
     settings->debug = 0;
-    c_screen_postprocess::postprocess_bloom_buffer((c_rasterizer::e_surface)30, *fx_source,
+    c_screen_postprocess::postprocess_bloom_buffer(c_rasterizer::_surface_bloom_4x4, *fx_source,
                                                    c_rasterizer::_multires_full);
     settings->debug = saved_bloom_flag;
 }
@@ -800,7 +800,7 @@ void rasterizer_psuedo_dynamic_screen_quad_draw(const rasterizer_dynamic_screen_
                 bool tile_ready = true;
                 if (!tiling->disabled)
                 {
-                    c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)3);
+                    c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_depth_stencil);
                     tile_ready = main_screenshot_setup_tile_camera(screenshot, column, row);
                 }
                 if (tile_ready)
@@ -810,18 +810,18 @@ void rasterizer_psuedo_dynamic_screen_quad_draw(const rasterizer_dynamic_screen_
                 else
                 {
                     c_rasterizer::g_HDR_alpha_blend = 0;
-                    c_rasterizer::g_color_surfaces[0] = (c_rasterizer::e_surface)13;
+                    c_rasterizer::g_color_surfaces[0] = c_rasterizer::_surface_accum_LDR;
                     c_render_surface *render_surface0 = rasterizer_dx9_dynamic_geometry_get_render_surface(13);
                     D3DDevice_SetRenderTarget_External(c_rasterizer::get_device(), 0, render_surface0->surface);
                     c_rasterizer::g_HDR_alpha_blend = 0;
-                    c_rasterizer::g_color_surfaces[1] = (c_rasterizer::e_surface)14;
+                    c_rasterizer::g_color_surfaces[1] = c_rasterizer::_surface_accum_HDR;
                     c_render_surface *render_surface1 = rasterizer_dx9_dynamic_geometry_get_render_surface(14);
                     D3DDevice_SetRenderTarget_External(c_rasterizer::get_device(), 1, render_surface1->surface);
                     c_rasterizer::clear(15, 0, 1.0f, 0);
                     c_rasterizer::g_HDR_alpha_blend = 0;
-                    c_rasterizer::resolve_surface((c_rasterizer::e_surface)13, 0, 0, 0, 0);
+                    c_rasterizer::resolve_surface(c_rasterizer::_surface_accum_LDR, 0, 0, 0, 0);
                     c_rasterizer::g_HDR_alpha_blend = 0;
-                    c_rasterizer::resolve_surface((c_rasterizer::e_surface)14, 1, 0, 0, 0);
+                    c_rasterizer::resolve_surface(c_rasterizer::_surface_accum_HDR, 1, 0, 0, 0);
                 }
                 main_screenshot_render_tile(screenshot, column, row);
                 if (tiling->composite_tiles)
@@ -886,11 +886,11 @@ extern "C" void rasterizer_composite_tile(const void *parameters, long column, l
                           (float)(*screenshot_reference)->dimensions[1];
     offset.k = offset.l = 0.0f;
     c_rasterizer::set_pixel_shader_constant(3, 1, &offset);
-    c_screen_postprocess::apply_binary_op_ex(30, (c_rasterizer::e_surface)11, (c_rasterizer::e_surface)0,
-                                             (c_rasterizer::e_surface)1, (c_rasterizer::e_sampler_filter_mode)2,
-                                             (c_rasterizer::e_sampler_address_mode)3, width_scale, 0.0f, 0.0f,
+    c_screen_postprocess::apply_binary_op_ex(30, c_rasterizer::_surface_screenshot_composite, c_rasterizer::_surface_none,
+                                             c_rasterizer::_surface_display, c_rasterizer::_sampler_filter_mode_bilinear,
+                                             c_rasterizer::_sampler_address_border, width_scale, 0.0f, 0.0f,
                                              height_scale, NULL);
-    c_rasterizer::resolve_surface((c_rasterizer::e_surface)1, 0, NULL, 0, 0);
+    c_rasterizer::resolve_surface(c_rasterizer::_surface_display, 0, NULL, 0, 0);
     if (c_rasterizer::get_current_alpha_blend_mode() != c_rasterizer::_alpha_blend_opaque)
     {
         c_rasterizer::set_current_alpha_blend_mode(c_rasterizer::_alpha_blend_opaque);
@@ -941,17 +941,19 @@ extern "C" void rasterizer_export_screenshot_tile(long tile_x, long tile_y, long
     if (c_rasterizer::set_explicit_shaders(83, _vertex_type_screen, _transfer_vector_vertex_none, _entry_point_default))
     {
         c_rasterizer::set_aliased_surface_as_texture(0, (c_rasterizer::e_surface)surface);
-        c_rasterizer::set_sampler_address_mode(0, (c_rasterizer::e_sampler_address_mode)3,
-                                               (c_rasterizer::e_sampler_address_mode)3,
-                                               (c_rasterizer::e_sampler_address_mode)3);
-        if (g_rasterizer_sampler_filter_modes[0] != 2)
+        c_rasterizer::set_sampler_address_mode(0, c_rasterizer::_sampler_address_border,
+                                               c_rasterizer::_sampler_address_border,
+                                               c_rasterizer::_sampler_address_border);
+        if (g_rasterizer_sampler_filter_modes[0] != c_rasterizer::_sampler_filter_mode_bilinear)
         {
-            g_rasterizer_sampler_filter_modes[0] = 2;
-            rasterizer_device_set_sampler_filter_modes(c_rasterizer::get_device(), 0, 2, 2);
+            g_rasterizer_sampler_filter_modes[0] = c_rasterizer::_sampler_filter_mode_bilinear;
+            rasterizer_device_set_sampler_filter_modes(c_rasterizer::get_device(), 0,
+                                                       c_rasterizer::_sampler_filter_mode_bilinear,
+                                                       c_rasterizer::_sampler_filter_mode_bilinear);
         }
         D3DDevice_SetTexture(c_rasterizer::get_device(), 1, texture, 0x40000000);
-        c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)10);
-        c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)0);
+        c_rasterizer::set_render_target(0, c_rasterizer::_surface_screenshot_display);
+        c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
         real_rectangle2d normalized;
         normalized.x0 = (float)(tile_x * tile_width) / (float)image_width;
         normalized.x1 = (float)((tile_x + 1) * tile_width) / (float)image_width;
@@ -1110,28 +1112,28 @@ extern "C" void rasterizer_draw_dynamic_screen_quad(const rasterizer_dynamic_scr
 void rasterizer_render_displacement_pass(const rectangle2d *bounds, s_displacement_motion_blur_transforms transforms,
                                          bool motion_blur)
 {
-    if (rasterizer_is_surface_resolved((c_rasterizer::e_surface)52) || motion_blur)
+    if (rasterizer_is_surface_resolved(c_rasterizer::_surface_distortion) || motion_blur)
     {
-        if (rasterizer_is_surface_resolved((c_rasterizer::e_surface)52))
-            c_rasterizer::set_aliased_surface_as_texture(0, (c_rasterizer::e_surface)52);
+        if (rasterizer_is_surface_resolved(c_rasterizer::_surface_distortion))
+            c_rasterizer::set_aliased_surface_as_texture(0, c_rasterizer::_surface_distortion);
         else
-            c_rasterizer::set_aliased_surface_as_texture(0, (c_rasterizer::e_surface)52);
-        c_rasterizer::set_sampler_address_mode(0, (c_rasterizer::e_sampler_address_mode)1,
-                                               (c_rasterizer::e_sampler_address_mode)1,
-                                               (c_rasterizer::e_sampler_address_mode)1);
+            c_rasterizer::set_aliased_surface_as_texture(0, c_rasterizer::_surface_distortion);
+        c_rasterizer::set_sampler_address_mode(0, c_rasterizer::_sampler_address_clamp,
+                                               c_rasterizer::_sampler_address_clamp,
+                                               c_rasterizer::_sampler_address_clamp);
         rasterizer_dx9_dynamic_geometry_screen_filter(0, 2);
         c_rasterizer::g_HDR_alpha_blend = 0;
-        c_rasterizer::set_aliased_surface_as_texture(1, (c_rasterizer::e_surface)13);
-        c_rasterizer::set_sampler_address_mode(1, (c_rasterizer::e_sampler_address_mode)1,
-                                               (c_rasterizer::e_sampler_address_mode)1,
-                                               (c_rasterizer::e_sampler_address_mode)1);
+        c_rasterizer::set_aliased_surface_as_texture(1, c_rasterizer::_surface_accum_LDR);
+        c_rasterizer::set_sampler_address_mode(1, c_rasterizer::_sampler_address_clamp,
+                                               c_rasterizer::_sampler_address_clamp,
+                                               c_rasterizer::_sampler_address_clamp);
         rasterizer_dx9_dynamic_geometry_screen_filter(1, 2);
         if (motion_blur)
         {
-            c_rasterizer::set_aliased_surface_as_texture(3, (c_rasterizer::e_surface)3);
-            c_rasterizer::set_sampler_address_mode(3, (c_rasterizer::e_sampler_address_mode)1,
-                                                   (c_rasterizer::e_sampler_address_mode)1,
-                                                   (c_rasterizer::e_sampler_address_mode)1);
+            c_rasterizer::set_aliased_surface_as_texture(3, c_rasterizer::_surface_depth_stencil);
+            c_rasterizer::set_sampler_address_mode(3, c_rasterizer::_sampler_address_clamp,
+                                                   c_rasterizer::_sampler_address_clamp,
+                                                   c_rasterizer::_sampler_address_clamp);
             rasterizer_dx9_dynamic_geometry_screen_filter(3, 1);
             rasterizer_set_motion_blur_constants();
         }

@@ -52,7 +52,7 @@ extern "C" bool scenario_switch_zone_set(long zone_set_index, bool unknown);
 extern "C" bool scenario_set_game_state(const s_scenario_game_state *p0);
 extern "C" unsigned char scenario_activate_zone_set(long zone_set_index);
 
-// Data defined in tu/blamlibxbox/scenario.cpp that other units use.
+// Data defined in source/scenario/scenario.cpp that other units use.
 
 struct s_collision_bsp_cache;
 

@@ -30,10 +30,7 @@ struct s_network_squad_status_player_configuration
 
 struct s_network_squad_status_data;
 struct utf8;
-// units/bitstream/unit.h: c_bitstream as the release build declares it (bitstream.obj). Member names and access from
-// the March 2007 dev map; the public read/write calls take a name that release does not use and forward to the
-// internals, which stay out of line.
-// next byte) at 0x18, saved by push_position into a four-deep stack at 0x38.
+// c_bitstream helpers and dependent networking headers.
 
 #include "memory/bitstream_wide_strings.h"
 
@@ -47,7 +44,6 @@ extern "C"
                                                '4', '5', '6', '7', '8', '9', '0', '1', 0,   0};
 }
 
-// the 64-bit window internals (no name in the March 2007 build)
 
 struct s_network_squad_status_data;
 
@@ -599,7 +595,6 @@ void network_game_definition_player_decode(c_bitstream *packet, s_game_results_p
     } while (bytes != 0);
 }
 
-// the March 2007 debug name is player_configuration_client_encode
 
 void player_configuration_client_encode_packet(c_bitstream *packet,
                                                const s_network_game_definitions_client_configuration *client_pointer,

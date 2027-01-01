@@ -24,6 +24,13 @@ struct looping_sound_flags16
     }
 };
 
+enum e_looping_sound_state_flags
+{
+    _looping_sound_state_alternate_bit = 0,
+    _looping_sound_state_wait_until_components_finish_bit = 1,
+    _looping_sound_state_disable_details_bit = 2,
+};
+
 struct looping_sound_flags8
 {
     unsigned char value;
@@ -89,13 +96,19 @@ struct looping_sound_datum // 0x124 bytes
     looping_sound_track tracks[4];
 
 public:
-    __forceinline bool wait_until_components_finish() const { return state_flags.test(1) != 0; }
+    __forceinline bool wait_until_components_finish() const
+    {
+        return state_flags.test(_looping_sound_state_wait_until_components_finish_bit) != 0;
+    }
 
 public:
-    __forceinline bool can_play_details() const { return state_flags.test(2) == 0; }
+    __forceinline bool can_play_details() const
+    {
+        return state_flags.test(_looping_sound_state_disable_details_bit) == 0;
+    }
 
 public:
-    __forceinline bool alternate() const { return state_flags.test(0) != 0; }
+    __forceinline bool alternate() const { return state_flags.test(_looping_sound_state_alternate_bit) != 0; }
 };
 
 STATIC_ASSERT(offsetof(looping_sound_datum, update_flags) == 2, looping_sound_update_flags_offset);

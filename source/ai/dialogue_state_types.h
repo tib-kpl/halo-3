@@ -3,13 +3,13 @@
 
 enum e_dialogue_state
 {
-    dialogue_state_none,
-    dialogue_state_1,
-    dialogue_state_2,
-    dialogue_state_3,
-    dialogue_state_4,
-    dialogue_state_5,
-    dialogue_state_6
+    _dialogue_state_none = 0,
+    _dialogue_state_idle = 1,
+    _dialogue_state_alert = 2,
+    _dialogue_state_combat = 3,
+    _dialogue_state_searching = 4,
+    _dialogue_state_abandoned = 5,
+    _dialogue_state_postcombat = 6
 };
 
 #endif // AI_DIALOGUE_STATE_TYPES_H

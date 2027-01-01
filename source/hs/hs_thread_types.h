@@ -7,11 +7,31 @@ enum e_hs_thread_type
     _hs_thread_type_global_initialize,
     _hs_thread_type_console,
     _hs_thread_type_runtime_evaluate,
-    _hs_thread_type_command_script
+    _hs_thread_type_command_script,
+    k_hs_thread_type_count
+};
+
+enum e_hs_thread_flags
+{
+    _hs_thread_flag_initialize = 1 << 0,
+    _hs_thread_flag_in_sleep_override = 1 << 1,
+    _hs_thread_flag_print_result = 1 << 2,
+    _hs_thread_flag_debug_print = 1 << 4,
+    _hs_thread_flag_woken = 1 << 5,
+    _hs_thread_flag_terminate = 1 << 6,
+    _hs_thread_flag_cleanup_started = 1 << 7,
+};
+
+enum e_hs_thread_cs_flags
+{
+    _hs_thread_cs_flag_abort_on_damage = 1 << 0,
+    _hs_thread_cs_flag_abort_on_alert = 1 << 1,
+    _hs_thread_cs_flag_abort_on_combat_status = 1 << 2,
+    _hs_thread_cs_flag_abort_on_vehicle_exit = 1 << 3,
+    _hs_thread_cs_flag_running_cleanup = 1 << 4,
 };
 
 // A script thread: the datum of the "det hs thread" and "non-det hs thread" arrays (0x524 bytes). Names follow
-// hs_runtime.cpp; March hs_node_gc deletes the threads whose type is _hs_thread_type_console.
 struct hs_thread
 {
     unsigned short identifier;

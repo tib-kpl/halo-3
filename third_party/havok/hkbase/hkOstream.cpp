@@ -256,8 +256,7 @@ int phys_array_writer::write(const void *source_buffer, int byte_count)
 
 int phys_array_writer::tell() const
 {
-    // GAME-CHANGES F125: the Xbox hkArrayStreamWriter vtable 0x82014ae4 slot 7 is 0x60d148 (the write position);
-    // 0x5c9fd8 is a shared `lwz r3,8(r3)` getter that returns the array pointer.
+    // Return the current write position in the backing array.
     return phys_array_writer_get_position(const_cast<phys_array_writer *>(this));
 }
 

@@ -22,9 +22,7 @@ typedef unsigned short phys_u16;
 typedef unsigned int phys_u32;
 typedef __vector4 phys_simd_vec;
 
-// Port link (P5): globals owned by hkconstraintsolver:hkSimpleContactConstraintInfo.obj
-// (data-owners.tsv). Contents match the reference image exactly (default.pe,
-// file offset = rva): 0x7263fc = 3f800000 (1.0f), 0x726400 = 3d4ccccd (0.05f).
+// Contact error recovery velocity constants.
 float PHYS_CONTACT_LIN_ERROR_RECOVERY_VEL = 1.0f;
 float PHYS_CONTACT_EXP_ERROR_RECOVERY_VEL = 0.05f;
 

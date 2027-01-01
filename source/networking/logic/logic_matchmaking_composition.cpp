@@ -5,6 +5,7 @@
 #include "networking/session/network_session.h"
 #include "networking/session/network_session_parameters.h"
 #include "networking/logic/logic_matchmaking_composition.h"
+#include "networking/logic/matchmaking_hopper_types.h"
 #include "networking/logic/logic_matchmaking_desirability.h"
 #include "game/multiplayer_game_hopper_globals.h"
 #include "game/hopper_configuration.h"
@@ -404,19 +405,17 @@ logic_matchmaking_composition_initialize_team_player(s_network_team_picker_playe
     team_player->peer_index = peer_index;
     team_player->squad_index = squad_index;
 }
-// (life_cycle_manager.cpp). Called by name, they share their setup and the argument
-// moves before network_team_picker_can_add_whole_squad (image check, 2026-11-14).
 static __forceinline long logic_matchmaking_composition_team_count(const c_hopper_configuration *hopper)
 {
     long result = 0;
     switch (hopper->get_hopper_type())
     {
-    case 0:
-    case 1:
+    case _hopper_type_ffa_unranked:
+    case _hopper_type_ffa_ranked:
         result = hopper->m_configuration.team_configuration.minimum_team_size;
         break;
-    case 2:
-    case 3:
+    case _hopper_type_team_unranked:
+    case _hopper_type_team_ranked:
         result = hopper->m_configuration.team_configuration.team_count;
         break;
     }
@@ -427,10 +426,10 @@ static __forceinline long logic_matchmaking_composition_team_size(const c_hopper
     long result = 1;
     switch (hopper->get_hopper_type())
     {
-    case 2:
+    case _hopper_type_team_unranked:
         result = hopper->m_configuration.team_configuration.maximum_team_size;
         break;
-    case 3:
+    case _hopper_type_team_ranked:
         result = hopper->m_configuration.team_configuration.maximum_team_size;
         break;
     }
@@ -441,11 +440,11 @@ static __forceinline long logic_matchmaking_composition_team_imbalance(const c_h
     long result = 0;
     switch (hopper->get_hopper_type())
     {
-    case 2:
+    case _hopper_type_team_unranked:
         if (hopper->m_configuration.team_configuration.configuration.unranked.allow_uneven_teams)
             result = 15;
         break;
-    case 3:
+    case _hopper_type_team_ranked:
         result = hopper->m_configuration.team_configuration.configuration.ranked.maximum_team_imbalance;
         break;
     }
@@ -454,37 +453,39 @@ static __forceinline long logic_matchmaking_composition_team_imbalance(const c_h
 static __forceinline long logic_matchmaking_composition_big_squad_imbalance(const c_hopper_configuration *hopper)
 {
     long result = 0;
-    if (hopper->get_hopper_type() == 3)
+    if (hopper->get_hopper_type() == _hopper_type_team_ranked)
         result = hopper->m_configuration.team_configuration.configuration.ranked.maximum_big_squad_imbalance;
     return result;
 }
 static __forceinline bool logic_matchmaking_composition_big_squad_mixed_skill(const c_hopper_configuration *hopper)
 {
     bool result = false;
-    if (hopper->get_hopper_type() == 3)
+    if (hopper->get_hopper_type() == _hopper_type_team_ranked)
         result =
             hopper->m_configuration.team_configuration.configuration.ranked.enable_big_squad_mixed_skill_restrictions;
     return result;
 }
 static __forceinline bool logic_matchmaking_composition_has_teams(const c_hopper_configuration *hopper)
 {
-    return hopper->get_hopper_type() == 2 || hopper->get_hopper_type() == 3;
+    return hopper->get_hopper_type() == _hopper_type_team_unranked ||
+           hopper->get_hopper_type() == _hopper_type_team_ranked;
 }
 static __forceinline bool logic_matchmaking_composition_ranked(const c_hopper_configuration *hopper)
 {
-    return hopper->get_hopper_type() == 1 || hopper->get_hopper_type() == 3;
+    return hopper->get_hopper_type() == _hopper_type_ffa_ranked ||
+           hopper->get_hopper_type() == _hopper_type_team_ranked;
 }
 static __forceinline bool logic_matchmaking_composition_teams_equal(const c_hopper_configuration *hopper)
 {
     bool result = false;
     switch (hopper->get_hopper_type())
     {
-    case 1:
-    case 3:
+    case _hopper_type_ffa_ranked:
+    case _hopper_type_team_ranked:
         result = false;
         break;
-    case 0:
-    case 2:
+    case _hopper_type_ffa_unranked:
+    case _hopper_type_team_unranked:
         result = true;
         break;
     }
@@ -508,19 +509,19 @@ static __forceinline long logic_matchmaking_composition_maximum_players(const c_
     long result = 0;
     switch (hopper->get_hopper_type())
     {
-    case 0:
-    case 1:
+    case _hopper_type_ffa_unranked:
+    case _hopper_type_ffa_ranked:
         result = hopper->m_configuration.team_configuration.minimum_team_size;
         if (result >= 16)
             result = 16;
         break;
-    case 2:
+    case _hopper_type_team_unranked:
         result = hopper->m_configuration.team_configuration.team_count *
                  hopper->m_configuration.team_configuration.maximum_team_size;
         if (result >= 16)
             result = 16;
         break;
-    case 3:
+    case _hopper_type_team_ranked:
         result = hopper->m_configuration.team_configuration.team_count *
                  hopper->m_configuration.team_configuration.maximum_team_size;
         if (result >= 16)

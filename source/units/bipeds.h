@@ -29,7 +29,7 @@ bool biped_calculate_invisible_crouched_uber_melee_z_offset(long biped_index, fl
 bool unit_animation_eye_tracking_in_progress(long unit_index);
 long biped_get_current_weapon(long unit_index);
 void biped_get_melee_target_physics_pill(long biped_index, real_point3d *position, float *height, float *offset);
-void biped_get_physics_pill_from_definition(long _sym_p0, union real_point3d *position, float *height, float *offset);
+void biped_get_physics_pill_from_definition(long biped_index, union real_point3d *position, float *height, float *offset);
 float biped_get_physics_model_node_matrix_z_offset(long biped_index);
 void biped_compute_lean(long biped_index, real_point3d *camera_position, real_vector3d *camera_forward,
                         real_vector3d *camera_up);
@@ -75,7 +75,7 @@ class c_sector_ref;
 void biped_find_pathfinding_location(long biped_index, short *, long *, c_sector_ref *sector_ref, real_point3d *point,
                                      long *object_index, unsigned long *flags);
 
-// Data defined in tu/objectslibxbox/bipeds.cpp that other units use.
+// Data defined in source/units/bipeds.cpp that other units use.
 
 extern float global_lean_pivot_offset;
 

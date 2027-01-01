@@ -10,7 +10,6 @@ typedef struct _D3DRECT D3DRECT;
 #include "rasterizer/xenon/rasterizer_xenon_main.h"
 
 // Member names and offsets reconciled from rasterizer_xenon_main and render_method_submit.
-// The March debug image has no class records for this manager.
 struct D3DCommandBuffer;
 
 struct s_rasterizer_entry

@@ -9,7 +9,6 @@
 struct s_text_value_pair
 {
     unsigned char flags;
-    // March 83725c00/83725c40: assignment and conversion use the byte enum wrapper.
     c_enum<e_text_value_pair_parameter_type, char, 0, 3> type;
     short pad2;
     long value;

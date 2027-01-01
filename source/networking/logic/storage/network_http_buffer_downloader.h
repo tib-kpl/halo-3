@@ -12,7 +12,6 @@ enum e_download_status;
 class c_http_buffer_downloader;
 extern "C" void http_buffer_downloader_update_cache_submit(c_http_buffer_downloader *downloader);
 
-// c_url_string has no March assert naming its header. Kept beside its by-value user
 // alongside the downloader that stores it by value.
 class c_url_string
 {
@@ -34,7 +33,6 @@ public:
     long m_queue_type;
 };
 
-// March's methods/asserts: networking\logic\storage\network_http_buffer_downloader.cpp.
 // The buffer constructor initializes the URL, request tokens, and retry state.
 // The URL and download status are queried independently.
 class c_http_buffer_downloader
@@ -54,7 +52,6 @@ public:
         _internal_status_retry_wait
     };
     // The buffer constructor supplies the download destination.
-    // March initializes the URL/post source, request/cache tokens, buffer, status and retry fields.
     c_http_buffer_downloader();
     c_http_buffer_downloader(char *buffer, long buffer_size);
     __forceinline virtual ~c_http_buffer_downloader() { reset(); }
@@ -62,12 +59,9 @@ public:
     void get_data();
     long get_data(const char **buffer, long *buffer_size);
     void set_hash(const s_network_http_request_hash *hash);
-    // March: m_buffer = buffer; m_buffer_size = buffer_size.
     void set_download_buffer(char *buffer, long buffer_size);
-    // March: if (source) { m_post_source = *source; m_has_extra_headers = true; }
     //        else m_has_extra_headers = false. No staged caller instantiates this setter.
     void set_http_post_source(const c_http_post_source *source);
-    // March: headers ? m_extra_headers.set(headers) : m_extra_headers.clear().
     void set_extra_headers(const char *headers);
     __forceinline long get_download_status() const
     {
@@ -89,7 +83,6 @@ private:
                                           const s_network_http_request_hash *hash);
     void stop_cache_submit();
     void update_cache_submit();
-    // March maps 0 -> 0, 1/2/3 -> 1, 4/5 -> 2, 6 -> 3, 7 -> 4;
     // network_http_buffer_downloader_get_public_status implements this status mapping.
     static e_download_status get_download_status_from_internal_status(e_internal_status internal_status);
 
@@ -116,7 +109,6 @@ public:
 template <long k_buffer_size> class c_http_stored_buffer_downloader : public c_http_buffer_downloader
 {
 public:
-    // March 8259bf10: unadjusted base this, buffer immediately follows the base.
     __forceinline c_http_stored_buffer_downloader() : c_http_buffer_downloader(m_buffer, k_buffer_size) {}
     __forceinline virtual ~c_http_stored_buffer_downloader() {}
 

@@ -1,4 +1,5 @@
 #include "saved_games/content_catalogue_types.h"
+#include "tag_files/string_id_defines.h"
 #include "saved_games/saved_game_files_operations.h"
 #include "interface/gui_screen_widget_text.h"
 #include "cseries/cseries_unicode.h"
@@ -528,7 +529,7 @@ void c_gui_screen_game_options::initialize_datasource(void)
         long template_setting = gui_screen_game_options_get_template_setting(this);
         c_gui_data *datasource = (c_gui_data *)new (memory) c_game_options_category_datasource(
             (e_game_engine_category)template_setting, (e_game_engine_category)interface_setting, &m_original_variant);
-        if (datasource->initialize(66436))
+        if (datasource->initialize(STRING_ID(gui, game_options)))
         {
             add_datasource(datasource);
 #ifdef HALO3_BOTS_ENABLED
@@ -774,31 +775,31 @@ void c_gui_screen_game_options::setup_game_variant_for_write(s_blffile_game_vari
 
     struct s_setup_game_variant_key
     {
-        long f_0;
-        long f_4;
-        wchar_t *f_8;
-        long f_c;
-        long f_10;
+        long user_index;
+        long first_string;
+        wchar_t *second_string;
+        long third_string;
+        long campaign_difficulty;
     } key;
     short user_index = g_controller_globals.controllers[controller].user_index;
-    key.f_4 = 0;
-    key.f_c = 0;
-    key.f_8 = name_buffer;
-    key.f_10 = -1;
-    key.f_0 = user_index;
+    key.first_string = 0;
+    key.third_string = 0;
+    key.second_string = name_buffer;
+    key.campaign_difficulty = -1;
+    key.user_index = user_index;
 
 #ifdef HALO3_64BIT
     // key mirrors s_saved_game_files_context's 32-bit layout: build the real one (8-byte string pointers)
     s_saved_game_files_context key_context = {};
-    key_context.user_index = key.f_0;
-    key_context.second_string = key.f_8;
-    key_context.campaign_difficulty = key.f_10;
+    key_context.user_index = key.user_index;
+    key_context.second_string = key.second_string;
+    key_context.campaign_difficulty = key.campaign_difficulty;
     saved_game_files_set_text_parse_context(&key_context);
 #else
     saved_game_files_set_text_parse_context((const s_saved_game_files_context *)&key);
 #endif
     wchar_t *description = m_variant_description;
-    bool description_found = user_interface_get_formatted_string(user_index, 1935767141, 458755, description, 128);
+    bool description_found = user_interface_get_formatted_string(user_index, 1935767141, STRING_ID(saved_games, default_game_variant_save_description_format), description, 128);
     saved_game_files_reset_text_parse_context();
     if (!description_found)
     {
@@ -1091,10 +1092,10 @@ bool c_gui_screen_game_options::handle_dialog_result(const c_dialog_result_messa
     case _game_options_string_variant_save_options_dirty:
         switch (message->m_dialog_result)
         {
-        case 0:
+        case _gui_dialog_choice_first:
             action = 1;
             break;
-        case 1:
+        case _gui_dialog_choice_second:
             action = 3;
             break;
         }
@@ -1102,16 +1103,16 @@ bool c_gui_screen_game_options::handle_dialog_result(const c_dialog_result_messa
     case _game_options_string_variant_save_options_nonwriteable:
         switch (message->m_dialog_result)
         {
-        case 0:
+        case _gui_dialog_choice_first:
             action = 1;
             break;
-        case 1:
+        case _gui_dialog_choice_second:
             action = 0;
             break;
-        case 2:
+        case _gui_dialog_choice_third:
             action = 2;
             break;
-        case 3:
+        case _gui_dialog_choice_fourth:
             action = 3;
             break;
         }
@@ -1119,13 +1120,13 @@ bool c_gui_screen_game_options::handle_dialog_result(const c_dialog_result_messa
     case _game_options_string_pregame_selection_item_options:
         switch (message->m_dialog_result)
         {
-        case 0:
+        case _gui_dialog_choice_first:
             action = 1;
             break;
-        case 1:
+        case _gui_dialog_choice_second:
             action = 2;
             break;
-        case 2:
+        case _gui_dialog_choice_third:
             action = 3;
             break;
         }
@@ -1133,11 +1134,11 @@ bool c_gui_screen_game_options::handle_dialog_result(const c_dialog_result_messa
     case _game_options_string_confirm_saved_game_delete:
         switch (message->m_dialog_result)
         {
-        case 0:
+        case _gui_dialog_choice_first:
             action = m_dialog_action;
             m_dialog_result = 1;
             break;
-        case 1:
+        case _gui_dialog_choice_second:
             m_dialog_result = 2;
             break;
         }
@@ -1145,11 +1146,11 @@ bool c_gui_screen_game_options::handle_dialog_result(const c_dialog_result_messa
     case _game_options_string_file_share_confirm_delete_from_share:
         switch (message->m_dialog_result)
         {
-        case 0:
+        case _gui_dialog_choice_first:
             action = m_dialog_action;
             m_dialog_result = 1;
             break;
-        case 1:
+        case _gui_dialog_choice_second:
             m_dialog_result = 2;
             break;
         }
@@ -1160,9 +1161,15 @@ bool c_gui_screen_game_options::handle_dialog_result(const c_dialog_result_messa
     }
     if (handled)
     {
+        enum
+        {
+            _game_options_action_save = 0,
+            _game_options_action_save_as = 1,
+            _game_options_action_discard = 2,
+        };
         switch (action)
         {
-        case 0:
+        case _game_options_action_save:
         {
             bool file_exists = gui_screen_game_options_saved_game_variant_file_already_exists(this, message);
             bool overwrite_confirmed = m_dialog_result == 1;
@@ -1198,7 +1205,7 @@ bool c_gui_screen_game_options::handle_dialog_result(const c_dialog_result_messa
             }
             break;
         }
-        case 1:
+        case _game_options_action_save_as:
         {
             e_controller_index controller = message->m_controller;
             if (!content_catalogue_has_storage_device(gui_screen_game_options_get_controller_catalogue(controller)))
@@ -1211,7 +1218,7 @@ bool c_gui_screen_game_options::handle_dialog_result(const c_dialog_result_messa
             }
             break;
         }
-        case 2:
+        case _game_options_action_discard:
             m_operation = 4;
             break;
         }
@@ -1264,9 +1271,17 @@ static __forceinline long gui_screen_game_options_synchronized_read(const c_sync
 
 void c_gui_screen_game_options::update(unsigned long current_milliseconds)
 {
+    enum
+    {
+        _game_options_operation_none = 0,
+        _game_options_operation_save = 1,
+        _game_options_operation_save_as_new = 2,
+        _game_options_operation_rename = 3,
+        _game_options_operation_discard = 4,
+    };
     switch (m_operation)
     {
-    case 0:
+    case _game_options_operation_none:
     {
         c_gui_screen_widget *progress =
             (c_gui_screen_widget *)get_child_widget(_gui_screen_widget, _string_id_in_progress);
@@ -1281,18 +1296,18 @@ void c_gui_screen_game_options::update(unsigned long current_milliseconds)
         }
         break;
     }
-    case 1:
+    case _game_options_operation_save:
         update_save_operation();
         break;
-    case 2:
+    case _game_options_operation_save_as_new:
         update_save_as_new_operation();
         break;
-    case 3:
+    case _game_options_operation_rename:
         update_rename_operation();
         break;
-    case 4:
+    case _game_options_operation_discard:
         m_original_variant.copy_from_and_validate(&m_edited_variant);
-        m_operation = 0;
+        m_operation = _game_options_operation_none;
         m_dialog_action = -1;
         m_dialog_result = 0;
         break;
@@ -1468,12 +1483,12 @@ bool c_gui_screen_game_options::handle_controller_input_message(class c_controll
     {
         switch (message->get_component())
         {
-        case 1:
+        case _controller_component_button_b:
         case _controller_component_button_back:
             if (gui_screen_game_options_can_back_out(this))
                 handled = back_out_from_current_editing_category(message->get_controller());
             break;
-        case 2:
+        case _controller_component_button_x:
             if (((unsigned char)::global_preferences_get_last_game_setup(m_original_variant.engine_type)))
             {
                 s_gui_game_setup_storage *setup = global_preferences_get_game_setup_storage();
@@ -1904,14 +1919,19 @@ void c_gui_screen_game_options::update_save_as_new_operation()
     }
     else if (m_dialog_action == 1)
     {
+        enum
+        {
+            _game_options_confirm_overwrite = 1,
+            _game_options_confirm_cancel = 2,
+        };
         switch (m_dialog_result)
         {
-        case 1:
+        case _game_options_confirm_overwrite:
             finished = delete_variant_file(m_original_variant.get_name());
             m_dialog_action = -1;
             m_dialog_result = 0;
             break;
-        case 2:
+        case _game_options_confirm_cancel:
             m_dialog_action = -1;
             m_dialog_result = 0;
             finished = true;

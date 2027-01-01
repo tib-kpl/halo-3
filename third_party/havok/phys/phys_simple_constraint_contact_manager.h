@@ -27,7 +27,7 @@ struct phys_body_vel;
 struct phys_toi_event;
 
 // The contact manager the world creates by default: it keeps the contact points of a body pair in a simple contact
-// constraint (tu/hkdynamics/hkSimpleConstraintContactMgr.cpp).
+// constraint (third_party/havok/hkdynamics/hkSimpleConstraintContactMgr.cpp).
 class phys_simple_contact_manager : public phys_dynamics_contact_manager
 {
 public:

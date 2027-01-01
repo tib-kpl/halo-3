@@ -24,7 +24,6 @@ static_assert(offsetof(collision_leaf, first_reference_index) == 4, "collision_l
 #endif
 static_assert(sizeof(collision_reference) == 4, "collision_reference_size");
 
-// March's collision_materials_extant_flags_test asserts a 512-bit range.
 struct s_collision_materials_extant_flags
 {
     unsigned long flags[16];

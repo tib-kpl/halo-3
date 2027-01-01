@@ -14,7 +14,7 @@ final class DisplayResolutions {
     @SuppressWarnings("deprecation")
     static Display.Mode mode(Activity activity) {
         Display display = Build.VERSION.SDK_INT >= 30 ? activity.getDisplay() : activity.getWindowManager().getDefaultDisplay();
-        return display.getMode();
+        return display != null ? display.getMode() : null;
     }
 
     final String selected;
@@ -22,8 +22,8 @@ final class DisplayResolutions {
 
     DisplayResolutions(Activity activity, GameIni ini) {
         Display.Mode mode = mode(activity);
-        int w = Math.max(mode.getPhysicalWidth(), mode.getPhysicalHeight());
-        int h = Math.min(mode.getPhysicalWidth(), mode.getPhysicalHeight());
+        int w = mode != null ? Math.max(mode.getPhysicalWidth(), mode.getPhysicalHeight()) : 1280;
+        int h = mode != null ? Math.min(mode.getPhysicalWidth(), mode.getPhysicalHeight()) : 720;
         int tier = defaultWidth(w, h);
         String fallback = tier > 0 ? tier + "x720" : "native";
         String value = ini.get("display", "resolution", fallback).trim();

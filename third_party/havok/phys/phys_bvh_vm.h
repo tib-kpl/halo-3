@@ -10,7 +10,6 @@ public:
     unsigned int ID;
 };
 
-// March: 82a9b190/82a9b1f0, 8353c898, 8353e7a0, 8353e888, 835441c0/835441f0.
 class phys_bvh_vm
 {
 public:

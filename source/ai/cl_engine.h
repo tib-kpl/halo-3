@@ -10,8 +10,13 @@
 // each channel has the command it was given (cs_command) and its running state (s_atom_control). Every atom's
 // start/update/end callback takes both.
 
-// Atom types, indexing g_atom_definitions. Names from March 2007 (g_atom_names, the _ai_atom_vehicle assert); the
-// shipped table has two atoms March lacks, at 6 (started by approach_object_start) and 8 (updated by actor_is_using_equipment).
+enum e_cs_target_type
+{
+    _cs_target_none = 0,
+    _cs_target_object = 1,
+    _cs_target_point = 2
+};
+
 enum e_ai_atom
 {
     _ai_atom_pause,
@@ -45,8 +50,7 @@ enum e_ai_atom
     _ai_atom_count
 };
 
-// One atom command. March 2007 debug cs_initialize_command: 44 bytes, atom_type stored as a byte at +0 (the
-// asserts name command->atom_type), bit 0 of +1 set and bit 1 set to the active argument, +2 set to NONE.
+// Command-script command record (atom type, flags, integer argument, and payload).
 struct cs_command
 {
     signed char atom_type;
@@ -133,7 +137,7 @@ extern "C" void cs_remove_command_script(long owner_index, long member_index);
 extern "C" bool point_try_and_get_frame(long point_reference, real_point3d *position, real_vector3d *forward,
                                         real_vector3d *up);
 
-// Data defined in tu/ailibxbox/cl_engine.cpp that other units use.
+// Data defined in source/ai/cl_engine.cpp that other units use.
 
 extern short *global_new_behavior;
 extern c_behavior_state *global_new_state_data;

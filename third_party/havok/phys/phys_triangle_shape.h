@@ -17,11 +17,9 @@ extern "C"
 }
 
 // The extrusion flag is stored just before the three vertices.
-// March 0x8354ad10 and 0x8348b450 supply the two accessors.
 class phys_triangle_shape : public phys_convex_shape
 {
 public:
-    // March 2007: the welding info and type are set through their setters, then the extrusion is cleared.
     __forceinline phys_triangle_shape(float radius = phys_convex_shape_default_radius,
                                       unsigned short edge_weld_info = 0,
                                       phys_edge_weld_util::edge_weld_kind type = phys_edge_weld_util::EDGE_WELD_NONE) :

@@ -8,7 +8,6 @@ enum e_map_memory_configuration;
 extern "C" void user_interface_memory_initialize(e_map_memory_configuration configuration);
 void user_interface_memory_dispose();
 
-// Destroys an object made by the tracked new and frees its storage. March instantiates it per type
 // (ui_track_delete<c_gui_data>, <c_gui_screen_widget>, ...; ASSERT("object!=NULL") at interface\user_interface_memory.h:78);
 template <class t_type> inline void ui_track_delete(t_type *object)
 {

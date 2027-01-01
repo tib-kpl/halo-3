@@ -85,7 +85,7 @@ void network_session_interface_set_local_user_properties(long user_index, e_cont
 e_network_join_refuse_reason network_squad_session_is_joinable(void);
 bool network_squad_session_set_coop_game_options(e_campaign_id campaign_id, e_map_id map_id, const char *scenario_path,
                                                  short insertion_point, const void *campaign_options);
-void network_squad_session_get_map(enum e_campaign_id *_sym_p0, enum e_map_id *_sym_p1, char *name);
+void network_squad_session_get_map(enum e_campaign_id *campaign_id, enum e_map_id *map_id, char *name);
 bool network_squad_session_set_map(e_campaign_id campaign_id, e_map_id map_id, const char *scenario_path);
 bool network_squad_session_set_campaign_difficulty(e_campaign_difficulty_level campaign_difficulty);
 bool network_session_interface_get_local_user_properties(long user_index, e_controller_index *controller_index,

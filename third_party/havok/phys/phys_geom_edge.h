@@ -6,7 +6,6 @@
 class phys_geom_edge
 {
 public:
-    // March 0x83590910 leaves m_info uninitialized.
     __forceinline phys_geom_edge() {}
     __forceinline const phys_vec4 *get_vertex(const phys_vec4 *base) const { return base + m_edge_vertex; }
     __forceinline phys_geom_edge *get_mirror_edge(phys_geom_edge *base) const { return base + m_mirror_edge; }

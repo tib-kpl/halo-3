@@ -2,7 +2,6 @@
 #define INTERFACE_C_GUI_TEXT_WIDGET_H
 
 // Text widget base class with shared text source and render state.
-// March c_gui_text_widget methods and c_gui_sized_text_widget pure overrides establish slots 32-37.
 #include "interface/gui_widget.h"
 #include "interface/c_gui_list_item_widget.h"
 #include "interface/core_widget_definition.h"

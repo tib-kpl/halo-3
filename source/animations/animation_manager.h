@@ -70,6 +70,24 @@ struct s_animation_goal_settings
 };
 static_assert(sizeof(s_animation_goal_settings) == 16, "animation_goal_settings_size");
 
+enum e_animation_manager_flags
+{
+    _animation_manager_paused_bit = 0,
+    _animation_manager_randomness_affects_game_state_bit = 1,
+    _animation_manager_interpolation_discouraged_bit = 4,
+    _animation_manager_valid_goals_bit = 6
+};
+
+enum e_animation_state_change_flags
+{
+    _animation_state_change_allow_missing_bit = 2,
+    _animation_state_change_force_restart_bit = 4,
+    _animation_state_change_match_playback_ratio_bit = 5,
+    _animation_state_change_invert_playback_ratio_bit = 6,
+    _animation_state_change_disable_blend_bit = 8,
+    _animation_state_change_disable_transitions_bit = 9
+};
+
 // Controls an object's animation state and the mixing board allocated after it.
 class c_animation_manager
 {
@@ -83,17 +101,23 @@ public:
     bool valid() const;
 
     __forceinline bool valid_graph() const { return m_graph_tag_index != -1; }
-    __forceinline bool valid_goals() const { return (m_flags & 0x40) != 0; }
-    __forceinline bool paused() const { return (m_flags & 1) != 0; }
+    __forceinline bool valid_goals() const { return (m_flags & (1 << _animation_manager_valid_goals_bit)) != 0; }
+    __forceinline bool paused() const { return (m_flags & (1 << _animation_manager_paused_bit)) != 0; }
     __forceinline void pause_playback(bool paused)
     {
         if (paused)
-            m_flags |= 1;
+            m_flags |= (1 << _animation_manager_paused_bit);
         else
-            m_flags &= ~1;
+            m_flags &= ~(1 << _animation_manager_paused_bit);
     }
-    __forceinline bool get_randomness_affects_game_state() const { return (m_flags & 2) != 0; }
-    __forceinline bool interpolation_discouraged() const { return (m_flags & 0x10) != 0; }
+    __forceinline bool get_randomness_affects_game_state() const
+    {
+        return (m_flags & (1 << _animation_manager_randomness_affects_game_state_bit)) != 0;
+    }
+    __forceinline bool interpolation_discouraged() const
+    {
+        return (m_flags & (1 << _animation_manager_interpolation_discouraged_bit)) != 0;
+    }
     __forceinline bool awaiting_transition() const { return (m_transition_flags & 1) != 0; }
     __forceinline bool transition_underway() const { return m_transition_channel.valid(); }
     __forceinline long get_graph_tag_index() const { return m_graph_tag_index; }

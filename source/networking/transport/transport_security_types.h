@@ -4,7 +4,6 @@
 #include "networking/transport/transport_security.h"
 #include <stddef.h>
 
-// XNet secure-session key material is byte-aligned (XNKID/XNKEY). The March debug build's transport_security.obj
 // asserts k_transport_secure_identifier_length==sizeof(XNKID) and k_transport_secure_key_length==sizeof(XNKEY).
 // The identifier is the XNet key identifier (XNKID); the key is the XNet key-exchange key (XNKEY). Both are opaque.
 enum

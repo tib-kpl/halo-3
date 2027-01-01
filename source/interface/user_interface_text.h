@@ -19,7 +19,7 @@ bool user_interface_parse_string(long user_index, wchar_t *string, long buffer_s
 extern "C" void parse_player_gamertag_string();
 extern "C" bool user_interface_text_get_map_name(long user_index, wchar_t *output, unsigned long capacity);
 
-// Data defined in tu/interfacelibxbox/user_interface_text.cpp that other units use.
+// Data defined in source/interface/user_interface_text.cpp that other units use.
 
 #include "memory/static_arrays.h"
 

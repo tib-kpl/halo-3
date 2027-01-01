@@ -46,14 +46,12 @@ public:
 
     typedef phys_enum<schema_kind, signed char> joint_schema_kind;
 
-    // March 0x83528450: no named local, returning the tag wrapper by value.
     static __forceinline joint_schema_kind get_type_id(const phys_schema *jacobian_schema)
     {
         return *reinterpret_cast<const joint_schema_kind *>(reinterpret_cast<const char *>(jacobian_schema) +
                                                             PHYS_SCHEMA_TAG_OFFSET);
     }
 
-    // March 0x8350c760: one address local before storing the tag wrapper.
     static __forceinline void set_schema_type(phys_schema *jacobian_schema, joint_schema_kind type)
     {
         joint_schema_kind *address =
@@ -61,7 +59,6 @@ public:
         *address = type;
     }
 
-    // March 0x8352bee8 and 0x83528490: each names the table result before its debug assertions.
     static __forceinline int getSize(const phys_schema *jacobian_schema)
     {
         int size = s_schemaSize[get_type_id(jacobian_schema)];

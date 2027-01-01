@@ -1,7 +1,7 @@
 #ifndef INCLUDE_PHYS_SIMPLE_CLOSEST_COLLECTOR_H
 #define INCLUDE_PHYS_SIMPLE_CLOSEST_COLLECTOR_H
 
-// hkSimpleClosestContactCollector, defined in tu/hkcollide/hkSimpleClosestContactCollector.cpp. The hit flag is read
+// hkSimpleClosestContactCollector, defined in third_party/havok/hkcollide/hkSimpleClosestContactCollector.cpp. The hit flag is read
 // as one byte.
 
 #include "phys/phys_collectors.h"
@@ -11,7 +11,6 @@ class phys_simple_closest_collector : public phys_hit_collector
 {
 public:
     PHYS_DECLARE_NONVIRTUAL_ALLOCATOR(PHYS_MEM_AGENT, phys_simple_closest_collector);
-    // March 0x834a3060, 0x834a30b0, 0x834a31c0, 0x834aecd0.
     __forceinline phys_simple_closest_collector() { reset(); }
     virtual __forceinline ~phys_simple_closest_collector() {}
     __forceinline void reset()

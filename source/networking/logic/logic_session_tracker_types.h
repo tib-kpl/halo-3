@@ -6,6 +6,16 @@
 #include "networking/logic/network_search_types.h"
 #include "networking/transport/transport_qos_types.h"
 
+enum e_session_tracker_session_status
+{
+    _session_tracker_session_status_none = 0,
+    _session_tracker_session_status_uncontacted = 1,
+    _session_tracker_session_status_contacting = 2,
+    _session_tracker_session_status_contacted = 3,
+    _session_tracker_session_status_suitable = 4,
+    _session_tracker_session_status_unsuitable = 5
+};
+
 enum e_network_session_tracker_session_undesirable_reason
 {
     _session_undesirable_none,

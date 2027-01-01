@@ -191,7 +191,7 @@ extern "C"
 inline const s_rasterizer_tiling_settings *c_rasterizer::get_tiling_settings(long screen_resolution,
                                                                              long tiling_configuration)
 {
-    // PC (port/GAME-CHANGES.md, "Custom resolutions"): the one table at the render size, rasterizer_render_targets.cpp's
+    // PC: the one table at the render size, rasterizer_render_targets.cpp's
     return rasterizer_xenon_main_get_tiling_settings(screen_resolution, tiling_configuration);
 }
 
@@ -323,8 +323,8 @@ static __forceinline void rasterizer_xenon_main_reset_gprs()
     }
 }
 
-// PC (port/GAME-CHANGES.md, "In-game Xbox Guide"): the Xbox Guide, drawn over the finished frame the way the
-// console's system UI is composited over the title's (port/probe/extra/guide_ingame_ui.cpp,
+// PC: the Xbox Guide, drawn over the finished frame the way the
+// console's system UI is composited over the title's (port/app/features/guide_ingame_ui.cpp,
 // port/sdk/xam/guide_ingame.h). Nothing when it is closed.
 extern "C" void guide_ingame_ui_render(void);
 
@@ -369,7 +369,7 @@ void c_rasterizer::set_DAC_LUT_curve()
     if (!same)
     {
         g_rasterizer_lut_current = g_rasterizer_lut_desired;
-        c_render_surface *surface = g_rasterizer_surface_groups[1].get_specialized_surface((c_rasterizer::e_surface)1);
+        c_render_surface *surface = g_rasterizer_surface_groups[1].get_specialized_surface(c_rasterizer::_surface_display);
         unsigned int format = surface->description.format & 63;
         if (format == 6)
         {
@@ -470,7 +470,7 @@ extern "C" float rasterizer_xenon_decode_10bit_float(unsigned short index)
     return (float)pow((double)(float)linear, k_rasterizer_gamma_decode_exponent);
 }
 
-// PC (port/GAME-CHANGES.md, "Custom resolutions"): the size the game renders at. The 360 renders its own 1152x640 for
+// PC: the size the game renders at. The 360 renders its own 1152x640 for
 // every display (the video scaler fits it to the TV); a custom resolution ([display] resolution = WxH, halo3.ini or
 // HALO3_RESOLUTION) renders at the display's size instead, in square pixels (XGetVideoMode reports that display), so the
 // back buffer (cinematic_get_letterbox_coverage), every screen-sized surface (rasterizer_render_targets.cpp) and the
@@ -588,27 +588,27 @@ c_rasterizer::e_gpr_allocation c_rasterizer::set_gprs_allocation(e_gpr_allocatio
     __assume((unsigned long)allocation <= 5);
     switch (allocation)
     {
-    case 0:
+    case _gpr_allocation_default:
         (*rasterizer_shader_gpr_get_globals())[0] = 0;
         (*rasterizer_shader_gpr_get_globals())[1] = 0;
         break;
-    case 1:
+    case _gpr_allocation_48_80:
         (*rasterizer_shader_gpr_get_globals())[0] = 48;
         (*rasterizer_shader_gpr_get_globals())[1] = 80;
         break;
-    case 2:
+    case _gpr_allocation_max_vertex:
         (*rasterizer_shader_gpr_get_globals())[0] = g_rasterizer_max_vs_gprs;
         (*rasterizer_shader_gpr_get_globals())[1] = 128 - (*rasterizer_shader_gpr_get_globals())[0];
         break;
-    case 3:
+    case _gpr_allocation_max_pixel:
         (*rasterizer_shader_gpr_get_globals())[0] = 128 - g_rasterizer_max_ps_gprs;
         (*rasterizer_shader_gpr_get_globals())[1] = g_rasterizer_max_ps_gprs;
         break;
-    case 4:
+    case _gpr_allocation_112_16:
         (*rasterizer_shader_gpr_get_globals())[0] = 112;
         (*rasterizer_shader_gpr_get_globals())[1] = 16;
         break;
-    case 5:
+    case _gpr_allocation_75_53:
         (*rasterizer_shader_gpr_get_globals())[0] = 75;
         (*rasterizer_shader_gpr_get_globals())[1] = 53;
         break;
@@ -618,7 +618,7 @@ c_rasterizer::e_gpr_allocation c_rasterizer::set_gprs_allocation(e_gpr_allocatio
     c_rasterizer::g_device->SetShaderGPRAllocation(0, (*rasterizer_shader_gpr_get_globals())[0],
                                                    (*rasterizer_shader_gpr_get_globals())[1]);
     g_rasterizer_gpr_allocation = allocation;
-    if (allocation == 0)
+    if (allocation == _gpr_allocation_default)
     {
         unsigned long flags;
         c_rasterizer::g_device->GetShaderGPRAllocation(&flags, &(*rasterizer_shader_gpr_get_globals())[0],
@@ -652,7 +652,7 @@ extern "C" bool rasterizer_save_screenshot(const char *path, bool supersample)
         if (file_reference_create_from_path(&file, path, false) && ::file_create(&file) &&
             file_open(&file, 2, &scratch.error))
         {
-            c_render_surface *render_surface = rasterizer_xenon_main_get_render_surface((c_rasterizer::e_surface)1);
+            c_render_surface *render_surface = rasterizer_xenon_main_get_render_surface(c_rasterizer::_surface_display);
             D3DTexture *texture = rasterizer_xenon_main_get_d3d_texture(render_surface);
             long scale = supersample ? 2 : 1;
             long scale_squared = scale * scale;
@@ -917,9 +917,9 @@ bool c_rasterizer_xenon_memory::new_request(s_rasterizer_xenon_memory_request **
         (*out_request)->data_high = (unsigned long)(data >> 32);
         (*out_request)->type = type;
         (*out_request)->shared_type = 0;
-        (*out_request)->unknown_flag0 = 0;
-        (*out_request)->unknown_flag1 = 0;
-        (*out_request)->unknown_bits = 0;
+        (*out_request)->has_dynamic_textures = 0;
+        (*out_request)->has_animated_state = 0;
+        (*out_request)->staged_constant_count = 0;
         (*out_request)->stage = g_rasterizer_xenon_memory.m_stage;
         (*out_request)->entry_count = 0;
         (*out_request)->first_entry = (unsigned short)g_rasterizer_xenon_memory.m_entry_count;
@@ -1144,8 +1144,10 @@ void c_rasterizer::begin_tiling()
     {
         real_vector4d offset = {0.0f};
         c_rasterizer::g_device->SetPixelShaderConstantF(108, offset.n, 1);
-        float width = (float)rasterizer_xenon_main_get_render_surface((c_rasterizer::e_surface)19)->description.width;
-        float height = (float)rasterizer_xenon_main_get_render_surface((c_rasterizer::e_surface)19)->description.height;
+        float width =
+            (float)rasterizer_xenon_main_get_render_surface(c_rasterizer::_surface_normal)->description.width;
+        float height =
+            (float)rasterizer_xenon_main_get_render_surface(c_rasterizer::_surface_normal)->description.height;
         real_vector4d scale;
         scale.x = 1.0f / width;
         scale.y = 1.0f / height;

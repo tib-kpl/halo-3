@@ -7,8 +7,8 @@ enum e_player_training_type
     _player_training_flashlight = 0,
     _player_training_crouch = 1,
     _player_training_look_left_and_right = 2,
-    // Names below from the March 2007 debug map's player_training.obj string pool
-    // (local/reference/h3-0308/halo3_cache_debug.map), cross-checked against each
+    _player_training_unused_3 = 3,
+    _player_training_vehicle_exit = 4,
     // training's trigger vehicle type and completion action flags.
     _player_training_activate_device_hold = 5,
     _player_training_enter_vehicle_hold = 6,

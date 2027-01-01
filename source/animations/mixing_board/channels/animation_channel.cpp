@@ -47,7 +47,6 @@ static __forceinline void animation_channel_get_base_channel_settings(const c_ch
     settings->m_location = object->m_location;
     settings->m_playback_flags = object->m_playback_flags;
 }
-// (March has no local here); without it c2 emits an extra `not` in all three
 static __forceinline bool animation_channel_looping_enabled(const c_channel_base *object)
 {
     bool looping = object->m_playback_flags.test(_animation_playback_looping_bit);

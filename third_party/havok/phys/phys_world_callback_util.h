@@ -13,7 +13,7 @@ struct phys_contact_confirmed_event;
 struct phys_contact_removed_event;
 struct phys_contact_process_event;
 
-// Named methods defined in tu/hkdynamics/hkWorldCallbackUtil.cpp.
+// Named methods defined in third_party/havok/hkdynamics/hkWorldCallbackUtil.cpp.
 class phys_world_callback_util
 {
 public:

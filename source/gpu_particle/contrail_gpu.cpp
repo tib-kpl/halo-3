@@ -1,4 +1,5 @@
 #include <xtl.h>
+#include "tag_files/string_id_defines.h"
 #include "effects/effect_runtime_storage.h"
 #include "rasterizer/rasterizer_implicit_geometry.h"
 #include "gpu_particle/shared_gpu_storage.h"
@@ -95,8 +96,8 @@ const bool c_contrail_gpu::s_update_vertex_shader_constant_list::x_in_place[slot
                                                                                            true};
 const bool c_contrail_gpu::s_render_vertex_shader_constant_list::x_in_place[slot_count] = {false, false};
 const int c_contrail_gpu::s_update_vertex_shader_constant_list::x_keys[slot_count] = {0x80000, 0x80001, 0x80002,
-                                                                                      0x80003, 0x80004};
-const int c_contrail_gpu::s_render_vertex_shader_constant_list::x_keys[slot_count] = {0x80001, 0x8000b};
+                                                                                      STRING_ID(gpu, g_all_colors), STRING_ID(gpu, g_all_properties)};
+const int c_contrail_gpu::s_render_vertex_shader_constant_list::x_keys[slot_count] = {STRING_ID(gpu, g_all_state), STRING_ID(gpu, g_strip)};
 // (the thread's row data array: 20-byte rows indexed by a datum handle)
 #include "gpu_particle/contrail_shader_globals.h"
 
@@ -1087,10 +1088,10 @@ void c_contrail_gpu::spawn_all()
     if (frames.next->count > 0)
     {
         contrail_gpu_set_spawn_gprs();
-        c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)0);
+        c_rasterizer::set_render_target(0, c_rasterizer::_surface_none);
         D3DDevice_SetRenderState_ColorWriteEnable(c_rasterizer::get_device(), 0);
-        c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)0);
-        c_rasterizer::set_render_target(2, (c_rasterizer::e_surface)0);
+        c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
+        c_rasterizer::set_render_target(2, c_rasterizer::_surface_none);
         c_rasterizer::get_device()->SetVertexShaderConstantF(32, g_gpu_particle_default_constants, 1);
         contrail_gpu_swap_spawn_frames(&frames);
         ::c_rasterizer::set_vertex_stream((c_rasterizer_vertex_buffer const *)&frames.current->first);
@@ -1194,10 +1195,10 @@ void c_contrail_gpu::frame_advance_all(float delta_time)
 {
     if (g_contrail_chain_data->first_unallocated > 0)
     {
-        c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)0);
+        c_rasterizer::set_render_target(0, c_rasterizer::_surface_none);
         D3DDevice_SetRenderState_ColorWriteEnable(c_rasterizer::get_device(), 0);
-        c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)0);
-        c_rasterizer::set_render_target(2, (c_rasterizer::e_surface)0);
+        c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
+        c_rasterizer::set_render_target(2, c_rasterizer::_surface_none);
         c_rasterizer::set_vertex_stream(&g_contrail_frame_vertex_buffer);
         contrail_gpu_frame_set_shader_pair();
         c_rasterizer::get_device()->BeginExport(0, g_contrail_frame_vertex_buffer.get_d3d_buffer(), 0);
@@ -1317,12 +1318,17 @@ void c_contrail_gpu::render(const c_contrail_states *contrail_states) const
     unsigned long doubled_profile = (unsigned long)profile * 2;
     long strip_primitive_count = (long)doubled_profile - 2;
     unsigned long strip_count;
+    enum
+    {
+        _contrail_profile_shape_ribbon = 0,
+        _contrail_profile_shape_cross = 1
+    };
     switch (definition->first_flag)
     {
-    case 0:
+    case _contrail_profile_shape_ribbon:
         strip_count = 1;
         break;
-    case 1:
+    case _contrail_profile_shape_cross:
         strip_count = 2;
         break;
     default:

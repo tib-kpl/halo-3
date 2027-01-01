@@ -5,7 +5,7 @@
 #include "camera/camera_globals.h"
 #include "game/director_perspective_types.h"
 
-// Functions and types defined in tu/blamlibxbox/orbiting_camera.cpp.
+// Functions and types defined in source/camera/orbiting_camera.cpp.
 
 class c_orbiting_camera : public c_camera
 {
@@ -31,7 +31,6 @@ public:
     virtual void enable_orientation(bool enable);
     virtual void enable_movement(bool enable);
 
-    // March: observer_director.obj inline; the next update starts a transition to the new distance
     void set_distance(float distance)
     {
         m_distance_overridden = true;

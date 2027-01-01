@@ -1178,10 +1178,10 @@ extern "C" void game_results_medal_increment(long player_index)
 
 extern "C" void game_results_try_and_grant_achievement(short player_index, e_achievement achievement)
 {
-    if (game_is_cooperative())
+    if (game_is_playback())
         return;
     bool skip = false;
-    if (tls_game_globals()->options.game_simulation == 4)
+    if (tls_game_globals()->options.game_simulation == _game_simulation_distributed_client)
         skip = true;
     if (skip)
         return;
@@ -1194,10 +1194,10 @@ extern "C" void game_results_try_and_grant_achievement(short player_index, e_ach
         return;
     if (player_is_on_local_machine(player))
         game_grant_achievement_to_local_player((e_controller_index)players->controller_index, achievement, true);
-    if (tls_game_globals()->options.game_mode != 2)
+    if (tls_game_globals()->options.game_mode != _game_mode_multiplayer)
         return;
     bool skip_simulation = false;
-    if (tls_game_globals()->options.game_simulation == 4)
+    if (tls_game_globals()->options.game_simulation == _game_simulation_distributed_client)
         skip_simulation = true;
     if (skip_simulation)
         return;
@@ -1461,7 +1461,7 @@ static __forceinline unsigned short *game_results_ustrncpy(unsigned short *dest,
 static __forceinline bool game_results_options_simulation_is_client()
 {
     bool result = false;
-    if (tls_game_globals()->options.game_simulation == 4)
+    if (tls_game_globals()->options.game_simulation == _game_simulation_distributed_client)
         result = true;
     return result;
 }
@@ -1470,7 +1470,7 @@ static __forceinline bool game_results_options_recording_blocked()
 {
     bool valid = tls_game_globals() > static_cast<game_globals_storage *>(0) &&
                  (tls_game_globals()->initializing || tls_game_globals()->map_active);
-    return valid && tls_game_globals()->options.game_playback != 0;
+    return valid && tls_game_globals()->options.game_playback != _game_playback_none;
 }
 
 void game_results_initialize_for_new_map()
@@ -1899,7 +1899,7 @@ void game_results_update()
             else if (result_player_data->player_exists && !g_game_results_player_left)
                 g_game_results_player_left = true;
         }
-        if (game_engine_globals->flags & 1UL)
+        if (game_engine_globals->flags & (1UL << _game_engine_globals_dirty_scores_bit))
         {
             s_game_engine_score_list scores;
             game_engine_scoring_build_score_list(&scores, 1, false);

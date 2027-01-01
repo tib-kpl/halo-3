@@ -115,6 +115,8 @@ enum e_player_gravity_setting
 enum e_vehicle_usage_setting
 {
     _vehicle_usage_setting_unchanged = 0,
+    _vehicle_usage_none = 1,
+    _vehicle_usage_passenger_only = 2,
     _e_vehicle_usage_setting_default = 3
 };
 enum e_active_camo_setting
@@ -584,7 +586,6 @@ public:
         m_appearance_traits.clear();
         m_sensor_traits.clear();
     }
-    // March inline getters (simulation_game_engine_player.obj): each returns its member's address
     __forceinline const c_player_trait_shield_vitality *get_shield_vitality_traits() const
     {
         return &m_shield_vitality_traits;

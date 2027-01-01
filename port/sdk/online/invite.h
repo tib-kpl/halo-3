@@ -16,7 +16,7 @@
 // XSESSION_CREATE_USES_PRESENCE (xlive_offline.cpp reports XSessionCreate, XSessionModify, XSessionMigrateHost and
 // XSessionDelete: port_invite_presence_session). Halo 3's System Link lobby has no XSession at all (its sessions are
 // keys registered with XNet), so the game also reports its own squad session, the lobby its players see, once per UI
-// update (port/probe/extra/invite_lobby.cpp: port_invite_set_squad). Once the game reports (Halo 3 does from its
+// update (port/app/features/invite_lobby.cpp: port_invite_set_squad). Once the game reports (Halo 3 does from its
 // first UI update, "none" included), the lobby an invite names is its squad session alone (a Live squad only while its
 // presence session allows invites); a title that never reports one gets the console's rule: the presence session.
 //

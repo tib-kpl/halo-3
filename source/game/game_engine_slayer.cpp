@@ -111,7 +111,7 @@ bool c_slayer_engine::test_flag(long flag) const
     bool result = false;
     switch (flag)
     {
-    case 1:
+    case _game_engine_flag_kill_scoring:
         result = true;
         break;
     }
@@ -145,7 +145,7 @@ void c_slayer_engine::player_killed_player(long killer, long dead_unit, long vic
         long sticky_points = slayer_variant->m_sticky_points;
         long splatter_points = slayer_variant->m_splatter_points;
         long spree_points = slayer_variant->m_killing_spree_points;
-        if (killer != -1 && !(player->flags & 2))
+        if (killer != -1 && !(player->flags & (1 << _player_left_game_bit)))
         {
             if (suicide)
                 killer_score += suicide_points;

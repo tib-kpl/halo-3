@@ -43,6 +43,15 @@ static_assert(offsetof(s_equipment_spawner_definition, spawned_object) + offseto
 enum e_equipment_type
 {
     _equipment_type_none = -1,
+    _equipment_type_super_shield = 0,
+    _equipment_type_multiplayer_powerup = 1,
+    _equipment_type_spawner = 2,
+    _equipment_type_proximity_mine = 3,
+    _equipment_type_motion_tracker_noise = 4,
+    _equipment_type_showme = 5,
+    _equipment_type_invisibility_mode = 6,
+    _equipment_type_invincibility_mode = 7,
+    _equipment_type_regenerator = 8,
     k_equipment_type_count = 9
 };
 
@@ -75,6 +84,13 @@ static_assert(offsetof(s_equipment_type_invincibility, start_effect) == 0xc, "eq
 static_assert(offsetof(s_equipment_type_invincibility, looping_effect) == 0x1c, "equipment_layout_looping_effect");
 static_assert(offsetof(s_equipment_type_invincibility, end_effect) == 0x2c, "equipment_layout_end_effect");
 static_assert(sizeof(s_equipment_proximity_mine_definition) == 0x30, "equipment_layout_mine_size");
+
+enum e_equipment_definition_flags
+{
+    _equipment_definition_pathfinding_obstacle_bit = 0,
+    _equipment_definition_combat_throw_bit = 2,
+    _equipment_definition_blocks_aoe_damage_bit = 3
+};
 
 struct s_equipment_definition
 {

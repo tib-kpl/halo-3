@@ -141,7 +141,7 @@ extern "C" long game_allegiance_get_player_team(long player_index)
 bool game_team_is_traitor(e_game_team team_a, e_game_team team_b)
 {
     bool result = false;
-    if (team_a != -1 && team_b != -1 && team_a != team_b && tls_game_globals()->options.game_mode == 1 &&
+    if (team_a != -1 && team_b != -1 && team_a != team_b && tls_game_globals()->options.game_mode == _game_mode_campaign &&
         (unsigned int)team_a <= 15 && (unsigned int)team_b <= 15)
     {
         result = bit_vector_test(tls_game_allegiance_globals()->relation_bits, team_a * 16 + team_b) &&
@@ -236,18 +236,25 @@ bool game_allegiance_incident(e_game_team team, e_game_team other_team, short in
                 if (now - entry->time > game_allegiance_seconds_to_ticks_round(0.2f))
                 {
                     entry->time = now;
+                    enum e_allegiance_incident
+                    {
+                        _allegiance_incident_minor = 0,
+                        _allegiance_incident_major = 1,
+                        _allegiance_incident_forgive = 2,
+                        _allegiance_incident_immediate_break = 3,
+                    };
                     switch (incident)
                     {
-                    case 0:
+                    case _allegiance_incident_minor:
                         delta = 1;
                         break;
-                    case 1:
+                    case _allegiance_incident_major:
                         delta = 3;
                         break;
-                    case 2:
+                    case _allegiance_incident_forgive:
                         delta = -1;
                         break;
-                    case 3:
+                    case _allegiance_incident_immediate_break:
                         delta = entry->threshold - entry->incidents < 1 ? 1 : entry->threshold - entry->incidents;
                         break;
                     }

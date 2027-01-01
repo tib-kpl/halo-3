@@ -184,7 +184,7 @@ bool motor_system_object_post_update(long object_index)
     {
         do
         {
-            if ((bool)((object->object.physics_flags >> 9) & 1))
+            if ((bool)((object->object.physics_flags >> _object_physics_at_rest_bit) & 1))
             {
                 c_animation_manager *manager =
                     (c_animation_manager *)((char *)object + object->object.animation.offset);

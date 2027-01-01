@@ -1,4 +1,5 @@
 #include "animations/animation_manager.h"
+#include "objects/object_types.h"
 #include "math/real_constant_pool.h"
 #include "units/unit_definitions.h"
 #include "structures/structure_bsp_tag.h"
@@ -235,9 +236,9 @@ static __forceinline void script_squad_set_deaf(long index, bool deaf)
     {
         squad_datum *squad = &(*datum_get<squad_datum>(squad_data, index));
         if (deaf)
-            squad->flags |= 2;
+            squad->flags |= _squad_flag_deaf;
         else
-            squad->flags &= ~2;
+            squad->flags &= ~_squad_flag_deaf;
     }
 }
 static __forceinline void script_squad_set_blind(long index, bool blind)
@@ -246,9 +247,9 @@ static __forceinline void script_squad_set_blind(long index, bool blind)
     {
         squad_datum *squad = &(*datum_get<squad_datum>(squad_data, index));
         if (blind)
-            squad->flags |= 1;
+            squad->flags |= _squad_flag_blind;
         else
-            squad->flags &= ~1;
+            squad->flags &= ~_squad_flag_blind;
     }
 }
 static __forceinline short script_grenade_type(long index)
@@ -350,12 +351,12 @@ void ai_index_actor_iterator_new(long ai_index, ai_index_actor_iterator *iterato
     {
         switch ((unsigned long)ai_index >> 29)
         {
-        case 0:
+        case _ai_index_type_none:
             iterator->done = true;
             break;
-        case 1:
-        case 2:
-        case 5:
+        case _ai_index_type_squad:
+        case _ai_index_type_squad_group:
+        case _ai_index_type_objective:
             ::ai_index_squad_iterator_new(ai_index, &iterator->squad_iterator);
             iterator->single = false;
             iterator->actor_index = NONE;
@@ -365,8 +366,8 @@ void ai_index_actor_iterator_new(long ai_index, ai_index_actor_iterator *iterato
                 found = true;
             }
             break;
-        case 3:
-        case 4:
+        case _ai_index_type_actor:
+        case _ai_index_type_starting_location:
             iterator->actor_index = ai_index_get_actor(ai_index);
             iterator->single = true;
             found = true;
@@ -491,7 +492,7 @@ long object_index_from_ai(long ai_index, e_hs_type type)
     {
         bool need_a_vehicle = type == _hs_type_vehicle;
         short object_type = (short)object_get_type(actor->unit_index);
-        if (!need_a_vehicle || ((1 << object_type) & 2))
+        if (!need_a_vehicle || ((1 << object_type) & _object_mask_vehicle))
             result = actor->unit_index;
         else
         {
@@ -514,17 +515,17 @@ extern "C" bool ai_index_test_squad(long a, long b)
     bool result = false;
     switch ((unsigned long)b >> 29)
     {
-    case 1:
+    case _ai_index_type_squad:
         result = a == (b & 0xffff);
         break;
-    case 2:
+    case _ai_index_type_squad_group:
         result = squad_ancestor_of_squad_group(a, b & 0xffff);
         break;
-    case 3:
-    case 4:
+    case _ai_index_type_actor:
+    case _ai_index_type_starting_location:
         result = false;
         break;
-    case 5:
+    case _ai_index_type_objective:
     {
         squad_datum *record = &(*datum_get<squad_datum>(squad_data, a));
         short id = (b >> 16) & 0x1fff;
@@ -560,7 +561,7 @@ long ai_index_get_vehicle(long ai_index)
                     long vehicle = squad_vehicle_data->first_vehicle_index;
                     while (vehicle != -1)
                     {
-                        vehicle_datum *object = (vehicle_datum *)object_get_and_verify_type(vehicle, 2);
+                        vehicle_datum *object = (vehicle_datum *)object_get_and_verify_type(vehicle, _object_mask_vehicle);
                         if (object->vehicle.starting_location_name == start->starting_location_name)
                         {
                             result = vehicle;
@@ -653,7 +654,7 @@ void ai_index_squad_iterator_new(long ai_index, struct ai_index_squad_iterator *
     {
         switch ((unsigned long)ai_index >> 29)
         {
-        case 2:
+        case _ai_index_type_squad_group:
         {
             long squad_group_index = ai_index & 0xffff;
             if (squad_group_index >= 0 && squad_group_index < global_scenario->squad_groups.count)
@@ -663,7 +664,7 @@ void ai_index_squad_iterator_new(long ai_index, struct ai_index_squad_iterator *
             }
             break;
         }
-        case 1:
+        case _ai_index_type_squad:
         {
             short squad_index = (short)ai_index;
             if (squad_index >= 0 && squad_index < global_scenario->squads.count)
@@ -673,7 +674,7 @@ void ai_index_squad_iterator_new(long ai_index, struct ai_index_squad_iterator *
             }
             break;
         }
-        case 5:
+        case _ai_index_type_objective:
         {
             short objective_index = (short)ai_index;
             short task_index = (ai_index >> 16) & 0x1fff;
@@ -817,7 +818,7 @@ void ai_scripting_attach_unit(long unit_index, long ai_index)
                         &scenario_definition->characters, location->character, sizeof(s_tag_reference));
                     if (character->index != -1)
                     {
-                        ::actor_create(unit_index, character->index, squad_index, (squad->flags & 8) != 0);
+                        ::actor_create(unit_index, character->index, squad_index, (squad->flags & _squad_flag_enemy_sighted) != 0);
                         squads_update_dirty_status();
                     }
                 }
@@ -926,7 +927,7 @@ long ai_scripting_get_turret_ai(long ai_index, short turret_index)
                 while (child_index != NONE)
                 {
                     unit_datum *child = script_object_get(child_index);
-                    if (((1 << child->object.type) & 0x1003) != 0)
+                    if (((1 << child->object.type) & _object_mask_unit) != 0)
                     {
                         unit_datum *child_unit = child;
                         if (child_unit->unit.parent_seat_index == -1)
@@ -1443,16 +1444,16 @@ long ai_scripting_count_internal(long ai_index, short count_type, long *out_aliv
         {
             switch (count_type)
             {
-            case 0:
+            case _ai_count_type_living:
                 count += squad->count0;
                 break;
-            case 1:
+            case _ai_count_type_swarm:
                 count += squad->count1;
                 break;
-            case 2:
+            case _ai_count_type_non_swarm:
                 count += squad->count2;
                 break;
-            case 3:
+            case _ai_count_type_in_vehicle:
             {
                 squad_actor_iterator actor_iterator;
                 squad_actor_iterator_new(&actor_iterator, iterator.squad_index, false);
@@ -1517,22 +1518,22 @@ short ai_fighting_count(long ai_index)
     {
         switch ((unsigned long)(ai_index & 0xe0000000) >> 29)
         {
-        case 3:
-        case 4:
+        case _ai_index_type_actor:
+        case _ai_index_type_starting_location:
         {
             long actor_index = ai_index_get_actor(ai_index);
             if (actor_index != NONE && actor_in_combat(actor_index))
                 count = 1;
             break;
         }
-        case 1:
+        case _ai_index_type_squad:
         {
             long squad_index = (unsigned short)ai_index;
             if (squad_index >= 0 && squad_index < global_scenario->squads.count)
                 count = datum_get<squad_datum>(squad_data, squad_index)->fighting_count;
             break;
         }
-        case 2:
+        case _ai_index_type_squad_group:
         {
             long squad_group_index = (unsigned short)ai_index;
             if (squad_group_index >= 0 && squad_group_index < global_scenario->squad_groups.count)
@@ -1570,7 +1571,7 @@ extern "C" void ai_scripting_migrate_infantry(long ai_index, long squad_index)
             long unit_index = globals->mission_critical[i].unit_index;
             if (unit_index == NONE)
                 continue;
-            biped_datum *unit = (biped_datum *)object_get_and_verify_type(unit_index, 1);
+            biped_datum *unit = (biped_datum *)object_get_and_verify_type(unit_index, _object_mask_biped);
             bool alive = (unit->object.damage_flags >> 2) & 1;
             if (!alive)
                 continue;
@@ -1617,7 +1618,7 @@ void ai_scripting_migrate_internal(long ai_index, long squad_index, bool, bool)
             long unit_index = squad->first_vehicle_index;
             while (unit_index != NONE)
             {
-                vehicle_datum *unit = (vehicle_datum *)object_get_and_verify_type(unit_index, 2);
+                vehicle_datum *unit = (vehicle_datum *)object_get_and_verify_type(unit_index, _object_mask_vehicle);
                 long next_unit_index = unit->vehicle.next_vehicle_index;
                 squad_vehicle_change_squad(unit_index, squad_index);
                 unit_index = next_unit_index;
@@ -1630,7 +1631,7 @@ void ai_scripting_migrate_internal(long ai_index, long squad_index, bool, bool)
         long unit_index = globals->mission_critical[i].unit_index;
         if (unit_index == NONE)
             continue;
-        biped_datum *unit = (biped_datum *)object_get_and_verify_type(unit_index, 1);
+        biped_datum *unit = (biped_datum *)object_get_and_verify_type(unit_index, _object_mask_biped);
         bool alive = (unit->object.damage_flags >> 2) & 1;
         if (!alive)
             continue;
@@ -1657,7 +1658,7 @@ void ai_scripting_migrate_internal(long ai_index, long squad_index, bool, bool)
 
 static __forceinline short tls_game_difficulty_level_get()
 {
-    return tls_game_globals()->options.game_mode == 1 ? tls_game_globals()->options.campaign_difficulty : 1;
+    return tls_game_globals()->options.game_mode == _game_mode_campaign ? tls_game_globals()->options.campaign_difficulty : 1;
 }
 
 void ai_scripting_allegiance(short team1, short team2)
@@ -1706,7 +1707,7 @@ short ai_enter_squad_vehicles(long ai_index)
             long unit_index = squad->first_vehicle_index;
             while (unit_index != NONE && seat_count < k_max_squad_seats)
             {
-                vehicle_datum *unit = (vehicle_datum *)object_get_and_verify_type(unit_index, 2);
+                vehicle_datum *unit = (vehicle_datum *)object_get_and_verify_type(unit_index, _object_mask_vehicle);
                 seat_count +=
                     unit_get_all_seats(unit_index, &seats[seat_count], (short)(k_max_squad_seats - seat_count));
                 unit_index = unit->vehicle.next_vehicle_index;
@@ -1888,7 +1889,7 @@ short ai_assign_actors_to_seats(const long *actor_indices, short num_actors, con
                             actor_datum *actor =
                                 &((actor_datum *)
                                       actor_data->data)[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_indices[actor_index])];
-                            unit_datum *unit = (unit_datum *)object_get_and_verify_type(actor->unit_index, 0x2003);
+                            unit_datum *unit = (unit_datum *)object_get_and_verify_type(actor->unit_index, _object_mask_unit);
                             const c_animation_manager *animation_manager =
                                 (const c_animation_manager *)((const char *)unit + unit->object.animation.offset);
                             long weapon_class = animation_manager->m_current_goal.weapon_class;
@@ -2036,7 +2037,7 @@ short ai_assign_actors_to_seats(const long *actor_indices, short num_actors, con
 
 void ai_vehicle_enter_internal(long ai_index, long vehicle_index, long seat_set, bool force)
 {
-    if (ai_index != -1 && object_try_and_get_and_verify_type(vehicle_index, 2) != 0)
+    if (ai_index != -1 && object_try_and_get_and_verify_type(vehicle_index, _object_mask_vehicle) != 0)
     {
         short actor_count = 0;
         long parent = vehicle_get_ultimate_parent(vehicle_index);
@@ -2093,7 +2094,7 @@ static __forceinline unit_datum *ai_script_object_try_get_unit_or_vehicle(long o
     {
         s_object_header *header = (s_object_header *)(headers->data + headers->size * (unsigned short)object_index);
         if (header->identifier != 0 && header->identifier == (object_index >> 16) &&
-            ((1u << header->object_type) & 0x1003) != 0)
+            ((1u << header->object_type) & _object_mask_unit) != 0)
             return (unit_datum *)header->datum;
     }
     return 0;
@@ -2302,8 +2303,8 @@ extern "C" void ai_scripting_force_active(long ai_index, bool force_active)
     {
         switch ((unsigned long)ai_index >> 29)
         {
-        case 3:
-        case 4:
+        case _ai_index_type_actor:
+        case _ai_index_type_starting_location:
         {
             long actor_index = ai_index_get_actor(ai_index);
             if (actor_index != NONE)
@@ -2312,16 +2313,16 @@ extern "C" void ai_scripting_force_active(long ai_index, bool force_active)
                 if (actor && actor->squad_index != NONE)
                 {
                     squad_datum *squad = datum_get<squad_datum>(squad_data, actor->squad_index);
-                    if (squad->flags & 4)
+                    if (squad->flags & _squad_flag_placed)
                     {
                         if (force_active)
                         {
-                            squad->flags |= 0x200;
+                            squad->flags |= _squad_flag_force_active;
                             squad_force_activate(actor->squad_index);
                         }
                         else
                         {
-                            squad->flags &= ~0x200;
+                            squad->flags &= ~_squad_flag_force_active;
                             squad_force_activate(actor->squad_index);
                         }
                     }
@@ -2329,20 +2330,20 @@ extern "C" void ai_scripting_force_active(long ai_index, bool force_active)
             }
             break;
         }
-        case 1:
-        case 2:
+        case _ai_index_type_squad:
+        case _ai_index_type_squad_group:
         {
             ai_index_squad_iterator iterator;
             ::ai_index_squad_iterator_new(ai_index, &iterator);
             squad_datum *squad;
             while ((squad = ai_index_squad_iterator_next(&iterator)) != 0)
             {
-                if (squad->flags & 4)
+                if (squad->flags & _squad_flag_placed)
                 {
                     if (force_active)
-                        squad->flags |= 0x200;
+                        squad->flags |= _squad_flag_force_active;
                     else
-                        squad->flags &= ~0x200;
+                        squad->flags &= ~_squad_flag_force_active;
                     squad_force_activate(iterator.squad_index);
                 }
             }
@@ -2365,7 +2366,7 @@ bool ai_vehicle_reserve_seat(long index, long seats, bool reserve)
             for (short i = 0; i < count; i++)
             {
                 unit_seat_source *source = &sources[i];
-                vehicle_datum *v = (vehicle_datum *)object_get_and_verify_type(source->unit_index, 2);
+                vehicle_datum *v = (vehicle_datum *)object_get_and_verify_type(source->unit_index, _object_mask_vehicle);
                 if (reserve)
                     v->vehicle.locked_seats[source->seat_index >> 5] |= 1 << (source->seat_index & 31);
                 else
@@ -2392,7 +2393,7 @@ extern "C" bool ai_vehicle_reserve(long unit_index, bool reserve)
             {
                 if (object_get_type(seat->unit_index) == 1)
                 {
-                    vehicle_datum *unit = (vehicle_datum *)object_get_and_verify_type(seat->unit_index, 2);
+                    vehicle_datum *unit = (vehicle_datum *)object_get_and_verify_type(seat->unit_index, _object_mask_vehicle);
                     if (reserve)
                         memset(unit->vehicle.locked_seats, -1, sizeof(unit->vehicle.locked_seats));
                     else
@@ -2668,7 +2669,7 @@ void ai_scripting_braindead_by_unit(long object_list_index, bool braindead)
                 {
                     s_object_header *header = datum_get<s_object_header>(object_header_data, child_index);
                     unit_datum *child = (unit_datum *)header->datum;
-                    if (((1 << child->object.object_type) & 0x1003) != 0 && child->unit.actor_index != NONE)
+                    if (((1 << child->object.object_type) & _object_mask_unit) != 0 && child->unit.actor_index != NONE)
                         ai_script_set_actor_braindead(datum_get<actor_datum>(actor_data, child->unit.actor_index),
                                                       child->unit.actor_index, braindead);
                     child_index = child->object.next_object_index;
@@ -2766,7 +2767,7 @@ extern "C" void ai_update_activation()
         bool active = false;
         if (squad->count0 > 0)
         {
-            active = (squad->flags & 0x200) != 0;
+            active = (squad->flags & _squad_flag_force_active) != 0;
             if (!active || squad->last_activation_time == NONE)
                 active |= ai_script_squad_test_actor_activation(iterator.index, pvs);
             if (active)
@@ -2800,14 +2801,14 @@ extern "C" void ai_update_activation()
         if (active)
         {
             squad->activation_ticks = (short)game_seconds_to_ticks_round(5.0f);
-            if (!(squad->flags & 0x80))
+            if (!(squad->flags & _squad_flag_active))
                 squad_activate(iterator.index);
         }
-        else if ((squad->flags & 0x80) && squad->activation_ticks > ticks)
+        else if ((squad->flags & _squad_flag_active) && squad->activation_ticks > ticks)
         {
             squad->activation_ticks -= (short)ticks;
         }
-        else if (squad->flags & 0x80)
+        else if (squad->flags & _squad_flag_active)
         {
             squad_deactivate(iterator.index);
         }

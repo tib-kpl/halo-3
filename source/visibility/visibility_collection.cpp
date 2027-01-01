@@ -180,7 +180,6 @@ void visibility_collection_initialize()
     visibility_collection_set_input(visibility_globals_get(&g_visibility_globals), &globals->input);
 }
 
-// The March release map folds this empty game-system callback into the shared blr at 0x5bec98.
 void visibility_collection_dispose() {}
 static bool compare_region_cluster_indices(long index1, long index2, const s_visibility_region *region)
 {
@@ -294,17 +293,23 @@ c_visibility_collection *c_visibility_collection::compute(e_collection_type coll
             *set++ = -1;
         } while (--set_count != 0);
     }
+    enum
+    {
+        _visibility_region_shape_projections = 0,
+        _visibility_region_shape_sphere = 1,
+        _visibility_region_shape_pvs = 2,
+    };
     switch (shape)
     {
-    case 0:
+    case _visibility_region_shape_projections:
         visibility_build_region_from_projections(projection_count, projections, m_region->sphere_cluster_reference,
                                                  m_region->collection_type == 0, (s_visibility_region *)m_region,
                                                  ((unsigned long)m_region->flags >> 8) & 1);
         break;
-    case 2:
+    case _visibility_region_shape_pvs:
         visibility_build_region_from_pvs(projections, cluster, (s_visibility_region *)m_region);
         break;
-    case 1:
+    case _visibility_region_shape_sphere:
         setup_sphere_region();
         break;
     }

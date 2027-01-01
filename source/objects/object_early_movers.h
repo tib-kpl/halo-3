@@ -9,7 +9,7 @@ void object_early_movers_initialize(void);
 void object_early_movers_initialize_for_new_map(void);
 void object_early_movers_dispose_from_old_map(void);
 
-// Defined in tu/objectslibxbox/object_scripting.cpp.
+// Defined in source/objects/object_scripting.cpp.
 void object_early_movers_dispose(void);
 
 void __tls_set_g_object_early_movers_globals_allocator(void *address);

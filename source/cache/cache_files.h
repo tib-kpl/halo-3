@@ -25,7 +25,7 @@ struct s_cache_file_globals;
 
 extern "C" int tag_group_get_min_ancestor_depth(int initial_group_tag, s_cache_file_ancestor_list ancestors);
 
-// Data defined in tu/blamlibxbox/cache_files.cpp that other units use.
+// Data defined in source/cache/cache_files.cpp that other units use.
 extern const cache_file_tag_instance *global_tag_instances;
 extern s_cache_file_globals g_cache_file_globals;
 extern "C" const char *g_maps_directory;

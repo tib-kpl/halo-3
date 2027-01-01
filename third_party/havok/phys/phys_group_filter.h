@@ -3,7 +3,7 @@
 
 #include "phys/phys_collide.h"
 
-// Collision filter by layer, system group and subsystem (tu/hkcollide/hkGroupFilter.cpp). A filter info word holds the
+// Collision filter by layer, system group and subsystem (third_party/havok/hkcollide/hkGroupFilter.cpp). A filter info word holds the
 // layer in bits 0-4, the subsystem id in bits 5-9, the subsystem it does not collide with in bits 10-14 and the
 // system group in bits 16-31.
 class phys_group_filter : public phys_collision_filter

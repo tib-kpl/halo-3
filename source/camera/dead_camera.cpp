@@ -1,4 +1,5 @@
 #include "math/matrix_math_types.h"
+#include "objects/object_types.h"
 #include "math/real_math_types.h"
 #include "math/real_math.h"
 #include "objects/object_header.h"
@@ -73,7 +74,7 @@ void c_dead_camera::set_target(long target)
     this->m_angles.pitch = pitch;
     this->m_killer_object_index = -1;
     long dead_unit_index = this->m_target;
-    if (dead_unit_index != -1 && tls_game_globals()->options.game_mode == 2)
+    if (dead_unit_index != -1 && tls_game_globals()->options.game_mode == _game_mode_multiplayer)
     {
         if (((1 << object_header_get(dead_unit_index)->object_type) & _object_mask_unit) != 0)
         {
@@ -92,7 +93,7 @@ void c_dead_camera::set_target(long target)
                 return;
             }
             long object_index = record->object_index;
-            if (object_try_and_get_and_verify_type(object_index, 0xffffffff) != 0)
+            if (object_try_and_get_and_verify_type(object_index, _object_mask_all) != 0)
                 this->m_killer_object_index = object_index;
         }
     }
@@ -121,7 +122,7 @@ void c_dead_camera::update(long, float dt, s_observer_command *command)
                 generate_up_vector3d(&command->forward, &command->up);
                 command->field_of_view = this->m_field_of_view;
                 object_get_velocities(this->m_target, &command->velocity, 0);
-                command->flags = 1;
+                command->flags = 1 << _observer_command_valid_bit;
                 float timer = g_camera_globals.dead_camera_transition_time - this->m_time;
                 if (timer < 0.0f)
                     timer = 0.0f;
@@ -172,7 +173,7 @@ void c_dead_camera::update(long, float dt, s_observer_command *command)
                 } zero = {global_zero_vector3d};
                 command->focus_position = *zero.as_point;
                 command->velocity = *zero.as_vector;
-                command->flags = 1;
+                command->flags = 1 << _observer_command_valid_bit;
                 float remaining = g_camera_globals.dead_camera_transition_time - this->m_time;
                 command->timer = g_camera_globals.dead_camera_minimum_transition_time <= remaining
                                      ? remaining
@@ -198,7 +199,7 @@ void c_dead_camera::update(long, float dt, s_observer_command *command)
             } while (current != -1);
         }
         object_get_center_of_mass(root, &command->parent_position);
-        command->flags = command->flags | 0x400;
+        command->flags = command->flags | (1 << _observer_command_has_parent_position_bit);
     }
     float &time = this->m_time;
     time = time + dt;

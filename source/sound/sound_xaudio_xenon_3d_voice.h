@@ -1,7 +1,7 @@
 #ifndef SOUND_SOUND_XAUDIO_XENON_3D_VOICE_H
 #define SOUND_SOUND_XAUDIO_XENON_3D_VOICE_H
 
-// One speaker's 3D state of a voice; the methods are defined in tu/blamlibxbox/sound_xaudio_xenon_3d_voice.cpp.
+// One speaker's 3D state of a voice; the methods are defined in source/sound/sound_xaudio_xenon_3d_voice.cpp.
 
 #include "memory/static_arrays.h"
 

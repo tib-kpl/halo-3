@@ -1,4 +1,5 @@
 #include "physics/physics_constants_tls.h"
+#include "objects/object_types.h"
 #include "physics/water_physics_queries.h"
 #include "memory/tls_globals.h"
 #include "cache/restricted_memory_regions_inline.h"
@@ -522,7 +523,7 @@ static __forceinline long water_physics_model_rigid_body_count(const c_havok_com
 bool water_physics_model_new(long object_index, s_water_physics_model *model)
 {
     bool result = false;
-    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, -1);
+    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
     s_object_definition *definition = (s_object_definition *)tag_get('obje', object->definition_index);
     if (object->havok_component_index != -1)
     {
@@ -706,8 +707,8 @@ bool water_physics_update(long object_index)
     const s_object_header *header = object_header_get(object_index);
     object_datum *object = (object_datum *)header->datum;
     const s_object_definition *definition = (const s_object_definition *)tag_get('obje', object->definition_index);
-    bool static_object = (object->physics_flags >> 9) & 1;
-    bool destroyed = TEST_BIT(object->damage_flags, 2);
+    bool static_object = (object->physics_flags >> _object_physics_at_rest_bit) & 1;
+    bool destroyed = TEST_BIT(object->damage_flags, _object_damage_body_depleted_bit);
     bool in_water = false;
     if (globals && (unsigned char)definition->water_density != 6)
     {
@@ -728,7 +729,7 @@ bool water_physics_update(long object_index)
         {
             c_havok_component *component =
                 datum_get_typed<c_havok_component>(g_havok_component_data, object->havok_component_index);
-            bool apply_drag = ((1 << header->object_type) & 0x1003) != 0;
+            bool apply_drag = ((1 << header->object_type) & _object_mask_unit) != 0;
             long sweetener_size = PIN((unsigned char)definition->sweetener_size, 0, 2);
             bool completely_submerged = true;
             float zero = 0.0f;

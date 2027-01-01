@@ -59,9 +59,9 @@ extern "C" void managed_session_host_migration_creation_complete(long index, boo
 void managed_session_successful_players_add_complete(long index);
 void managed_session_completely_reset_session_on_error(long index);
 
-// Data defined in tu/networkinglibxbox/network_managed_session.cpp that other units use.
+// Data defined in source/networking/session/network_managed_session.cpp that other units use.
 extern s_online_session_manager_globals online_session_manager_globals;
-bool managed_session_can_create_session(enum e_network_session_class _sym_p0);
+bool managed_session_can_create_session(enum e_network_session_class session_class);
 
 void managed_session_connect_client_to_new_host(long index, const s_transport_session_description *description,
                                                 e_transport_platform platform);

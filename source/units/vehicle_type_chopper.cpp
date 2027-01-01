@@ -169,7 +169,7 @@ void c_vehicle_type_chopper::update_boost(long vehicle_index,
                                           s_havok_vehicle_physics_instance *havok_vehicle_physics_instance)
 {
     vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
-    if ((bool)((vehicle->vehicle.flags >> 4) & 1))
+    if ((bool)((vehicle->vehicle.flags >> _vehicle_alien_scout_boost) & 1))
     {
         float fraction = ::unit_compute_boost_fraction(vehicle_index);
         const vehicle_definition *definition =
@@ -336,8 +336,8 @@ void c_vehicle_type_chopper::update_physics(long vehicle_index, s_havok_vehicle_
         s_havok_vehicle_friction_point_definition *point_name =
             &((s_havok_vehicle_friction_point_definition *)instance->definition->friction_points.address)[point_index];
         unsigned long point_flags = point_name->flags;
-        bool turns_forward = ((point_flags >> 2) & 1) != 0;
-        bool turns_reverse = ((point_flags >> 3) & 1) != 0;
+        bool turns_forward = TEST_BIT(point_flags, _friction_point_definition_front_turning_bit);
+        bool turns_reverse = TEST_BIT(point_flags, _friction_point_definition_rear_turning_bit);
         real_quaternion rotation;
         instance->friction_points[point_index].forward_velocity = ground_speed;
         if (braking)

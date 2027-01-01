@@ -40,45 +40,37 @@ static __forceinline void object_lists_dispose_from_old_map()
 }
 } // namespace
 
-// The identifier arrays are the shipped .data string tables (GAME-CHANGES F126), named as in the March build, where
-// each belongs to the object noted; the Xbox table holds their addresses. Counts and order are the image's.
+// HaloScript enum name tables.
 static const char *global_campaign_difficulty_level_names[4] = {
-    // 0x8274b568, game.obj
     "easy",
     "normal",
     "heroic",
     "legendary",
 };
 static const char *global_campaign_team_names[16] = {
-    // 0x82745cf0, game_allegiance.obj
     "default", "player",  "human",    "covenant", "flood",    "sentinel", "heretic",  "prophet",
     "guilty",  "unused9", "unused10", "unused11", "unused12", "unused13", "unused14", "unused15",
 };
 static const char *global_multiplayer_team_names[8] = {
-    // 0x82744c94, game_engine_team.obj
     "mp_team_red",    "mp_team_blue",   "mp_team_green", "mp_team_yellow",
     "mp_team_purple", "mp_team_orange", "mp_team_brown", "mp_team_grey",
 };
 static const char *global_controller_index_names[4] = {
-    // 0x82730464, c_controller.obj
     "controller1",
     "controller2",
     "controller3",
     "controller4",
 };
 static const char *global_button_preset_names[6] = {
-    // 0x82730474, c_controller.obj
     "standard", "south_paw", "boxer", "green_thumb", "professional", "walkie-talkie",
 };
 static const char *global_joystick_preset_names[4] = {
-    // 0x8273048c, c_controller.obj
     "standard",
     "south_paw",
     "legacy",
     "legacy_south_paw",
 };
 static const char *global_player_color_index_names[32] = {
-    // 0x827304a0, c_controller.obj
     "player_color_00", "player_color_01", "player_color_02", "player_color_03", "player_color_04", "player_color_05",
     "player_color_06", "player_color_07", "player_color_08", "player_color_09", "player_color_10", "player_color_11",
     "player_color_12", "player_color_13", "player_color_14", "player_color_15", "player_color_16", "player_color_17",
@@ -87,27 +79,22 @@ static const char *global_player_color_index_names[32] = {
     "player_color_30", "player_color_31",
 };
 static const char *global_player_character_type_names[6] = {
-    // 0x82730520, c_controller.obj
     "sp_masterchief", "sp_dervish", "mp_masterchief", "mp_elite", "co-op elite", "monitor",
 };
 static const char *global_voice_output_setting_names[2] = {
-    // 0x82730538, c_controller.obj
     "default",
     "headset",
 };
 static const char *global_voice_mask_names[2] = {
-    // 0x82730540, c_controller.obj
     "none",
     "anonymous",
 };
 static const char *global_subtitle_setting_names[3] = {
-    // 0x8272fe2c, c_controller.obj
     "automatic",
     "enabled",
     "disabled",
 };
 static const char *global_actor_type_names[25] = {
-    // 0x8272fb00, actor_types.obj
     "elite",
     "jackal",
     "grunt",
@@ -135,15 +122,12 @@ static const char *global_actor_type_names[25] = {
     "guardian",
 };
 static const char *global_model_state_names[5] = {
-    // 0x8273fe3c, model_definitions.obj
     "standard", "minor damage", "medium damage", "major damage", "destroyed",
 };
 static const char *k_event_level_names[7] = {
-    // 0x8273e73c, cseries_events.obj
     "verbose", "status", "message", "warning", "error", "critical", "none",
 };
 static const char *global_character_physics_override_names[3] = {
-    // 0x82744494, character_physics.obj
     "NONE",
     "player",
     "biped",
@@ -169,11 +153,7 @@ const hs_enum_definition hs_enum_table[] = {
     {3, global_character_physics_override_names},
 };
 
-// The engine-globals table (March hs_globals_external.obj keeps its size in
-// k_hs_external_global_count = 1098 there; this build has 1262). Entries are verbatim image bytes; the structs
-// form one array at 0x8273ff10, so each entry is 8 past the last, except entry 1238, whose
-// record is at 0x827c5f2c outside the array.
-// tmp/probe (GAME-CHANGES F6): the retail records, filled from the retail image (tmp/probe/fill/hs_globals.spec).
+// External HaloScript global definitions (1262 entries).
 #include "hs/hs_types.h"
 #include "camera/camera_globals.h"
 #include "game/render_postprocess_color_tweaking_types.h"

@@ -5,7 +5,6 @@
 
 // The stored buffer holds the whole BLF file: for the banhammer files it is the
 // chunk payload size plus 2205 bytes (6049 = 3844 + 2205, 10401 = 8196 + 2205);
-// the storage manifest buffer is March c_http_stored_buffer_downloader<0x3aa1>.
 template <typename t_blf_type> struct s_http_blf_simple_downloader_storage
 {
     typedef c_http_stored_buffer_downloader<sizeof(t_blf_type)> type;

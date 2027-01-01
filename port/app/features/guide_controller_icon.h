@@ -1,6 +1,6 @@
-// Generated from xbox360_controller_disconnected.svg (clean-room 384x276 PNG).
-#ifndef PORT_PROBE_GUIDE_CONTROLLER_ICON_H
-#define PORT_PROBE_GUIDE_CONTROLLER_ICON_H
+// Generated from xbox360_controller_disconnected.svg (384x276 PNG).
+#ifndef PORT_APP_GUIDE_CONTROLLER_ICON_H
+#define PORT_APP_GUIDE_CONTROLLER_ICON_H
 
 static const unsigned char k_guide_controller_disconnected_png[] = {
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,

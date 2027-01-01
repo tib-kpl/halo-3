@@ -120,25 +120,27 @@ static __int64 g_input_abstraction_last_frame = -1;
 static unsigned char g_input_abstraction_button_frames[k_number_of_controllers]
                                                       [NUMBEROF(input_abstraction_globals.input_states[0].buttons)];
 
-// GAME-CHANGES "Keyboard and mouse": the keyboard and mouse's own button per game action
+// "Keyboard and mouse": the keyboard and mouse's own button per game action
 // (input_abstraction_keyboard.h), controller 0's, updated each frame from what its bindings hold
 // (port_input_keyboard_actions), with their input frames as g_input_abstraction_button_frames counts the controller's.
 static c_abstract_button g_input_abstraction_keyboard_buttons[k_input_action_count];
 static unsigned char g_input_abstraction_keyboard_frames[k_input_action_count];
 static unsigned long g_input_abstraction_keyboard_time;
+static bool g_input_abstraction_keyboard_action_only;
 static unsigned long g_input_abstraction_trace_keys = ~0ul, g_input_abstraction_trace_pad = ~0ul;
 
 static void input_abstraction_advance_frame_clock()
 {
     const unsigned long rate = port_d3d_vertical_blank_rate();
-    if (rate <= k_input_abstraction_frame_rate)
+    if (rate < k_input_abstraction_frame_rate)
     {
         g_input_abstraction_frame_advanced = true;
         g_input_abstraction_last_frame = -1;
         return;
     }
 
-    // Count at most one input frame per pass, even if several blanks elapsed.
+    // Count at most one 60 Hz input frame per pass, even if several blanks elapsed
+    // (or if QPC-paced passes at 60+ Hz ever execute within the same 60 Hz blank).
     const __int64 frame = rasterizer_globals.vblank_index.peek() * k_input_abstraction_frame_rate / (__int64)rate;
     g_input_abstraction_frame_advanced = frame != g_input_abstraction_last_frame;
     g_input_abstraction_last_frame = frame;
@@ -166,7 +168,7 @@ bool input_abstraction_input_frame_advanced()
 unsigned char input_abstraction_button_down_input_frames(long controller_index, const c_abstract_button &button)
 {
     const unsigned char frames = button.get_down_frames();
-    if (!frames || port_d3d_vertical_blank_rate() <= k_input_abstraction_frame_rate)
+    if (!frames || port_d3d_vertical_blank_rate() < k_input_abstraction_frame_rate)
         return frames;
     const c_abstract_button *buttons = input_abstraction_globals.input_states[controller_index].buttons;
     return g_input_abstraction_button_frames[controller_index][&button - buttons];
@@ -188,6 +190,7 @@ static void input_abstraction_reset_keyboard()
         g_input_abstraction_keyboard_buttons[action_index].unlock();
     }
     g_input_abstraction_keyboard_time = 0;
+    g_input_abstraction_keyboard_action_only = false;
 }
 
 // The keyboard's buttons as its bindings hold them now (`keys`): held frames and, for a binding held as a button, its
@@ -209,6 +212,35 @@ static void input_abstraction_update_keyboard(const port_input_kbm_state *keys)
         const unsigned long time = down && held ? button.m_down_milliseconds + milliseconds : 0;
         button.update((unsigned short)(time < 65535 ? time : 65535), frames, down ? 255 : 0);
         input_abstraction_count_frames(g_input_abstraction_keyboard_frames[action_index], (unsigned char)frames);
+    }
+    g_input_abstraction_keyboard_action_only = keys->action_only != 0;
+}
+
+bool input_abstraction_keyboard_action_only(long controller_index)
+{
+    if (controller_index != _controller0 || !g_input_abstraction_keyboard_action_only)
+        return false;
+    c_abstract_button &pad = input_abstraction_globals.input_states[_controller0].get_button(_input_action_action);
+    return pad.get_down_frames() == 0;
+}
+
+void input_abstraction_latch_controller_buttons(long controller_index)
+{
+    if ((unsigned long)controller_index >= k_number_of_controllers)
+        return;
+    s_game_input_state *input = &input_abstraction_globals.input_states[controller_index];
+    for (long button_index = 0; button_index < 16; button_index++)
+    {
+        if (input->buttons[button_index].m_down_frames)
+            input->buttons[button_index].latch();
+    }
+    if (controller_index == _controller0)
+    {
+        for (long action_index = 0; action_index < k_input_action_count; action_index++)
+        {
+            if (g_input_abstraction_keyboard_buttons[action_index].m_down_frames)
+                g_input_abstraction_keyboard_buttons[action_index].latch();
+        }
     }
 }
 
@@ -234,7 +266,7 @@ unsigned char input_abstraction_action_down_input_frames(long controller_index, 
     c_abstract_button &button = g_input_abstraction_keyboard_buttons[action];
     button.set_access(action);
     unsigned char keys = button.get_down_frames();
-    if (keys && port_d3d_vertical_blank_rate() > k_input_abstraction_frame_rate)
+    if (keys && port_d3d_vertical_blank_rate() >= k_input_abstraction_frame_rate)
         keys = g_input_abstraction_keyboard_frames[action];
     return pad > keys ? pad : keys;
 }
@@ -330,7 +362,7 @@ void input_abstraction_update(void)
             long button_index = settings->preferences.buttons[action_index];
             input->abstract_buttons[action_index] = (unsigned char)button_index;
         }
-        // GAME-CHANGES "Keyboard and mouse": the keyboard's own buttons (controller 0's), whatever the controller does
+        // "Keyboard and mouse": the keyboard's own buttons (controller 0's), whatever the controller does
         port_input_kbm_state keys;
         const bool keyboard = port_input_keyboard_actions(controller_index, &keys) != 0;
         if (controller_index == _controller0)
@@ -436,28 +468,28 @@ void input_abstraction_update(void)
             }
             switch (settings->preferences.joystick_preset)
             {
-            case 0:
+            case joystick_preset_default:
                 input->throttle.j = -left_stick.i;
                 input->throttle.i = left_stick.j;
                 input->look.i = -right_stick.i;
                 input->vehicle_pitch = right_stick.j;
                 input->look.j = right_stick.j;
                 break;
-            case 1:
+            case joystick_preset_south_paw:
                 input->look.i = -left_stick.i;
                 input->vehicle_pitch = left_stick.j;
                 input->look.j = left_stick.j;
                 input->throttle.j = -right_stick.i;
                 input->throttle.i = right_stick.j;
                 break;
-            case 2:
+            case joystick_preset_legacy:
                 input->look.i = -left_stick.i;
                 input->throttle.i = left_stick.j;
                 input->throttle.j = -right_stick.i;
                 input->vehicle_pitch = right_stick.j;
                 input->look.j = right_stick.j;
                 break;
-            case 3:
+            case joystick_preset_legacy_south_paw:
                 input->throttle.j = -left_stick.i;
                 input->vehicle_pitch = left_stick.j;
                 input->look.j = left_stick.j;
@@ -477,7 +509,7 @@ void input_abstraction_update(void)
                 input->aircraft_pitch = input->look.j * -1.0f;
             else
                 input->aircraft_pitch = input->look.j;
-            // GAME-CHANGES "Keyboard and mouse": the keyboard's Move bindings, as a left stick in the standard joystick
+            // "Keyboard and mouse": the keyboard's Move bindings, as a left stick in the standard joystick
             // layout (the joystick preset is the controller's), the stronger of it and the controller's on each axis
             if (keyboard && (keys.move_x != 0.0f || keys.move_y != 0.0f))
             {
@@ -493,7 +525,7 @@ void input_abstraction_update(void)
                 input->vehicle_pitch = keys.look_y;
                 input->aircraft_pitch = keys.look_y;
             }
-            // tmp/probe (GAME-CHANGES M3): raw mouse look (invert_mouse_y applied by port_input_mouse_look).
+            // PC port: raw mouse look (invert_mouse_y applied by port_input_mouse_look).
             float mouse_right, mouse_up;
             if (port_input_mouse_look(controller_index, &mouse_right, &mouse_up))
             {

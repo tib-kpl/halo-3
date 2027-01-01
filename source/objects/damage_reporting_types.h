@@ -5,6 +5,7 @@
 enum e_damage_reporting_type
 {
     _damage_reporting_type_unknown = 0,
+    _damage_reporting_type_needler = 7,
 
     // Weapon-streak categories counted by c_game_statborg::record_player_kill.
     _damage_reporting_type_13 = 13,

@@ -118,16 +118,16 @@ bool c_gui_list_widget::handle_grid_tab(c_gui_list_item_widget *item, e_event_ty
         }
         switch (event_type)
         {
-        case 1:
+        case _event_type_tab_up:
             row--;
             break;
-        case 3:
+        case _event_type_tab_down:
             row++;
             break;
-        case 2:
+        case _event_type_tab_left:
             column--;
             break;
-        case 4:
+        case _event_type_tab_right:
             column++;
             break;
         }
@@ -141,27 +141,27 @@ bool c_gui_list_widget::handle_grid_tab(c_gui_list_item_widget *item, e_event_ty
             {
                 switch (event_type)
                 {
-                case 1:
+                case _event_type_tab_up:
                     row = maximum_row - 1;
                     if (row * columns + column >= count)
                         row--;
                     break;
-                case 3:
+                case _event_type_tab_down:
                     row = 0;
                     break;
-                case 2:
+                case _event_type_tab_left:
                     column = row_length - 1;
                     if (row * columns + column >= count)
                         column = count % columns - 1;
                     break;
-                case 4:
+                case _event_type_tab_right:
                     column = 0;
                     break;
                 }
             }
         }
         int index = row * columns + (int)this->m_scroll_position + column;
-        if (event_type == 3 && index >= limit)
+        if (event_type == _event_type_tab_down && index >= limit)
         {
             int last = limit - 1;
             if (index < (last / columns + 1) * columns)
@@ -707,18 +707,21 @@ bool c_gui_list_widget::handle_tab(const c_controller_input_message *message)
         {
             int event = message->get_event_type();
             int component = message->get_component();
-            if (event == 13 && !list_tab_scrolls_horizontally(this) && (component == 6 || component == 7))
+            if (event == _event_type_button_press && !list_tab_scrolls_horizontally(this) &&
+                (component == _controller_component_button_left_trigger ||
+                 component == _controller_component_button_right_trigger))
             {
-                handled = handle_tab_direction(item, (e_list_scroll_direction)((component - 6 == 0) + 3));
+                handled = handle_tab_direction(
+                    item, (e_list_scroll_direction)((component - _controller_component_button_left_trigger == 0) + 3));
             }
             else if (!list_tab_scrolls_horizontally(this))
             {
                 switch (event)
                 {
-                case 1:
+                case _event_type_tab_up:
                     handled = handle_tab_direction(item, _list_scroll_direction_left);
                     break;
-                case 3:
+                case _event_type_tab_down:
                     handled = handle_tab_direction(item, _list_scroll_direction_up);
                     break;
                 }
@@ -727,10 +730,10 @@ bool c_gui_list_widget::handle_tab(const c_controller_input_message *message)
             {
                 switch (event)
                 {
-                case 2:
+                case _event_type_tab_left:
                     handled = handle_tab_direction(item, _list_scroll_direction_left);
                     break;
-                case 4:
+                case _event_type_tab_right:
                     handled = handle_tab_direction(item, _list_scroll_direction_up);
                     break;
                 }
@@ -742,7 +745,9 @@ bool c_gui_list_widget::handle_tab(const c_controller_input_message *message)
             {
                 int event = message->get_event_type();
                 int component = message->get_component();
-                if (event == 13 && (component == 6 || component == 7))
+                if (event == _event_type_button_press &&
+                    (component == _controller_component_button_left_trigger ||
+                     component == _controller_component_button_right_trigger))
                     handle_tab_direction(item,
                                          (component == 6) ? _list_scroll_direction_right : _list_scroll_direction_down);
             }

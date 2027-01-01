@@ -1,4 +1,5 @@
 #include "math/real_math_constant_pool.h"
+#include "objects/object_types.h"
 #include "math/real_math_constants.h"
 #include "motor/mover_action_state.h"
 #include "simulation/player_action.h"
@@ -82,6 +83,16 @@ long simulation_calculate_transmission_period(float relevance, float maximum_rel
     return period;
 }
 
+enum e_player_motion_flags
+{
+    _player_motion_crouch_bit = 0,
+    _player_motion_jump_bit = 1,
+    _player_motion_vehicle_boost_bit = 2,
+    _player_motion_lower_weapon_bit = 3,
+    _player_motion_vertical_throttle_up_bit = 4,
+    _player_motion_vertical_throttle_down_bit = 5
+};
+
 extern "C" void simulation_game_reconstruct_simulated_action(const s_player_motion *motion,
                                                              player_action *__restrict action)
 {
@@ -90,18 +101,22 @@ extern "C" void simulation_game_reconstruct_simulated_action(const s_player_moti
     action->unit_flags = motion->identifier;
     action->facing = motion->facing;
     action->move_vector = motion->throttle;
-    SET_BIT(action->flags, 0, TEST_BIT(motion->flags, 0));
-    SET_BIT(action->flags, 1, TEST_BIT(motion->flags, 1));
-    SET_BIT(action->flags, 11, TEST_BIT(motion->flags, 2));
-    SET_BIT(action->flags, 14, TEST_BIT(motion->flags, 3));
-    SET_BIT(action->extra_short, 1, TEST_BIT(motion->flags, 5));
-    SET_BIT(action->extra_short, 0, TEST_BIT(motion->flags, 4));
+    SET_BIT(action->flags, _player_action_control_crouch_bit, TEST_BIT(motion->flags, _player_motion_crouch_bit));
+    SET_BIT(action->flags, _player_action_control_jump_bit, TEST_BIT(motion->flags, _player_motion_jump_bit));
+    SET_BIT(action->flags, _player_action_control_vehicle_boost_bit,
+            TEST_BIT(motion->flags, _player_motion_vehicle_boost_bit));
+    SET_BIT(action->flags, _player_action_control_lower_weapon_bit,
+            TEST_BIT(motion->flags, _player_motion_lower_weapon_bit));
+    SET_BIT(action->extra_short, _player_action_vertical_throttle_down_bit,
+            TEST_BIT(motion->flags, _player_motion_vertical_throttle_down_bit));
+    SET_BIT(action->extra_short, _player_action_vertical_throttle_up_bit,
+            TEST_BIT(motion->flags, _player_motion_vertical_throttle_up_bit));
     action->weapons = *simulation_game_motion_weapon(motion);
     action->zoom = motion->zoom;
-    SET_BIT(action->flags, 20, motion->fire[0]);
-    SET_BIT(action->flags, 21, motion->fire[1]);
-    SET_BIT(action->flags, 25, motion->fire[2]);
-    SET_BIT(action->flags, 26, motion->fire[3]);
+    SET_BIT(action->flags, _player_action_control_fire_0_bit, motion->fire[0]);
+    SET_BIT(action->flags, _player_action_control_fire_1_bit, motion->fire[1]);
+    SET_BIT(action->flags, _player_action_control_fire_2_bit, motion->fire[2]);
+    SET_BIT(action->flags, _player_action_control_fire_3_bit, motion->fire[3]);
     ::simulation_game_reconstruct_predicted_aim_assist(&motion->aim_assist, &action->aim_assist);
     action->velocity_exceeds_motion_tracker_threshold = motion->exceeded;
 }
@@ -118,22 +133,26 @@ extern "C" void simulation_game_reconstruct_simulated_control(const s_player_mot
         control->facing = control->aiming;
         control->looking = control->aiming;
         control->throttle.xy = motion->throttle;
-        if (TEST_BIT(motion->flags, 4))
+        if (TEST_BIT(motion->flags, _player_motion_vertical_throttle_up_bit))
             control->throttle.k = 1.0f;
-        else if (TEST_BIT(motion->flags, 5))
+        else if (TEST_BIT(motion->flags, _player_motion_vertical_throttle_down_bit))
             control->throttle.k = -1.0f;
         else
             control->throttle.k = 0.0f;
-        SET_BIT(control->control_flags, 0, TEST_BIT(motion->flags, 0));
-        SET_BIT(control->control_flags, 1, TEST_BIT(motion->flags, 1));
-        SET_BIT(control->control_flags, 11, TEST_BIT(motion->flags, 2));
-        SET_BIT(control->control_flags, 14, TEST_BIT(motion->flags, 3));
+        SET_BIT(control->control_flags, _player_action_control_crouch_bit,
+                TEST_BIT(motion->flags, _player_motion_crouch_bit));
+        SET_BIT(control->control_flags, _player_action_control_jump_bit,
+                TEST_BIT(motion->flags, _player_motion_jump_bit));
+        SET_BIT(control->control_flags, _player_action_control_vehicle_boost_bit,
+                TEST_BIT(motion->flags, _player_motion_vehicle_boost_bit));
+        SET_BIT(control->control_flags, _player_action_control_lower_weapon_bit,
+                TEST_BIT(motion->flags, _player_motion_lower_weapon_bit));
         control->weapon_set = *simulation_game_motion_weapon(motion);
         control->zoom_level = motion->zoom;
-        SET_BIT(control->control_flags, 20, motion->fire[0]);
-        SET_BIT(control->control_flags, 21, motion->fire[1]);
-        SET_BIT(control->control_flags, 25, motion->fire[2]);
-        SET_BIT(control->control_flags, 26, motion->fire[3]);
+        SET_BIT(control->control_flags, _player_action_control_fire_0_bit, motion->fire[0]);
+        SET_BIT(control->control_flags, _player_action_control_fire_1_bit, motion->fire[1]);
+        SET_BIT(control->control_flags, _player_action_control_fire_2_bit, motion->fire[2]);
+        SET_BIT(control->control_flags, _player_action_control_fire_3_bit, motion->fire[3]);
         ::simulation_game_reconstruct_predicted_aim_assist(&motion->aim_assist, &control->targeting);
     }
 }
@@ -195,7 +214,7 @@ void simulation_game_reconstruct_predicted_aim_assist(struct s_player_predicted_
     }
 }
 
-static __forceinline long u_networkinglibxbox_simulation_game_interface_object_get_ultimate_parent(long object_index)
+static __forceinline long simulation_game_interface_object_get_ultimate_parent(long object_index)
 {
     long result = -1;
     while (object_index != -1)
@@ -222,16 +241,16 @@ void simulation_game_build_predicted_weapon(long unit_index, const s_aim_assist_
     player_motion->aim_exists = 0;
     if (unit_index == -1)
         return;
-    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, 8195);
+    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
     weapon_indices[0] = unit_inventory_get_weapon_or_none(unit_index, unit->unit.current_weapon_index);
     weapon_indices[1] = unit_inventory_get_weapon_or_none(unit_index, unit->unit.secondary_weapon_index);
     if (weapon_indices[0] == -1 && weapon_indices[1] == -1)
     {
-        long parent_index = u_networkinglibxbox_simulation_game_interface_object_get_ultimate_parent(unit_index);
+        long parent_index = simulation_game_interface_object_get_ultimate_parent(unit_index);
         if (parent_index != -1)
         {
             unit_datum *parent = (unit_datum *)object_get_and_verify_type(parent_index, (unsigned long)-1);
-            if (((1 << parent->object.object_type) & 0x1003) != 0 && parent->unit.gunner_object_index == unit_index)
+            if (((1 << parent->object.object_type) & _object_mask_unit) != 0 && parent->unit.gunner_object_index == unit_index)
             {
                 weapon_indices[0] = unit_inventory_get_weapon_or_none(parent_index, parent->unit.current_weapon_index);
                 weapon_indices[1] =
@@ -461,15 +480,19 @@ extern "C" void simulation_game_build_motion_data_from_action(const player_actio
     motion->facing = action->facing;
     if (!action->byte)
         motion->throttle = action->move_vector;
-    SET_BIT(motion->flags, 0, TEST_BIT(action->flags, 0));
-    SET_BIT(motion->flags, 1, TEST_BIT(action->flags, 1));
-    SET_BIT(motion->flags, 2, TEST_BIT(action->flags, 11));
-    SET_BIT(motion->flags, 3, TEST_BIT(action->flags, 14));
-    SET_BIT(motion->flags, 4, TEST_BIT(action->extra_short, 0));
-    SET_BIT(motion->flags, 5, TEST_BIT(action->extra_short, 1));
+    SET_BIT(motion->flags, _player_motion_crouch_bit, TEST_BIT(action->flags, _player_action_control_crouch_bit));
+    SET_BIT(motion->flags, _player_motion_jump_bit, TEST_BIT(action->flags, _player_action_control_jump_bit));
+    SET_BIT(motion->flags, _player_motion_vehicle_boost_bit,
+            TEST_BIT(action->flags, _player_action_control_vehicle_boost_bit));
+    SET_BIT(motion->flags, _player_motion_lower_weapon_bit,
+            TEST_BIT(action->flags, _player_action_control_lower_weapon_bit));
+    SET_BIT(motion->flags, _player_motion_vertical_throttle_up_bit,
+            TEST_BIT(action->extra_short, _player_action_vertical_throttle_up_bit));
+    SET_BIT(motion->flags, _player_motion_vertical_throttle_down_bit,
+            TEST_BIT(action->extra_short, _player_action_vertical_throttle_down_bit));
     if (unit_index != -1)
     {
-        unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, 8195);
+        unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
         motion->zoom = unit->unit.zoom_level;
         *simulation_game_motion_weapon(motion) = unit->unit.current_weapon_set;
         motion->exceeded = object_velocity_exceeds_threshold(unit_index);
@@ -499,7 +522,7 @@ extern "C" void simulation_game_build_motion_data_from_action(const player_actio
 extern "C" void simulation_game_build_motion_data_from_control(const unit_control_data *control_data, long unit_index,
                                                                s_player_motion *motion_data)
 {
-    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, 8195);
+    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
     memset(motion_data, 0, sizeof(s_player_motion));
     motion_data->type = 1;
     motion_data->identifier = unit->unit.unit_input_flags;
@@ -507,10 +530,14 @@ extern "C" void simulation_game_build_motion_data_from_control(const unit_contro
     if (motion_data->facing.yaw < 0.0f)
         motion_data->facing.yaw += 6.2831855f;
     motion_data->throttle = control_data->throttle.xy;
-    SET_BIT(motion_data->flags, 0, TEST_BIT(control_data->control_flags, 0));
-    SET_BIT(motion_data->flags, 1, TEST_BIT(control_data->control_flags, 1));
-    SET_BIT(motion_data->flags, 2, TEST_BIT(control_data->control_flags, 11));
-    SET_BIT(motion_data->flags, 3, TEST_BIT(control_data->control_flags, 14));
+    SET_BIT(motion_data->flags, _player_motion_crouch_bit,
+            TEST_BIT(control_data->control_flags, _player_action_control_crouch_bit));
+    SET_BIT(motion_data->flags, _player_motion_jump_bit,
+            TEST_BIT(control_data->control_flags, _player_action_control_jump_bit));
+    SET_BIT(motion_data->flags, _player_motion_vehicle_boost_bit,
+            TEST_BIT(control_data->control_flags, _player_action_control_vehicle_boost_bit));
+    SET_BIT(motion_data->flags, _player_motion_lower_weapon_bit,
+            TEST_BIT(control_data->control_flags, _player_action_control_lower_weapon_bit));
     *simulation_game_motion_weapon(motion_data) = unit->unit.current_weapon_set;
     if ((unsigned short)simulation_game_control_weapon(control_data)->identifier ==
         (unsigned short)simulation_game_motion_weapon(motion_data)->identifier)
@@ -520,19 +547,19 @@ extern "C" void simulation_game_build_motion_data_from_control(const unit_contro
                                            motion_data);
 }
 
-static __forceinline player_datum *u_networkinglibxbox_simulation_game_interface_player_get(long i)
+static __forceinline player_datum *simulation_game_interface_player_get(long i)
 {
     return &((player_datum *)player_data->data)[(unsigned short)i];
 }
 static __forceinline unit_datum *
-u_networkinglibxbox_simulation_game_interface_object_get_and_verify_type(long i, unsigned long mask)
+simulation_game_interface_object_get_and_verify_type(long i, unsigned long mask)
 {
     (void)mask;
     return (unit_datum *)((s_object_header *)object_header_data->data)[(unsigned short)i].datum;
 }
 bool simulation_game_build_player_prediction(long player_index, struct s_player_prediction *prediction)
 {
-    player_datum *player = u_networkinglibxbox_simulation_game_interface_player_get(player_index);
+    player_datum *player = simulation_game_interface_player_get(player_index);
     long object_index = -1;
     long edit_object_index = -1;
     bool result = false;
@@ -540,13 +567,13 @@ bool simulation_game_build_player_prediction(long player_index, struct s_player_
     if (player->unit_index != -1)
     {
         unit_datum *unit =
-            u_networkinglibxbox_simulation_game_interface_object_get_and_verify_type(player->unit_index, 0x1003);
+            simulation_game_interface_object_get_and_verify_type(player->unit_index, 0x1003);
         flags = unit->unit.unit_input_flags;
         if (unit->object.parent_object_index != -1)
         {
-            unit_datum *parent = u_networkinglibxbox_simulation_game_interface_object_get_and_verify_type(
+            unit_datum *parent = simulation_game_interface_object_get_and_verify_type(
                 unit->object.parent_object_index, ~0UL);
-            if (((1 << parent->object.object_type) & 0x1003) && player->unit_index == parent->unit.driver_object_index)
+            if (((1 << parent->object.object_type) & _object_mask_unit) && player->unit_index == parent->unit.driver_object_index)
                 object_index = unit->object.parent_object_index;
         }
         else
@@ -576,11 +603,11 @@ bool simulation_game_build_player_prediction(long player_index, struct s_player_
     return result;
 }
 
-static __forceinline mover_state *u_networkinglibxbox_simulation_game_interface_unit_control_get(unit_datum *unit)
+static __forceinline mover_state *simulation_game_interface_unit_control_get(unit_datum *unit)
 {
     return (mover_state *)((char *)unit + unit->unit.action_offset);
 }
-static __forceinline void u_networkinglibxbox_simulation_game_interface_apply_predicted_object(
+static __forceinline void simulation_game_interface_apply_predicted_object(
     long object_index, const real_point3d *position, const real_vector3d *forward, const real_vector3d *up,
     const real_vector3d *linear_velocity, const real_vector3d *angular_velocity)
 {
@@ -597,28 +624,28 @@ void simulation_game_process_player_prediction(long player_index, const s_player
         if (object_index != -1)
         {
             unit_datum *object =
-                u_networkinglibxbox_simulation_game_interface_object_get_and_verify_type(object_index, ~0UL);
+                simulation_game_interface_object_get_and_verify_type(object_index, ~0UL);
             bool valid = false;
             if (game_engine_is_player_in_edit_mode(player_index, 0, 0))
                 valid = true;
-            else if ((1 << object->object.object_type) & 0x1003)
+            else if ((1 << object->object.object_type) & _object_mask_unit)
             {
                 if (object->unit.player_index == player_index && !(bool)((object->object.damage_flags >> 2) & 1))
                     valid = true;
                 else if (object->unit.driver_object_index != -1)
                 {
-                    unit_datum *driver = u_networkinglibxbox_simulation_game_interface_object_get_and_verify_type(
+                    unit_datum *driver = simulation_game_interface_object_get_and_verify_type(
                         object->unit.driver_object_index, 0x1003);
                     if (driver->unit.player_index == player_index)
                         valid = true;
                 }
             }
-            if (((1 << object->object.object_type) & 0x1003) && action_executing(object_index, _action_melee_player) &&
-                !u_networkinglibxbox_simulation_game_interface_unit_control_get(object)->prediction_active)
+            if (((1 << object->object.object_type) & _object_mask_unit) && action_executing(object_index, _action_melee_player) &&
+                !simulation_game_interface_unit_control_get(object)->prediction_active)
                 valid = false;
-            long player_unit = u_networkinglibxbox_simulation_game_interface_player_get(player_index)->unit_index;
+            long player_unit = simulation_game_interface_player_get(player_index)->unit_index;
             if (player_unit != -1 &&
-                u_networkinglibxbox_simulation_game_interface_object_get_and_verify_type(player_unit, 0x1003)
+                simulation_game_interface_object_get_and_verify_type(player_unit, 0x1003)
                         ->unit.unit_input_flags != prediction->flags)
             {
                 long edited_object_index = -1;
@@ -628,7 +655,7 @@ void simulation_game_process_player_prediction(long player_index, const s_player
             }
             valid = valid && object->object.parent_object_index == -1;
             if (valid)
-                u_networkinglibxbox_simulation_game_interface_apply_predicted_object(
+                simulation_game_interface_apply_predicted_object(
                     object_index, &prediction->origin, &prediction->forward, &prediction->up, &prediction->velocity,
                     &prediction->angular);
         }

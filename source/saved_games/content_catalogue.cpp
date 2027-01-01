@@ -39,6 +39,7 @@
 #include "memory/data.h"
 #include "cseries/crt_xdk.h"
 #include "scenario/scenario.h"
+#include "cache/cache_file_progress_types.h"
 #include "saved_games/content_catalogue_globals.h"
 #include "saved_games/game_content.h"
 #include "cseries/async_block.h"
@@ -337,9 +338,14 @@ void c_content_catalogue::content_enumeration_success(_XCONTENT_DATA *content_da
             {
                 const _XCONTENT_DATA *data = &content_data[index];
                 s_content_item *item = &m_items[index];
+                enum e_content_catalogue_enumeration_range
+                {
+                    _content_catalogue_enumeration_range_user_content = 0,
+                    _content_catalogue_enumeration_range_savegame = 1,
+                };
                 switch (content_catalogue_enumeration_range(index, content_count, total_count))
                 {
-                case 0:
+                case _content_catalogue_enumeration_range_user_content:
                 {
                     e_game_content_type type =
                         content_catalogue_get_saved_game_file_type_from_container_name(data->szFileName);
@@ -347,7 +353,7 @@ void c_content_catalogue::content_enumeration_success(_XCONTENT_DATA *content_da
                         item->create_from_enumeration(type, this, data);
                     break;
                 }
-                case 1:
+                case _content_catalogue_enumeration_range_savegame:
                     item->create_from_enumeration(_game_content_type_savegame, this, data);
                     break;
                 }
@@ -399,19 +405,19 @@ extern "C" void content_catalogue_close_items_for_scenario()
         return;
     switch (scenario->type)
     {
-    case 0:
+    case _scenario_type_campaign:
         types = single_player_types;
         break;
-    case 1:
+    case _scenario_type_multiplayer:
         types = multiplayer_types;
         break;
-    case 2:
+    case _scenario_type_mainmenu:
         types = all_types;
         break;
     default:
         return;
     }
-    bool cooperative = game_is_cooperative();
+    bool cooperative = game_is_playback();
     for (e_controller_index controller_index = first_controller(); controller_index != k_no_controller;
          controller_index = next_controller(controller_index))
     {
@@ -580,7 +586,7 @@ extern "C" void content_catalogue_update_active_map_items(bool active)
     long count = 0;
     if (active)
     {
-        if (simulation_starting_up())
+        if (game_in_progress())
         {
             count = 1;
             game_globals_storage *globals = game_globals;

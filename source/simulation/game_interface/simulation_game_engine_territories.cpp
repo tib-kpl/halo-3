@@ -7,6 +7,16 @@
 #include "cseries/cseries.h"
 #include "simulation/simulation_entity_types.h"
 
+enum e_simulation_territories_update_flag
+{
+    _simulation_territories_update_flag_first_territory_bit = 6,
+    _simulation_territories_update_flag_defending_team_bit = 14,
+    _simulation_territories_update_flag_sudden_death_time_bit = 15,
+    _simulation_territories_update_flag_grace_period_time_bit = 16,
+    k_simulation_territories_update_flag_count = 17,
+    k_simulation_territories_global_update_mask = 0x3f
+};
+
 const char *c_simulation_territories_engine_globals_definition::entity_type_name()
 {
     return "territories-engine-globals";
@@ -45,21 +55,21 @@ long c_simulation_territories_engine_globals_definition::update_minimum_required
     int index = 0;
     do
     {
-        if (((1u << (index + 6)) & bits) != 0 && value >= 79)
+        if (((1u << (index + _simulation_territories_update_flag_first_territory_bit)) & bits) != 0 && value >= 79)
         {
             value = 79;
         }
         index++;
     } while (index < 8);
-    if ((bits & 0x4000) != 0 && value >= 21)
+    if ((bits & (1u << _simulation_territories_update_flag_defending_team_bit)) != 0 && value >= 21)
     {
         value = 21;
     }
-    if ((bits & 0x8000) != 0 && value >= 41)
+    if ((bits & (1u << _simulation_territories_update_flag_sudden_death_time_bit)) != 0 && value >= 41)
     {
         value = 41;
     }
-    if ((bits & 0x10000) != 0 && value >= 33)
+    if ((bits & (1u << _simulation_territories_update_flag_grace_period_time_bit)) != 0 && value >= 33)
     {
         value = 33;
     }
@@ -103,18 +113,21 @@ bool c_simulation_territories_engine_globals_definition::entity_update_encode(
     const s_territories_engine_state_data *territories_state_data = (const s_territories_engine_state_data *)state_data;
     bool success = false;
 
-    if (global_update_encode(update_mask & 63, written_update_mask, territories_state_data, packet, maximum_bits + 11))
+    if (global_update_encode(update_mask & k_simulation_territories_global_update_mask, written_update_mask,
+                             territories_state_data, packet, maximum_bits + 11))
     {
         c_entity_update_encode_helper encode_helper;
-        long first_component = 6;
-        long component_count = 17 - first_component;
+        long first_component = _simulation_territories_update_flag_first_territory_bit;
+        long component_count = k_simulation_territories_update_flag_count - first_component;
         unsigned long component_update_mask = update_mask & (((1 << component_count) - 1) << first_component);
         if (encode_helper.make_room_for_update(packet, maximum_bits, first_component, component_count,
                                                component_update_mask))
         {
             for (long territory_index = 0; territory_index < 8; territory_index++)
             {
-                if (encode_helper.write_component_header(territory_index + 6, k_territory_exists_component_name))
+                if (encode_helper.write_component_header(
+                        territory_index + _simulation_territories_update_flag_first_territory_bit,
+                        k_territory_exists_component_name))
                 {
                     packet->write_integer("territory-controller-index",
                                           territories_state_data->territory_controller_team[territory_index], 4);
@@ -130,20 +143,23 @@ bool c_simulation_territories_engine_globals_definition::entity_update_encode(
                 encode_helper.finish_component();
             }
 
-            if (encode_helper.write_component_header(14, k_territories_defending_team_exists_name))
+            if (encode_helper.write_component_header(_simulation_territories_update_flag_defending_team_bit,
+                                                     k_territories_defending_team_exists_name))
             {
                 packet->write_signed_integer("territories-defending-team", territories_state_data->defending_team, 4);
             }
             encode_helper.finish_component();
 
-            if (encode_helper.write_component_header(15, k_territories_sudden_death_time_exists_name))
+            if (encode_helper.write_component_header(_simulation_territories_update_flag_sudden_death_time_bit,
+                                                     k_territories_sudden_death_time_exists_name))
             {
                 packet->write_integer("territories-sudden-death-time", territories_state_data->sudden_death_time + 1,
                                       24);
             }
             encode_helper.finish_component();
 
-            if (encode_helper.write_component_header(16, k_territories_grace_period_time_exists_name))
+            if (encode_helper.write_component_header(_simulation_territories_update_flag_grace_period_time_bit,
+                                                     k_territories_grace_period_time_exists_name))
             {
                 packet->write_integer("territories-grace-period-time", territories_state_data->grace_period_time + 1,
                                       16);
@@ -196,7 +212,7 @@ bool c_simulation_territories_engine_globals_definition::entity_update_decode(bo
                     (unsigned char)packet->read_integer("territory-capture-time", 7);
             }
             state->territory_state[territory_index] = (char)packet->read_integer("territory-state", 2);
-            mask |= 1 << (territory_index + 6);
+            mask |= 1u << (territory_index + _simulation_territories_update_flag_first_territory_bit);
         }
     }
 
@@ -207,19 +223,19 @@ bool c_simulation_territories_engine_globals_definition::entity_update_decode(bo
         {
             success = false;
         }
-        mask |= 0x4000;
+        mask |= (1u << _simulation_territories_update_flag_defending_team_bit);
     }
 
     if (packet->read_bool("territories-sudden-death-time-exists"))
     {
         state->sudden_death_time = packet->read_integer("territories-sudden-death-time", 24) - 1;
-        mask |= 0x8000;
+        mask |= (1u << _simulation_territories_update_flag_sudden_death_time_bit);
     }
 
     if (packet->read_bool("territories-grace-period-time-exists"))
     {
         state->grace_period_time = packet->read_integer("territories-grace-period-time", 16) - 1;
-        mask |= 0x10000;
+        mask |= (1u << _simulation_territories_update_flag_grace_period_time_bit);
     }
 
     if (mask == 0)

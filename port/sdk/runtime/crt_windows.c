@@ -61,6 +61,8 @@ PORT_CRT_USED const port_tls_directory _tls_used = {
 // modifying %rsp or %rax.
 __asm__(
     "\t.text\n"
+    "\t.globl\t___chkstk_ms\n"
+    "___chkstk_ms:\n"
     "\t.globl\t__chkstk\n"
     "__chkstk:\n"
     "\tsubq\t$16, %rsp\n"

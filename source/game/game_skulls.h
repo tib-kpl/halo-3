@@ -16,7 +16,7 @@ static __forceinline int skull_out_of_range(int skull, int count)
 static __forceinline bool game_secondary_skull_is_active(long skull)
 {
     unsigned long skulls =
-        tls_game_globals()->options.game_mode == 1 ? tls_game_globals()->options.secondary_skulls : 0;
+        tls_game_globals()->options.game_mode == _game_mode_campaign ? tls_game_globals()->options.secondary_skulls : 0;
     return ((skulls >> skull) & 1) != 0;
 }
 

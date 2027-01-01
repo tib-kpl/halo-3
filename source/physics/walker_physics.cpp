@@ -1,4 +1,5 @@
 #include "cseries/cseries.h"
+#include "objects/object_types.h"
 #include "physics/physics_model_types.h"
 #include "tag_files/tag_types.h"
 #include "math/real_math.h"
@@ -158,7 +159,7 @@ void c_walker_physics::keyframe_leg(const s_walker_physics_definition *definitio
                                     const real_vector3d *vector, float angle)
 {
     const s_walker_leg_definition *leg = &definition->legs[leg_index];
-    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, 0xffffffff);
+    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
     const s_object_definition *object_definition =
         (const s_object_definition *)tag_get('obje', object->definition_index);
     const s_model_definition *model_definition =

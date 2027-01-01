@@ -124,31 +124,31 @@ static void biped_update_choose_seat_and_state_from_physics_animation_state(
     {
         switch (animation_state)
         {
-        case 1:
+        case s_character_physics_update_output_datum::_animation_state_idle:
             *state = 12;
             break;
-        case 2:
+        case s_character_physics_update_output_datum::_animation_state_move_right:
             *state = 24;
             break;
-        case 3:
+        case s_character_physics_update_output_datum::_animation_state_move_left:
             *state = 23;
             break;
-        case 4:
+        case s_character_physics_update_output_datum::_animation_state_move_front:
             *state = 21;
             break;
-        case 5:
+        case s_character_physics_update_output_datum::_animation_state_move_back:
             *state = 22;
             break;
-        case 6:
+        case s_character_physics_update_output_datum::_animation_state_stunned_right:
             *state = 66;
             break;
-        case 7:
+        case s_character_physics_update_output_datum::_animation_state_stunned_left:
             *state = 65;
             break;
-        case 8:
+        case s_character_physics_update_output_datum::_animation_state_stunned_front:
             *state = 63;
             break;
-        case 9:
+        case s_character_physics_update_output_datum::_animation_state_stunned_back:
             *state = 64;
             break;
         case s_character_physics_update_output_datum::_animation_state_climb_up:
@@ -221,7 +221,7 @@ static __forceinline long biped_flying_object_get_root_object(long object_index)
     while (object_index != -1)
     {
         biped_datum *object = (biped_datum *)biped_flying_unit_get(object_index);
-        if (!(bool)((object->object.flags >> 26) & 1))
+        if (!(bool)((object->object.flags >> _object_data_flag_26) & 1))
             break;
         object_index = object->object.parent_object_index;
     }

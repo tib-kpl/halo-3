@@ -177,7 +177,7 @@ unsigned long c_managed_session_overlapped_task::start(void *overlapped)
     unsigned long result;
     switch (m_task_type)
     {
-    case 0:
+    case _online_session_task_create:
     {
         c_flags_no_init<e_online_session_flags, unsigned short, 9> flags;
         flags.set_unsafe(m_session->flags.m_storage & m_creation_flags);
@@ -190,17 +190,17 @@ unsigned long c_managed_session_overlapped_task::start(void *overlapped)
             result = 0x80004005;
         break;
     }
-    case 1:
+    case _online_session_task_delete:
         result = XSessionDelete(m_session->handle, (PXOVERLAPPED)overlapped);
         break;
-    case 2:
+    case _online_session_task_migrate_host:
     {
         unsigned long user_index = m_is_host ? m_session->controller_index : 254;
         result = XSessionMigrateHost(m_session->handle, user_index, (XSESSION_INFO *)m_description,
                                      (PXOVERLAPPED)overlapped);
         break;
     }
-    case 3:
+    case _online_session_task_modify:
     {
         long private_slot_count, public_slot_count;
         unsigned long flags =
@@ -209,17 +209,17 @@ unsigned long c_managed_session_overlapped_task::start(void *overlapped)
             XSessionModify(m_session->handle, flags, public_slot_count, private_slot_count, (PXOVERLAPPED)overlapped);
         break;
     }
-    case 4:
+    case _online_session_task_add_players:
         result = XSessionJoinRemote(m_session->handle, m_player_count, m_player_xuids, (const BOOL *)m_private_slots,
                                     (PXOVERLAPPED)overlapped);
         break;
-    case 5:
+    case _online_session_task_remove_players:
         result = XSessionLeaveRemote(m_session->handle, m_player_count, m_player_xuids, (PXOVERLAPPED)overlapped);
         break;
-    case 6:
+    case _online_session_task_start:
         result = XSessionStart(m_session->handle, 0, (PXOVERLAPPED)overlapped);
         break;
-    case 7:
+    case _online_session_task_end:
         result = XSessionEnd(m_session->handle, (PXOVERLAPPED)overlapped);
         break;
     }

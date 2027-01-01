@@ -5,8 +5,7 @@
 #include "tag_files/tag_types.h"
 #include "math/real_math_types.h"
 
-// Element of the globals tag's player information block. Field names follow the tag layout
-// (https://github.com/TheGuardians/TagTool/blob/master/TagTool/Tags/Definitions/Globals.cs).
+// Element of the globals tag's player information block.
 struct s_player_information_definition
 {
     float walking_speed;

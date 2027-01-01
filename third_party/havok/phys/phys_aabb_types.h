@@ -4,7 +4,6 @@
 #include "phys/phys_math.h"
 #include "phys/phys_thread_memory.h"
 
-// hkAabb: an axis-aligned box. Methods are the ones the March 2007 debug build emits for it;
 // bodies follow that build's code.
 class phys_aabb
 {

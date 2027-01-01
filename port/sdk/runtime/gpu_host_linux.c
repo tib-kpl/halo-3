@@ -69,7 +69,18 @@ void *port_gpu_thread_start(void (*entry)(void *parameter), void *parameter)
         return 0;
     start->entry = entry;
     start->parameter = parameter;
+#if defined(__ANDROID__) || defined(__APPLE__)
+    // Bionic (1 MiB) and Darwin (512 KiB) default pthread stacks are tight for mobile Vulkan
+    // drivers' shader compilers and command recording workers.
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, 4u * 1024u * 1024u);
+    const int failed = pthread_create(&start->thread, &attr, thread_main, start);
+    pthread_attr_destroy(&attr);
+    if (failed != 0) {
+#else
     if (pthread_create(&start->thread, 0, thread_main, start) != 0) {
+#endif
         free(start);
         return 0;
     }
@@ -98,6 +109,22 @@ void port_gpu_thread_set_low_priority(void)
 #endif
 }
 
+void port_gpu_thread_set_name(const char *name)
+{
+    if (!name || !name[0])
+        return;
+#ifdef __APPLE__
+    pthread_setname_np(name);
+#else
+    char short_name[16];
+    unsigned i = 0;
+    for (; i < 15 && name[i]; ++i)
+        short_name[i] = name[i];
+    short_name[i] = '\0';
+    pthread_setname_np(pthread_self(), short_name);
+#endif
+}
+
 unsigned int port_gpu_cpu_count(void)
 {
     const long count = sysconf(_SC_NPROCESSORS_ONLN);
@@ -110,4 +137,12 @@ double port_gpu_thread_cpu_ms(void)
     if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now) != 0)
         return -1.0;
     return (double)now.tv_sec * 1000.0 + (double)now.tv_nsec / 1.0e6;
+}
+
+unsigned long long port_gpu_monotonic_ns(void)
+{
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0)
+        return 0ull;
+    return (unsigned long long)now.tv_sec * 1000000000ull + (unsigned long long)now.tv_nsec;
 }

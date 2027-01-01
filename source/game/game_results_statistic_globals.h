@@ -6,7 +6,7 @@
 
 struct s_integer_statistic_definition;
 
-// Defined in tu/blamlibxbox/game_results.cpp.
+// Defined in source/game/game_results.cpp.
 extern s_integer_statistic_definition g_game_results_statistic_definitions[k_game_results_statistic_count];
 extern s_integer_statistic_definition g_game_results_damage_statistic_definitions[5];
 extern s_integer_statistic_definition

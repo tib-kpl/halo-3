@@ -7,7 +7,6 @@ class c_tag_resource_fixup;
 struct s_tag_resource_fixup_location;
 struct s_tag_resource_interop_location;
 
-// March method names, ordered by the shipping datum-handler vtable at 0x1b88.
 // Includes page-index and offset queries for pageable and optional data.
 class c_tag_resource_cache_file_datum_handler
 {

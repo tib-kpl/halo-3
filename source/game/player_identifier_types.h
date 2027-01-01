@@ -11,7 +11,6 @@ struct s_player_identifier
         unsigned char bytes[8];
     };
 
-    // March 836610c0: tests the complete eight-byte identifier against zero.
     __forceinline bool is_empty() const { return *reinterpret_cast<const unsigned __int64 *>(data) == 0; }
 };
 

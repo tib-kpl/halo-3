@@ -5,9 +5,7 @@
 #include "tag_files/tag_types.h"
 #include <stddef.h>
 
-// Dynamic and static respawn parameters stored in each
-// spawn-data element. March uses the same element size and reset-height offset.
-// TagTool Scenario.SpawnDatum identifies the bounds, reserved bytes and blocks.
+// Dynamic and static respawn parameters stored in the scenario tag.
 struct s_scenario_spawn_data
 {
     real_bounds dynamic_spawn_height_bounds;

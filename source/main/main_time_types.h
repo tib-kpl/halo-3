@@ -4,7 +4,6 @@
 #include <stddef.h>
 
 // Main-thread timing state shared by main_time, observer and player_control.
-// March main_time_mark_input_collection_time (828ea018) stores the timestamp at +0x28.
 struct s_main_time_globals
 {
     bool custom_time;

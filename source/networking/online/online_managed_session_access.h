@@ -16,7 +16,6 @@ static __forceinline bool online_managed_session_test_bit(unsigned long flags, l
     bool result = (flags >> bit) & 1;
     return result;
 }
-// March network_managed_session.obj: bool managed_session_is_master_session(long).
 static __forceinline bool managed_session_is_master_session(long index)
 {
     bool result = false;

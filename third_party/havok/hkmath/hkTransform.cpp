@@ -6,8 +6,7 @@
 #include "phys/phys_vec4_util.h"
 #include "phys/phys_math_types.h"
 
-// Port link (P5): globals owned by hkmath:hkTransform.obj (data-owners.tsv).
-// Contents match the reference image exactly (default.pe, file offset = rva).
+// Identity transform matrix and default PRNG seed.
 float phys_transform_identity[] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
                                    0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
 int g_phys_rand01_seed = 0x219;

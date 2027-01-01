@@ -1,4 +1,5 @@
 #include <xtl.h>
+#include "objects/object_types.h"
 #include "objects/object_header.h"
 #include "multithreading/thread_tls.h"
 #include "math/random_math.h"
@@ -280,7 +281,8 @@ void muffin_check_for_delete(long muffin_index)
     if (object_index != -1)
     {
         object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
-        if (object_get_type(object_index) == 0 && (bool)((object->damage_flags >> 2) & 1))
+        if (object_get_type(object_index) == _object_type_biped &&
+            (bool)((object->damage_flags >> _object_damage_body_depleted_bit) & 1))
         {
             float time = game_ticks_to_seconds((float)(tls_game_time_globals()->time - object->last_motion_time));
             if (time > 10.0f)
@@ -353,7 +355,7 @@ extern "C" void muffins_destroy_piece_with_effect(s_muffin_piece *piece, s_muffi
             unsigned int object_index = muffin->object_index;
             char markers_buf[0x78];
             bool found = false;
-            if (object_try_and_get_and_verify_type(object_index, 0xffffffffu) != 0)
+            if (object_try_and_get_and_verify_type(object_index, _object_mask_all) != 0)
             {
                 short marker_count = internal_object_get_markers_by_string_id(object_index, piece->marker_name,
                                                                               (object_marker *)markers_buf, 1, false);
@@ -367,7 +369,11 @@ extern "C" void muffins_destroy_piece_with_effect(s_muffin_piece *piece, s_muffi
                                                        piece->marker_name, 1.0f, 1.0f, 0, 0, 0, 0);
                 return;
             }
-            if ((piece->flags & 0x10) != 0)
+            enum e_muffin_piece_flags
+            {
+                _muffin_piece_has_render_matrix_bit = 4
+            };
+            if (TEST_BIT(piece->flags, _muffin_piece_has_render_matrix_bit))
             {
                 effect_new_unattached_from_point(piece_definition->destroyed_effect.index,
                                                  &piece->render_matrices[0].position,

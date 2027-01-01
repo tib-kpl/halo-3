@@ -4,7 +4,6 @@
 #include "interface/c_gui_group_widget.h"
 #include "interface/group_widget_definition.h"
 
-// March 837158a0 constructs the group base; no additional data members.
 class c_gui_button_key_widget : public c_gui_group_widget
 {
 public:

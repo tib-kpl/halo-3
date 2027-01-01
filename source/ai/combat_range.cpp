@@ -250,10 +250,10 @@ bool c_combat_range::place_actor(long actor_index)
         {
             switch (standing)
             {
-            case 0:
+            case _actor_standing_none:
                 break;
-            case 1:
-            case 2:
+            case _actor_standing_subordinate:
+            case _actor_standing_peer:
                 if (m_leader_index != -1)
                 {
                     float weapon_range = k_combat_range_leader_distance;

@@ -133,9 +133,15 @@ void c_gui_screen_campaign_select_difficulty::difficulty_chosen_immediate(e_cont
             c_player_profile_interface *profile = controller_get(controller)->get_player_profile_interface();
             if (profile && difficulty >= 0)
                 profile->set_look_sensitivity((e_look_sensitivity)difficulty, true);
+            enum
+            {
+                _campaign_difficulty_mode_new_campaign = 0,
+                _campaign_difficulty_mode_select_level = 1,
+                _campaign_difficulty_mode_lobby = 2,
+            };
             switch (m_mode)
             {
-            case 0:
+            case _campaign_difficulty_mode_new_campaign:
                 GUI_SCREEN_CAMPAIGN_SELECT_DIFFICULTY_GET_LAST_SETUP(setup);
                 campaign_settings.difficulty_level = difficulty;
                 campaign_settings.campaign_id = (e_campaign_id)(1);
@@ -145,7 +151,7 @@ void c_gui_screen_campaign_select_difficulty::difficulty_chosen_immediate(e_cont
                 if (gui_pregame_setup_manager_initialize_squad_for_mode(0))
                     GUI_SCREEN_CAMPAIGN_SELECT_DIFFICULTY_START_GAME_WHEN_READY(controller);
                 break;
-            case 1:
+            case _campaign_difficulty_mode_select_level:
                 GUI_SCREEN_CAMPAIGN_SELECT_DIFFICULTY_GET_LAST_SETUP(setup);
                 campaign_settings.difficulty_level = difficulty;
                 campaign_settings.campaign_id = (e_campaign_id)(m_campaign);
@@ -155,7 +161,7 @@ void c_gui_screen_campaign_select_difficulty::difficulty_chosen_immediate(e_cont
                 if (gui_pregame_setup_manager_initialize_squad_for_mode(0))
                     GUI_SCREEN_CAMPAIGN_SELECT_DIFFICULTY_START_GAME_WHEN_READY(controller);
                 break;
-            case 2:
+            case _campaign_difficulty_mode_lobby:
                 g_pregame_setup_manager.set_selected_item(controller, (c_gui_selected_item const *)item, false, -1);
                 transition_out_with_transition_type(0, _screen_transition_normal);
                 break;
@@ -193,8 +199,6 @@ bool c_gui_screen_campaign_select_difficulty::handle_dialog_result(const c_dialo
         handled = gui_screen_campaign_select_difficulty_handle_device_selection(message);
     return handled;
 }
-
-// ---- record 0x4c3870 (CLEAN RECORD shape, accepted callee names) ----
 
 bool c_gui_screen_campaign_select_difficulty::handle_list_item_chosen(const c_controller_input_message *message,
                                                                       long list_name,

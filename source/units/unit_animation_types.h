@@ -8,7 +8,6 @@
 // Unit animation state holding aiming bounds, root index, and saved weapon info.
 enum e_unit_animation_flags
 {
-    _unit_animation_flag_bit0 = 0,
     _unit_animation_flag_weapon_ik = 0,
     _unit_animation_auxilary_animations_bit = 1,
     _unit_animation_disabled_bit = 2,

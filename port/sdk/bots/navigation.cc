@@ -11,6 +11,8 @@
 #elif defined(__APPLE__)
 #include <mach-o/dyld.h>
 #include <vector>
+#elif defined(__ANDROID__)
+#include "../runtime/platform_android.h"
 #endif
 
 namespace fs = std::filesystem;
@@ -69,6 +71,7 @@ std::vector<fs::path> nav_search_dirs() {
         if (!exe.empty()) {
             paths.push_back(exe);
             paths.push_back(exe / "navmeshes");
+            paths.push_back(exe / "bin" / "navmeshes");
 #ifdef __APPLE__
             auto res = exe.parent_path() / "Resources";
             paths.push_back(res / "navmeshes");
@@ -83,6 +86,20 @@ std::vector<fs::path> nav_search_dirs() {
                 paths.push_back(fs::path(root) / "navmeshes");
                 paths.push_back(fs::path(root) / "maps");
             }
+#ifdef __ANDROID__
+        // NativeActivity can start before/without HALO3_DATA in env; fall back to the
+        // Android internal files and external content directories directly.
+        for (const char *root : {port_android_files_directory(), port_android_content_directory()}) {
+            if (root && *root) {
+                auto add_unique = [&](fs::path candidate) {
+                    if (std::find(paths.begin(), paths.end(), candidate) == paths.end())
+                        paths.push_back(std::move(candidate));
+                };
+                add_unique(fs::path(root) / "navmeshes");
+                add_unique(fs::path(root) / "maps");
+            }
+        }
+#endif
     }
     return paths;
 }

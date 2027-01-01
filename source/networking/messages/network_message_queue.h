@@ -18,7 +18,7 @@ struct s_network_message_queue_buffer
 extern s_network_message_queue_buffer g_network_connect_establish_buffer;
 extern s_network_message_queue_buffer g_network_message_send_buffer;
 extern s_network_message_queue_buffer g_network_message_receive_buffer;
-// Defined in tu/networkinglibxbox/network_channel.cpp (0x11ab038), not network_message_queue.cpp.
+// Defined in source/networking/delivery/network_channel.cpp.
 extern s_network_message_queue_buffer g_network_message_decode_buffer;
 
 extern "C" c_network_message_queue::s_outgoing_fragment_record *

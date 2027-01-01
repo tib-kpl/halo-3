@@ -6,8 +6,28 @@
 #include "interface/chud/chud_point_tracker_types.h"
 #include <stddef.h>
 
+enum e_chud_widget_state
+{
+    _chud_widget_state_off = 0,
+    _chud_widget_state_initializing = 1,
+    _chud_widget_state_active = 2,
+    _chud_widget_state_flashing = 3,
+    _chud_widget_state_turning_on = 4,
+    _chud_widget_state_turning_off = 5,
+    _chud_widget_state_disabled = 6
+};
+
 enum e_chud_render_color_output
 {
+    _chud_render_color_output_a = 0,
+    _chud_render_color_output_b = 1,
+    _chud_render_color_output_c = 2,
+    _chud_render_color_output_d = 3,
+    _chud_render_color_output_e = 4,
+    _chud_render_color_output_f = 5,
+    _chud_render_color_output_icon_a = 6,
+    _chud_render_color_output_icon_b = 7,
+    _chud_render_color_output_icon_c = 8,
     _chud_render_color_output_real_a = 9,
     _chud_render_color_output_real_b,
     _chud_render_color_output_real_c,

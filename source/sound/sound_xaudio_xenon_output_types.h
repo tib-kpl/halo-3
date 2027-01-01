@@ -13,7 +13,6 @@ struct s_xaudio_platform_output : c_static_sized_dynamic_array<float, 36>
     float direct_lpf;
     float reverb_lpf;
     float attenuation_loss;
-    // March 82d24500: speaker-major matrix indexing.
     __forceinline float &get_channel_speaker(long channel, long channel_count, e_xaudio_output_speaker speaker)
     {
         return (*this)[speaker * channel_count + channel];

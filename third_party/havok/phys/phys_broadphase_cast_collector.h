@@ -3,7 +3,6 @@
 
 class phys_broadphase_handle;
 
-// March 0x827fcbe8 has an empty virtual destructor.
 class phys_broadphase_cast_collector
 {
 public:

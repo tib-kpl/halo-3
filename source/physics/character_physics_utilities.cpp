@@ -1,4 +1,5 @@
 #include "cseries/cseries.h"
+#include "objects/object_types.h"
 #include "memory/tls_globals.h"
 #include "math/real_math.h"
 #include "math/matrix_math.h"
@@ -26,7 +27,7 @@ bool character_physics_flying_update_turning(long object_index, const s_characte
                                              const real_vector3d *vector, const real_vector3d *vector2, float p4,
                                              float *p5)
 {
-    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, 0xffffffff);
+    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
     float axis_epsilon = 0.0001f;
     real_rectangle2d limits;
     real_vector3d axis;

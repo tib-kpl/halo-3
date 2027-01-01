@@ -8,7 +8,6 @@ class c_bitstream;
 class c_simulation_view_telemetry_provider;
 enum e_network_channel_closure_reason;
 
-// March replication_scheduler.cpp identifies the client table and terminator
 // accounting. The scheduler tracks three clients and their terminator bits.
 class c_replication_scheduler : public c_network_channel_client
 {

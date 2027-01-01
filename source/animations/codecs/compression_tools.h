@@ -4,7 +4,6 @@
 #include <string.h>
 #include "animations/codecs/quantized_rotation_codec.h"
 
-// March animations\codecs\compression_tools.h: typed views over uncompressed frame records.
 // Include after the owning unit declares its codec constant anchors (quantized_rotation_codec.h).
 
 // the uncompressed frame data: each frame's record copied out as raw bytes

@@ -1,4 +1,5 @@
 #include "shell/shell.h"
+#include "tag_files/string_id_defines.h"
 #include "memory/tls_globals.h"
 #include "multithreading/thread_tls.h"
 #include "game/game_globals_storage.h"
@@ -34,8 +35,7 @@ enum
 
 enum
 {
-    k_sound_class_ducking_channel = 2,
-    k_game_mode_multiplayer = 3
+    k_sound_class_ducking_channel = 2
 };
 
 const sound_class_definition *sound_class_get(short index)
@@ -129,7 +129,7 @@ extern "C" void sound_class_update_ducking_gain(short sound_class_index)
         return;
 
     sound_class_datum *datum = &sound_class_data()[sound_class_index];
-    c_gui_screen_widget *screen = g_window_manager.get_screen_by_name(_console_window, 0x10081);
+    c_gui_screen_widget *screen = g_window_manager.get_screen_by_name(_console_window, STRING_ID(gui, start_menu));
     float time;
     float gain;
 
@@ -138,10 +138,10 @@ extern "C" void sound_class_update_ducking_gain(short sound_class_index)
         if (datum->state == 1)
             return;
         datum->state = 1;
-        time = tls_game_globals()->options.game_mode == k_game_mode_multiplayer ? 5.0f : 1.0f;
+        time = tls_game_globals()->options.game_mode == _game_mode_mainmenu ? 5.0f : 1.0f;
         gain = 0.15f;
     }
-    else if (screen && tls_game_globals()->options.game_mode != k_game_mode_multiplayer)
+    else if (screen && tls_game_globals()->options.game_mode != _game_mode_mainmenu)
     {
         if (datum->state == 2)
             return;
@@ -154,7 +154,7 @@ extern "C" void sound_class_update_ducking_gain(short sound_class_index)
         if (datum->state == 0)
             return;
         datum->state = 0;
-        time = tls_game_globals()->options.game_mode == k_game_mode_multiplayer ? 5.0f : 1.0f;
+        time = tls_game_globals()->options.game_mode == _game_mode_mainmenu ? 5.0f : 1.0f;
         gain = 1.0f;
     }
 
@@ -170,9 +170,6 @@ void sound_class_set_gain_db(const char *name, real_decibel gain_db, float time,
             sound_class_set_gain_by_index(sound_class_index, gain_db, time, channel_index);
     }
 }
-
-/* Propagated from the exact source of sub_1be748, a member of the same template family
-   (identical code up to constants and targets; Byte-for-Byte Haskell 0.8.24). */
 
 // Registers a member of field layout 1 (see restricted_memory_register_member) and publishes its
 // per-thread address. One of a family of identical allocators that differ

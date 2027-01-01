@@ -27,7 +27,6 @@ public:
     virtual void notify_packet_acknowledged(long packet_index) {}
     virtual void notify_packet_retired(long packet_index, bool delivered) {}
 
-    // March 82661d50: motion at +0x18, outgoing mask at +0x10.
     __forceinline void send_motion(long index, const s_player_motion *motion)
     {
         m_motions[index] = *motion;
@@ -47,7 +46,6 @@ public:
         }
         return result;
     }
-    // March 82662478.
     __forceinline bool retrieve_prediction(long index, s_player_prediction *prediction)
     {
         bool result = false;

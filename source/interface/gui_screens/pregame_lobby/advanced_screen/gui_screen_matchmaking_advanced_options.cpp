@@ -82,22 +82,29 @@ static bool parse_xml_hopper_name(void *context, wchar_t *buffer, long count)
 
 static bool parse_xml_search_preference(void *context, wchar_t *buffer, long count)
 {
+    enum e_search_preference_choice
+    {
+        _search_preference_choice_none = _matchmaking_search_preference_none,
+        _search_preference_choice_skill = 1,
+        _search_preference_choice_connection = 2,
+        _search_preference_choice_language = 3
+    };
     bool success = false;
     wchar_t text[1024];
     text[0] = 0;
     long string_id;
     switch (user_interface_matchmaking_squad_get_search_preference())
     {
-    case 0:
+    case _search_preference_choice_none:
         string_id = _matchmaking_advanced_options_string_search_preference_none;
         break;
-    case 1:
+    case _search_preference_choice_skill:
         string_id = _matchmaking_advanced_options_string_search_preference_skill;
         break;
-    case 2:
+    case _search_preference_choice_connection:
         string_id = _matchmaking_advanced_options_string_search_preference_connection;
         break;
-    case 3:
+    case _search_preference_choice_language:
         string_id = _matchmaking_advanced_options_string_search_preference_language;
         break;
     default:
@@ -117,22 +124,29 @@ static bool parse_xml_search_preference(void *context, wchar_t *buffer, long cou
 
 bool parse_xml_search_preference_description(void *context, wchar_t *buffer, long count)
 {
+    enum e_search_preference_choice
+    {
+        _search_preference_choice_none = _matchmaking_search_preference_none,
+        _search_preference_choice_skill = 1,
+        _search_preference_choice_connection = 2,
+        _search_preference_choice_language = 3
+    };
     bool success = false;
     wchar_t text[1024];
     text[0] = 0;
     long string_id;
     switch (user_interface_matchmaking_squad_get_search_preference())
     {
-    case 0:
+    case _search_preference_choice_none:
         string_id = _matchmaking_advanced_options_string_search_preference_none_description;
         break;
-    case 1:
+    case _search_preference_choice_skill:
         string_id = _matchmaking_advanced_options_string_search_preference_skill_description;
         break;
-    case 2:
+    case _search_preference_choice_connection:
         string_id = _matchmaking_advanced_options_string_search_preference_connection_description;
         break;
-    case 3:
+    case _search_preference_choice_language:
         string_id = _matchmaking_advanced_options_string_search_preference_language_description;
         break;
     default:
@@ -163,7 +177,7 @@ void c_gui_screen_matchmaking_advanced_options::post_initialize()
              element_handle = data->get_next_element_handle(element_handle))
         {
             long search_preference;
-            if (data->get_integer_value(element_handle, 0x10a, &search_preference))
+            if (data->get_integer_value(element_handle, STRING_ID(global, value), &search_preference))
             {
                 if (::user_interface_matchmaking_squad_get_search_preference() == search_preference)
                     transfer_focus_to_list(list, element_handle, 0, 0);
@@ -217,7 +231,8 @@ void c_gui_screen_matchmaking_advanced_options::update_description()
                 data->clear_disabled_elements();
                 if (::user_interface_matchmaking_get_hopper_information(hopper, &buf) && buf.ranked)
                     return;
-                data->set_disabled_element(0x29c, _matchmaking_advanced_options_string_search_preference_skill);
+                data->set_disabled_element(STRING_ID(global, name),
+                                           _matchmaking_advanced_options_string_search_preference_skill);
                 return;
             }
             index = index + 1;

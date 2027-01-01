@@ -678,10 +678,10 @@ extern "C" void rasterizer_device_set_sampler_filter_modes(D3DDevice *device, lo
         device->SetSamplerState(sampler, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
         device->SetSamplerState(sampler, D3DSAMP_MIPFILTER, D3DTEXF_POINT);
         break;
-    case 3:
-    case 4:
-    case 5:
-    case 6:
+    case c_rasterizer::_sampler_filter_mode_anisotropic_1:
+    case c_rasterizer::_sampler_filter_mode_anisotropic_2:
+    case c_rasterizer::_sampler_filter_mode_anisotropic_3:
+    case c_rasterizer::_sampler_filter_mode_anisotropic_4:
         device->SetSamplerState(sampler, D3DSAMP_MINFILTER, D3DTEXF_ANISOTROPIC);
         device->SetSamplerState(sampler, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
         device->SetSamplerState(sampler, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
@@ -692,7 +692,7 @@ extern "C" void rasterizer_device_set_sampler_filter_modes(D3DDevice *device, lo
         device->SetSamplerState(sampler, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
         device->SetSamplerState(sampler, D3DSAMP_MIPFILTER, D3DTEXF_POINT);
         break;
-    case 7:
+    case c_rasterizer::_sampler_filter_mode_bilinear_point_z:
         device->SetSamplerState(sampler, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
         device->SetSamplerState(sampler, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
         device->SetSamplerState(sampler, D3DSAMP_MIPFILTER, D3DTEXF_POINT);
@@ -862,9 +862,11 @@ extern "C" void rasterizer_set_device_alpha_blend_mode(D3DDevice *device, long a
     }
 }
 
-void c_rasterizer::set_pixel_shader_constant(long _sym_p0, long _sym_p1, union real_vector4d const *_sym_p2)
+void c_rasterizer::set_pixel_shader_constant(long start_register, long vector4f_count,
+                                             union real_vector4d const *constant_data)
 {
-    c_rasterizer::get_device()->SetPixelShaderConstantF(((UINT)_sym_p0), ((const float *)_sym_p2), ((DWORD)_sym_p1));
+    c_rasterizer::get_device()->SetPixelShaderConstantF(((UINT)start_register), ((const float *)constant_data),
+                                                        ((DWORD)vector4f_count));
 }
 
 void rasterizer_rebuild_hierarchical_z_buffer(void)

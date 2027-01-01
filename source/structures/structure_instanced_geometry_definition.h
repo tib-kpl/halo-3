@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include "physics/collision_bsp_types.h"
 
-// Original Halo 3 resource element (0xb8), before the MCC surface-plane block.
+// Retail Xbox 360 Halo 3 instanced geometry resource element (0xb8).
 struct structure_instanced_geometry_definition
 {
     long checksum;

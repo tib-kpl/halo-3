@@ -206,9 +206,7 @@ struct s_bink_runtime
     long thread_running;
     long thread_finished;
     long exit_requested;
-    // March bink_thread_should_stop_playback reads this word: the worker thread stops when it is 0.
     long playback_requested;
-    // March bink_thread_should_stop_forever reads this word: the worker thread exits when it is nonzero.
     long stop_forever_requested;
     s_bink_info *bink;
     s_bink_video_state video;

@@ -32,6 +32,8 @@
 #include "rasterizer/rasterizer_implicit_geometry.h"
 #include "rasterizer/rasterizer_implicit_geometry_types.h"
 #include "rasterizer/rasterizer_main.h"
+#include "rasterizer/rasterizer_globals.h"
+#include "render/render_water_globals.h"
 #include "rasterizer/rasterizer_dynamic_render_targets.h"
 #include "rasterizer/rasterizer_resource_definitions.h"
 #include "cache/cache_file_tag_resource_runtime.h"
@@ -421,7 +423,7 @@ void c_rasterizer::get_display_pixel_bounds(union rectangle2d *bounds)
     bounds->y1 = bounds->y1 > 8 ? bounds->y1 : 8;
 }
 
-// PC (port/GAME-CHANGES.md, "Custom resolutions"): the display's aspect ratio, its pixel size's (a custom resolution's
+// PC: the display's aspect ratio, its pixel size's (a custom resolution's
 // display mode, XGetVideoMode, is the size the game renders at, in square pixels), or 16:9 for the 360's HD modes
 // (1280x720: the same value, k_widescreen_aspect_ratio).
 static float rasterizer_main_get_display_aspect_ratio(void)
@@ -967,6 +969,8 @@ static __forceinline void rasterizer_main_profile_initialize_for_new_map()
 
 void c_rasterizer::initialize_for_new_map()
 {
+    global_z_near = 0.0078125f;
+    g_render_far_plane = 10240.0f;
     rasterizer_main_lens_flares_reset();
     rasterizer_main_profile_initialize_for_new_map();
 }
@@ -997,19 +1001,25 @@ extern "C" void rasterizer_main_pack_grid_vertex_state(rasterizer_main_packed_st
     state->value = RASTERIZER_MAIN_PACK((unsigned char)(value_flag != 0), blue, green, red);
     unsigned char mask_alpha = mask_flag != 0;
     unsigned char mask_red, mask_green, mask_blue;
+    enum
+    {
+        _grid_vertex_channel_red = 0,
+        _grid_vertex_channel_green = 1,
+        _grid_vertex_channel_blue = 2
+    };
     switch (channel)
     {
-    case 0:
+    case _grid_vertex_channel_red:
         mask_red = 1;
         mask_green = 0;
         mask_blue = 0;
         break;
-    case 1:
+    case _grid_vertex_channel_green:
         mask_red = 0;
         mask_green = 1;
         mask_blue = 0;
         break;
-    case 2:
+    case _grid_vertex_channel_blue:
         mask_red = 0;
         mask_green = 0;
         mask_blue = 1;

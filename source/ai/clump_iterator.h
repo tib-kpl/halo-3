@@ -34,7 +34,6 @@ static __forceinline actor_datum *clump_actor_iterator_next(clump_actor_iterator
     return result;
 }
 
-// Cursor over a clump's linked list of props (March clump.obj 82f84310/82f84368).
 struct clump_prop_iterator
 {
     long index;
@@ -65,7 +64,6 @@ static __forceinline prop_datum *clump_prop_iterator_next(clump_prop_iterator *i
     return result;
 }
 
-// Cursor over a prop's linked list of prop references (March clump.obj 82f84618/82f84670).
 struct clump_prop_ref_iterator
 {
     long index;

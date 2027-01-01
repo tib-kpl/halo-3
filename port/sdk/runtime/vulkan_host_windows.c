@@ -23,3 +23,7 @@ void port_vk_unload_library(void *library)
     if (library != 0)
         host_FreeLibrary(library);
 }
+
+void port_vk_notify_frame_presented(void)
+{
+}

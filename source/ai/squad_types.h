@@ -27,6 +27,38 @@ struct s_style_flags
     }
 };
 
+enum e_squad_flags
+{
+    _squad_flag_blind_bit = 0,
+    _squad_flag_deaf_bit = 1,
+    _squad_flag_placed_bit = 2,
+    _squad_flag_enemy_sighted_bit = 3,
+    _squad_flag_combat_sighted_bit = 4,
+    _squad_flag_in_combat_bit = 5,
+    _squad_flag_no_enemy_bit = 6,
+    _squad_flag_active_bit = 7,
+    _squad_flag_status_dirty_bit = 8,
+    _squad_flag_force_active_bit = 9,
+    _squad_flag_task_vehicle_bit = 10,
+    _squad_flag_vehicle_task_bit = 11
+};
+
+enum e_squad_flag_masks
+{
+    _squad_flag_blind = 1 << _squad_flag_blind_bit,
+    _squad_flag_deaf = 1 << _squad_flag_deaf_bit,
+    _squad_flag_placed = 1 << _squad_flag_placed_bit,
+    _squad_flag_enemy_sighted = 1 << _squad_flag_enemy_sighted_bit,
+    _squad_flag_combat_sighted = 1 << _squad_flag_combat_sighted_bit,
+    _squad_flag_in_combat = 1 << _squad_flag_in_combat_bit,
+    _squad_flag_no_enemy = 1 << _squad_flag_no_enemy_bit,
+    _squad_flag_active = 1 << _squad_flag_active_bit,
+    _squad_flag_status_dirty = 1 << _squad_flag_status_dirty_bit,
+    _squad_flag_force_active = 1 << _squad_flag_force_active_bit,
+    _squad_flag_task_vehicle = 1 << _squad_flag_task_vehicle_bit,
+    _squad_flag_vehicle_task = 1 << _squad_flag_vehicle_task_bit
+};
+
 struct squad_datum
 {
     short header;

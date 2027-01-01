@@ -187,7 +187,6 @@ static_assert(offsetof(c_game_engine_slayer_variant, m_leader_traits) == 0x1c0,
               "game_engine_slayer_variant_off_leader_traits");
 #endif
 
-// The active slayer variant (March asserts "slayer_variant==NULL", game_engine_slayer.cpp:118), set by
 // c_slayer_engine::initialize_for_new_map.
 // image keeps it.
 extern c_game_engine_slayer_variant *slayer_variant;

@@ -1,5 +1,5 @@
 // port/sdk/bink (both hosts): Bink's 8x8 inverse DCT (binkxenon dct.obj, include/bink/dct.h), called by the game's
-// FastIDCT8x8 / FastIDCT8x8d (tu/binkxenon/dct.cpp) with a quantization table of k_bink_quantization_tables.
+// FastIDCT8x8 / FastIDCT8x8d (third_party/bink/dct.cpp) with a quantization table of k_bink_quantization_tables.
 //
 // The retail functions (0x71d0f0 fastidct8x8, 0x71d418 fastidct8x8d) are integer code; this is the same arithmetic:
 //   - coefficients and quantizers are in natural order (row * 8 + column); a coefficient is dequantized as

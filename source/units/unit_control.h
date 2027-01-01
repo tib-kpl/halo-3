@@ -3,6 +3,30 @@
 
 #include "math/real_math_types.h"
 
+enum e_unit_control_flags
+{
+    _unit_control_crouch_bit = 0,
+    _unit_control_jump_bit = 1,
+    _unit_control_user1_bit = 2,
+    _unit_control_light_bit = 5,
+    _unit_control_boost_bit = 11,
+    _unit_control_secondary_boost_bit = 12,
+    _unit_control_phantom_power_bit = 13,
+    _unit_control_lower_weapon_bit = 14,
+    _unit_control_force_alert_bit = 15,
+    _unit_control_exact_facing_bit = 16,
+    _unit_control_primary_trigger_bit = 18,
+    _unit_control_secondary_trigger_bit = 19,
+    _unit_control_primary_reload_bit = 29,
+    _unit_control_secondary_reload_bit = 30
+};
+
+enum
+{
+    k_unit_control_driver_mask = 0x3ffff,
+    k_unit_control_gunner_mask = 0xfffc0000u
+};
+
 struct s_unit_weapon_set
 {
     union

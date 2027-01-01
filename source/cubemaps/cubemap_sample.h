@@ -5,7 +5,6 @@
 #include "objects/object_reference_types.h"
 union real_point3d;
 
-// These cluster helpers have no asserted header in March; keep them beside their first shared user.
 static __forceinline s_cluster_reference *cluster_reference_invalidate(s_cluster_reference *reference)
 {
     *(short *)reference = -1;

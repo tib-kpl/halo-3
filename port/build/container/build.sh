@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds Halo 3 PC port artifacts inside the pinned multi-stage container image
 # (port/build/container/Containerfile: Debian 11 glibc 2.31 + LLVM/Clang/LLD 22.1.8 +
-# MinGW-w64 13.0.0 + static Odin + static zlib 1.3.1 + AppImage runtime + Flatpak + NSIS).
+# MinGW-w64 13.0.0 + static Odin + static zlib 1.3.1 + AppImage runtime + Flatpak + WiX/wixl MSI).
 #
 # Usage:
 #   port/build/container/build.sh [target] [ninja arguments...]
@@ -11,9 +11,11 @@
 #   windows      Playable 0-stub 64-bit x86_64 Windows binary         -> build-pc/win64/probe/halo3_probe.exe
 #   appimage     Release portable Linux AppImage and .tar.gz with SHA-256 checksums
 #   flatpak      Release 64-bit Linux Flatpak bundle + .sha256        -> build-pc/dist/Halo3-x86_64.flatpak
-#   windows-exe  Release 64-bit Windows per-user NSIS installer       -> build-pc/dist/Halo3-Setup.exe
+#   windows-msi  Release 64-bit Windows per-user MSI installer        -> build-pc/dist/Halo3-Setup.msi
+#   windows-exe  Alias for windows-msi (builds Halo3-Setup.msi)
 #   windows-zip  Release 64-bit Windows portable zip + .sha256        -> build-pc/dist/Halo3-Windows-Portable.zip
-#   release      Build all release packages (Linux AppImage, tarball and Flatpak, Windows Setup EXE and Portable ZIP)
+#   virustotal   Run VirusTotal v3 pre-release gate on Windows dist artifacts (requires VT_API_KEY or ~/.config/halo3/virustotal.key)
+#   release      Build all release packages (Linux AppImage, tarball and Flatpak, Windows Setup MSI and Portable ZIP) + auto VirusTotal check
 #   shell        Open an interactive shell inside the pinned build image
 #
 # Environment:
@@ -22,7 +24,7 @@
 #   HALO3_VERSION            Version string stamped into packages (default: git describe --tags --always)
 #   FLATPAK_RUNTIME_VERSION  Freedesktop Platform branch for Flatpak (default: 25.08)
 #   BUILD_TYPE               CMake build type (default: RelWithDebInfo for dev targets, Release for packages)
-#   JOBS                     Parallel build jobs (default: 8)
+#   JOBS                     Parallel build jobs (default: nproc)
 #   CLEAN                    Set CLEAN=1 to compile from a completely fresh ephemeral build dir inside the container
 #   OUT_DIR                  Output directory relative to repo root for release packages (default: build-pc/dist)
 #   SOURCE_DATE_EPOCH        Unix timestamp for deterministic archives (default: HEAD commit timestamp)
@@ -36,17 +38,38 @@ target=${1:-linux}
 [[ $# -gt 0 ]] && shift
 
 case $target in
-  linux|windows|appimage|flatpak|windows-exe|windows-zip|release|all|shell) ;;
+  linux|windows|appimage|flatpak|windows-msi|windows-exe|windows-zip|virustotal|release|all|shell) ;;
   -h|--help)
-    sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,32p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
   *)
-    echo "build.sh: unknown target '$target' (expected: linux, windows, appimage, flatpak, windows-exe, windows-zip, release, shell)" >&2
+    echo "build.sh: unknown target '$target' (expected: linux, windows, appimage, flatpak, windows-msi, windows-zip, virustotal, release, shell)" >&2
     exit 2
     ;;
 esac
 [[ $target == all ]] && target=release
+
+if [[ $target == virustotal ]]; then
+  dist_abs="$repo/${OUT_DIR:-build-pc/dist}"
+  if [[ $# -gt 0 ]]; then
+    exec bash "$repo/port/packaging/virustotal-gate.sh" "$@"
+  fi
+  vt_targets=()
+  shopt -s nullglob
+  for f in "$dist_abs"/Halo3-Setup.msi "$dist_abs"/Halo3-Windows-Portable.zip \
+           "$dist_abs"/Halo3-x86_64.AppImage "$dist_abs"/Halo3-*-Linux-x86_64.tar.gz \
+           "$dist_abs"/Halo3-x86_64.flatpak "$dist_abs"/Halo3-Android-arm64.apk; do
+    vt_targets+=("$f")
+  done
+  shopt -u nullglob
+  if [[ ${#vt_targets[@]} -eq 0 ]]; then
+    echo "build.sh: no release packages found in $dist_abs" >&2
+    exit 1
+  fi
+  exec bash "$repo/port/packaging/virustotal-gate.sh" --unpack-windows-zip \
+    --report "$dist_abs/VIRUSTOTAL.md" "${vt_targets[@]}"
+fi
 
 engine=${ENGINE:-}
 if [[ -z $engine ]]; then
@@ -55,7 +78,7 @@ fi
 command -v "$engine" >/dev/null 2>&1 || { echo "build.sh: $engine is not installed" >&2; exit 1; }
 
 image=${IMAGE:-localhost/halo3-pc-build:debian11-llvm22}
-jobs=${JOBS:-8}
+jobs=${JOBS:-$(nproc 2>/dev/null || echo 8)}
 clean=${CLEAN:-0}
 out_dir=${OUT_DIR:-build-pc/dist}
 fp_rt=${FLATPAK_RUNTIME_VERSION:-25.08}
@@ -66,7 +89,7 @@ if [[ -n ${BUILD_TYPE:-} ]]; then
   build_type=$BUILD_TYPE
 else
   case $target in
-    appimage|flatpak|windows-exe|windows-zip|release) build_type=Release ;;
+    appimage|flatpak|windows-msi|windows-exe|windows-zip|release) build_type=Release ;;
     *) build_type=RelWithDebInfo ;;
   esac
 fi
@@ -94,29 +117,9 @@ if git_common=$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir
 fi
 retail=${HALO3_RETAIL_PE:-}
 xex=""
-if [[ -z $retail ]]; then
-  for cand in "$repo/local/reference/default.pe" "$repo/build-pc/default.pe" \
-              ${main_repo:+"$main_repo/local/reference/default.pe" "$main_repo/build-pc/default.pe"}; do
-    if [[ -f $cand ]]; then retail=$cand; break; fi
-  done
-fi
 if [[ -n $retail && ! -f $retail ]]; then
   echo "build.sh: HALO3_RETAIL_PE not found: $retail" >&2
   exit 1
-fi
-if [[ -z $retail ]]; then
-  for disc_cand in ${HALO3_DISC:+"$HALO3_DISC"} "$repo/local/h3disc" \
-                   ${main_repo:+"$main_repo/local/h3disc"} "$HOME/.local/share/halo3/disc"; do
-    if [[ -f "$disc_cand/default.xex" ]]; then
-      xex=$(cd "$(dirname "$disc_cand/default.xex")" && pwd)/default.xex
-      break
-    fi
-  done
-  if [[ -z $xex ]]; then
-    echo "build.sh: no retail default.pe or disc default.xex found." >&2
-    echo "          Set HALO3_RETAIL_PE=/path/to/default.pe or HALO3_DISC=/path/to/halo3-disc." >&2
-    exit 1
-  fi
 fi
 
 mounts=(-v "$repo:/src:Z")
@@ -134,11 +137,14 @@ if [[ -n $retail ]]; then
   mounts+=(-v "$retail:/retail/default.pe:ro,Z")
   echo "==> target=$target build_type=$build_type jobs=$jobs version=$version clean=$clean"
   echo "    retail PE: $retail (sha256 $retail_sha)"
-else
+elif [[ -n $xex ]]; then
   xex_sha=$(sha256sum "$xex" | cut -d' ' -f1)
   mounts+=(-v "$xex:/retail/default.xex:ro,Z")
   echo "==> target=$target build_type=$build_type jobs=$jobs version=$version clean=$clean"
-  echo "    retail XEX: $xex (sha256 $xex_sha; will unpack default.pe inside container)"
+  echo "    retail XEX: $xex (sha256 $xex_sha; will unpack default.pe inside container if needed)"
+else
+  echo "==> target=$target build_type=$build_type jobs=$jobs version=$version clean=$clean"
+  echo "    retail PE: none (not required for 0-data-stub builds)"
 fi
 
 "$engine" run --rm "${user[@]}" \
@@ -151,15 +157,18 @@ fi
   "$image" bash -euo pipefail -c '
     target=$1 build_type=$2 jobs=$3 clean=$4 out_dir=$5 version=$6 fp_rt=$7; shift 7
 
-    # Resolve /retail/default.pe (unpack from /retail/default.xex if needed).
-    retail_pe=/retail/default.pe
-    if [[ ! -f $retail_pe ]]; then
+    # Resolve optional /retail/default.pe (only needed if unimplemented data stubs exist).
+    retail_pe=""
+    if [[ -f /retail/default.pe ]]; then
+      retail_pe=/retail/default.pe
+      echo "    using retail PE sha256=$(sha256sum "$retail_pe" | cut -d" " -f1)"
+    elif [[ -f /retail/default.xex ]]; then
       mkdir -p /tmp/halo3-xex
       odin build /src/port/tools/xex2pe -out:/tmp/halo3-xex/xex2pe -o:speed
       /tmp/halo3-xex/xex2pe /retail/default.xex /tmp/halo3-xex/default.pe
       retail_pe=/tmp/halo3-xex/default.pe
+      echo "    using retail PE sha256=$(sha256sum "$retail_pe" | cut -d" " -f1)"
     fi
-    echo "    using retail PE sha256=$(sha256sum "$retail_pe" | cut -d" " -f1)"
 
     xe_abi=$(awk "/^#define XE_ABI_VERSION[[:space:]]/ {print \$3}" /src/port/shaders/xenos_spirv_abi.h)
     xenos_rev=$(LC_ALL=C cat /src/port/tools/xenos_spirv/*.odin /src/port/tools/shaderpack/xenos.odin | sha256sum | cut -c1-8)
@@ -203,18 +212,22 @@ fi
         > "$bdir/configure.log" 2>&1 \
         || { tail -40 "$bdir/configure.log"; exit 1; }
       echo "==> ninja (linux x86_64, $build_type, -j$jobs)"
-      JOBS="$jobs" ninja -C "$bdir" -j "$jobs" "$@"
+      JOBS="$jobs" HALO3_STAGE1_PREPARE_ONLY=1 ninja -C "$bdir" -j "$jobs" "$@"
       echo "==> link_linux (0-stub playable x86_64 Linux binary)"
       JOBS="$jobs" PROBE64_JOBS="$jobs" PROBE64_BUILD="$bdir" PROBE64_OUT="$odir" bash /src/port/app/link_linux.sh
     }
 
     configure_and_build_windows() {
-      local bdir=$1 odir=$2 repro=$3 dbg=$4 res_file=$5; shift 5
+      local bdir=$1 odir=$2 repro=$3 dbg=$4 res_file=$5 embed_tools=$6; shift 6
       mkdir -p "$bdir" "$odir"
       local extra_cmake=()
       if [[ $repro == 1 ]]; then
         extra_cmake+=(-DHALO3_REPRODUCIBLE=ON)
       fi
+      extra_cmake+=(
+        -DHALO3_WINDOWS_RESOURCE:FILEPATH="$res_file"
+        -DHALO3_WINDOWS_EMBED_TOOLS:FILEPATH="$embed_tools"
+      )
       cmake -S /src/port/build -B "$bdir" -G Ninja \
         -DCMAKE_TOOLCHAIN_FILE=/src/port/build/toolchains/x86_64-windows-msvc.cmake \
         -DCMAKE_BUILD_TYPE="$build_type" \
@@ -224,24 +237,20 @@ fi
         > "$bdir/configure.log" 2>&1 \
         || { tail -40 "$bdir/configure.log"; exit 1; }
       echo "==> ninja (windows x86_64, $build_type, -j$jobs)"
-      JOBS="$jobs" ninja -C "$bdir" -j "$jobs" "$@"
+      JOBS="$jobs" HALO3_STAGE1_PREPARE_ONLY=1 ninja -C "$bdir" -j "$jobs" "$@"
       echo "==> link_windows (0-stub playable 64-bit Windows binary, debug=$dbg)"
       JOBS="$jobs" WINPROBE_JOBS="$jobs" WINPROBE_BUILD="$bdir" WINPROBE_OUT="$odir" WINPROBE_DEBUG="$dbg" WINPROBE_RES="$res_file" \
         bash /src/port/app/link_windows.sh
     }
 
     stage_pipeline_keys() {
+      local perf_pack="/src/tmp/work/performance-shaders/halo3_shaders_performance.pack"
+      bash /src/port/tools/check_shader_pack_freshness.sh --pack "$perf_pack" --require-pack
       local file
-      for file in /src/port/data/pipeline_keys.bin /src/port/packaging/android/assets/*pipeline_keys.v2.*.bin; do
+      for file in /src/port/packaging/android/assets/*pipeline_keys.v2.*.bin; do
         [[ ! -f $file ]] || install -m644 "$file" "$1/"
       done
-      local perf_pack="/src/tmp/work/performance-shaders/halo3_shaders_performance.pack"
-      if [[ -s $perf_pack ]]; then
-        install -m644 "$perf_pack" "$1/halo3_shaders_performance.pack"
-      else
-        echo "ERROR: Missing Performance shader pack: $perf_pack" >&2
-        exit 1
-      fi
+      install -m644 "$perf_pack" "$1/halo3_shaders_performance.pack"
       local nav_dir="/src/tmp/mp_bots/navmeshes"
       if [[ -d /navmeshes ]]; then nav_dir="/navmeshes"; fi
       local nav_count=0
@@ -265,9 +274,6 @@ fi
       local src=/src/port/data/fonts
       install -Dm644 "$src/halo3.otf" "$dest/halo3.otf"
       install -Dm644 "$src/halo3_tvnord.otf" "$dest/halo3_tvnord.otf"
-      if [[ -f "$src/D-DIN.ttf" ]]; then
-        install -m644 "$src/D-DIN.ttf" "$src/COPYING.txt" "$dest/"
-      fi
     }
 
     HD_ICONS_CACHE=/tmp/halo3-hd-map-icons-webp
@@ -281,7 +287,11 @@ fi
       fi
       if (( ! HD_ICONS_READY )); then
         mkdir -p "$HD_ICONS_CACHE"
-        python3 /src/port/packaging/encode_hd_map_icons.py "$src" "$HD_ICONS_CACHE"
+        local mi_bin=/tmp/halo3-map-icons-tool
+        if [[ ! -x "$mi_bin" ]]; then
+          odin build /src/port/tools/map_icons -o:speed -out:"$mi_bin"
+        fi
+        "$mi_bin" encode "$src" "$HD_ICONS_CACHE"
         HD_ICONS_READY=1
       fi
       if [[ -s "$HD_ICONS_CACHE/hd_map_icons.sha256" ]]; then
@@ -322,53 +332,13 @@ fi
         -o "$tdir/shaderpack" "$tdir/shaderpack.o" "$HALO3_STATIC_ZLIB_LINUX" -lpthread -lm -ldl
     }
 
-    build_windows_tools_and_launcher() {
-      local wdir=$1 res_launcher=$2
+    build_windows_embedded_tools() {
+      local wdir=$1
       mkdir -p "$wdir"
-      local launcher_defs=()
-      if [[ $build_type == Release ]]; then
-        launcher_defs+=(-DHALO3_RELEASE_BUILD=1)
-      fi
-      echo "==> Cross-compiling 64-bit Windows tools & GUI launcher (Halo3.exe, xiso.exe, xex2pe.exe, shaderpack.exe, extract-odst-dlc.exe)..."
-      clang --target=x86_64-pc-windows-msvc -c /src/port/packaging/win64_crt_glue.s -o "$wdir/win64_crt_glue.obj"
-
-      clang++ --target=x86_64-w64-mingw32 --sysroot=/opt/mingw64 -isystem /opt/mingw64/include \
-        -std=c++17 -fno-exceptions -fno-rtti -O2 -Wall -Wextra -I"$HALO3_STATIC_WEBP_INC" \
-        -c /src/port/packaging/hd_map_icons_unpack.cpp -o "$wdir/hd_map_icons_unpack.obj"
-      clang++ --target=x86_64-w64-mingw32 --sysroot=/opt/mingw64 -isystem /opt/mingw64/include \
-        -std=c++17 -fno-exceptions -fno-rtti -O2 -Wall -Wextra \
-        -c /src/port/sdk/d3d/d3dx_encode.cpp -o "$wdir/d3dx_encode.obj"
-
-      clang --target=x86_64-w64-mingw32 --sysroot=/opt/mingw64 -isystem /opt/mingw64/include \
-        -O2 -Wall -Wextra -DHALO3_HAS_WEBP=1 "${launcher_defs[@]}" -c /src/port/packaging/launcher_windows.c -o "$wdir/launcher_windows.obj"
-      lld-link /nologo /machine:x64 /subsystem:windows /entry:WinMainCRTStartup /nodefaultlib /Brepro \
-        /out:"$wdir/Halo3.exe" "$wdir/launcher_windows.obj" "$wdir/hd_map_icons_unpack.obj" "$wdir/d3dx_encode.obj" \
-        "$HALO3_STATIC_WEBP_WIN64" "$wdir/win64_crt_glue.obj" "$res_launcher" \
-        "$MINGW64_LIB/crt2.o" "$MINGW64_LIB/libmingw32.a" "$MINGW64_LIB/libmsvcrt.a" "$MINGW64_LIB/libmingwex.a" \
-        "$MINGW64_LIB/libkernel32.a" "$MINGW64_LIB/libuser32.a" "$MINGW64_LIB/libgdi32.a" \
-        "$MINGW64_LIB/libshell32.a" "$MINGW64_LIB/libcomdlg32.a" "$MINGW64_LIB/libole32.a" "$MINGW64_LIB/libadvapi32.a"
-
-      clang --target=x86_64-w64-mingw32 --sysroot=/opt/mingw64 -isystem /opt/mingw64/include \
-        -O2 -Wall -Wextra -c /src/port/tools/extract-odst-dlc/extract_odst_dlc.c -o "$wdir/extract_odst_dlc.obj"
-      lld-link /nologo /machine:x64 /subsystem:console /entry:mainCRTStartup /nodefaultlib /Brepro \
-        /out:"$wdir/extract-odst-dlc.exe" "$wdir/extract_odst_dlc.obj" "$wdir/win64_crt_glue.obj" \
-        "$MINGW64_LIB/crt2.o" "$MINGW64_LIB/libmingw32.a" "$MINGW64_LIB/libmsvcrt.a" "$MINGW64_LIB/libmingwex.a" \
-        "$MINGW64_LIB/libkernel32.a"
-
-      for t in xiso xex2pe shaderpack; do
-        odin build "/src/port/tools/$t" -target:windows_amd64 -build-mode:obj -out:"$wdir/$t.obj" -o:speed
-      done
-      link_win64_tool() {
-        local name=$1; shift
-        lld-link /nologo /machine:x64 /subsystem:console /entry:mainCRTStartup /nodefaultlib /force:multiple /Brepro \
-          /out:"$wdir/$name.exe" "$wdir/$name.obj" "$wdir/win64_crt_glue.obj" "$@" \
-          "$MINGW64_LIB/crt2u.o" "$MINGW64_LIB/libmingw32.a" "$MINGW64_LIB/libmsvcrt.a" "$MINGW64_LIB/libmingwex.a" \
-          "$MINGW64_LIB/libkernel32.a" "$MINGW64_LIB/libntdll.a" "$MINGW64_LIB/libshell32.a" "$MINGW64_LIB/libadvapi32.a" \
-          "$MINGW64_LIB/libuser32.a" "$MINGW64_LIB/libbcrypt.a" "$MINGW64_LIB/libsynchronization.a"
-      }
-      link_win64_tool xiso
-      link_win64_tool xex2pe
-      link_win64_tool shaderpack "$HALO3_STATIC_ZLIB_WIN64"
+      echo "==> Cross-compiling embedded shaderpack + disc tools COFF object..."
+      odin build /src/port/tools/shaderpack -target:windows_amd64 -build-mode:obj \
+        -no-entry-point -define:HALO3_EMBEDDED_TOOL=true -source-code-locations:none \
+        -out:"$wdir/shaderpack_embed.obj" -o:speed
     }
 
     # -------------------------------------------------------------------------
@@ -411,36 +381,55 @@ fi
       done
     }
 
+    verify_windows_pe() {
+      local path=$1 machine=$2 magic=$3 subsystem=$4 headers timestamp
+      headers=$(llvm-readobj --file-headers --sections "$path")
+      printf -v timestamp "0x%X" "$SOURCE_DATE_EPOCH"
+      if [[ $headers != *"Machine: IMAGE_FILE_MACHINE_$machine "* ||
+            $headers != *"Magic: $magic"* || $headers != *"IMAGE_FILE_EXECUTABLE_IMAGE "* ||
+            $headers == *"IMAGE_FILE_DLL "* ||
+            $headers != *"($timestamp)"* || $headers == *"Name: .debug_"* ||
+            ! $headers =~ CheckSum:[[:space:]]0x[1-9A-Fa-f] ||
+            $headers != *"Subsystem: IMAGE_SUBSYSTEM_WINDOWS_$subsystem "* ]]; then
+        echo "VERIFY FAIL: unexpected PE headers for $path" >&2
+        exit 1
+      fi
+    }
+
     verify_windows_binaries() {
       local stage=$1 stubs_tsv=$2
-      echo "==> Verifying 64-bit Windows binaries (0 stubs, PE32+ x86-64, zero third-party DLLs, GUI launcher)..."
+      echo "==> Verifying 64-bit Windows binary (single Halo3.exe, 0 stubs, PE32+ x86-64, hardened PE headers)..."
       local fn_stubs
       fn_stubs=$(awk -F"\t" "\$1 == \"function\" { c++ } END { print c+0 }" "$stubs_tsv")
       if (( fn_stubs != 0 )); then
         echo "VERIFY FAIL: $fn_stubs function stubs in $stubs_tsv" >&2
         exit 1
       fi
+      if [[ $(find "$stage" -type f -iname "*.exe" | wc -l) != 1 ]]; then
+        echo "VERIFY FAIL: expected exactly one Windows executable (Halo3.exe)" >&2
+        find "$stage" -type f -iname "*.exe" >&2
+        exit 1
+      fi
       if [[ -e "$stage/bin/zlib1.dll" ]]; then
         echo "VERIFY FAIL: zlib1.dll should not be needed (static zlib)" >&2
         exit 1
       fi
-      local ltype
-      ltype=$(file -b "$stage/Halo3.exe")
-      if [[ $ltype != *"PE32+ executable (GUI) x86-64"* ]]; then
-        echo "VERIFY FAIL: Halo3.exe must be PE32+ GUI x86-64 (got: $ltype)" >&2
+      if [[ -e "$stage/bin/update.ps1" ]]; then
+        echo "VERIFY FAIL: legacy PowerShell updater bin/update.ps1 must not be packaged" >&2
         exit 1
       fi
-      local allowed_dlls="KERNEL32.dll msvcrt.dll ADVAPI32.dll bcrypt.dll ntdll.dll USER32.dll SHELL32.dll GDI32.dll comdlg32.dll ole32.dll h3botnav.dll"
-      for rel in Halo3.exe bin/halo3.exe bin/xiso.exe bin/xex2pe.exe bin/shaderpack.exe bin/extract-odst-dlc.exe; do
+      local allowed_dlls="KERNEL32.dll msvcrt.dll ADVAPI32.dll bcrypt.dll ntdll.dll USER32.dll SHELL32.dll GDI32.dll comdlg32.dll ole32.dll WINHTTP.dll winhttp.dll msi.dll MSI.dll api-ms-win-core-synch-l1-2-0.dll h3botnav.dll"
+      for rel in Halo3.exe; do
         local p="$stage/$rel"
         local ptype
         ptype=$(file -b "$p")
-        if [[ $ptype != *"PE32+ executable"*"x86-64"* ]]; then
-          echo "VERIFY FAIL: $rel must be 64-bit PE32+ x86-64 (got: $ptype)" >&2
-          exit 1
-        fi
+        verify_windows_pe "$p" AMD64 0x20B GUI
         local imports bad=""
         imports=$(llvm-readobj --coff-imports "$p" | awk "/^[[:space:]]*Name:/ { print \$2 }" | sort -u)
+        if [[ -z $imports ]]; then
+          echo "VERIFY FAIL: empty import table for $rel" >&2
+          exit 1
+        fi
         for dll in $imports; do
           case " $allowed_dlls " in
             *" $dll "*) ;;
@@ -453,6 +442,17 @@ fi
         fi
         echo "    [ok] $rel: $(echo "$ptype" | cut -d, -f1-2), imports=[$(echo $imports)]"
       done
+      if [[ ! -s "$stage/h3botnav.dll" ]]; then
+        echo "VERIFY FAIL: missing h3botnav.dll beside Halo3.exe" >&2
+        exit 1
+      fi
+      local nav_hdrs
+      nav_hdrs=$(llvm-readobj --file-headers --sections "$stage/h3botnav.dll")
+      if [[ $nav_hdrs != *"Machine: IMAGE_FILE_MACHINE_AMD64 "* || $nav_hdrs != *"IMAGE_FILE_DLL "* || $nav_hdrs == *"Name: .debug_"* ]]; then
+        echo "VERIFY FAIL: unexpected PE headers for h3botnav.dll" >&2
+        exit 1
+      fi
+      echo "    [ok] h3botnav.dll: PE32+ DLL x86-64, zero .debug_* sections"
     }
 
     # -------------------------------------------------------------------------
@@ -535,7 +535,7 @@ fi
 
       echo "==> Packing deterministic AppImage (zstd SquashFS + pinned type2-runtime)..."
       env -u SOURCE_DATE_EPOCH mksquashfs "$appdir" /tmp/halo3-app.squashfs \
-        -comp zstd -Xcompression-level 19 \
+        -comp zstd -Xcompression-level 15 \
         -reproducible -all-root -no-xattrs -noappend -processors 1 \
         -mkfs-time "$SOURCE_DATE_EPOCH" -all-time "$SOURCE_DATE_EPOCH" \
         -quiet
@@ -652,7 +652,7 @@ EOF
     }
 
     # -------------------------------------------------------------------------
-    # Shared Windows Stage (built once, packaged into BOTH Setup.exe & Portable.zip)
+    # Shared Windows Stage (built once, packaged into BOTH Setup.msi & Portable.zip)
     # -------------------------------------------------------------------------
     WIN_STAGE_READY=0
     WIN_STAGE_PARENT=/tmp/halo3-win-stage
@@ -668,23 +668,22 @@ EOF
       local rcdir="/tmp/halo3-win-rc"
       mkdir -p "$rcdir" "$WIN_STAGE/bin"
 
+      local rc_ver_num
+      rc_ver_num=$(printf "%s" "$version" | sed -nE "s/^[vV]?([0-9]+)\.([0-9]+)\.([0-9]+).*/\1,\2,\3,0/p")
+      [[ -n $rc_ver_num ]] || rc_ver_num="0,0,1,0"
+
       cp "$ICON_DIR/halo3.ico" /src/port/packaging/halo3.rc /src/port/packaging/halo3.manifest "$rcdir/"
-      llvm-rc -I /opt/mingw64/include -I "$rcdir" -DHALO3_RC_VER_STR="\"$version\"" \
-        /FO "$rcdir/halo3_launcher.res" "$rcdir/halo3.rc"
-      llvm-rc -I /opt/mingw64/include -I "$rcdir" -DHALO3_RC_ICON_ONLY \
-        /FO "$rcdir/halo3_game.res" "$rcdir/halo3.rc"
+      llvm-rc -I /opt/mingw64/include -I "$rcdir" \
+        -DHALO3_RC_VER_STR="\"$version\"" -DHALO3_RC_VER_NUM="$rc_ver_num" \
+        -DHALO3_RC_DESC="\"Halo 3 (Native PC Port)\"" \
+        -DHALO3_RC_INTERNAL="\"Halo3\"" -DHALO3_RC_ORIG_NAME="\"Halo3.exe\"" \
+        /FO "$rcdir/Halo3.res" "$rcdir/halo3.rc"
 
-      configure_and_build_windows "$bdir" "$odir" 1 0 "$rcdir/halo3_game.res" "$@"
-      build_windows_tools_and_launcher "$wdir" "$rcdir/halo3_launcher.res"
+      build_windows_embedded_tools "$wdir"
+      configure_and_build_windows "$bdir" "$odir" 1 0 "$rcdir/Halo3.res" "$wdir/shaderpack_embed.obj" "$@"
 
-      cp "$wdir/Halo3.exe"                        "$WIN_STAGE/Halo3.exe"
-      cp "$odir/halo3_probe.exe"                  "$WIN_STAGE/bin/halo3.exe"
-      cp "$odir/h3botnav.dll" "$WIN_STAGE/bin/"
-      cp "$wdir/xiso.exe"                         "$WIN_STAGE/bin/xiso.exe"
-      cp "$wdir/xex2pe.exe"                       "$WIN_STAGE/bin/xex2pe.exe"
-      cp "$wdir/shaderpack.exe"                   "$WIN_STAGE/bin/shaderpack.exe"
-      cp "$wdir/extract-odst-dlc.exe"             "$WIN_STAGE/bin/extract-odst-dlc.exe"
-      cp /src/port/packaging/update-windows.ps1   "$WIN_STAGE/bin/update.ps1"
+      cp "$odir/Halo3.exe"                        "$WIN_STAGE/Halo3.exe"
+      cp "$odir/h3botnav.dll"                     "$WIN_STAGE/h3botnav.dll"
       stage_pipeline_keys "$WIN_STAGE/bin"
       stage_fonts "$WIN_STAGE/bin/fonts"
       stage_hd_map_icons "$WIN_STAGE/bin/hd_map_icons_webp"
@@ -693,11 +692,8 @@ EOF
       cp /etc/halo3-build-manifest                "$WIN_STAGE/BUILD_MANIFEST.txt"
       install -m644 /src/recomplauncher.json "$WIN_STAGE/recomplauncher.json"
 
-      chmod 0755 "$WIN_STAGE" "$WIN_STAGE/bin" "$WIN_STAGE/Halo3.exe" \
-                 "$WIN_STAGE/bin/halo3.exe" "$WIN_STAGE/bin/xiso.exe" \
-                 "$WIN_STAGE/bin/xex2pe.exe" "$WIN_STAGE/bin/shaderpack.exe" \
-                 "$WIN_STAGE/bin/extract-odst-dlc.exe"
-      chmod 0644 "$WIN_STAGE/bin/update.ps1" "$WIN_STAGE/VERSION" \
+      chmod 0755 "$WIN_STAGE" "$WIN_STAGE/bin" "$WIN_STAGE/Halo3.exe" "$WIN_STAGE/h3botnav.dll"
+      chmod 0644 "$WIN_STAGE/VERSION" \
                  "$WIN_STAGE/SHADER_ABI" "$WIN_STAGE/BUILD_MANIFEST.txt"
       find "$WIN_STAGE" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 
@@ -717,8 +713,14 @@ EOF
         > "$WIN_STAGE/portable.txt"
       chmod 0644 "$WIN_STAGE/portable.txt"
       touch -h -d "@$SOURCE_DATE_EPOCH" "$WIN_STAGE/portable.txt"
+      # 0-byte compatibility marker for pre-v0.14.0 portable updaters, which require
+      # bin\halo3.exe to exist in the ZIP before swapping in the unified Halo3.exe.
+      # Halo3.exe deletes obsolete bin\*.exe on first launch via updater_win_finish_migration.
+      : > "$WIN_STAGE/bin/halo3.exe"
+      chmod 0644 "$WIN_STAGE/bin/halo3.exe"
+      touch -h -d "@$SOURCE_DATE_EPOCH" "$WIN_STAGE/bin/halo3.exe"
       (cd "$WIN_STAGE" && find . -type f -printf "%P\n" | LC_ALL=C sort | zip -9 -X -q "$tmp_zip" -@)
-      rm -f "$WIN_STAGE/portable.txt"
+      rm -f "$WIN_STAGE/portable.txt" "$WIN_STAGE/bin/halo3.exe"
       cp "$tmp_zip" "$out_zip"
       touch -d "@$SOURCE_DATE_EPOCH" "$out_zip"
       unzip -tq "$out_zip"
@@ -728,30 +730,50 @@ EOF
       cat "$dist/Halo3-Windows-Portable.zip.sha256"
     }
 
-    package_windows_exe() {
+    package_windows_msi() {
       ensure_windows_stage "$@"
       local dist="/src/$out_dir"
       mkdir -p "$dist"
-      local out_exe="$dist/Halo3-Setup.exe"
-      echo "==> Building deterministic Windows per-user NSIS installer (Halo3-Setup.exe)..."
-      makensis -V2 \
-        -DAPP_VERSION="$version" \
-        -DSTAGE_DIR="$WIN_STAGE" \
-        -DICON_FILE="$ICON_DIR/halo3.ico" \
-        -DOUT_FILE="$out_exe" \
-        /src/port/packaging/halo3-installer.nsi
-      chmod 0755 "$out_exe"
-      touch -d "@$SOURCE_DATE_EPOCH" "$out_exe"
+      local out_msi="$dist/Halo3-Setup.msi"
+      local payload
+      for payload in Halo3.exe h3botnav.dll VERSION SHADER_ABI BUILD_MANIFEST.txt \
+                     bin/halo3_shaders_performance.pack; do
+        [[ -s $WIN_STAGE/$payload ]] || { echo "Missing MSI payload: $payload" >&2; exit 1; }
+      done
+      echo "==> Building deterministic Windows per-user MSI installer (Halo3-Setup.msi)..."
+      bash /src/port/packaging/build-msi.sh \
+        --stage "$WIN_STAGE" \
+        --icon "$ICON_DIR/halo3.ico" \
+        --out "$out_msi" \
+        --version "$version" \
+        --product-name "Halo 3 (Native PC Port)" \
+        --short-name "Halo 3" \
+        --manufacturer "Halo 3 PC Port" \
+        --install-folder "Halo 3" \
+        --upgrade-code "A4B7F1E2-8C3D-4E5A-9F1B-2D6C8A0E3F41" \
+        --reg-key "Software\\Halo3PCPort" \
+        --launcher-exe "Halo3.exe" \
+        --obsolete-bin halo3.exe --obsolete-bin xiso.exe --obsolete-bin xex2pe.exe \
+        --obsolete-bin shaderpack.exe --obsolete-bin extract-odst-dlc.exe \
+        --obsolete-bin h3botnav.dll --obsolete-bin update.ps1 \
+        --help-url "https://github.com/summers-aaron/halo-3" \
+        --cleanup-files ".halo3-update.lock,Uninstall.exe"
+      chmod 0644 "$out_msi"
+      touch -d "@$SOURCE_DATE_EPOCH" "$out_msi"
       local stype
-      stype=$(file -b "$out_exe")
-      if [[ $stype != *"PE32 executable (GUI) Intel 80386"* ]]; then
-        echo "VERIFY FAIL: Halo3-Setup.exe unexpected format: $stype" >&2
+      stype=$(file -b "$out_msi")
+      if [[ $stype != *"Composite Document File"* && $stype != *"MSI Installer"* ]]; then
+        echo "VERIFY FAIL: Halo3-Setup.msi unexpected format: $stype" >&2
         exit 1
       fi
-      echo "    [ok] Halo3-Setup.exe: $(echo "$stype" | cut -d, -f1-2)"
-      (cd "$dist" && sha256sum Halo3-Setup.exe > Halo3-Setup.exe.sha256)
-      echo "==> Built $out_exe ($(du -h "$out_exe" | cut -f1))"
-      cat "$dist/Halo3-Setup.exe.sha256"
+      msiinfo tables "$out_msi" | grep -qx "File" || {
+        echo "VERIFY FAIL: Halo3-Setup.msi missing File table" >&2
+        exit 1
+      }
+      echo "    [ok] Halo3-Setup.msi: $(echo "$stype" | cut -d, -f1-2)"
+      (cd "$dist" && sha256sum Halo3-Setup.msi > Halo3-Setup.msi.sha256)
+      echo "==> Built $out_msi ($(du -h "$out_msi" | cut -f1))"
+      cat "$dist/Halo3-Setup.msi.sha256"
     }
 
     case $target in
@@ -764,7 +786,7 @@ EOF
       windows)
         bdir=/src/build-pc/win64; odir=/src/build-pc/win64/probe
         if [[ $clean == 1 ]]; then bdir=/tmp/halo3-clean-win64; odir=/src/build-pc/win64/probe; fi
-        configure_and_build_windows "$bdir" "$odir" 0 1 "" "$@"
+        configure_and_build_windows "$bdir" "$odir" 0 1 "" "" "$@"
         echo "==> Built $odir/halo3_probe.exe"
         ;;
       appimage)
@@ -773,8 +795,8 @@ EOF
       flatpak)
         package_flatpak "$@"
         ;;
-      windows-exe)
-        package_windows_exe "$@"
+      windows-msi|windows-exe)
+        package_windows_msi "$@"
         ;;
       windows-zip)
         package_windows_zip "$@"
@@ -782,8 +804,59 @@ EOF
       release)
         package_appimage "$@"
         package_flatpak "$@"
-        package_windows_exe "$@"
+        package_windows_msi "$@"
         package_windows_zip "$@"
         ;;
     esac
   ' build "$target" "$build_type" "$jobs" "$clean" "$out_dir" "$version" "$fp_rt" "$@"
+
+# Mandatory VirusTotal v3 release gate on host after packaging release artifacts.
+skip_vt=0
+if [[ ${SKIP_VIRUSTOTAL:-0} == 1 || ${HALO3_SKIP_VT_GATE:-0} == 1 ]]; then
+  skip_vt=1
+fi
+archive_name="Halo3-${version//[^[:alnum:]._-]/_}-Linux-x86_64.tar.gz"
+vt_files=()
+vt_args=()
+case $target in
+  release)
+    if [[ $skip_vt == 1 ]]; then
+      echo "build.sh: SKIP_VIRUSTOTAL=1 / HALO3_SKIP_VT_GATE=1 is not allowed for the 'release' target (all releases must pass VirusTotal)" >&2
+      exit 1
+    fi
+    vt_args+=(--unpack-windows-zip --report "$repo/$out_dir/VIRUSTOTAL.md")
+    vt_files=(
+      "$repo/$out_dir/Halo3-Setup.msi"
+      "$repo/$out_dir/Halo3-Windows-Portable.zip"
+      "$repo/$out_dir/Halo3-x86_64.AppImage"
+      "$repo/$out_dir/$archive_name"
+      "$repo/$out_dir/Halo3-x86_64.flatpak"
+    )
+    if [[ -f "$repo/$out_dir/Halo3-Android-arm64.apk" ]]; then
+      vt_files+=("$repo/$out_dir/Halo3-Android-arm64.apk")
+    fi
+    ;;
+  windows-msi|windows-exe)
+    [[ $skip_vt == 1 ]] || vt_files=("$repo/$out_dir/Halo3-Setup.msi")
+    ;;
+  windows-zip)
+    if [[ $skip_vt != 1 ]]; then
+      vt_args+=(--unpack-windows-zip)
+      vt_files=("$repo/$out_dir/Halo3-Windows-Portable.zip")
+    fi
+    ;;
+  appimage)
+    [[ $skip_vt == 1 ]] || vt_files=(
+      "$repo/$out_dir/Halo3-x86_64.AppImage"
+      "$repo/$out_dir/$archive_name"
+    )
+    ;;
+  flatpak)
+    [[ $skip_vt == 1 ]] || vt_files=("$repo/$out_dir/Halo3-x86_64.flatpak")
+    ;;
+esac
+
+if [[ ${#vt_files[@]} -gt 0 ]]; then
+  echo "==> Running mandatory VirusTotal gate (${#vt_files[@]} package(s))..."
+  "$repo/port/packaging/virustotal-gate.sh" "${vt_args[@]}" "${vt_files[@]}"
+fi

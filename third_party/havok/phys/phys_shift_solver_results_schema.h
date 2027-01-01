@@ -22,7 +22,6 @@ public:
     unsigned char : 8;
     unsigned char : 8;
 
-    // March 0x83524178 / 0x8352c0c0: the count follows the schema tag.
     __forceinline void init_shift_results_ptr(unsigned char count)
     {
         phys_schema::set_schema_type(this, SCHEMA_KIND_SHIFT_RESULTS_PTR);

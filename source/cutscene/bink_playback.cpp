@@ -121,6 +121,21 @@ struct s_bink_tag_definition
 
 typedef D3DLOCKED_RECT s_bink_locked_rect;
 
+enum e_bink_playback_flags
+{
+    _bink_playback_flag_loop = 1 << 0,
+    _bink_playback_flag_skippable = 1 << 1,
+    _bink_playback_flag_log_memory = 1 << 2,
+    _bink_playback_flag_fill_screen = 1 << 4,
+    _bink_playback_flag_delay_skip = 1 << 7,
+    _bink_playback_flag_full_screen = 1 << 8,
+    _bink_playback_flag_game_time_sync = 1 << 9,
+    _bink_playback_flag_disable_screensaver = 1 << 10,
+    _bink_playback_flag_from_tag = 1 << 12,
+    _bink_playback_flag_launch_main_menu_on_skip = 1 << 13,
+    _bink_playback_flag_recording_only = 1 << 14,
+};
+
 enum e_bink_playback_vertex_index
 {
     _bink_playback_vertex_first = 0,
@@ -147,7 +162,7 @@ static __forceinline bool bink_predicting_movie(const char *path, long index)
     long match = 0;
     if (bink_prediction_active())
     {
-        if ((long)(bink_globals.message.flags & 0x1000) != 0)
+        if ((long)(bink_globals.message.flags & _bink_playback_flag_from_tag) != 0)
             match = bink_globals.message.index == index;
         else
             match = bink_globals.message.name.is_equal(path);
@@ -176,7 +191,6 @@ void bink_get_memory_available(const char *path, bool flag)
     g_bink_available_physical_memory = status.dwAvailPhys;
 }
 
-// 0x20ed70 (CLEAN RECORD morph-0x20ed70.cpp, adapted to TU decls)
 void bink_playback_initialize()
 {
     g_game_state_procs.entries[1].handler = &g_bink_game_state_listener;
@@ -234,7 +248,8 @@ extern "C" bool bink_playback_is_playing(void)
 
 static __forceinline bool bink_playback_playing_unpaused()
 {
-    return bink_globals.active && bink_globals.enabled && (bink_globals.control_flags & 0x1000) == 0;
+    return bink_globals.active && bink_globals.enabled &&
+           (bink_globals.control_flags & _bink_playback_flag_from_tag) == 0;
 }
 
 extern "C" void bink_playback_render_first_frame(void)
@@ -576,24 +591,33 @@ void *bink_alloc(unsigned int size)
     return result;
 }
 
+enum e_bink_movie
+{
+    _bink_movie_attract_1 = 0,
+    _bink_movie_attract_2 = 1,
+    _bink_movie_attract_3 = 2,
+    _bink_movie_intro = 3,
+    _bink_movie_credits = 4,
+};
+
 extern "C" bool bink_playback_get_movie_path(int movie, c_static_string<256> *name)
 {
     const char *movie_name;
     switch (movie)
     {
-    case 3:
+    case _bink_movie_intro:
         movie_name = "intro";
         break;
-    case 4:
+    case _bink_movie_credits:
         movie_name = "credits";
         break;
-    case 0:
+    case _bink_movie_attract_1:
         movie_name = "attract_1";
         break;
-    case 1:
+    case _bink_movie_attract_2:
         movie_name = "attract_2";
         break;
-    case 2:
+    case _bink_movie_attract_3:
         movie_name = "attract_3";
         break;
     default:
@@ -723,7 +747,7 @@ extern "C" void bink_playback_start_movie(unsigned int flags)
 {
     if (!bink_globals.active || !bink_globals.runtime.bink)
         return;
-    if ((flags & 0x100) != 0)
+    if ((flags & _bink_playback_flag_full_screen) != 0)
         bink_globals.ready = false;
     else
     {
@@ -733,7 +757,7 @@ extern "C" void bink_playback_start_movie(unsigned int flags)
         bink_globals.ready = ready;
     }
     bink_globals.control_flags = flags;
-    if ((flags & 4) != 0)
+    if ((flags & _bink_playback_flag_log_memory) != 0)
     {
         bink_get_memory_available("begin event_manager", false);
         bink_get_memory_available("end event_manager", false);
@@ -744,18 +768,19 @@ extern "C" void bink_playback_start_movie(unsigned int flags)
     unsigned long stored_flags = bink_globals.control_flags;
     bink_globals.runtime.playback_rate = 1.0f;
     bink_globals.enabled = true;
-    if ((stored_flags & 0x200) != 0)
+    if ((stored_flags & _bink_playback_flag_game_time_sync) != 0)
         bink_globals.start_tick = game_time_globals->time;
     else
         bink_globals.start_tick = GetTickCount();
     XMPOverrideBackgroundMusic();
-    if ((flags & 0x400) != 0)
+    if ((flags & _bink_playback_flag_disable_screensaver) != 0)
         XEnableScreenSaver(0);
     cache_files_windows_get_active_copy_progress(0);
 }
 extern "C" void bink_playback_play_movie(const char *path, long index, unsigned long flags)
 {
-    if (((flags & 0x4000) == 0 || bink_globals.recording_enabled) && predict_bink_movie_fullpath(path, index, flags))
+    if (((flags & _bink_playback_flag_recording_only) == 0 || bink_globals.recording_enabled) &&
+        predict_bink_movie_fullpath(path, index, flags))
     {
         bink_prediction_update();
         bink_globals.runtime.playback_requested = 1;
@@ -1025,7 +1050,7 @@ bool prepare_bink_movie_for_playback_async(s_bink_runtime *runtime, const s_bink
             flags = 0x106400;
         globals->movie_tag_index = -1;
         globals->movie_data = 0;
-        if ((long)(message->flags & 0x1000) != 0)
+        if ((long)(message->flags & _bink_playback_flag_from_tag) != 0)
         {
             long index = message->index;
             if (index != -1)
@@ -1080,7 +1105,7 @@ bool prepare_bink_movie_for_playback_async(s_bink_runtime *runtime, const s_bink
                                                  state->video.buffers.y_height);
                     XGOffsetResourceAddress(&textures->alpha, state->video.buffers.frames[i].alpha.Buffer);
                 }
-                else if ((long)(message->flags & 0x100) != 0)
+                else if ((long)(message->flags & _bink_playback_flag_full_screen) != 0)
                 {
                     bink_playback_texture_header(&textures->alpha, 16, 16);
                     XGOffsetResourceAddress(&textures->alpha, state->video.buffers.frames[i].alpha.Buffer);
@@ -1097,7 +1122,7 @@ bool prepare_bink_movie_for_playback_async(s_bink_runtime *runtime, const s_bink
             {
                 s_bink_frame_planes *planes = &state->video.buffers.frames[i];
                 s_bink_prepare_texture_set *textures = &state->video.texture_sets[i];
-                bool force_allocate = (message->flags & 0x100) != 0;
+                bool force_allocate = (message->flags & _bink_playback_flag_full_screen) != 0;
                 s_allocation_description descriptions[4];
                 bink_playback_initialize_plane_description(&descriptions[0], &textures->y, &planes->y, force_allocate);
                 bink_playback_initialize_plane_description(&descriptions[1], &textures->cr, &planes->cr,
@@ -1122,7 +1147,7 @@ bool prepare_bink_movie_for_playback_async(s_bink_runtime *runtime, const s_bink
                     {
                         XGOffsetResourceAddress(&textures->alpha, state->video.buffers.frames[i].alpha.Buffer);
                     }
-                    else if ((long)(message->flags & 0x100) != 0)
+                    else if ((long)(message->flags & _bink_playback_flag_full_screen) != 0)
                     {
                         XGOffsetResourceAddress(&textures->alpha, state->video.buffers.frames[i].alpha.Buffer);
                         XGTEXTURE_DESC description;
@@ -1264,12 +1289,14 @@ void bink_try_to_decompress_frame(s_bink_runtime *runtime)
         if (video->texture_memory[next] && video->texture_sets[next].fence_pending)
             D3DDevice_BlockOnFence(video->texture_sets[next].fence);
         bool decompressed = false;
-        if ((globals->control_flags & 0x200) && frame->next_frame >= runtime->bink->current_frame + 1)
+        if ((globals->control_flags & _bink_playback_flag_game_time_sync) &&
+            frame->next_frame >= runtime->bink->current_frame + 1)
         {
             bink_thread_work_function(runtime->bink, frame->next_frame - 1, 0);
             decompressed = true;
         }
-        else if (!(globals->control_flags & 0x200) || frame->next_frame >= runtime->bink->current_frame)
+        else if (!(globals->control_flags & _bink_playback_flag_game_time_sync) ||
+                 frame->next_frame >= runtime->bink->current_frame)
         {
             BinkDoFrame(runtime->bink);
             if ((globals->control_flags & 1) ||
@@ -1286,7 +1313,7 @@ void bink_try_to_decompress_frame(s_bink_runtime *runtime)
                 __dcbst(0, data);
                 data += 128;
             }
-            if (!(globals->control_flags & 0x100))
+            if (!(globals->control_flags & _bink_playback_flag_full_screen))
             {
                 int *prediction = g_bink_prediction_frames;
                 prediction[0] = frame->video.buffers.current_frame;
@@ -1309,7 +1336,7 @@ static __forceinline long bink_playback_vertex_index(c_enum<e_bink_playback_vert
 extern "C" void bink_playback_render_rect(const rectangle2d *rect)
 {
     long frame;
-    if (bink_globals.control_flags & 0x100)
+    if (bink_globals.control_flags & _bink_playback_flag_full_screen)
         frame = bink_globals.runtime.video.buffers.current_frame;
     else
         frame = *g_bink_prediction_frames;
@@ -1395,7 +1422,8 @@ extern "C" void bink_playback_render_rect(const rectangle2d *rect)
             count--;
         } while (count >= 0);
         c_rasterizer::draw_textured_screen_quad(vertices, false);
-        if ((bink_globals.control_flags & 0x100) == 0 && (bink_globals.control_flags & 0x400) == 0)
+        if ((bink_globals.control_flags & _bink_playback_flag_full_screen) == 0 &&
+            (bink_globals.control_flags & _bink_playback_flag_disable_screensaver) == 0)
         {
             real_argb_color color;
             color.red = 0.0f;
@@ -1424,7 +1452,7 @@ extern "C" void bink_playback_render_centered_frame(void)
 {
     unsigned long control_flags = bink_globals.control_flags;
     bool skip = false;
-    if (TEST_BIT(control_flags, 9) && bink_globals.runtime.frames_decoded != 0)
+    if ((control_flags & _bink_playback_flag_game_time_sync) != 0 && bink_globals.runtime.frames_decoded != 0)
         skip = true;
     if (skip)
         return;
@@ -1432,13 +1460,13 @@ extern "C" void bink_playback_render_centered_frame(void)
     short display_height = (short)c_rasterizer::render_globals.height;
     float scaled_width;
     float scaled_height;
-    if (TEST_BIT(control_flags, 4))
+    if ((control_flags & _bink_playback_flag_fill_screen) != 0)
     {
         float movie_aspect = (float)bink_globals.runtime.movie_width / (float)bink_globals.runtime.movie_height;
         float video_aspect = rasterizer_main_get_video_aspect_ratio();
         scaled_width = (float)display_width;
         scaled_height = (float)display_height;
-        // PC (port/GAME-CHANGES.md, "Custom resolutions"): a filling movie covers the display, cropping what does not
+        // PC: a filling movie covers the display, cropping what does not
         // fit, for the 360's 16:9 and 4:3 displays. On a wider one (21:9) that would crop a 16:9 movie's top and bottom
         // by a quarter (the boot movie's legal text): it covers the centred 16:9 frame instead, as the menus and the HUD
         // lie in it, pillarboxed.
@@ -1524,7 +1552,7 @@ extern "C" void bink_playback_update_frame(long unused)
     if (!bink_globals.active || !bink_playback_update_active() || runtime->frame_index != 0)
         return;
     bool available = false;
-    if (!TEST_BIT(bink_globals.control_flags, 12))
+    if ((bink_globals.control_flags & _bink_playback_flag_from_tag) == 0)
         available = true;
     else if (globals->movie_tag_index != -1)
     {
@@ -1581,7 +1609,7 @@ extern "C" void bink_playback_update_frame(long unused)
     if (available)
     {
         s_bink_runtime *prepare = &globals->runtime;
-        if (TEST_BIT(bink_globals.control_flags, 9))
+        if ((bink_globals.control_flags & _bink_playback_flag_game_time_sync) != 0)
             prepare->next_frame = game_time_globals->time - (long)bink_globals.start_tick + 1;
         else
             prepare->next_frame = (long)prepare->next_frame + 1;
@@ -1601,24 +1629,25 @@ extern "C" void bink_playback_update_frame(long unused)
                 runtime->frame_index = 1;
         }
         bool skip = false;
-        if (TEST_BIT(bink_globals.control_flags, 1) &&
-            (!TEST_BIT(bink_globals.control_flags, 7) || (bink_globals.ready && bink_playback_get_time() > 5.0f)))
+        if ((bink_globals.control_flags & _bink_playback_flag_skippable) != 0 &&
+            ((bink_globals.control_flags & _bink_playback_flag_delay_skip) == 0 ||
+             (bink_globals.ready && bink_playback_get_time() > 5.0f)))
             skip = bink_query_analog_controller_buttons() ||
-                   (online_guide_is_active() && !TEST_BIT(bink_globals.control_flags, 10));
+                   (online_guide_is_active() && (bink_globals.control_flags & _bink_playback_flag_disable_screensaver) == 0);
         if (skip && !runtime->playing)
         {
             runtime->playing = true;
             runtime->fade_start_time = bink_playback_get_time();
-            if (TEST_BIT(bink_globals.control_flags, 13))
+            if ((bink_globals.control_flags & _bink_playback_flag_launch_main_menu_on_skip) != 0)
                 main_menu_launch();
         }
         else if ((!runtime->bink || runtime->bink->current_frame == runtime->bink->frame_count) &&
-                 !TEST_BIT(bink_globals.control_flags, 0))
+                 (bink_globals.control_flags & _bink_playback_flag_loop) == 0)
             runtime->frame_index = 1;
         else
             bink_try_to_decompress_frame(runtime);
-        if (TEST_BIT(bink_globals.control_flags, 8) || !bink_globals.active || !bink_playback_update_active() ||
-            runtime->frame_index == 0)
+        if ((bink_globals.control_flags & _bink_playback_flag_full_screen) != 0 || !bink_globals.active ||
+            !bink_playback_update_active() || runtime->frame_index == 0)
             return;
     }
     bink_playback_stop_and_cleanup();
@@ -1640,7 +1669,7 @@ extern "C" void bink_playback_update(void)
         if (index != -1)
         {
             long frame;
-            if (bink_globals.control_flags & 0x100)
+            if (bink_globals.control_flags & _bink_playback_flag_full_screen)
                 frame = bink_globals.runtime.video.buffers.current_frame;
             else
                 frame = *g_bink_prediction_frames;
@@ -1696,7 +1725,8 @@ extern "C" void bink_playback_bind_frame_textures(long index)
                                            c_rasterizer::_sampler_address_clamp, c_rasterizer::_sampler_address_clamp);
     bink_playback_set_sampler_filter_mode(2, c_rasterizer::_sampler_filter_mode_bilinear);
     c_rasterizer::e_alpha_blend_mode alpha_blend_mode = c_rasterizer::_alpha_blend_alpha_blend;
-    if (frame_buffers->frames[index].alpha.Allocate != 0 || TEST_BIT(bink_globals.control_flags, 8))
+    if (frame_buffers->frames[index].alpha.Allocate != 0 ||
+        (bink_globals.control_flags & _bink_playback_flag_full_screen) != 0)
     {
         const long &frame_offset = (long)_rotl(index * (long)sizeof(s_bink_prepare_texture_set), 0);
         D3DTexture *alpha_texture = reinterpret_cast<D3DTexture *>(
@@ -1722,7 +1752,8 @@ extern "C" void bink_playback_bind_frame_textures(long index)
     real_vector4d *constants = g_bink_pixel_shader_constants;
     unsigned long control_flags = bink_globals.control_flags;
     constants[3].w = alpha_multiplier;
-    if (TEST_BIT(control_flags, 8) && !TEST_BIT(control_flags, 10))
+    if ((control_flags & _bink_playback_flag_full_screen) != 0 &&
+        (control_flags & _bink_playback_flag_disable_screensaver) == 0)
         constants[3].w = bink_globals.runtime.playback_rate * alpha_multiplier;
     D3DDevice_SetPixelShaderConstantFN(c_rasterizer::get_device(), 3, constants[0].n, 4, (unsigned __int64)3 << 62);
     c_rasterizer::set_alpha_blend_mode(alpha_blend_mode);

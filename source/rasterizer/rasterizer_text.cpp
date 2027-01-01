@@ -290,7 +290,6 @@ class c_simple_font_cache
 public:
     c_simple_font_cache()
     {
-        // and then three stw; the loop alone or the memset alone drops one of them.
         short *field = &m_character.advance;
         for (long count = 6; count != 0; count--)
             *field++ = 0;
@@ -378,14 +377,14 @@ void rasterizer_text_flush_all_glyphs(void)
 
 void rasterizer_text_dispose(void)
 {
-    int tr11;
+    int handle_valid;
     if (g_rasterizer_text_glyph_cache.initialized)
     {
         rasterizer_text_flush_all_glyphs();
         bitmaps_dispose_resource(g_rasterizer_text_glyph_cache.bitmap);
         g_rasterizer_text_glyph_cache.initialized = false;
-        tr11 = g_rasterizer_text_glyph_cache.handle != 0 && g_rasterizer_text_glyph_cache.handle != -1;
-        if ((unsigned int)(tr11 & 255) != 0)
+        handle_valid = g_rasterizer_text_glyph_cache.handle != 0 && g_rasterizer_text_glyph_cache.handle != -1;
+        if ((unsigned int)(handle_valid & 255) != 0)
             g_rasterizer_text_glyph_cache.handle = -1;
     }
     int remaining = 2;
@@ -396,8 +395,8 @@ void rasterizer_text_dispose(void)
         if (slot->active)
         {
             bitmaps_dispose_resource((bitmap_data *)slot->resource);
-            tr11 = slot->handle != 0 && slot->handle != -1;
-            if ((unsigned int)(tr11 & 255) != 0)
+            handle_valid = slot->handle != 0 && slot->handle != -1;
+            if ((unsigned int)(handle_valid & 255) != 0)
                 slot->handle = -1;
             slot->resource = 0;
             slot->active = false;
@@ -819,17 +818,23 @@ void c_rasterizer_draw_string::add_character_to_glyph_cache(c_font_cache *font_c
 
 bool c_rasterizer_draw_string::render_and_flush_glyph_cache(c_font_cache *font_cache)
 {
+    enum
+    {
+        _drop_shadow_style_none = 0,
+        _drop_shadow_style_drop = 1,
+        _drop_shadow_style_outline = 2,
+    };
     bool success = true;
     if (m_glyph_group_render_data.index_count > 0)
     {
         switch (get_drop_shadow_style())
         {
-        case 0:
+        case _drop_shadow_style_none:
             break;
-        case 1:
+        case _drop_shadow_style_drop:
             success &= render_glyph_drop_shadows(font_cache);
             break;
-        case 2:
+        case _drop_shadow_style_outline:
             success &= render_glyph_outline_shadows(font_cache);
             break;
         default:
@@ -1486,13 +1491,11 @@ bool c_simple_font_draw_string::draw(c_font_cache *font_cache, const utf32 *stri
     return result;
 }
 
-// March c_rasterizer::get_device.
 static __forceinline D3DDevice *simple_font_get_device(void)
 {
     return (D3DDevice *)g_rasterizer_device;
 }
 
-// March simple_font::get_width / get_height: the active font's cell size at the current scale.
 static __forceinline long simple_font_get_width(void)
 {
     return (long)((float)g_simple_font_display->width * g_simple_font_display->scale);
@@ -1503,7 +1506,6 @@ static __forceinline long simple_font_get_height(void)
     return (long)((float)g_simple_font_display->height * g_simple_font_display->scale);
 }
 
-// March simple_font.obj <static@8242b600>: one character quad plus its optional drop shadow.
 static __forceinline long simple_font_add_quad(long x0, long y0, float u0, float texture_top, long x1, long y1,
                                                float u1, float texture_bottom, unsigned long color, long shadow_offset,
                                                rasterizer_vertex_screen *vertices, bool apply_shadow)

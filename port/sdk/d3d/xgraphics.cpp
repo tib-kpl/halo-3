@@ -170,7 +170,15 @@ UINT init_base_texture_header(D3DBaseTexture *tex, GPUDIMENSION dim, UINT width,
         tex->Format.Dimension = dim;
         tex->Format.PackedMips = (total_levels > 1u && !(flags & XGHEADEREX_NONPACKED)) ? 1 : 0;
         if (total_levels > 1u) {
-            UINT resolved_mip = (mip_offset == XGHEADER_CONTIGUOUS_MIP_OFFSET) ? (base_offset + base_size) : mip_offset;
+            // Match xenos_texture_get_layout: if level zero is already in the
+            // packed tail, every level shares its allocation. Advancing past
+            // the base would read the next resource for the smaller levels.
+            UINT resolved_mip = mip_offset;
+            if (mip_offset == XGHEADER_CONTIGUOUS_MIP_OFFSET) {
+                const bool tail_at_base = tex->Format.PackedMips &&
+                    XGGetMipTailBaseLevel(width, height, tex->Format.BorderSize) == 0;
+                resolved_mip = base_offset + (tail_at_base ? 0u : base_size);
+            }
             tex->Format.MipAddress = resolved_mip >> 12;
         }
     }
@@ -666,7 +674,8 @@ VOID WINAPI XGOffsetResourceAddress(IDirect3DResource9 *pResource, VOID *pBaseAd
     case D3DCOMMON_TYPE_TEXTURE: {
         D3DBaseTexture *tex = (D3DBaseTexture *)pResource;
         tex->Format.BaseAddress += (base >> 12);
-        if (tex->Format.MipAddress != 0)
+        // Zero is a valid relative mip address when the tail starts at the base.
+        if (tex->Format.MaxMipLevel != 0)
             tex->Format.MipAddress += (base >> 12);
         port_vk_texture_header_changed();
         break;

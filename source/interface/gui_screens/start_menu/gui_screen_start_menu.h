@@ -1,12 +1,9 @@
 #ifndef INTERFACE_GUI_SCREENS_START_MENU_GUI_SCREEN_START_MENU_H
 #define INTERFACE_GUI_SCREENS_START_MENU_GUI_SCREEN_START_MENU_H
 
-// The start menu screen (Bungie's interface\gui_screens\start_menu\gui_screen_start_menu.cpp; the March 2007 debug
-// build).
-// load_pane takes the outgoing pane's translation and rotation, and
-// load_start_menu_internal takes a trailing bool. The constructor, reconstruct
-// and the pane load at
-// 0x498880, which hands the four leading fields to every pane (c_start_menu_pane_screen_widget::setup).
+// Start menu screen widget. load_pane takes the outgoing pane's translation and rotation,
+// load_start_menu_internal takes a trailing bool, and the pane loader forwards the four
+// leading fields to every pane via c_start_menu_pane_screen_widget::setup.
 
 #include "interface/c_gui_screen_widget.h"
 #include "interface/gui_render_data_size_types.h"
@@ -97,9 +94,9 @@ private:
 public:
     // Units read some of these directly; Bungie's access for data members is not attested.
     s_player_identifier m_owner_player_identifier; // pane setup()'s first argument
-    s_player_identifier m_target_player_identifier; // March: set_target_player_id
-    unsigned __int64 m_target_xuid; // March: set_target_player_xuid
-    s_service_record_identity m_service_record_identity; // March: set_service_record_identity
+    s_player_identifier m_target_player_identifier;
+    unsigned __int64 m_target_xuid;
+    s_service_record_identity m_service_record_identity;
     float m_saved_film_playback_speed; // use: saved by initialize, restored by dispose
     c_static_stack<s_start_menu_breadcrumb, 8> m_breadcrumbs;
     long m_pane; // name of the current pane, -1 for none

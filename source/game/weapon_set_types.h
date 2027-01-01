@@ -2,6 +2,7 @@
 #define GAME_WEAPON_SET_TYPES_H
 
 #include "cseries/cseries_types.h"
+#include "tag_files/string_id_defines.h"
 #include "tag_files/tag_types.h"
 
 enum e_weapon_set
@@ -13,8 +14,8 @@ enum e_weapon_set
 
 enum e_multiplayer_weapon_selection_name
 {
-    _multiplayer_weapon_selection_name_none = 0x10387,
-    _multiplayer_weapon_selection_name_random = 0x40003
+    _multiplayer_weapon_selection_name_none = STRING_ID(gui, unchanged),
+    _multiplayer_weapon_selection_name_random = STRING_ID(properties, random)
 };
 
 struct s_weapon_set

@@ -22,7 +22,6 @@ extern "C" void render_setup_fade_constants(long user_index, float near_distance
 extern "C" bool render_is_load_recently_complete(void);
 extern "C" bool render_is_loading_complete(void);
 
-// March: every member static (render.obj owns the data; only what cleaned units use is declared).
 class c_render_globals
 {
 public:
@@ -45,7 +44,7 @@ private:
     static bool m_depth_fade_active;
 };
 
-// Data defined in tu/graphicslibxbox/render.cpp that other units use.
+// Data defined in source/render/render.cpp that other units use.
 
 class c_restricted_section;
 

@@ -5,6 +5,12 @@
 #include "xenos_spirv_abi.h"
 
 #include "../data/data_crt.h"
+#if defined(__linux__) || defined(__APPLE__)
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 // halo3_gpu uses the host compiler flags, without the game and SDK defines.
 #if defined(__linux__) && defined(__x86_64__) && !defined(__ILP32__) && !defined(HALO3_64BIT)
@@ -56,6 +62,7 @@ struct s_shader_pack {
     uint8_t *data;
     char *path;
     size_t size;
+    bool is_mmap;
     const s_shader_pack_file_header *header;
     const s_shader_pack_file_module *modules;
     const s_shader_pack_file_shader *shaders;
@@ -435,8 +442,43 @@ uint32_t lower_bound(const s_shader_pack *pack, uint32_t kind, const char *name)
     return lo;
 }
 
-uint8_t *read_file(const char *path, size_t *out_size)
+void release_pack_data(uint8_t *data, size_t size, bool is_mmap)
 {
+    if (!data)
+        return;
+#if defined(__linux__) || defined(__APPLE__)
+    if (is_mmap) {
+        munmap(data, size);
+        return;
+    }
+#else
+    (void)size;
+    (void)is_mmap;
+#endif
+    free(data);
+}
+
+uint8_t *read_file(const char *path, size_t *out_size, bool *out_mmap)
+{
+    *out_mmap = false;
+#if defined(__linux__) || defined(__APPLE__)
+    int fd = open(path, O_RDONLY);
+    if (fd >= 0) {
+        struct stat st;
+        if (fstat(fd, &st) == 0 && st.st_size > 0) {
+            void *mapped = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+            close(fd);
+            if (mapped != MAP_FAILED) {
+                *out_size = (size_t)st.st_size;
+                *out_mmap = true;
+                return (uint8_t *)mapped;
+            }
+        } else {
+            close(fd);
+            return NULL;
+        }
+    }
+#endif
     FILE *file = fopen(path, "rb");
     if (!file)
         return NULL;
@@ -470,18 +512,19 @@ void PORT_MS_ABI zlib_free(voidpf, voidpf address)
 bool build_microcode_index(s_shader_pack *pack);
 bool build_xenos_index(s_shader_pack *pack);
 
-s_shader_pack *open_owned(uint8_t *data, size_t size)
+s_shader_pack *open_owned(uint8_t *data, size_t size, bool is_mmap)
 {
     s_shader_pack *pack = (s_shader_pack *)calloc(1, sizeof(s_shader_pack));
     if (!pack) {
-        free(data);
+        release_pack_data(data, size, is_mmap);
         fail("shader pack: out of memory");
         return NULL;
     }
     pack->data = data;
     pack->size = size;
+    pack->is_mmap = is_mmap;
     if (!validate(pack)) {
-        free(data);
+        release_pack_data(data, size, is_mmap);
         free(pack);
         return NULL;
     }
@@ -490,7 +533,7 @@ s_shader_pack *open_owned(uint8_t *data, size_t size)
         free(pack->microcode_slots);
         free(pack->xenos_slots);
         free(pack->module_code);
-        free(data);
+        release_pack_data(data, size, is_mmap);
         free(pack);
         fail("shader pack: out of memory");
         return NULL;
@@ -645,9 +688,10 @@ s_shader_pack *shader_pack_open(const char *path)
     }
     for (int i = 0; i < 4 && candidates[i]; ++i) {
         size_t size = 0;
-        uint8_t *data = read_file(candidates[i], &size);
+        bool is_mmap = false;
+        uint8_t *data = read_file(candidates[i], &size, &is_mmap);
         if (data) {
-            s_shader_pack *pack = open_owned(data, size);
+            s_shader_pack *pack = open_owned(data, size, is_mmap);
             if (!pack)
                 return NULL;
             const size_t path_size = strlen(candidates[i]) + 1;
@@ -662,11 +706,8 @@ s_shader_pack *shader_pack_open(const char *path)
         }
     }
     fail("shader pack: file not found (HALO3_SHADER_PACK, "
-#ifdef HALO3_64BIT
-         "play/halo3_shaders_xenos.pack, "
-#endif
-         "shaders/halo3_shaders.pack, tmp/shaders-work/halo3_shaders_all.pack, "
-         "tmp/shaders-work/halo3_shaders.pack)");
+         "halo3_shaders_xenos.pack, halo3_shaders_performance.pack, "
+         "shaders/halo3_shaders.pack)");
     return NULL;
 }
 
@@ -678,7 +719,7 @@ s_shader_pack *shader_pack_open_memory(const void *data, size_t size)
         return NULL;
     }
     memcpy(copy, data, size);
-    return open_owned(copy, size);
+    return open_owned(copy, size, false);
 }
 
 void shader_pack_close(s_shader_pack *pack)
@@ -691,7 +732,7 @@ void shader_pack_close(s_shader_pack *pack)
     free(pack->microcode_slots);
     free(pack->xenos_slots);
     free(pack->path);
-    free(pack->data);
+    release_pack_data(pack->data, pack->size, pack->is_mmap);
     free(pack);
 }
 
@@ -749,6 +790,16 @@ const uint32_t *shader_pack_module_code(s_shader_pack *pack, uint32_t module_ind
     if (out_size_bytes)
         *out_size_bytes = m.spirv_size;
     return pack->module_code[module_index];
+}
+
+void shader_pack_release_module_code(s_shader_pack *pack, uint32_t module_index)
+{
+    if (!pack || module_index >= pack->header->module_count)
+        return;
+    if (pack->module_code[module_index]) {
+        free(pack->module_code[module_index]);
+        pack->module_code[module_index] = NULL;
+    }
 }
 
 uint32_t shader_pack_find(const s_shader_pack *pack, uint32_t kind, const char *name, uint32_t entry_point,

@@ -89,19 +89,19 @@ bool user_interface_matchmaking_get_category_name(long category_identifier, unsi
     long string_identifier = -1;
     switch (category_identifier)
     {
-    case 0:
+    case _hopper_category_id_ranked:
         string_identifier = STRING_ID(gui, hopper_category_ranked);
         break;
-    case 1:
+    case _hopper_category_id_social:
         string_identifier = STRING_ID(gui, hopper_category_social);
         break;
-    case 2:
+    case _hopper_category_id_beta:
         string_identifier = STRING_ID(gui, hopper_category_beta);
         break;
-    case 3:
+    case _hopper_category_id_newbie:
         string_identifier = STRING_ID(gui, hopper_category_newbie);
         break;
-    case 4:
+    case _hopper_category_id_community:
         string_identifier = STRING_ID(gui, hopper_category_community);
         break;
     }
@@ -146,19 +146,19 @@ bool user_interface_matchmaking_get_category_description(long category_identifie
     long string_identifier = -1;
     switch (category_identifier)
     {
-    case 0:
+    case _hopper_category_id_ranked:
         string_identifier = STRING_ID(gui, hopper_category_ranked_description);
         break;
-    case 1:
+    case _hopper_category_id_social:
         string_identifier = STRING_ID(gui, hopper_category_social_description);
         break;
-    case 2:
+    case _hopper_category_id_beta:
         string_identifier = STRING_ID(gui, hopper_category_beta_description);
         break;
-    case 3:
+    case _hopper_category_id_newbie:
         string_identifier = STRING_ID(gui, hopper_category_newbie_description);
         break;
-    case 4:
+    case _hopper_category_id_community:
         string_identifier = STRING_ID(gui, hopper_category_community_description);
         break;
     }
@@ -206,20 +206,20 @@ int user_interface_matchmaking_get_category_value(long category)
     int result = -1;
     switch (category)
     {
-    case 0:
-        result = 0;
+    case _hopper_category_id_ranked:
+        result = _hopper_category_id_ranked;
         break;
-    case 1:
-        result = 1;
+    case _hopper_category_id_social:
+        result = _hopper_category_id_social;
         break;
-    case 2:
-        result = 2;
+    case _hopper_category_id_beta:
+        result = _hopper_category_id_beta;
         break;
-    case 3:
-        result = 3;
+    case _hopper_category_id_newbie:
+        result = _hopper_category_id_newbie;
         break;
-    case 4:
-        result = 4;
+    case _hopper_category_id_community:
+        result = _hopper_category_id_community;
         break;
     default:
     {

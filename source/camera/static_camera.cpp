@@ -27,7 +27,7 @@ void c_static_camera::update(long user_index, float elapsed_time, s_observer_com
     command->forward = m_forward;
     command->up = m_up;
     command->field_of_view = m_field_of_view;
-    command->flags = 1;
+    command->flags = 1 << _observer_command_valid_bit;
 }
 
 long c_authored_camera::get_target() const

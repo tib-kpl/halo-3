@@ -6,8 +6,7 @@
 
 struct player_datum;
 
-// March players.obj: begin 829a8670 delegates to the data iterator at +0;
-// next 829a86b0 skips datums without a unit. No header path is attested.
+// Iterates over player datums that currently have a valid unit.
 class c_player_with_unit_iterator
 {
 public:

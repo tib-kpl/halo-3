@@ -373,18 +373,25 @@ void c_gui_roster_data::update_matchmaking_slots(void)
     kind = progress.type;
     a = 0;
     b = 0;
+    enum
+    {
+        _matchmaking_progress_none = 0,
+        _matchmaking_progress_searching = 1,
+        _matchmaking_progress_gathering = 2,
+        _matchmaking_progress_merging = 3,
+    };
     switch (kind)
     {
-    case 0:
+    case _matchmaking_progress_none:
         a = m_wanted_player_slot_count;
         b = m_party_player_slot_count;
         break;
-    case 1:
-    case 2:
+    case _matchmaking_progress_searching:
+    case _matchmaking_progress_gathering:
         a = progress.search_criteria.want_player_count - hi;
         b = hi - lo;
         break;
-    case 3:
+    case _matchmaking_progress_merging:
         a = 0;
         b = hi - lo;
         break;
@@ -659,8 +666,7 @@ extern "C"
     }
 }
 
-// --- voice interface globals, declared exactly as the accepted unit
-// tu/networkinglibxbox/voice_xenon.cpp declares them (same mangled symbol).
+// Voice interface globals (matching source/networking/online/voice_xenon.cpp).
 
 static __forceinline long gui_roster_data_voice_get_session(void)
 {

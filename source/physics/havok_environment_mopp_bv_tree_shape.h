@@ -6,7 +6,6 @@
 class c_environment_mopp_bv_tree_shape : public phys_bvh_tree_shape
 {
 public:
-    // March 0x82bbc7e0: the shape holds a reference on its environment surface.
     __forceinline c_environment_mopp_bv_tree_shape(const c_environment_surface_shape *environment_surface_shape,
                                                    const phys_bvh_bytecode *code) :
         phys_bvh_tree_shape(environment_surface_shape, code)
@@ -22,7 +21,6 @@ public:
                            phys_array<unsigned int> &keys) const;
     virtual void query_aabb(const phys_aabb &aabb, phys_array<unsigned int> &keys) const;
 
-    // March 0x82bbd420: the derived environment surface pointer is at offset 28.
     __forceinline const c_environment_surface_shape *get_environment_surface_shape() const
     {
         return m_environment_surface_shape;

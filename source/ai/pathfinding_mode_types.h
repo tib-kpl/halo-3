@@ -3,7 +3,9 @@
 
 enum e_pathfinding_mode
 {
-    _pathfinding_mode_none = -1
+    _pathfinding_mode_none = -1,
+    _pathfinding_mode_ground = 0,
+    _pathfinding_mode_flying = 1
 };
 
 #endif // AI_PATHFINDING_MODE_TYPES_H

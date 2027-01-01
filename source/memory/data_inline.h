@@ -1,13 +1,15 @@
 #ifndef MEMORY_DATA_INLINE_H
 #define MEMORY_DATA_INLINE_H
 
+#include "memory/byte_swapping_types.h"
+
 static __forceinline bool flag_test(unsigned short flags, int bit)
 {
     return (flags >> bit) & 1;
 }
 
 // Shifted access for full-width engine flag words.
-static __forceinline bool flag_test(unsigned long flags, long bit)
+static __forceinline bool flag_test(unsigned long flags, int bit)
 {
     return (flags >> bit) & 1;
 }
@@ -16,7 +18,7 @@ static __forceinline void byte_swap_memory(void *memory, long count, long code)
 {
     switch (code)
     {
-    case -2:
+    case _byte_swap_2byte:
     {
         short *p = (short *)memory;
         while (count-- > 0)
@@ -26,7 +28,7 @@ static __forceinline void byte_swap_memory(void *memory, long count, long code)
         }
         break;
     }
-    case -4:
+    case _byte_swap_4byte:
     {
         unsigned long *p = (unsigned long *)memory;
         while (count-- > 0)
@@ -36,7 +38,7 @@ static __forceinline void byte_swap_memory(void *memory, long count, long code)
         }
         break;
     }
-    case -8:
+    case _byte_swap_8byte:
     {
         unsigned __int64 *p = (unsigned __int64 *)memory;
         while (count-- > 0)

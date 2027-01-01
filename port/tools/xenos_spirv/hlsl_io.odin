@@ -302,8 +302,8 @@ hl_sample :: proc(h: ^H, f: ^Texture_Fetch, kind: u32, coord: string) -> string 
 		return hl_tmp(h, "float4", fmt.tprintf("%s.Sample(%s, %s)", iv, sv, coord))
 	}
 	if frag && kind == TEX_CUBE {
-		// Halo 3 PC MCC (environment_mapping.fx): bias explicit-LOD cubemap fetches by screen-space
-		// derivative of the normalized direction to eliminate 1px bevel/silhouette rim aliasing.
+		// Bias explicit-LOD cubemap fetches by screen-space derivative of the normalized
+		// direction to eliminate 1px bevel/silhouette rim aliasing.
 		dir := hl_tmp(h, "float3", fmt.tprintf("normalize(%s)", coord))
 		gx := hl_tmp(h, "float", fmt.tprintf("length(ddx(%s))", dir))
 		gy := hl_tmp(h, "float", fmt.tprintf("length(ddy(%s))", dir))

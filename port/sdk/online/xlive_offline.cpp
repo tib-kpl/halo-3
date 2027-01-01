@@ -361,8 +361,10 @@ DWORD XEnumerate(HANDLE hEnum, PVOID pvBuffer, DWORD cbBuffer, PDWORD pcItemsRet
 DWORD XOnlineStartup()
 {
     s_live_trace trace("XOnlineStartup");
-    if (port_live_enabled())
+    if (port_live_enabled()) {
+        guide_register_live_hooks();
         port_live_startup();
+    }
     return ERROR_SUCCESS;
 }
 
@@ -997,6 +999,15 @@ bool profile_settings_parse(s_profile_settings *table, const BYTE *payload, DWOR
     return false;
 }
 
+// Share the XUser store lock and parser with the background reconciler.
+extern "C" PORT_MS_ABI void port_cloud_store_lock(void) { lock_enter(&g_lock); }
+extern "C" PORT_MS_ABI void port_cloud_store_unlock(void) { lock_leave(&g_lock); }
+extern "C" PORT_MS_ABI int port_cloud_settings_valid(const unsigned char *bytes, unsigned int size, unsigned int count)
+{
+    static s_profile_settings scratch;
+    return profile_settings_parse(&scratch, bytes, size, count);
+}
+
 void trace_profile_store(const char *what, const char *name, DWORD count)
 {
     if (!trace_on())
@@ -1070,8 +1081,10 @@ DWORD profile_settings_save(DWORD user_index)
         at += 12 + ((size + 3) & ~3u);
     }
     const DWORD result = store_write(name, k_profile_settings_magic, table->count, at - k_store_header_size);
-    if (result == ERROR_SUCCESS)
+    if (result == ERROR_SUCCESS) {
         trace_profile_store("saved", name, table->count);
+        port_live_cloud_dirty(user_index);
+    }
     return result;
 }
 
@@ -1615,8 +1628,10 @@ DWORD achievements_save(DWORD user_index)
         put32(p + 12, (DWORD)(ticks >> 32));
     }
     const DWORD result = store_write(name, k_achievements_magic, table->count, 16 * table->count);
-    if (result == ERROR_SUCCESS)
+    if (result == ERROR_SUCCESS) {
         trace_achievement_store("saved", name, table->count);
+        port_live_cloud_dirty(user_index);
+    }
     return result;
 }
 

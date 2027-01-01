@@ -6,6 +6,27 @@
 #include "ai/ai_point3d.h"
 #include "ai/sector_ref.h"
 
+enum e_firing_position_flags
+{
+    _firing_position_flag_open_bit = 0,
+    _firing_position_flag_partial_bit = 1,
+    _firing_position_flag_closed_bit = 2,
+    _firing_position_flag_mobile_bit = 3,
+    _firing_position_flag_wall_lean_bit = 4,
+    _firing_position_flag_perch_bit = 5,
+    _firing_position_flag_ground_point_bit = 6,
+    _firing_position_flag_dynamic_cover_point_bit = 7,
+
+    _firing_position_flag_open = 1 << _firing_position_flag_open_bit,
+    _firing_position_flag_partial = 1 << _firing_position_flag_partial_bit,
+    _firing_position_flag_closed = 1 << _firing_position_flag_closed_bit,
+    _firing_position_flag_mobile = 1 << _firing_position_flag_mobile_bit,
+    _firing_position_flag_wall_lean = 1 << _firing_position_flag_wall_lean_bit,
+    _firing_position_flag_perch = 1 << _firing_position_flag_perch_bit,
+    _firing_position_flag_ground_point = 1 << _firing_position_flag_ground_point_bit,
+    _firing_position_flag_dynamic_cover_point = 1 << _firing_position_flag_dynamic_cover_point_bit
+};
+
 // Firing-position tag entry.
 // reads flags +0x10, the normal +0x1c and point.reference_frame().
 struct firing_position_definition

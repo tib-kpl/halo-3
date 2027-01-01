@@ -1,4 +1,5 @@
 #include "cseries/cseries.h"
+#include "objects/object_type_enums.h"
 #include "math/real_math.h"
 #include "memory/data.h"
 #include "memory/tls_globals.h"
@@ -50,7 +51,7 @@ void stationary_steering_control(long actor_index, long object_index, real_vecto
 {
     actor_datum *actor = datum_get<actor_datum>(tls_actor_data(), actor_index);
     real_vector3d direction;
-    if (actor->flags & 2)
+    if (actor->flags & _actor_flag_steering_to_look)
     {
         direction = actor->steering_vector;
         direction.k = 0.0f;
@@ -75,12 +76,12 @@ e_movement_result actor_move_calculate_nondirectional_ground_movement(long actor
     vehicle_datum *object = (vehicle_datum *)object_get(object_index);
     character_vehicle_properties *props =
         character_vehicle_properties_get(actor_index, object->object.definition_index);
-    long flags = actor->flags & ~0x200;
+    long flags = actor->flags & ~_actor_flag_allow_facing_override;
     real_vector3d desired;
-    bool desired_flag12 = false;
+    bool vehicle_airborne = false;
     actor_path *path = &actor->path;
-    bool desired_flag14 = false;
-    bool desired_flag13 = true;
+    bool next_step_valid = false;
+    bool last_step = true;
     e_movement_result result = _movement_result_none;
     actor->flags = flags;
     if (movement_mode == 0)
@@ -89,9 +90,9 @@ e_movement_result actor_move_calculate_nondirectional_ground_movement(long actor
         actor->ground_steering.previous_steering = actor->ground_steering.steering;
         actor->ground_steering.previous_throttle = old_speed;
     }
-    if (object->object.object_type == 1 && object->vehicle.airborne_ticks != 0)
+    if (object->object.object_type == _object_type_vehicle && object->vehicle.airborne_ticks != 0)
     {
-        desired_flag12 = true;
+        vehicle_airborne = true;
         actor->flags = flags & ~1;
     }
     real_point3d origin;
@@ -106,7 +107,7 @@ e_movement_result actor_move_calculate_nondirectional_ground_movement(long actor
     input_dir.k = 0.0f;
     float input_length = normalize3d(&input_dir);
     if (input_length == 0.0f)
-        actor->flags = actor->flags & ~1;
+        actor->flags = actor->flags & ~_actor_flag_moving;
     real_vector3d perp;
     perp.i = -facing_vec.j;
     perp.j = facing_vec.i;
@@ -132,7 +133,7 @@ e_movement_result actor_move_calculate_nondirectional_ground_movement(long actor
             real_point3d future_point;
             point_from_line3d(&origin, &object->object.linear_velocity, props->velocity_lookahead, &future_point);
             if (actor_moving_has_vehicle_reached_step(actor_index, object_index, &future_point, input_length, false,
-                                                      &desired_flag13, &desired_flag14, &test_dir))
+                                                      &last_step, &next_step_valid, &test_dir))
             {
                 actor->ground_steering.throttle = 0.0f;
                 stationary_steering_control(actor_index, object_index, &facing_vec, &desired);
@@ -145,11 +146,11 @@ e_movement_result actor_move_calculate_nondirectional_ground_movement(long actor
                     real_vector3d move_output;
                     real_point3d jump_point;
                 };
-                if (desired_flag14)
+                if (next_step_valid)
                 {
                     test_dir.k = 0.0f;
                     if (normalize3d(&test_dir) == 0.0f)
-                        desired_flag14 = false;
+                        next_step_valid = false;
                 }
                 float direct_threshold = props->side_slip_distance;
                 unsigned char allow_direct = (unsigned char)(((unsigned long)actor_flags >> 1) & 1);
@@ -176,7 +177,7 @@ e_movement_result actor_move_calculate_nondirectional_ground_movement(long actor
                     {
                         desired = actor->steering_vector;
                     }
-                    else if (actor->destination_orders.test(_destination_flag_1))
+                    else if (actor->destination_orders.test(_destination_flag_destination_facing))
                     {
                         desired = actor->destination_orders.m_destination_facing;
                     }
@@ -214,8 +215,8 @@ e_movement_result actor_move_calculate_nondirectional_ground_movement(long actor
                 obstacles obs;
                 obs.obstacle_count = 0;
                 obs.disc_count = 0;
-                obs.flag1_count = 0;
-                obs.flag8_count = 0;
+                obs.ignorable_disc_count = 0;
+                obs.destroyable_disc_count = 0;
                 obs.unused = 0;
                 obstacles *obs_ptr = &obs;
                 if (actor->ignore_obstacles)
@@ -251,10 +252,10 @@ e_movement_result actor_move_calculate_nondirectional_ground_movement(long actor
                     }
                 }
                 float turn_offset = 0.0f;
-                if (desired_flag14 && direct == 1)
+                if (next_step_valid && direct == 1)
                 {
                     turn_offset = actor_moving_vehicle_round_turn(
-                        actor_index, object_index, desired_flag13 == false, &origin.xy,
+                        actor_index, object_index, last_step == false, &origin.xy,
                         &path->points[path->point_index].point.point.xy, &test_dir.xy, obs_ptr);
                 }
                 steering_control(actor_index, object_index, turn_offset, &facing_vec, &desired, &desired);
@@ -266,7 +267,7 @@ e_movement_result actor_move_calculate_nondirectional_ground_movement(long actor
                 {
                     movement = *global_forward3d;
                 }
-                real_vector2d *test_arg = desired_flag14 ? &test_dir.xy : NULL;
+                real_vector2d *test_arg = next_step_valid ? &test_dir.xy : NULL;
                 float desired_speed = actor_moving_vehicle_desired_speed(actor_index, object_index, &origin.xy,
                                                                          &input_dir.xy, &desired.xy, &facing_vec.xy,
                                                                          test_arg, input_length, direct == 0);
@@ -318,9 +319,9 @@ e_movement_result actor_move_calculate_nondirectional_ground_movement(long actor
     }
     *output_desired = desired;
     *output_move = movement;
-    if ((actor->flags & 1) == 0)
+    if ((actor->flags & _actor_flag_moving) == 0)
         actor_unit_control_boost(actor_index, false);
-    if (desired_flag12)
+    if (vehicle_airborne)
     {
         actor_datum *flag_actor = datum_get<actor_datum>(tls_actor_data(), actor_index);
         flag_actor->control_flags = flag_actor->control_flags | 2;

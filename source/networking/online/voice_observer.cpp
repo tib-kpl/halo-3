@@ -1,4 +1,5 @@
 #include "game/game_engine_waypoint_constants.h"
+#include "objects/object_types.h"
 #include <xtl.h>
 #include "memory/data_types.h"
 #include "memory/tls_globals.h"
@@ -200,7 +201,7 @@ void c_voice_observer::update_local_player_proximity_masks()
 {
     __assume(this == &g_voice_observer);
     m_player_proximity_mask.set_all(0);
-    if (game_in_progress() && tls_game_globals()->options.game_mode == 2)
+    if (game_in_progress() && tls_game_globals()->options.game_mode == _game_mode_multiplayer)
     {
         for (long local_player_index = 0; local_player_index < 16; ++local_player_index)
         {
@@ -462,7 +463,7 @@ bool c_voice_observer::player_is_alive_or_wounded(long player_index)
             else if (player->dead_unit_index != -1)
             {
                 const unit_datum *unit =
-                    (const unit_datum *)object_try_and_get_and_verify_type(player->dead_unit_index, 0x1003);
+                    (const unit_datum *)object_try_and_get_and_verify_type(player->dead_unit_index, _object_mask_unit);
                 if (unit && game_ticks_to_seconds((float)(game_time_get() - unit->unit.last_active_time)) <= 1.0f)
                     result = true;
             }
@@ -676,7 +677,7 @@ extern "C" void voice_observer_update_local_player_in_game_masks(c_voice_observe
     if (active_game_globals && active_game_globals->in_progress && !active_game_globals->initializing &&
         active_game_globals->map_active)
         game_underway = 1;
-    if (!game_underway || active_game_globals->options.game_mode != 2)
+    if (!game_underway || active_game_globals->options.game_mode != _game_mode_multiplayer)
         return;
     for (local_index = 0; local_index < 16; ++local_index)
     {
@@ -738,7 +739,7 @@ extern "C" void voice_observer_update_local_player_in_game_masks(c_voice_observe
     if (active_game_globals && active_game_globals->in_progress && !active_game_globals->initializing &&
         active_game_globals->map_active)
         game_underway = 1;
-    if (!game_underway || active_game_globals->options.game_mode != 2)
+    if (!game_underway || active_game_globals->options.game_mode != _game_mode_multiplayer)
         return;
     local_index = 0;
     in_game_mask_slot = ((char *)&g_voice_observer + 132);
@@ -816,7 +817,7 @@ void c_voice_observer::update_local_player_dead_masks()
 {
     __assume(this == &g_voice_observer);
     m_voice_state.set_all(0);
-    if (game_in_progress() && tls_game_globals()->options.game_mode == 1)
+    if (game_in_progress() && tls_game_globals()->options.game_mode == _game_mode_campaign)
     {
         for (long local_player_index = 0; local_player_index < 16; ++local_player_index)
         {
@@ -884,7 +885,7 @@ unsigned long c_voice_observer::get_player_in_game_mask(long player_index)
     unsigned long mask = 0;
     if (m_initialized && voice_observer_lifecycle_in_game())
     {
-        if (game_is_cooperative())
+        if (game_is_playback())
         {
             for (long index = 0; index < 16; ++index)
             {
@@ -894,15 +895,15 @@ unsigned long c_voice_observer::get_player_in_game_mask(long player_index)
         }
         else if (voice_observer_player_is_valid_in_game(player_index) && voice_player_try_and_get_datum(player_index))
         {
-            if (simulation_is_pending_start())
+            if (simulation_starting_up())
             {
                 mask = voice_observer_get_team_chat_mask(this, player_index);
             }
-            else if (tls_game_globals()->options.game_mode == 1)
+            else if (tls_game_globals()->options.game_mode == _game_mode_campaign)
             {
                 mask = get_player_voice_state_mask(player_index);
             }
-            else if (tls_game_globals()->options.game_mode == 2)
+            else if (tls_game_globals()->options.game_mode == _game_mode_multiplayer)
             {
                 bool push_to_talk = voice_observer_is_push_to_talk_active(this, player_index);
                 bool repeater = player_is_voice_repeater(player_index);
@@ -923,7 +924,7 @@ unsigned long c_voice_observer::get_player_in_game_mask(long player_index)
 void c_voice_observer::update_local_player_death_gurgles()
 {
     __assume(this == &g_voice_observer);
-    if (game_in_progress() && tls_game_globals()->options.game_mode == 2)
+    if (game_in_progress() && tls_game_globals()->options.game_mode == _game_mode_multiplayer)
     {
         for (long player_index = 0; player_index < 16; ++player_index)
         {
@@ -952,7 +953,7 @@ void c_voice_observer::update_local_player_push_to_talk_masks()
 {
     __assume(this == &g_voice_observer);
     m_player_push_to_talk_mask.set_all(0);
-    if (game_in_progress() && tls_game_globals()->options.game_mode == 2)
+    if (game_in_progress() && tls_game_globals()->options.game_mode == _game_mode_multiplayer)
     {
         for (long local_player_index = 0; local_player_index < 16; ++local_player_index)
         {
@@ -985,7 +986,7 @@ void c_voice_observer::update_voice_repeater_mask()
 {
     __assume(this == &g_voice_observer);
     m_voice_repeater_mask = 0;
-    if (game_is_cooperative())
+    if (game_is_playback())
     {
         for (long player_index = 0; player_index < 16; ++player_index)
         {
@@ -1067,7 +1068,7 @@ void c_voice_observer::set_local_listeners_to_incoming_remote_player_voice(long 
                                                                            unsigned long voice_flags)
 {
     __assume(this == &g_voice_observer);
-    if (m_initialized && voice_observer_lifecycle_in_game() && !game_is_cooperative())
+    if (m_initialized && voice_observer_lifecycle_in_game() && !game_is_playback())
     {
         unsigned char remote_valid = voice_observer_player_is_valid_in_game(remote_player_index);
         s_remote_player_voice_destination destinations[16] = {0};
@@ -1245,7 +1246,7 @@ void c_voice_observer::update()
             voice_observer_update_local_player_in_game_masks(this);
             update_local_player_push_to_talk_masks();
             update_local_player_dead_masks();
-            if (game_is_cooperative())
+            if (game_is_playback())
                 update_local_players_out_of_game_incoming_voice_status();
         }
         else if (voice_observer_lifecycle_out_of_game())
@@ -1347,16 +1348,16 @@ extern "C" long voice_observer_new_player_sound(long player_index, long sound_in
             long effect_index;
             switch (controller_index)
             {
-            case 0:
+            case _controller0:
                 effect_index = 245;
                 break;
-            case 1:
+            case _controller1:
                 effect_index = 246;
                 break;
-            case 2:
+            case _controller2:
                 effect_index = 247;
                 break;
-            case 3:
+            case _controller3:
                 effect_index = 248;
                 break;
             default:
@@ -1379,7 +1380,7 @@ extern "C" long voice_observer_new_player_sound(long player_index, long sound_in
 extern "C" long voice_observer_new_multiplayer_sound(c_voice_observer *observer, long player_index, long sound_type)
 {
     long result = -1;
-    if (game_in_progress() && tls_game_globals()->options.game_mode == 2)
+    if (game_in_progress() && tls_game_globals()->options.game_mode == _game_mode_multiplayer)
     {
         const s_multiplayer_globals_definition *multiplayer_globals =
             (const s_multiplayer_globals_definition *)tag_get(0, global_game_globals->multiplayer_globals.index);
@@ -1404,7 +1405,7 @@ static __forceinline void voice_observer_game_looping_sound_stop(long looping_so
 static __forceinline long voice_observer_looping_headset_effect(long player_index)
 {
     long result = -1;
-    if (game_in_progress() && tls_game_globals()->options.game_mode == 2)
+    if (game_in_progress() && tls_game_globals()->options.game_mode == _game_mode_multiplayer)
     {
         const s_multiplayer_globals_definition *multiplayer_globals =
             (const s_multiplayer_globals_definition *)tag_get(0, global_game_globals->multiplayer_globals.index);
@@ -1450,7 +1451,7 @@ void c_voice_observer::update_local_player_push_to_talk_timers(long player_index
         bool dead =
             player_ever_alive(player_index) && game_engine_in_round() && !player_is_alive_or_wounded(player_index);
         bool allowed = true;
-        if (!(tls_game_globals()->options.game_mode == 2 && game_engine_sandbox_is_active()))
+        if (!(tls_game_globals()->options.game_mode == _game_mode_multiplayer && game_engine_sandbox_is_active()))
             dpad_down = dpad_down || gamepad->button_frames[2] > 0;
         if (m_player_mute_mask[player_index] == 0 && dead)
             m_player_mute_mask[player_index] = time;

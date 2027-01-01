@@ -37,7 +37,7 @@ extern "C" bool render_objects_sample_lighting(long object_index, bool flag, s_g
 extern "C" void render_objects_refresh_lighting(long cached_index, long object_index, float value);
 extern "C" void render_object_compute_fade(long object_index, float distance, unsigned char *fade);
 
-// Data defined in tu/graphicslibxbox/render_objects_static_lighting.cpp that other units use.
+// Data defined in source/render/render_objects_static_lighting.cpp that other units use.
 
 struct s_render_object_first_person_globals;
 

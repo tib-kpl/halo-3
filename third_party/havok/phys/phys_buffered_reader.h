@@ -1,7 +1,7 @@
 #ifndef INCLUDE_PHYS_BUFFERED_READER_H
 #define INCLUDE_PHYS_BUFFERED_READER_H
 
-// hkBufferedStreamReader, defined in tu/hkbase/hkBufferedStreamReader.cpp.
+// hkBufferedStreamReader, defined in third_party/havok/hkbase/hkBufferedStreamReader.cpp.
 
 #include "phys/phys_reader.h"
 

@@ -148,7 +148,6 @@ struct s_hopper_configuration_table_entry
     __forceinline bool is_ranked() const { return hopper_type == 1 || hopper_type == 3; }
 };
 
-// March multiplayer_game_hopper.obj passes table entries straight to
 // c_hopper_configuration methods, so the table holds configurations, not bare entries.
 class c_hopper_configuration
 {
@@ -156,15 +155,22 @@ public:
     s_hopper_configuration_table_entry m_configuration;
     long get_minimum_player_count() const
     {
+        enum e_hopper_type
+        {
+            _hopper_type_ffa_unranked = 0,
+            _hopper_type_ffa_ranked = 1,
+            _hopper_type_team_unranked = 2,
+            _hopper_type_team_ranked = 3,
+        };
         int result = 0;
         switch (m_configuration.hopper_type)
         {
-        case 0:
-        case 1:
+        case _hopper_type_ffa_unranked:
+        case _hopper_type_ffa_ranked:
             result = m_configuration.team_configuration.team_count;
             break;
-        case 2:
-        case 3:
+        case _hopper_type_team_unranked:
+        case _hopper_type_team_ranked:
             result =
                 m_configuration.team_configuration.minimum_team_size * m_configuration.team_configuration.team_count;
             break;

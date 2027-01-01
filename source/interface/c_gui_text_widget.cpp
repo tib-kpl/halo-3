@@ -245,8 +245,33 @@ real_argb_color *c_gui_text_widget::get_cumulative_color_tint(real_argb_color *c
     return color;
 }
 
+enum e_text_widget_definition_flags
+{
+    _text_widget_flag_left_justified = 0x8,
+    _text_widget_flag_centered = 0x10,
+    _text_widget_flag_render_uppercase = 0x40,
+    _text_widget_flag_use_text = 0x80,
+    _text_widget_flag_use_string_id = 0x100,
+    _text_widget_flag_use_string_list = 0x200,
+    _text_widget_flag_use_integer = 0x400,
+    _text_widget_flag_use_item_label = 0x800,
+    _text_widget_flag_bracketed_when_selected = 0x1000,
+    _text_widget_flag_drop_shadow_outline = 0x8000,
+    _text_widget_flag_drop_shadow_none = 0x10000,
+    _text_widget_flag_do_not_wrap_horizontally = 0x40000,
+    _text_widget_flag_was_selected = 0x100000,
+    _text_widget_flag_overflowed = 0x200000
+};
+
 void c_gui_text_widget::set_text_internal(const wchar_t *text, const s_text_source_data *source_data, bool force)
 {
+    enum e_text_source_type
+    {
+        _text_source_none = -1,
+        _text_source_empty = 0,
+        _text_source_string_id = 1,
+        _text_source_data = 2
+    };
     bool changed = false;
     if (source_data->type != text_source.type)
     {
@@ -256,17 +281,17 @@ void c_gui_text_widget::set_text_internal(const wchar_t *text, const s_text_sour
     {
         switch (source_data->type)
         {
-        case -1:
+        case _text_source_none:
             break;
-        case 0:
+        case _text_source_empty:
             changed = true;
             break;
-        case 1:
+        case _text_source_string_id:
             changed = source_data->source_id != text_source.source_id ||
                       (text != 0 && get_text_internal()->get_string() != 0 &&
                        wcscmp(text, get_text_internal()->get_string()) != 0);
             break;
-        case 2:
+        case _text_source_data:
             changed = source_data->source_id != text_source.source_id ||
                       source_data->string_id != text_source.string_id ||
                       wcscmp(text, get_text_internal()->get_string()) != 0;
@@ -292,9 +317,9 @@ void c_gui_text_widget::set_text_internal(const wchar_t *text, const s_text_sour
             if (get_text_internal()->has_overflowed())
                 overflowed = true;
             if (overflowed)
-                definition.core.flags |= 0x200000;
+                definition.core.flags |= _text_widget_flag_overflowed;
             else
-                definition.core.flags &= ~0x200000;
+                definition.core.flags &= ~_text_widget_flag_overflowed;
             text_source = *source_data;
         }
     }
@@ -345,31 +370,33 @@ void c_gui_text_widget::update(unsigned long current_milliseconds)
     c_gui_list_item_widget *list_item = gui_widget_get_parent_list_item_widget(this);
     c_gui_widget *list = gui_widget_get_parent_list_widget(this);
     long *definition_flags = (long *)get_core_definition();
-    bool left_justified = (*definition_flags & 8) != 0;
-    bool centered = !left_justified && (*definition_flags & 0x10) != 0;
-    bool render_uppercase = (*definition_flags & 0x40) != 0;
-    bool use_text = (*definition_flags & 0x80) != 0;
-    bool use_string_id = (*definition_flags & 0x100) != 0;
-    bool use_string_list = (*definition_flags & 0x200) != 0;
-    bool use_integer = (*definition_flags & 0x400) != 0;
-    bool use_item_label = (*definition_flags & 0x800) != 0;
-    bool selected = (*definition_flags & 0x1000) != 0 && list_item != 0 && list_item->within_focus_chain() &&
-                    list != 0 && list->get_enabled();
+    bool left_justified = (*definition_flags & _text_widget_flag_left_justified) != 0;
+    bool centered = !left_justified && (*definition_flags & _text_widget_flag_centered) != 0;
+    bool render_uppercase = (*definition_flags & _text_widget_flag_render_uppercase) != 0;
+    bool use_text = (*definition_flags & _text_widget_flag_use_text) != 0;
+    bool use_string_id = (*definition_flags & _text_widget_flag_use_string_id) != 0;
+    bool use_string_list = (*definition_flags & _text_widget_flag_use_string_list) != 0;
+    bool use_integer = (*definition_flags & _text_widget_flag_use_integer) != 0;
+    bool use_item_label = (*definition_flags & _text_widget_flag_use_item_label) != 0;
+    bool selected = (*definition_flags & _text_widget_flag_bracketed_when_selected) != 0 && list_item != 0 &&
+                    list_item->within_focus_chain() && list != 0 && list->get_enabled();
     bool found = false;
-    bool was_selected = (*definition_flags & 0x100000) != 0;
-    bool unknown_flag2 = (*definition_flags & 0x40000) == 0;
+    bool was_selected = (*definition_flags & _text_widget_flag_was_selected) != 0;
+    bool wrap_horizontally = (*definition_flags & _text_widget_flag_do_not_wrap_horizontally) == 0;
     long justification = left_justified ? 0 : (centered == 0) + 1;
-    long drop_shadow_style = (*definition_flags & 0x8000) ? 1 : (*definition_flags & 0x10000) ? 0 : 2;
+    long drop_shadow_style = (*definition_flags & _text_widget_flag_drop_shadow_outline) ? 1
+                             : (*definition_flags & _text_widget_flag_drop_shadow_none)  ? 0
+                                                                                         : 2;
     this->get_text_internal()->set_render_uppercase(render_uppercase);
     this->get_text_internal()->set_drop_shadow_style(drop_shadow_style);
     this->get_text_internal()->set_justification(justification);
     this->get_text_internal()->set_font(m_animated_state.font);
-    this->get_text_internal()->set_unknown_flag2(unknown_flag2);
+    this->get_text_internal()->set_wrap_horizontally(wrap_horizontally);
     if (robust_pointer_get_repaired_value(&this->m_parent) == 0)
         return;
     c_gui_widget *parent = robust_pointer_get_repaired_value(&this->m_parent);
-    c_gui_widget *screen = parent->m_type == 4 ? robust_pointer_get_repaired_value(&this->m_parent)
-                                               : (c_gui_widget *)this->get_parent_screen();
+    c_gui_widget *screen = parent->m_type == _gui_button_key_widget ? robust_pointer_get_repaired_value(&this->m_parent)
+                                                                    : (c_gui_widget *)this->get_parent_screen();
     if (screen == 0)
         return;
     c_gui_text_widget::s_text_source_data source_data;
@@ -489,9 +516,9 @@ void c_gui_text_widget::update(unsigned long current_milliseconds)
         this->set_text_internal(decorated.get_string(), &source_data, force);
     }
     if (selected)
-        *definition_flags |= 0x100000;
+        *definition_flags |= _text_widget_flag_was_selected;
     else
-        *definition_flags &= ~0x100000;
+        *definition_flags &= ~_text_widget_flag_was_selected;
 }
 
 bool c_gui_text_widget::get_text_bounds(c_font_cache *font_cache, rectangle2d *rectangle)
@@ -542,29 +569,29 @@ void c_gui_text_widget::assemble_render_data(s_gui_widget_render_data *render_da
         const real_argb_color *selected_color;
         switch (m_type)
         {
-        case 0:
+        case _gui_text_widget:
             selected_color = &global_real_argb_colors[_real_argb_white];
             break;
-        case 1:
+        case _gui_bitmap_widget:
             selected_color = g_gui_text_widget_color_1;
             break;
-        case 2:
+        case _gui_model_widget:
             selected_color = global_real_argb_green;
             break;
-        case 3:
-        case 4:
+        case _gui_group_widget:
+        case _gui_button_key_widget:
             selected_color = global_real_argb_blue;
             break;
-        case 5:
+        case _gui_list_item_widget:
             selected_color = &global_real_argb_colors[_real_argb_cyan];
             break;
-        case 6:
+        case _gui_slider_widget:
             selected_color = g_gui_text_widget_color_6;
             break;
-        case 7:
+        case _gui_list_widget:
             selected_color = global_real_argb_magenta;
             break;
-        case 8:
+        case _gui_screen_widget:
             selected_color = global_real_argb_orange;
             break;
         default:

@@ -7,6 +7,14 @@
 #include "simulation/simulation_priority.h"
 #include "simulation/simulation_entity_types.h"
 
+enum e_simulation_king_update_flag
+{
+    _simulation_king_update_flag_players_in_hill_bit = 6,
+    _simulation_king_update_flag_hill_timer_bit = 7,
+    k_simulation_king_update_flag_count = 8,
+    k_simulation_king_global_update_mask = 0x3f
+};
+
 const char *c_simulation_king_engine_globals_definition::entity_type_name()
 {
     return "king-engine-globals";
@@ -43,11 +51,11 @@ long c_simulation_king_engine_globals_definition::update_minimum_required_bits(c
     unsigned int bits = update_data->update_mask;
     int count = global_update_minimum_required_bits(update_data) + 2;
 
-    if ((bits & 0x40) != 0 && count >= 24)
+    if ((bits & (1u << _simulation_king_update_flag_players_in_hill_bit)) != 0 && count >= 24)
     {
         count = 24;
     }
-    if ((bits & 0x80) != 0 && count >= 24)
+    if ((bits & (1u << _simulation_king_update_flag_hill_timer_bit)) != 0 && count >= 24)
     {
         count = 24;
     }
@@ -85,21 +93,23 @@ bool c_simulation_king_engine_globals_definition::entity_update_encode(
 {
     const s_king_engine_state_data *state = (const s_king_engine_state_data *)state_data;
     bool result = false;
-    unsigned long global_update_mask = update_mask & 63;
+    unsigned long global_update_mask = update_mask & k_simulation_king_global_update_mask;
     long global_maximum_bits = maximum_bits + 2;
     if (global_update_encode(global_update_mask, updated_mask, (const s_game_engine_state_data *)state, packet,
                              global_maximum_bits))
     {
         c_entity_update_encode_helper helper;
-        long first_component_index = 6;
-        long component_count = 8 - first_component_index;
+        long first_component_index = _simulation_king_update_flag_players_in_hill_bit;
+        long component_count = k_simulation_king_update_flag_count - first_component_index;
         unsigned long king_update_mask = update_mask & (((1i64 << component_count) - 1) << first_component_index);
         if (helper.make_room_for_update(packet, maximum_bits, first_component_index, component_count, king_update_mask))
         {
-            if (helper.write_component_header(6, k_king_players_in_hill_component_name))
+            if (helper.write_component_header(_simulation_king_update_flag_players_in_hill_bit,
+                                              k_king_players_in_hill_component_name))
                 packet->write_integer("players-in-hill", state->second, 16);
             helper.finish_component();
-            if (helper.write_component_header(7, k_king_hill_timer_component_name))
+            if (helper.write_component_header(_simulation_king_update_flag_hill_timer_bit,
+                                              k_king_hill_timer_component_name))
                 packet->write_integer("hill-timer", state->first, 16);
             helper.finish_component();
             helper.finish_update(updated_mask);
@@ -123,7 +133,7 @@ bool c_simulation_king_engine_globals_definition::entity_update_decode(bool init
     if (packet->read_bool("second-exists"))
     {
         state->second = (unsigned short)packet->read_integer("second", 16);
-        mask = decoded_mask | 64;
+        mask = decoded_mask | (1u << _simulation_king_update_flag_players_in_hill_bit);
     }
     else
     {
@@ -133,7 +143,7 @@ bool c_simulation_king_engine_globals_definition::entity_update_decode(bool init
     if (packet->read_bool("first-exists"))
     {
         state->first = (unsigned short)packet->read_integer("first", 16);
-        mask |= 128;
+        mask |= (1u << _simulation_king_update_flag_hill_timer_bit);
     }
 
     success = success && mask != 0;

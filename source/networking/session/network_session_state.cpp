@@ -174,7 +174,7 @@ void c_network_session::change_local_state_host_handoff(long peer_index, bool le
             bool in_progress = false;
             if (globals && globals->in_progress && !globals->initializing && globals->map_active)
                 in_progress = true;
-            if (in_progress && globals->options.game_mode == 3 && !option1)
+            if (in_progress && globals->options.game_mode == _game_mode_mainmenu && !option1)
                 handoff_mode = 0;
             else if (mode == 0 || mode == 4)
                 handoff_mode = 3;

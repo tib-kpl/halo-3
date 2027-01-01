@@ -473,7 +473,7 @@ static __forceinline const real_matrix4x3 *render_cameras_first_person_adjustmen
 static __forceinline bool render_cameras_first_person_hidden()
 {
     unsigned long skulls =
-        tls_game_globals()->options.game_mode == 1 ? tls_game_globals()->options.secondary_skulls : 0;
+        tls_game_globals()->options.game_mode == _game_mode_campaign ? tls_game_globals()->options.secondary_skulls : 0;
     return (skulls & 2) != 0;
 }
 

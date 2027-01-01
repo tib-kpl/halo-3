@@ -4,8 +4,6 @@
 #include <string.h>
 #include <stdlib.h>
 
-// March 82a25118..82a25778 identifies the structure instance-marker hash
-// as another specialization from this header. Its bodies belong to structures.cpp.
 template <long bucket_count, long capacity, long first_multiplier, long second_multiplier> class c_additive_hash
 {
 public:
@@ -35,7 +33,6 @@ public:
     bool add_element(long first_hash, long second_hash, unsigned short key, long value);
 };
 
-// March's assertions identify rasterizer/simple_hash_table.h. The inline
 // operations below are shared by the occlusion and lens-flare specializations.
 template <class T, long capacity, long multiplier0, long multiplier1, long multiplier2> class c_simple_hash_table
 {

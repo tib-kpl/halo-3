@@ -47,11 +47,16 @@ public:
     __forceinline float get_random_seed(unsigned long index) const { return m_random_values[index]; }
     __forceinline float get_exported_function(unsigned long index) const
     {
+        enum
+        {
+            _exported_function_scale_a = 0,
+            _exported_function_scale_b = 1
+        };
         switch (index)
         {
-        case 0:
+        case _exported_function_scale_a:
             return m_effect_scale_a;
-        case 1:
+        case _exported_function_scale_b:
             return m_effect_scale_b;
         }
         return 0.0f;

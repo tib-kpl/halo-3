@@ -1,4 +1,5 @@
 #include "physics/havok_collision_filter.h"
+#include "objects/object_types.h"
 #include "physics/runtime_node_to_havok_component_rigid_body_index_mapping.h"
 #include "physics/collisions.h"
 #include "memory/datum_index.h"
@@ -307,11 +308,11 @@ static __forceinline void havok_utilities_vector4_from_real_vector3d(phys_vec4 *
     components.r[3] = 0.0f;
     v->m_simd_quad = components.q;
 }
-void phys_mat3_from_matrix3x3(class phys_mat3 *_sym_p0, struct real_matrix3x3 const *matrix)
+void phys_mat3_from_matrix3x3(class phys_mat3 *phys_matrix, struct real_matrix3x3 const *matrix)
 {
-    havok_utilities_vector4_from_real_vector3d(&_sym_p0->m_column0, &matrix->forward);
-    havok_utilities_vector4_from_real_vector3d(&_sym_p0->m_column1, &matrix->left);
-    havok_utilities_vector4_from_real_vector3d(&_sym_p0->m_column2, &matrix->up);
+    havok_utilities_vector4_from_real_vector3d(&phys_matrix->m_column0, &matrix->forward);
+    havok_utilities_vector4_from_real_vector3d(&phys_matrix->m_column1, &matrix->left);
+    havok_utilities_vector4_from_real_vector3d(&phys_matrix->m_column2, &matrix->up);
 }
 namespace
 {
@@ -450,7 +451,7 @@ static __forceinline void havok_utilities_transform_copy(phys_transform *out, co
 struct s_render_list;
 void havok_object_halt_keyframed_rigid_bodies(long object_index)
 {
-    long component_index = ((object_datum *)object_get_and_verify_type(object_index, -1))->havok_component_index;
+    long component_index = ((object_datum *)object_get_and_verify_type(object_index, _object_mask_all))->havok_component_index;
     if (component_index != -1)
     {
         c_havok_component *component = havok_component_get(component_index);
@@ -982,15 +983,15 @@ float calculate_bounding_sphere_recursive(const phys_shape *shape, float radius,
     {
         (*shape_count)++;
         const phys_convex_shape *convex = (const phys_convex_shape *)shape;
-        switch (shape->get_type_id() - 3)
+        switch (shape->get_type_id())
         {
-        case 0:
+        case PHYS_SHAPE_SPHERE:
             radius = convex->get_convex_radius() + (float)hu_length3(shape_transform.m_translation);
             *minimum_size = *minimum_size > convex->get_convex_radius() ? convex->get_convex_radius() : *minimum_size;
             *maximum_size =
                 *maximum_size > 2.0f * convex->get_convex_radius() ? *maximum_size : 2.0f * convex->get_convex_radius();
             break;
-        case 2:
+        case PHYS_SHAPE_TRIANGLE:
         {
             float vertex_radius = 0.0f;
             float triangle_radius = convex->get_convex_radius();
@@ -1006,7 +1007,7 @@ float calculate_bounding_sphere_recursive(const phys_shape *shape, float radius,
             *maximum_size = *maximum_size > size ? *maximum_size : size;
             break;
         }
-        case 3:
+        case PHYS_SHAPE_BOX:
         {
             const phys_vec4 &half_extents = ((const phys_box_shape *)shape)->get_half_extents();
             hu_squared extents_length_squared = hu_length_squared3(half_extents);
@@ -1022,7 +1023,7 @@ float calculate_bounding_sphere_recursive(const phys_shape *shape, float radius,
             *maximum_size = *maximum_size > size ? *maximum_size : size;
             break;
         }
-        case 4:
+        case PHYS_SHAPE_CAPSULE:
         {
             phys_vec4 axis;
             axis.m_simd_quad = __vsubfp(((const phys_capsule_shape *)shape)->get_vertex(0).m_simd_quad,
@@ -1034,7 +1035,7 @@ float calculate_bounding_sphere_recursive(const phys_shape *shape, float radius,
             *maximum_size = *maximum_size > 2.0f * capsule_radius ? *maximum_size : 2.0f * capsule_radius;
             break;
         }
-        case 5:
+        case PHYS_SHAPE_CONVEX_HULL:
         {
             phys_vec4 center;
             center.m_simd_quad = ((const phys_convex_hull_shape *)shape)->m_hull_aabb_center.m_simd_quad;
@@ -1056,7 +1057,7 @@ float calculate_bounding_sphere_recursive(const phys_shape *shape, float radius,
             *maximum_size = *maximum_size > size ? *maximum_size : size;
             break;
         }
-        case PHYS_SHAPE_BVH_TREE:
+        case PHYS_SHAPE_USER0:
         {
             phys_transform identity;
             phys_aabb aabb;
@@ -1168,7 +1169,7 @@ bool calculate_shape_fixed_position(const phys_shape *shape, long object_index, 
         g_havok_world->add_volume((phys_volume *)aabb_phantom);
         if (raycast_object_index != -1)
             raycast_component_index =
-                ((object_datum *)object_get_and_verify_type(raycast_object_index, -1))->havok_component_index;
+                ((object_datum *)object_get_and_verify_type(raycast_object_index, _object_mask_all))->havok_component_index;
     }
     bool found = false;
     long direction_count = 27 - (search_everywhere ? 0 : 9);
@@ -1536,8 +1537,8 @@ extern "C" int havok_get_object_collision_group(long object_index, long state)
     }
     else if (type_mask & 1)
     {
-        object = (object_datum *)object_get_and_verify_type(object_index, -1);
-        if (havok_utilities_group_test(object->damage_flags, 2))
+        object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
+        if (havok_utilities_group_test(object->damage_flags, _object_damage_body_depleted_bit))
         {
             long program_index = *(long *)((char *)object + ((unit_datum *)object)->unit.motor_program_offset);
             c_motor_program_definition *program = program_index != -1 ? g_program_definition[program_index] : 0;
@@ -1559,7 +1560,7 @@ extern "C" int havok_get_object_collision_group(long object_index, long state)
     }
     else if (type_mask & 12)
     {
-        object = (object_datum *)object_get_and_verify_type(object_index, -1);
+        object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
         havok_utilities_group_definition *definition =
             (havok_utilities_group_definition *)tag_get('obje', object->definition_index);
         if ((type_mask & 8) && ((long)definition->equipment_flags & 2))
@@ -1636,7 +1637,7 @@ extern "C" void havok_calculate_features_in_simple_shape_phantom(long component_
             bool valid = entry->valid;
             if (valid && entry->object_index != -1)
             {
-                object_datum *object = (object_datum *)object_try_and_get_and_verify_type(entry->object_index, -1);
+                object_datum *object = (object_datum *)object_try_and_get_and_verify_type(entry->object_index, _object_mask_all);
                 if (!object || object->havok_component_index == -1 || entry->rigid_body_index < 0 ||
                     entry->rigid_body_index >=
                         havok_component_get((unsigned short)object->havok_component_index)->m_rigid_bodies.m_size)
@@ -1799,7 +1800,7 @@ extern "C" void calculate_havok_shape_properties(const phys_shape *shape, const 
             long surface = packed_surface & 0xffff;
             switch (kind)
             {
-            case 1:
+            case _collision_result_structure:
             {
                 c_global_material_type collision_material = collision_get_surface_material(
                     bsp_index, g_collision_bsp_cache.thread_users[get_current_thread_index()].collision_bsps[bsp_index],
@@ -1807,7 +1808,7 @@ extern "C" void calculate_havok_shape_properties(const phys_shape *shape, const 
                 *material = collision_material;
                 return;
             }
-            case 3:
+            case _collision_result_instanced_geometry:
                 *material = collision_get_bsp_surface_material(bsp_index, position,
                                                                ((unsigned long)packed_surface >> 16) & 0x1fff, surface);
                 return;
@@ -1842,10 +1843,10 @@ extern "C" void calculate_havok_shape_properties(const phys_shape *shape, const 
                 const s_object_header *header = &((s_object_header *)tls_object_header_data()
                                                       ->data)[datum_index_to_absolute_index(component->m_object_index)];
                 long object_type = header->object_type;
-                if (object_type == 0)
+                if (object_type == _object_type_biped)
                 {
                     const object_datum *datum = (const object_datum *)header->datum;
-                    bool damaged = (datum->damage_flags & (1UL << 2)) != 0;
+                    bool damaged = (datum->damage_flags & (1UL << _object_damage_body_depleted_bit)) != 0;
                     const biped_definition *biped = (const biped_definition *)tag_get(0, datum->definition_index);
                     const phys_material *entity_surface = &entity->get_body_material();
                     *friction = entity_surface->get_friction();
@@ -1855,10 +1856,10 @@ extern "C" void calculate_havok_shape_properties(const phys_shape *shape, const 
                     material->m_index = biped_material;
                     return;
                 }
-                if (object_type == 11)
+                if (object_type == _object_type_creature)
                 {
                     const object_datum *datum = (const object_datum *)header->datum;
-                    bool damaged = (datum->damage_flags & (1UL << 2)) != 0;
+                    bool damaged = (datum->damage_flags & (1UL << _object_damage_body_depleted_bit)) != 0;
                     const creature_definition *creature =
                         (const creature_definition *)tag_get(0, datum->definition_index);
                     const phys_material *entity_surface = &entity->get_body_material();
@@ -2047,13 +2048,13 @@ extern "C" bool havok_try_and_get_cd_point_hit(
                     real_plane3d plane;
                     switch (type)
                     {
-                    case 1:
+                    case _collision_result_structure:
                     {
                         bsp = havok_utilities_collision_bsp_get(structure_bsp_index);
                         const collision_surface *surface = &((const collision_surface *)bsp->surfaces.address)[index];
                         *out_surface_flags = surface->flags;
                         havok_utilities_bsp3d_get_plane_from_designator(bsp, surface->plane, &plane);
-                        if (surface->flags & 0x20)
+                        if (TEST_BIT(surface->flags, _collision_surface_conveyor_bit))
                             *out_conveyor = false;
                         if (ignore_surface_side || havok_utilities_ray_dot_product3d(&plane.n, out_normal) >= 0.0f)
                             *out_normal = plane.n;
@@ -2064,7 +2065,7 @@ extern "C" bool havok_try_and_get_cd_point_hit(
                                 structure_bsp_index, out_point, index, -1);
                         break;
                     }
-                    case 3:
+                    case _collision_result_instanced_geometry:
                     {
                         const structure_instanced_geometry_instance *instance =
                             &((const structure_instanced_geometry_instance *)havok_utilitiestructure_bsp_get(

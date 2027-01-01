@@ -160,7 +160,7 @@ extern "C"
     void main_save_core_name_evaluate(short function_index, long thread_index, bool initialize);
     void main_set_active_zone_set_evaluate(short function_index, long thread_index, bool initialize);
     void object_at_index_evaluate(short function_index, long thread_index, bool initialize);
-    void object_clamp_b4_short_evaluate(short function_index, long thread_index, bool initialize);
+    void object_wake_physics_evaluate(short function_index, long thread_index, bool initialize);
     void object_list_count_excluding_dead_evaluate(short function_index, long thread_index, bool initialize);
     void object_set_invalid_for_recycling_evaluate_hs(short function_index, long thread_index, bool initialize);
     void object_set_lifetime_evaluate(short function_index, long thread_index, bool initialize);
@@ -178,9 +178,9 @@ extern "C"
     void player_control_set_scripted_look_secondary_evaluate(short function_index, long thread_index, bool initialize);
     void player_control_unlock_gaze_evaluate(short function_index, long thread_index, bool initialize);
     void player_get_invalid_index_evaluate(short function_index, long thread_index, bool initialize);
-    void player_input_get_flag_d8_evaluate(short function_index, long thread_index, bool initialize);
+    void player_control_is_suppressed_evaluate(short function_index, long thread_index, bool initialize);
     void player_input_inhibit_evaluate(short function_index, long thread_index, bool initialize);
-    void player_input_set_flag78_evaluate(short function_index, long thread_index, bool initialize);
+    void game_coop_respawn_enable_evaluate(short function_index, long thread_index, bool initialize);
     void render_enable_camera_fx_evaluate(short function_index, long thread_index, bool initialize);
     void render_get_state_evaluate(short function_index, long thread_index, bool initialize);
     void render_set_exposure_evaluate(short function_index, long thread_index, bool initialize);
@@ -219,7 +219,7 @@ extern "C"
     void unit_get_current_weapon_evaluate(short function_index, long thread_index, bool initialize);
     void unit_scripting_drop_support_weapon_evaluate(short function_index, long thread_index, bool initialize);
     void unit_scripting_immune_to_falling_damage_evaluate(short function_index, long thread_index, bool initialize);
-    void unit_scripting_set_component_flag_8_evaluate(short function_index, long thread_index, bool initialize);
+    void unit_scripting_set_facial_animation_override_evaluate(short function_index, long thread_index, bool initialize);
     void unit_scripting_spew_infection_evaluate(short function_index, long thread_index, bool initialize);
     void unit_set_animation_speed_evaluate(short function_index, long thread_index, bool initialize);
     void vehicle_has_player_evaluate(short function_index, long thread_index, bool initialize);
@@ -3614,7 +3614,7 @@ static const s_hs_function_definition_storage<1> k_hs_fn_2ff10 = {
 static const s_hs_function_definition_storage<1> k_hs_fn_2ff24 = {_hs_type_void,  0, biped_ragdoll_evaluate, 0, 1,
                                                                   {_hs_type_unit}};
 static const s_hs_function_definition_storage<1> k_hs_fn_2ff38 = {
-    _hs_type_void, 0, object_clamp_b4_short_evaluate, 0, 1, {_hs_type_object}};
+    _hs_type_void, 0, object_wake_physics_evaluate, 0, 1, {_hs_type_object}};
 static const s_hs_function_definition_storage<1> k_hs_fn_2ff4c = {
     _hs_type_void, 0, player_training_show_scripted_training_text_evaluate, 0, 1, {_hs_type_boolean}};
 static const s_hs_function_definition_storage<1> k_hs_fn_2ff60 = {
@@ -4590,7 +4590,7 @@ static const s_hs_function_definition_storage<1> k_hs_fn_32210 = {_hs_type_void,
 static const s_hs_function_definition_storage<1> k_hs_fn_32224 = {
     _hs_type_long_integer, 0, render_get_state_evaluate, 0, 0, {0}};
 static const s_hs_function_definition_storage<2> k_hs_fn_32234 = {
-    _hs_type_void, 0, unit_scripting_set_component_flag_8_evaluate, 0, 2, {_hs_type_unit, _hs_type_boolean}};
+    _hs_type_void, 0, unit_scripting_set_facial_animation_override_evaluate, 0, 2, {_hs_type_unit, _hs_type_boolean}};
 static const s_hs_function_definition_storage<1> k_hs_fn_32248 = {_hs_type_void, 0, main_noop_evaluate, 0, 0, {0}};
 static const s_hs_function_definition_storage<1> k_hs_fn_32258 = {_hs_type_void,     0, main_noop_evaluate, 0, 1,
                                                                   {_hs_type_any_tag}};
@@ -4667,7 +4667,7 @@ static const s_hs_function_definition_storage<2> k_hs_fn_32464 = {
 static const s_hs_function_definition_storage<1> k_hs_fn_32478 = {
     _hs_type_void, 0, cutscene_title_show_evaluate, 0, 1, {_hs_type_cutscene_title}};
 static const s_hs_function_definition_storage<1> k_hs_fn_3248c = {
-    _hs_type_boolean, 0, player_input_get_flag_d8_evaluate, 0, 0, {0}};
+    _hs_type_boolean, 0, player_control_is_suppressed_evaluate, 0, 0, {0}};
 static const s_hs_function_definition_storage<1> k_hs_fn_3249c = {
     _hs_type_boolean, 0, terminal_is_accessed_evaluate, 0, 1, {_hs_type_object}};
 static const s_hs_function_definition_storage<1> k_hs_fn_324b0 = {_hs_type_boolean, 0, terminal_is_read_evaluate, 0, 1,
@@ -4682,7 +4682,7 @@ static const s_hs_function_definition_storage<1> k_hs_fn_324fc = {
 static const s_hs_function_definition_storage<1> k_hs_fn_3250c = {
     _hs_type_looping_sound, 0, game_pvs_test_cluster_evaluate, 0, 1, {_hs_type_looping_sound_budget_reference}};
 static const s_hs_function_definition_storage<1> k_hs_fn_32520 = {
-    _hs_type_void, 0, player_input_set_flag78_evaluate, 0, 1, {_hs_type_boolean}};
+    _hs_type_void, 0, game_coop_respawn_enable_evaluate, 0, 1, {_hs_type_boolean}};
 static const s_hs_function_definition_storage<1> k_hs_fn_32534 = {
     _hs_type_void, 0, chud_dispose_cinematic_evaluate, 0, 0, {0}};
 static const s_hs_function_definition_storage<1> k_hs_fn_32544 = {_hs_type_void, 0, main_noop_evaluate, 0, 0, {0}};

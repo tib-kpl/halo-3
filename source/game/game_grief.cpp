@@ -48,7 +48,7 @@ void game_grief_reset_betrayals(void)
 
 void game_grief_record_betrayal(long player_index)
 {
-    if (!game_is_cooperative())
+    if (!game_is_playback())
     {
         long index =
             tls_player_mapping_globals()->player_input_controller_mapping[datum_index_to_absolute_index(player_index)];
@@ -67,7 +67,7 @@ void game_grief_record_betrayal(long player_index)
 extern "C" bool game_grief_can_boot_betrayer(long)
 {
     bool result = false;
-    if (!game_is_cooperative())
+    if (!game_is_playback())
     {
         bool betrayal_booting_enabled = true;
         if (current_game_variant())

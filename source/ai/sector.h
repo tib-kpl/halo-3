@@ -14,7 +14,7 @@ pathfinding_data *pathfinding_data_get(short structure_bsp_index);
 unsigned short runtime_cw_link(const pathfinding_data *data, long link_index, long sector_index);
 bool sector_broken(short structure_bsp_index, pathfinding_data *data, pathfinding_sector *sector);
 
-// Data defined in tu/ailibxbox/sector.cpp that other units use.
+// Data defined in source/ai/sector.cpp that other units use.
 
 class c_sector_ref;
 union real_point3d;
@@ -39,7 +39,7 @@ static __forceinline pathfinding_sector *pathfinding_get_sector(const pathfindin
 
 static __forceinline void get_sector_normal(const pathfinding_sector *sector, real_vector3d *normal, bool use_up)
 {
-    if (use_up && (sector->flags & 0x1000))
+    if (use_up && (sector->flags & _sector_flag_mobile))
         *normal = *global_up3d;
     else
         get_sector_flags_normal(sector->flags, normal);

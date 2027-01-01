@@ -17,6 +17,7 @@
 #include "ai/firing_position_accessors.h"
 
 #include "ai/firing_position_definition.h"
+#include "ai/actor_firing_position.h"
 #include "ai/sector_ref.h"
 #include "ai/actor_datum.h"
 #include "ai/pathfinding_geometry.h"
@@ -291,13 +292,13 @@ bool runtime_cornering_get_entry(long actor_index, const c_ai_point3d *search, c
         *out_sector = g_sector_none;
     switch (type)
     {
-    case 1:
+    case _firing_position_corner_left:
         entry = 260 + (alternate ? 12 : 0);
         break;
-    case 2:
+    case _firing_position_corner_right:
         entry = 261 + (alternate ? 12 : 0);
         break;
-    case 3:
+    case _firing_position_corner_open:
         entry = 726 + (alternate ? 1 : 0);
         break;
     }

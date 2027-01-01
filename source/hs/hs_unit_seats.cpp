@@ -1,4 +1,5 @@
 #include "memory/static_arrays.h"
+#include "objects/object_types.h"
 #include <ppcintrinsics.h>
 #include <math.h>
 #include <stdlib.h>
@@ -14,7 +15,7 @@
 bool hs_match_unit_seat_internal(long unit_index, long seat_index, long seat_set)
 {
     bool result = false;
-    object_datum *unit = (object_datum *)object_get_and_verify_type(unit_index, 8195);
+    object_datum *unit = (object_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
     long unit_definition_index = unit->definition;
     if (seat_set == NONE)
     {

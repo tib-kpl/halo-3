@@ -134,7 +134,6 @@ phys_bool phys_simplex::trace_ray(const phys_convex_shape *shape, const phys_ray
     phys_bool hit = sweep_cast(shape, 0, identity, input, local_ray_output);
     if (hit && local_ray_output.m_hit_frac != 0.0f)
     {
-        // This build's hkShapeRayCastOutput assignment (March 0x8354a798) copies the normal, hit fraction, extra info
         // and the shape keys, not the two padding words the shared header declares after the extra info.
         output.m_normal = local_ray_output.m_normal;
         output.m_hit_frac = local_ray_output.m_hit_frac;

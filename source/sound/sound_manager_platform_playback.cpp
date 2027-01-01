@@ -34,17 +34,23 @@ const s_platform_sound_playback_definition *game_sound_get_platform_playback_def
     }
     else
     {
+        enum
+        {
+            _sound_platform_playback_source_sound = 0,
+            _sound_platform_playback_source_global_sound_effects = 1,
+            _sound_platform_playback_source_scenario_sound_effects = 2,
+        };
         unsigned long type = playback_type(playback_index);
         switch (type)
         {
-        case 0:
+        case _sound_platform_playback_source_sound:
             if (tag_get_group_tag(sound_index) == 'snd!')
             {
                 s_cache_file_sound_definition *definition = TAG_GET('snd!', s_cache_file_sound_definition, sound_index);
                 result = sound_definition_try_and_get_platform_playback(definition);
             }
             break;
-        case 1:
+        case _sound_platform_playback_source_global_sound_effects:
         {
             s_game_globals *globals = global_game_globals;
             sound_globals_reference *sounds = globals->sound_globals.count() ? globals->sound_globals.begin() : 0;
@@ -57,7 +63,7 @@ const s_platform_sound_playback_definition *game_sound_get_platform_playback_def
             }
             break;
         }
-        case 2:
+        case _sound_platform_playback_source_scenario_sound_effects:
         {
             scenario *scenario_data = global_scenario;
             if (scenario_data->sound_effect_collection.index != -1)

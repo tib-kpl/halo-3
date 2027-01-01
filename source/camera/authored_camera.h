@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include "camera/first_person_camera_types.h"
 
-// Functions and types defined in tu/blamlibxbox/authored_camera.cpp.
+// Functions and types defined in source/camera/authored_camera.cpp.
 
 class c_authored_camera : public c_camera
 {

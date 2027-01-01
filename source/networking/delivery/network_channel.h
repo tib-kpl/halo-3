@@ -181,7 +181,6 @@ struct s_channel_configuration
     long establishment_timeout;
 };
 
-// Method names and qualifiers: March networking/delivery/network_channel.h.
 // Observer state begins at +0xa70.
 class c_network_channel
 {

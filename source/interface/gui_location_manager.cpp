@@ -68,23 +68,23 @@ c_gui_screen_widget *c_gui_location_manager::get_location_screen()
 long c_gui_location_manager::get_pregame_lobby_name(e_gui_game_mode game_mode)
 {
     long result = -1;
-    switch (game_mode + 1)
+    switch (game_mode)
     {
-    case 0:
+    case _gui_game_mode_none:
         break;
-    case 1:
+    case _gui_game_mode_campaign:
         result = _string_id_pregame_lobby_campaign;
         break;
-    case 3:
+    case _gui_game_mode_multiplayer:
         result = _string_id_pregame_lobby_multiplayer;
         break;
-    case 2:
+    case _gui_game_mode_matchmaking:
         result = _string_id_pregame_lobby_matchmaking;
         break;
-    case 4:
+    case _gui_game_mode_mapeditor:
         result = _string_id_pregame_lobby_mapeditor;
         break;
-    case 5:
+    case _gui_game_mode_theater:
         result = _string_id_pregame_lobby_theater;
         break;
     default:
@@ -100,7 +100,7 @@ void c_gui_location_manager::change_location(long screen_name)
         can_change_location = true;
     if (can_change_location)
     {
-        long transition_type = 1;
+        long transition_type = _screen_transition_normal;
         c_gui_screen_widget *location_screen = get_location_screen();
         m_change_location_timer = 0;
         if (location_screen)
@@ -108,12 +108,12 @@ void c_gui_location_manager::change_location(long screen_name)
             if (screen_name == _string_id_matchmaking_searching)
             {
                 if (location_screen->get_name() == _string_id_pregame_lobby_matchmaking)
-                    transition_type = 5;
+                    transition_type = _screen_transition_custom0;
             }
             else if (screen_name == _string_id_pregame_lobby_matchmaking)
             {
                 if (location_screen->get_name() == _string_id_matchmaking_searching)
-                    transition_type = 5;
+                    transition_type = _screen_transition_custom0;
             }
             location_screen->transition_out_with_transition_type(0, (e_screen_transition_type)transition_type);
         }
@@ -159,7 +159,7 @@ void c_gui_location_manager::change_location(long screen_name)
     }
 }
 
-// PC (input_abstraction.cpp, GAME-CHANGES "High-Hz UI location changes"): the console's 60 Hz frame clock. Every
+// PC (input_abstraction.cpp): the console's 60 Hz frame clock. Every
 // main-loop pass is one of its frames up to HALO3_FPS=60; above that the passes come at the frame rate.
 bool input_abstraction_input_frame_advanced();
 
@@ -172,7 +172,7 @@ void c_gui_location_manager::update()
     if (m_last_update_time != time)
     {
         long timer = m_change_location_timer;
-        // tmp/probe (GAME-CHANGES "High-Hz UI location changes"): change_location waits 30 of the console's 60 Hz
+        // PC port: change_location waits 30 of the console's 60 Hz
         // frames (500 ms, 15 game ticks) between two location screens. Counted per pass, at 240 Hz it waited 125 ms
         // (3-4 ticks), and the main menu's camera script started inside the previous screen's sleep_ui: the two
         // mainmenu.hsc camera scripts then stopped each other and the menu camera froze. Count the console's frames.
@@ -199,7 +199,7 @@ void c_gui_location_manager::update()
     bool in_session = network_life_cycle_in_session(session);
     do
     {
-        if (simulation_starting_up() && tls_game_globals()->options.game_mode == 3 && network_location == 4)
+        if (game_in_progress() && tls_game_globals()->options.game_mode == _game_mode_mainmenu && network_location == 4)
         {
             bool map_load_pending = false;
             if (g_network_life_cycle_globals.initialized)
@@ -236,7 +236,7 @@ void c_gui_location_manager::update()
             }
             if (!skip_change)
             {
-                if (tls_game_globals()->options.game_mode != 3 && (current_location == 4 || network_location == 1))
+                if (tls_game_globals()->options.game_mode != _game_mode_mainmenu && (current_location == 4 || network_location == 1))
                 {
                     main_menu_launch();
                     m_main_menu_launch_pending = true;
@@ -257,24 +257,24 @@ void c_gui_location_manager::update()
                     long screen_name = -1;
                     switch (network_location)
                     {
-                    case 0:
+                    case _gui_location_main_menu:
                         screen_name = _main_menu_string_main_menu;
                         break;
-                    case 1:
+                    case _gui_location_pregame_lobby:
                     {
                         long lobby_game_mode = (long)network_life_cycle_squad_session_get_ui_game_mode();
                         screen_name = get_pregame_lobby_name((e_gui_game_mode)lobby_game_mode);
                     }
                     break;
-                    case 2:
+                    case _gui_location_matchmaking_searching:
                         screen_name = _string_id_matchmaking_searching;
                         break;
-                    case 3:
+                    case _gui_location_matchmaking_match_found:
                         screen_name = _string_id_matchmaking_match_found;
                         break;
-                    case 4:
+                    case _gui_location_in_game:
                         break;
-                    case 5:
+                    case _gui_location_postgame_lobby:
                         screen_name = _string_id_postgame_lobby;
                         break;
                     default:
@@ -284,7 +284,7 @@ void c_gui_location_manager::update()
                 }
             }
         }
-        else if (current_location == 1)
+        else if (current_location == _gui_location_pregame_lobby)
         {
             long game_mode = (long)network_life_cycle_squad_session_get_ui_game_mode();
             if (game_mode != -1 &&

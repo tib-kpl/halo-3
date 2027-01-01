@@ -447,7 +447,7 @@ bool swarm_target_get_info(short type, long index, long *__restrict object_index
     {
         switch (type)
         {
-        case 1:
+        case _swarm_target_object:
         {
             creature_datum *datum = (creature_datum *)object_get(index);
             *object_index = index;
@@ -456,7 +456,7 @@ bool swarm_target_get_info(short type, long index, long *__restrict object_index
             result = true;
             break;
         }
-        case 2:
+        case _swarm_target_prop_ref:
         {
             prop_ref_datum *ref = datum_get<prop_ref_datum>(tls_prop_ref_data(), index);
             prop_state *state = (prop_state *)prop_state_get(ref);
@@ -466,7 +466,7 @@ bool swarm_target_get_info(short type, long index, long *__restrict object_index
             result = true;
             break;
         }
-        case 3:
+        case _swarm_target_actor:
         {
             actor_datum *datum = datum_get<actor_datum>(actor_data, index);
             *object_index = datum->unit_index;
@@ -700,7 +700,7 @@ extern "C" bool swarm_can_attach_to_unit(long unit_index, bool *__restrict infec
     {
         *infectable = false;
         s_object_header *header = object_header_get(unit_index);
-        if ((1 << header->object_type) & 1)
+        if ((1 << header->object_type) & _object_mask_biped)
         {
             unit_datum *unit = (unit_datum *)header->datum;
             if (unit->object.body_vitality < 0.4f && unit->unit.player_index == -1)
@@ -1026,7 +1026,7 @@ void swarm_spawner_new_swarm(short index)
                     squad_index = scenario_squad_index;
             }
         }
-        else if ((((1 << object->object.object_identifier.m_type) & 0x1003) != 0) && object->unit.actor_index != -1)
+        else if ((((1 << object->object.object_identifier.m_type) & _object_mask_unit) != 0) && object->unit.actor_index != -1)
             squad_index = (short)swarm_actor_get(object->unit.actor_index)->squad_index;
     }
     long actor_index = actor_place(spawner->definition_index, squad_index, -1, &starting_location, 4);
@@ -1240,7 +1240,7 @@ void swarm_creature_handle_action_finished(long object_index, long, long)
     if (parent_index == -1)
         return;
     s_object_header *parent_header = object_header_get(parent_index);
-    if (parent_header->object_type != 0)
+    if (parent_header->object_type != _object_type_biped)
         return;
     object_datum *unit = (object_datum *)parent_header->datum;
     short squad_index = -1;
@@ -1609,10 +1609,10 @@ static __forceinline void swarms_update_infection_target(long creature_index, cr
     marker_kind = state->resurrect_type;
     switch (marker_kind)
     {
-    case 3:
+    case _swarm_resurrect_marker_biped:
         marker_id = 0x250;
         break;
-    case 4:
+    case _swarm_resurrect_marker_combat_form:
         marker_id = 0x251;
         break;
     default:
@@ -1688,7 +1688,11 @@ void swarm_creature_update(long actor_index, long creature_index)
     real_point3d target_point;
     real_point3d target_point2;
     object_marker marker;
-    if (TEST_BIT(state->flags, 0))
+    enum
+    {
+        _swarm_creature_flag_attached_to_parent_bit = 0
+    };
+    if (TEST_BIT(state->flags, _swarm_creature_flag_attached_to_parent_bit))
     {
         mode = 4;
         target_type = 1;
@@ -1713,7 +1717,7 @@ void swarm_creature_update(long actor_index, long creature_index)
         state->tick_count++;
     switch (mode)
     {
-    case 0:
+    case _swarm_movement_idle:
     {
         if (swarm->anchor_valid == 0)
         {
@@ -1741,8 +1745,8 @@ void swarm_creature_update(long actor_index, long creature_index)
         }
         break;
     }
-    case 1:
-    case 2:
+    case _swarm_movement_attack:
+    case _swarm_movement_pursue:
     {
         bool advance = false;
         if (target_available)
@@ -1795,7 +1799,7 @@ void swarm_creature_update(long actor_index, long creature_index)
         if (!advance)
             break;
     }
-    case 3:
+    case _swarm_movement_hound:
     {
         if (!target_available)
             break;
@@ -1832,18 +1836,18 @@ void swarm_creature_update(long actor_index, long creature_index)
         state->movement_noise.previous.x = 0.0f;
         break;
     }
-    case 4:
+    case _swarm_movement_attached:
     {
         swarms_update_attached_creature(creature_index, creature, state, target_object, target_available, target_point);
         break;
     }
-    case 5:
+    case _swarm_movement_infect:
     {
         swarms_update_infection_target(creature_index, creature, state, target_object, target_available,
                                        (&state->desired_forward), (&state->movement));
         break;
     }
-    case 6:
+    case _swarm_movement_scatter:
     {
         if (!target_available)
             break;
@@ -1877,7 +1881,7 @@ void swarm_creature_update(long actor_index, long creature_index)
         }
         break;
     }
-    case 7:
+    case _swarm_movement_command_script:
     {
         swarm_action_execute_command_script(actor_index, creature_index, (&state->desired_forward), (&state->movement));
     }

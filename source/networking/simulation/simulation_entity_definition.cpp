@@ -1,7 +1,6 @@
 #include "networking/simulation/simulation_entity_definition.h"
 #include "memory/bitstream.h"
 
-// the 64-bit window internals (no name in the March 2007 build)
 
 bool c_entity_update_encode_helper::make_room_for_update(c_bitstream *bitstream, long required_leave_space_bits,
                                                          long update_component_first_index, long update_component_count,

@@ -19,7 +19,6 @@ class phys_ref_object : public phys_object
 {
 public:
     __forceinline phys_ref_object() : m_object_ref_count(1) {}
-    // March 2007 (0x834e2f98): a copy starts with a reference count of one; the size field is not copied.
     __forceinline phys_ref_object(const phys_ref_object &) : phys_object(), m_object_ref_count(1) {}
     __forceinline phys_ref_object(phys_fixup_tag) {}
     virtual __forceinline ~phys_ref_object() {}

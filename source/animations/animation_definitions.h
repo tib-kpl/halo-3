@@ -28,7 +28,7 @@ class c_channel_base;
 
 extern "C" bool animation_definitions_try_and_get_data(const c_channel_base *channel, c_animation_data *out_data);
 
-// Data defined in tu/blamlibxbox/animation_definitions.cpp that other units use.
+// Data defined in source/animations/animation_definitions.cpp that other units use.
 
 extern long damage_type_string_id_list[];
 

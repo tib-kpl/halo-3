@@ -17,7 +17,6 @@ struct s_lightmap_luminance_scale
 };
 
 // One lightmap entry per BSP, holding its identifier, lighting data, and render geometry.
-// March scenario_lightmap_definitions.obj also uses a 436-byte element stride.
 struct s_scenario_lightmap_bsp_data
 {
     unsigned short flags;

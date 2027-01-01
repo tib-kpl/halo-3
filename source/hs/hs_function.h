@@ -33,7 +33,7 @@ extern "C" long ai_scripting_attach_units_evaluate(long object_list_index, long 
 void ai_scripting_detach_units_evaluate(long object_list_index);
 extern "C" long hs_players_new_unit_list(void);
 
-// Data defined in tu/blamlibxbox/hs_function.cpp that other units use.
+// Data defined in source/hs/hs_function.cpp that other units use.
 extern const hs_function_definition *hs_function_table[];
 
 #endif // HS_HS_FUNCTION_H

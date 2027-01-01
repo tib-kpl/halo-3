@@ -19,14 +19,14 @@ public:
     {
         m_sort_key = -1;
         m_map_id = _map_id_none;
-        m_flag3 = 0;
+        m_locked = false;
         m_extra = 0;
     }
     __forceinline c_gui_level_selected_item(const c_gui_level_selected_item &other) : c_gui_simple_selected_item(other)
     {
         m_sort_key = other.m_sort_key;
         m_map_id = other.m_map_id;
-        m_flag3 = other.m_flag3;
+        m_locked = other.m_locked;
         m_extra = other.m_extra;
     }
     c_gui_level_selected_item(const wchar_t *name, const wchar_t *description, long campaign_id, e_map_id map_id,
@@ -38,11 +38,7 @@ public:
 public:
     long m_sort_key;
     e_map_id m_map_id;
-    union
-    {
-        unsigned char m_flag3;
-        bool m_locked;
-    };
+    bool m_locked;
     unsigned short m_extra;
 };
 

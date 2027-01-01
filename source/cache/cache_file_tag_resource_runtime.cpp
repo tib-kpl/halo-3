@@ -330,9 +330,7 @@ public:
     t_value t_element::*m_member;
 };
 
-// the parts of <algorithm> std::sort uses here, as the XDK header spells them (<algorithm> includes <memory>, whose
-// <exception> defines _bad_alloc_Message: its "bad allocation" literal stays in this object
-// only from other objects at 0x82021290)
+// Minimal std::sort helpers avoiding pulling in <algorithm>/<memory>/<exception>.
 namespace std
 {
 template <class _RanIt, class _Pr> inline void _Med3(_RanIt _First, _RanIt _Mid, _RanIt _Last, _Pr _Pred)
@@ -1606,9 +1604,9 @@ static __forceinline void cache_file_tag_resource_pop_heap(s_cache_file_tag_reso
     *dest = *first;
     cache_file_tag_resource_sort_adjust_heap_by_key(first, 0, last - first, value, predicate);
 }
-static __forceinline void cache_file_tag_resource_pop_heap_0(s_cache_file_tag_resource_relocation *first,
-                                                             s_cache_file_tag_resource_relocation *last,
-                                                             s_cache_file_tag_resource_sort_key_predicate predicate)
+static __forceinline void cache_file_tag_resource_pop_heap_unchecked(s_cache_file_tag_resource_relocation *first,
+                                                                     s_cache_file_tag_resource_relocation *last,
+                                                                     s_cache_file_tag_resource_sort_key_predicate predicate)
 {
     cache_file_tag_resource_pop_heap(first, last - 1, last - 1, s_cache_file_tag_resource_relocation(*(last - 1)),
                                      predicate);
@@ -1618,7 +1616,7 @@ static __forceinline void cache_file_tag_resource_pop_heap(s_cache_file_tag_reso
                                                            s_cache_file_tag_resource_sort_key_predicate predicate)
 {
     if (1 < last - first)
-        cache_file_tag_resource_pop_heap_0(first, last, predicate);
+        cache_file_tag_resource_pop_heap_unchecked(first, last, predicate);
 }
 extern "C" void cache_file_tag_resource_sort_heap_by_key(s_cache_file_tag_resource_relocation *first,
                                                          s_cache_file_tag_resource_relocation *last,
@@ -2593,9 +2591,9 @@ tag_resource_cache_thread_lock_lock_freeish_acquire(c_tag_resource_cache_thread_
     return result;
 }
 
-void tag_resources_unlock_game(long &_sym_p0)
+void tag_resources_unlock_game(long &locked)
 {
-    if (*((int *)&_sym_p0) == 1)
+    if (*((int *)&locked) == 1)
     {
         tag_resource_shortcuts_handle_unlock();
         c_cache_file_tag_resource_runtime_manager *storage = g_geometry_globals.manager;
@@ -2605,7 +2603,7 @@ void tag_resources_unlock_game(long &_sym_p0)
             s_resource_access_cookie *cookie = sub->unlock_access_for_current_thread_internal(false);
             sub->m_resource_thread_access_lock->release_access_cache((c_tag_resource_cache_file_access_cache *)cookie);
         }
-        *((int *)&_sym_p0) = 0;
+        *((int *)&locked) = 0;
     }
 }
 
@@ -2798,14 +2796,21 @@ bool c_cache_file_tag_resource_runtime_window_allocator_storage::get_page_hash(l
 }
 
 // remove the third resource range and reset the active resource set.
+enum e_cache_file_resource_element_range
+{
+    _cache_file_resource_element_range_first = 0,
+    _cache_file_resource_element_range_second = 1,
+    _cache_file_resource_element_range_third = 2
+};
+
 static __forceinline long
 cache_file_tag_resource_runtime_23_range_begin(const s_cache_file_resource_element_set *const &elements, long which)
 {
     switch (which)
     {
-    case 0:
+    case _cache_file_resource_element_range_first:
         return 0;
-    case 1:
+    case _cache_file_resource_element_range_second:
         return elements->first->count;
     default:
         return (*elements->second)->maximum_count + elements->first->count;
@@ -2816,12 +2821,14 @@ cache_file_tag_resource_runtime_23_range_end(const s_cache_file_resource_element
 {
     switch (which)
     {
-    case 0:
+    case _cache_file_resource_element_range_first:
         return elements->first->count;
-    case 1:
-        return (*elements->second)->actual_count + cache_file_tag_resource_runtime_23_range_begin(elements, 1);
+    case _cache_file_resource_element_range_second:
+        return (*elements->second)->actual_count +
+               cache_file_tag_resource_runtime_23_range_begin(elements, _cache_file_resource_element_range_second);
     default:
-        return (*elements->third)->actual_count + cache_file_tag_resource_runtime_23_range_begin(elements, 2);
+        return (*elements->third)->actual_count +
+               cache_file_tag_resource_runtime_23_range_begin(elements, _cache_file_resource_element_range_third);
     }
 }
 extern "C" void tag_resource_reset_active_zone(c_cache_file_tag_resource_runtime_manager_storage *manager)
@@ -3796,13 +3803,18 @@ bool c_cache_file_tag_resource_runtime_window_allocator_storage::get_page_locati
 
     location->offset = 0;
     location->size = element->compressed_size;
+    enum
+    {
+        _tag_resource_element_flag_validate_hash_bit = 0,
+        _tag_resource_element_flag_validate_shared_hash_bit = 5
+    };
     unsigned char flags = element->flags;
-    if (TEST_BIT(flags, 5))
+    if (TEST_BIT(flags, _tag_resource_element_flag_validate_shared_hash_bit))
     {
         location->expected_hash = element->hash;
         location->validate_hash = true;
     }
-    else if (TEST_BIT(flags, 0))
+    else if (TEST_BIT(flags, _tag_resource_element_flag_validate_hash_bit))
     {
         location->expected_hash = element->hash;
         location->validate_hash = true;

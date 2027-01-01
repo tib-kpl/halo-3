@@ -1,4 +1,5 @@
 #include "game/player_control_deterministic_globals.h"
+#include "tag_files/string_id_defines.h"
 #include "math/real_math_constants.h"
 #include "render/camera_fx_globals_types.h"
 #include "game/player_control_globals.h"
@@ -65,7 +66,7 @@ enum
     _string_id_reading_mode = 0x3f2,
     _string_id_frame_color = 0x3f3,
     _string_id_scroll_speed = 0x3f4,
-    _string_id_terminal_screen = 0x104cd
+    _string_id_terminal_screen = STRING_ID(gui, terminal_screen)
 };
 
 class c_load_terminal_screen_message : public c_load_screen_message
@@ -259,9 +260,9 @@ extern "C" void terminal_mark_completed(long terminal_index)
             c_player_profile_interface *profile = controller->get_player_profile_interface();
             long completed;
             if (legendary)
-                completed = profile->get_unknown_setting_9a();
+                completed = profile->get_terminals_read_legendary();
             else
-                completed = profile->get_unknown_setting_98();
+                completed = profile->get_terminals_read();
             long terminal_bit = 1 << (definition->terminal_number - 1);
             if ((terminal_bit & completed) == 0)
             {
@@ -269,9 +270,9 @@ extern "C" void terminal_mark_completed(long terminal_index)
                 if ((new_completed & 0x7f) == 0x7f)
                     game_grant_achievement_to_local_player(controller_index, _achievement_marathon_man, false);
                 if (legendary)
-                    profile->set_unknown_setting_9a((short)new_completed, true);
+                    profile->set_terminals_read_legendary((short)new_completed, true);
                 else
-                    profile->set_unknown_setting_98((short)new_completed, true);
+                    profile->set_terminals_read((short)new_completed, true);
             }
         }
     }
@@ -380,7 +381,7 @@ extern "C" bool terminal_can_activate(long terminal_index, const real_point3d *p
                 k_terminal_facing_cosine)
             {
                 result = true;
-                if (tls_game_globals()->options.game_mode == 1 && players_get_active_and_in_game_count(true) > 1)
+                if (tls_game_globals()->options.game_mode == _game_mode_campaign && players_get_active_and_in_game_count(true) > 1)
                 {
                     c_data_iterator<player_datum> iterator;
                     iterator.m_iterator.absolute_index = -1;
@@ -412,10 +413,10 @@ extern "C" bool terminal_can_activate(long terminal_index, const real_point3d *p
     return result;
 }
 
-static const long device_terminals_primary_labels[5] = {0x104fc, 0x104fd, 0x104fe, 0x104ff, 0x10500};
-static const long device_terminals_secondary_labels[3] = {0x104d1, 0x104d4, 0x104d3};
-static const long device_terminals_icon_labels[10] = {0x104d1, 0x104d4, 0x104d3, 0x104d6, 0x104d7,
-                                                      0x104d8, 0x104d9, 0x104da, 0x105be, 0x105bd};
+static const long device_terminals_primary_labels[5] = {STRING_ID(gui, error_window0), STRING_ID(gui, error_window1), STRING_ID(gui, error_window2), STRING_ID(gui, error_window3), STRING_ID(gui, error_window4)};
+static const long device_terminals_secondary_labels[3] = {STRING_ID(gui, military), STRING_ID(gui, public), STRING_ID(gui, private)};
+static const long device_terminals_icon_labels[10] = {STRING_ID(gui, military), STRING_ID(gui, public), STRING_ID(gui, private), STRING_ID(gui, librarian), STRING_ID(gui, didact),
+                                                      STRING_ID(gui, mendicant), STRING_ID(gui, offensive), STRING_ID(gui, gravemind), STRING_ID(gui, fleet), STRING_ID(gui, spark)};
 
 static __forceinline long device_terminals_get_label(const long *const &labels, short index)
 {
@@ -473,9 +474,9 @@ static __forceinline void device_terminals_screen_set_final_state(c_gui_screen_t
     terminal->m_state_ticks = 0;
     gui_screen_terminal_set_selected_string(terminal, 0);
     terminal->m_countdown = (short)game_seconds_to_ticks_round(1.0f);
-    child = ((c_gui_widget *)terminal)->get_child_widget(_gui_text_widget, 0x104ce);
+    child = ((c_gui_widget *)terminal)->get_child_widget(_gui_text_widget, STRING_ID(gui, main));
     child->set_visible(false);
-    child = ((c_gui_widget *)terminal)->get_child_widget(_gui_bitmap_widget, 0x104db);
+    child = ((c_gui_widget *)terminal)->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, start_icon));
     icon_flags = 0;
     if (display)
         icon_flags = display->visible_images_b;
@@ -507,7 +508,7 @@ static __forceinline void device_terminals_screen_set_final_state(c_gui_screen_t
     }
     if (!display)
         return;
-    child = ((c_gui_widget *)terminal)->get_child_widget(_gui_bitmap_widget, 0x105bc);
+    child = ((c_gui_widget *)terminal)->get_child_widget(_gui_bitmap_widget, STRING_ID(gui, terminals_images));
     if (!child)
         return;
     image_widget = (c_gui_custom_bitmap_widget *)child;
@@ -580,34 +581,34 @@ bool terminal_update(long terminal_index)
     float half_tick = k_real_half;
     switch (old_state)
     {
-    case 0:
+    case _terminal_state_inactive:
         if (static_cast<unsigned short>(terminal->flags) & 1)
         {
             terminal_activate_camera(terminal_index);
-            new_state = 1;
+            new_state = _terminal_state_activating;
         }
         break;
-    case 1:
+    case _terminal_state_activating:
         if (terminal->state_ticks >
             device_terminals_update_seconds_to_ticks_round(device_terminals_activation_seconds, half_tick))
         {
             void *memory = user_interface_malloc_tracked(sizeof(c_load_terminal_screen_message), 0, 0);
             c_load_terminal_screen_message *message =
                 memory ? new (memory)
-                             c_load_terminal_screen_message(k_any_controller, _console_window, 0x1000c, terminal_index)
+                             c_load_terminal_screen_message(k_any_controller, _console_window, STRING_ID(gui, top_most), terminal_index)
                        : 0;
             if (message)
                 user_interface_messaging_post(message);
             player_control_globals->input_flags &= ~0x4000000;
-            new_state = 2;
+            new_state = _terminal_state_active;
         }
         break;
-    case 2:
+    case _terminal_state_active:
         if (terminal->state_ticks > 5 &&
             device_terminals_update_flag_test((long)g_player_control_globals_deterministic->action_test_flags, 26))
         {
             terminal_close(terminal_index);
-            new_state = 0;
+            new_state = _terminal_state_inactive;
         }
         break;
     }
@@ -621,7 +622,7 @@ bool terminal_update(long terminal_index)
 
     switch (terminal->state)
     {
-    case 0:
+    case _terminal_state_inactive:
         if (terminal->orientation.i > 0.0f)
         {
             short duration = (short)device_terminals_update_seconds_to_ticks_round(k_real_two, half_tick);
@@ -634,12 +635,12 @@ bool terminal_update(long terminal_index)
             terminal->orientation.i = 0.0f;
         terminal->orientation.k = 0.0f;
         break;
-    case 1:
+    case _terminal_state_activating:
         terminal->orientation.i = (float)terminal->state_ticks / (float)device_terminals_update_seconds_to_ticks_round(
                                                                      device_terminals_activation_seconds, half_tick);
         terminal->orientation.k = (k_real_one - terminal->orientation.i) * k_real_third + 0.666f;
         break;
-    case 2:
+    case _terminal_state_active:
         terminal->orientation.i = k_real_one;
         break;
     }
@@ -654,13 +655,22 @@ bool terminal_update(long terminal_index)
         short old_screen_state = terminal->screen_state;
         short new_screen_state = old_screen_state;
         update_screen = false;
+        enum e_terminal_screen_state
+        {
+            _terminal_screen_state_idle = 0,
+            _terminal_screen_state_seeking_in = 1,
+            _terminal_screen_state_reading_intro = 2,
+            _terminal_screen_state_reading_body = 3,
+            _terminal_screen_state_seeking_out = 4,
+            _terminal_screen_state_final = 5
+        };
         switch (old_screen_state)
         {
-        case 0:
+        case _terminal_screen_state_idle:
             device_terminals_set_reading_mode(
                 terminal_index, false, (short)device_terminals_update_seconds_to_ticks_round(k_real_one, half_tick));
             break;
-        case 1:
+        case _terminal_screen_state_seeking_in:
             if (terminal->screen_state_ticks <
                 device_terminals_update_seconds_to_ticks_round(device_terminals_activation_seconds, half_tick))
             {
@@ -682,11 +692,12 @@ bool terminal_update(long terminal_index)
                     terminal_seek_to_zero(terminal_index, time);
                 }
                 else
-                    new_screen_state =
-                        (1 << (definition->terminal_number - 1)) & players_globals->terminals_read ? 5 : 2;
+                    new_screen_state = (1 << (definition->terminal_number - 1)) & players_globals->terminals_read
+                                           ? _terminal_screen_state_final
+                                           : _terminal_screen_state_reading_intro;
             }
             break;
-        case 2:
+        case _terminal_screen_state_reading_intro:
             device_terminals_set_reading_mode(
                 terminal_index, true,
                 (short)device_terminals_update_seconds_to_ticks_round(device_terminals_reading_seconds, half_tick));
@@ -696,7 +707,7 @@ bool terminal_update(long terminal_index)
                 terminal->screen_state_ticks >
                     device_terminals_update_seconds_to_ticks_round(device_terminals_reading_delay_seconds, half_tick))
             {
-                new_screen_state = 3;
+                new_screen_state = _terminal_screen_state_reading_body;
                 if (definition->reading_sound.index != -1)
                 {
                     device_terminals_play_reading_sound(definition->reading_sound.index, terminal_index,
@@ -706,7 +717,7 @@ bool terminal_update(long terminal_index)
             terminal->orientation.j = 0.0f;
             terminal->orientation.k = terminal->reading_transition * orientation_scale + 0.666f;
             break;
-        case 3:
+        case _terminal_screen_state_reading_body:
         {
             float duration;
             if (screen)
@@ -723,15 +734,15 @@ bool terminal_update(long terminal_index)
                 if (terminal->screen_state_ticks >
                     device_terminals_update_half_seconds_to_ticks_round(duration, half_tick))
                 {
-                    new_screen_state = 2;
+                    new_screen_state = _terminal_screen_state_reading_intro;
                     terminal->flags |= 8;
                 }
             }
             else if (terminal->screen_state_ticks > device_terminals_update_seconds_to_ticks_round(duration, half_tick))
-                new_screen_state = 4;
+                new_screen_state = _terminal_screen_state_seeking_out;
             break;
         }
-        case 4:
+        case _terminal_screen_state_seeking_out:
             if (screen)
                 gui_screen_terminal_set_state(screen, 0);
             device_terminals_set_reading_mode(
@@ -748,14 +759,14 @@ bool terminal_update(long terminal_index)
                     else
                     {
                         terminal_mark_completed(terminal_index);
-                        new_screen_state = 5;
+                        new_screen_state = _terminal_screen_state_final;
                     }
                 }
             }
             terminal->orientation.j = terminal->reading_transition;
             terminal->orientation.k = (k_real_one - terminal->reading_transition + k_real_one) * orientation_scale;
             break;
-        case 5:
+        case _terminal_screen_state_final:
             device_terminals_set_reading_mode(
                 terminal_index, true,
                 (short)device_terminals_update_seconds_to_ticks_round(device_terminals_reading_seconds, half_tick));

@@ -1,4 +1,5 @@
 #include "game/game_globals_storage.h"
+#include "objects/object_types.h"
 #include "ai/ai_dialogue_globals.h"
 #include "memory/tls_globals.h"
 #include "tag_files/tag_types.h"
@@ -30,7 +31,7 @@
 
 bool unit_can_vocalize(long unit_index, short vocalization_index, long *out_sound_index)
 {
-    char *unit = (char *)object_get_and_verify_type(unit_index, -1);
+    char *unit = (char *)object_get_and_verify_type(unit_index, _object_mask_all);
     long sound_index = -1;
     bool found = false;
     long dialogue_index = *(long *)(unit + ((unit_datum *)unit)->unit.dialogue_reference.offset);
@@ -53,7 +54,7 @@ bool unit_can_vocalize(long unit_index, short vocalization_index, long *out_soun
 
 bool unit_test_speech(long unit_index, short speech_type, short marker_index, long *debug_output, long *out_sound_index)
 {
-    unit_datum *object = (unit_datum *)object_get_and_verify_type(unit_index, -1);
+    unit_datum *object = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_all);
     unit_dialogue_update_state *entry =
         (unit_dialogue_update_state *)((char *)object + (short)object->unit.dialogue_reference.offset);
     bool result = false;
@@ -64,7 +65,7 @@ bool unit_test_speech(long unit_index, short speech_type, short marker_index, lo
         unit_can_vocalize(unit_index, marker_index, &sound_index);
     if (sound_index != -1 || marker_index == -1)
     {
-        bool locked = (object->object.damage_flags >> 2) & 1;
+        bool locked = (object->object.damage_flags >> _object_damage_body_depleted_bit) & 1;
         if (!locked || speech_type == _dialogue_priority_death)
         {
             signed char current_type = (signed char)entry->current.type.get();
@@ -103,7 +104,7 @@ bool unit_test_speech(long unit_index, short speech_type, short marker_index, lo
 
 void unit_dialogue_interrupt(long unit_index)
 {
-    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, -1);
+    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_all);
     unit_dialogue_update_state *block =
         (unit_dialogue_update_state *)((char *)unit + unit->unit.dialogue_reference.offset);
     if (block->current.dialogue_index != -1)
@@ -129,10 +130,10 @@ short unit_dialogue_get_speech_duration(short speech_type, long sound_index,
 
 void unit_speak(long unit_index, struct unit_speech_item *speech_item)
 {
-    unit_datum *object = (unit_datum *)object_get_and_verify_type(unit_index, -1);
+    unit_datum *object = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_all);
     unit_dialogue_update_state *entry =
         (unit_dialogue_update_state *)((char *)object + (short)object->unit.dialogue_reference.offset);
-    bool locked = (object->object.damage_flags >> 2) & 1;
+    bool locked = (object->object.damage_flags >> _object_damage_body_depleted_bit) & 1;
     if (!locked || ((unit_dialogue_speech_item *)speech_item)->type.get() == _dialogue_priority_death)
     {
         if (entry->current.type > 0)
@@ -161,7 +162,7 @@ static __forceinline void unit_dialogue_information_packet_new(unit_dialogue_inf
 
 void __cdecl unit_notify_impulse_sound(long unit_index, long sound_index, long handle)
 {
-    unit_datum *object = (unit_datum *)object_get_and_verify_type(unit_index, -1);
+    unit_datum *object = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_all);
     unit_dialogue_update_state *entry =
         (unit_dialogue_update_state *)((char *)object + (short)object->unit.dialogue_reference.offset);
     long out_sound_index = sound_index;
@@ -252,7 +253,7 @@ static inline void unit_dialogue_ai_notify(long unit_index, unit_dialogue_speech
 
 static inline void unit_dialogue_ai_queue_finished(long unit_index, unit_dialogue_speech_item item)
 {
-    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, 8195);
+    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
     if (item.dialogue_index != -1)
     {
         team_dialogue_state *team = team_dialogue_state_get((short)unit->unit.team);
@@ -346,7 +347,7 @@ static __forceinline void unit_dialogue_update_speech(long unit_index, unit_dial
 
 void unit_dialogue_update(long unit_index)
 {
-    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, 8195);
+    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
     unit_dialogue_update_state *speech =
         (unit_dialogue_update_state *)object_header_block_get(unit_index, &unit->unit.dialogue_reference);
     unit_dialogue_update_speech(unit_index, speech);
@@ -358,7 +359,7 @@ void unit_dialogue_update(long unit_index)
 }
 static __forceinline unit_dialogue_vocalization_record *unit_dialogue_next_vocalization_for_unit(long unit_index)
 {
-    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, -1);
+    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_all);
     team_dialogue_state *team = team_dialogue_state_get((short)unit->unit.team);
     unit_dialogue_vocalization_record *vocalization = 0;
     for (long index = team->first; index != -1;)
@@ -376,7 +377,7 @@ static __forceinline unit_dialogue_vocalization_record *unit_dialogue_next_vocal
 }
 static __forceinline bool unit_dialogue_unit_is_speaking(long unit_index)
 {
-    unit_datum *object = (unit_datum *)object_get_and_verify_type(unit_index, -1);
+    unit_datum *object = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_all);
     unit_dialogue_update_state *entry =
         (unit_dialogue_update_state *)((char *)object + (short)object->unit.dialogue_reference.offset);
     return entry->current.type > 0;
@@ -398,7 +399,7 @@ extern "C" bool unit_dialogue_test_scream(long unit_index, short scream_type, sh
 bool unit_make_damage_sound(long unit_index, long damage_index, bool killed, bool violent, float body_damage,
                             float shield_damage)
 {
-    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, -1);
+    unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_all);
     unit_dialogue_update_state *state =
         (unit_dialogue_update_state *)((char *)unit + unit->unit.dialogue_reference.offset);
     short involuntary = -1;

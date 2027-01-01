@@ -2,19 +2,15 @@
 #define OBJECTS_OBJECT_ITERATOR_H
 
 #include "cseries/cseries_types.h"
+#include "objects/object_types.h"
 
-// Methods are the March 2007 debug build's (`marchbody class c_object_iterator_base`, `class
-// c_object_iterator`): get_index (public, non-const), get_datum_internal, object_iterator_begin_internal,
-// object_iterator_next_internal and object_iterator_next_with_match_flags_internal (protected).
-// The out-of-line members live in objects.cpp (assert objects.cpp:5677). Field names are not in the map.
+// Base class for c_object_iterator; out-of-line helpers live in source/objects/objects.cpp.
 class c_object_iterator_base
 {
 public:
-    // March 0x824b93e8 (non-const).
     __forceinline long get_index() { return m_index; }
 
 protected:
-    // March 0x827550a8.
     __forceinline struct object_datum *get_datum_internal() { return m_datum; }
 
     // Reset the iterator state to start a new search.
@@ -23,7 +19,7 @@ protected:
     {
         m_datum = 0;
         m_signature = 0x86868686;
-        m_type_mask = type_mask ? type_mask : 0xffffffffUL;
+        m_type_mask = type_mask ? type_mask : _object_mask_all;
         m_header_mask = header_mask;
         m_match_flags = match_flags;
         m_absolute_index = 0;
@@ -47,14 +43,11 @@ public:
 template <typename t_object_type> class c_object_iterator : public c_object_iterator_base
 {
 public:
-    // March 0x824ba9a0.
     __forceinline void begin(unsigned long type_mask, unsigned char header_mask)
     {
         object_iterator_begin_internal(type_mask, header_mask, 0);
     }
-    // March 0x824ba9e8.
     __forceinline bool next() { return object_iterator_next_internal(); }
-    // March 0x82755068.
     __forceinline t_object_type *get_datum() { return (t_object_type *)get_datum_internal(); }
 };
 

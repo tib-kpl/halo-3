@@ -38,12 +38,12 @@ struct s_recruiting_session_search_query
 class c_matchmaking_quality;
 enum e_recruiting_seeker_flags
 {
-    _recruiting_seeker_flag_bit0,
-    _recruiting_seeker_flag_bit1,
-    _recruiting_seeker_flag_bit2,
-    _recruiting_seeker_flag_bit3,
-    _recruiting_seeker_flag_bit4,
-    _recruiting_seeker_flag_bit5,
+    _recruiting_seeker_searching_bit,
+    _recruiting_seeker_strict_filter_bit,
+    _recruiting_seeker_online_search_in_progress_bit,
+    _recruiting_seeker_query_failed_bit,
+    _recruiting_seeker_online_search_results_being_tracked_bit,
+    _recruiting_seeker_allocation_failed_bit,
     k_recruiting_seeker_flags_count
 };
 class c_recruiting_seeker

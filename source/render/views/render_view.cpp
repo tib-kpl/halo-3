@@ -129,8 +129,8 @@ void c_fullscreen_view::setup_camera(const s_observer_result *observer)
 void c_fullscreen_view::render_blank_frame(const real_rgb_color *color)
 {
     float clear_color[4];
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)1);
-    c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)0);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_display);
+    c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_none);
     float alpha_multiplier = c_rasterizer::get_render_target_alpha_multiplier(0);
     float scale = 1.0f / alpha_multiplier;
     clear_color[0] = color->red * scale;
@@ -267,7 +267,8 @@ void c_ui_view::render()
 extern "C" void render_view_reset_camera_fx()
 {
     unsigned int users = 4;
-    render_player_view_camera_settings *settings = (render_player_view_camera_settings *)restricted_region2_address();
+    render_player_view_camera_settings *settings =
+        (render_player_view_camera_settings *)restricted_render_game_globals_address();
     char *values = (char *)&settings->values;
     do
     {

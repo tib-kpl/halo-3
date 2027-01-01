@@ -3,7 +3,6 @@
 
 #include "cache/restricted_memory.h"
 
-// March game_state.obj: the callbacks the game state's restricted regions run on each allocation. The two classes'
 // functions are identical (the linker folds them, and keeps the two vtables).
 class c_gamestate_deterministic_allocation_callbacks : public c_restricted_memory_callbacks
 {

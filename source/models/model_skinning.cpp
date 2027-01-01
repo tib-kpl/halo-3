@@ -1,4 +1,5 @@
 #include "math/matrix_math_types.h"
+#include "objects/object_types.h"
 #include "geometry/compression_info_types.h"
 #include "objects/object_datum.h"
 #include <xtl.h>
@@ -222,7 +223,7 @@ const s_model_skinning_matrix *model_skinning_get_node_matrix(const s_model_skin
 
 static __forceinline bool model_skinning_can_interpolate(long object_index)
 {
-    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, -1);
+    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
     return object->node_orientations.offset != -1;
 }
 
@@ -242,14 +243,23 @@ extern "C" const real_matrix4x3 *render_model_get_animated_node_matrices(long ob
             if (definition->model.index != -1)
             {
                 const s_model_definition *model = (const s_model_definition *)tag_get('hlmt', definition->model.index);
+#if !defined(_XBOX) || defined(__clang__)
+                if (!model || model->render_model_index == -1 || object->animation.size <= 0 || object->animation.offset <= 0)
+                    return result;
+#endif
                 c_animation_manager *manager =
                     (c_animation_manager *)object_header_block_get(object, &object->animation);
                 const render_model_definition *render_model =
                     (const render_model_definition *)tag_get('mode', model->render_model_index);
-                if (!(bool)((((object_datum *)object_get_and_verify_type(object_index, -1))->flags >> 29) & 1) &&
-                    (!TEST_BIT(1 << definition->object_type, 0) || motor_system_is_relaxed(object_index) == 0))
+                enum
                 {
-                    bool animate = TEST_BIT(object->flags, 30);
+                    _object_flag_uses_render_time_animation_bit = 30
+                };
+                if (!(bool)((((object_datum *)object_get_and_verify_type(object_index, _object_mask_all))->flags >> 29) & 1) &&
+                    (!TEST_BIT(1 << definition->object_type, _object_type_biped) ||
+                     motor_system_is_relaxed(object_index) == 0))
+                {
+                    bool animate = TEST_BIT(object->flags, _object_flag_uses_render_time_animation_bit);
                     flags256 render_node_mask;
                     memset(&render_node_mask, 0, sizeof(render_node_mask));
                     bool adjust = animation_manager_update_facial_channels(manager, &render_node_mask);
@@ -297,13 +307,13 @@ extern "C" const real_matrix4x3 *render_model_get_animated_node_matrices(long ob
                                     matrix4x3_multiply_by_orientation(&matrices[parent_node_index],
                                                                       &orientations[node_index], &matrices[node_index]);
                             }
-                            if (TEST_BIT(1 << header->object_type, 0))
+                            if (TEST_BIT(1 << header->object_type, _object_type_biped))
                                 unit_animation_apply_eye_tracking(object_index, 0, orientation_count, matrices);
                             object->flags |= 1UL << 14;
                             result = matrices;
                         }
                     }
-                    else if (TEST_BIT(1 << header->object_type, 0))
+                    else if (TEST_BIT(1 << header->object_type, _object_type_biped))
                     {
                         real_matrix4x3 *matrices =
                             (real_matrix4x3 *)object_header_block_get(object, &object->node_matrices);

@@ -59,23 +59,24 @@ c_life_cycle_state_handler_matchmaking_find_and_assemble_match::update_for_state
     {
         switch (squad->get_session_parameters()->m_parameters.session_mode.get())
         {
-        case 7:
+        case _network_session_mode_matchmaking_searching:
             result = _life_cycle_state_transition_continue;
             break;
-        case 6:
+        case _network_session_mode_matchmaking_start:
         {
             int start_mode = 0;
             m_manager->request_state_change(_life_cycle_state_matchmaking_start, 4, &start_mode);
             result = _life_cycle_state_transition_change;
         }
         break;
-        case 9:
+        case _network_session_mode_matchmaking_slave:
             m_manager->request_state_change(_life_cycle_state_matchmaking_assemble_match, 0, 0);
             result = _life_cycle_state_transition_change;
             break;
         }
         if (result == _life_cycle_state_transition_continue && group->is_host() &&
-            group->get_session_parameters()->m_parameters.session_mode.get() == 10)
+            group->get_session_parameters()->m_parameters.session_mode.get() ==
+                _network_session_mode_matchmaking_disbanding)
         {
             squad->get_session_parameters()->m_parameters.session_mode.set(_network_session_mode_matchmaking_start);
             m_manager->request_state_change(_life_cycle_state_matchmaking_start, 12, k_matchmaking_start_entry_data);

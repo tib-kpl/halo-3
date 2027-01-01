@@ -1,5 +1,12 @@
 #include "tag_files/tag_groups.h"
 #include "interface/chud/chud_definitions.h"
+#include "interface/chud/chud_draw_types.h"
+
+enum e_chud_animation_flags
+{
+    _chud_animation_flag_looping = 2,
+    _chud_animation_flag_ping_pong = 4
+};
 
 long s_chud_widget_animation_data::compute_type_duration_msec(long animation_index, bool looping)
 {
@@ -9,9 +16,11 @@ long s_chud_widget_animation_data::compute_type_duration_msec(long animation_ind
     {
         s_chud_animation_definition *definition = (s_chud_animation_definition *)tag_get('chad', handle);
         duration_msec = definition->period_msec;
-        if (looping && !(definition->flags & 2) && !(definition->flags & 4))
+        if (looping && !(definition->flags & _chud_animation_flag_looping) &&
+            !(definition->flags & _chud_animation_flag_ping_pong))
             duration_msec = -1;
-        if (!looping && ((definition->flags & 2) || (definition->flags & 4)))
+        if (!looping && ((definition->flags & _chud_animation_flag_looping) ||
+                         (definition->flags & _chud_animation_flag_ping_pong)))
             duration_msec = -1;
     }
     return duration_msec;
@@ -29,25 +38,25 @@ long s_chud_widget_base::compute_state_duration_msec(long state, bool unused)
     long result = 0;
     switch (state)
     {
-    case 0:
+    case _chud_widget_state_off:
         result = -1;
         break;
-    case 1:
+    case _chud_widget_state_initializing:
         result = chud_animation_duration(anim, 0, unused);
         break;
-    case 2:
+    case _chud_widget_state_active:
         result = anim ? anim->compute_type_duration_msec(1, unused) : -1;
         break;
-    case 3:
+    case _chud_widget_state_flashing:
         result = chud_animation_duration(anim, 2, unused);
         break;
-    case 4:
+    case _chud_widget_state_turning_on:
         result = chud_animation_duration(anim, 3, unused);
         break;
-    case 5:
+    case _chud_widget_state_turning_off:
         result = chud_animation_duration(anim, 4, unused);
         break;
-    case 6:
+    case _chud_widget_state_disabled:
         result = chud_animation_duration(anim, 5, unused);
         break;
     }

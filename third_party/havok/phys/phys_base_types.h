@@ -2,7 +2,6 @@
 #define INCLUDE_PHYS_BASE_TYPES_H
 
 // Havok base value wrappers.
-// Method sets and bodies follow the March 2007 debug build (marchbody class hkBool / hkEnum / hkPadSpu).
 
 // A bool held in one byte.
 class phys_bool
@@ -16,7 +15,6 @@ public:
         m_bool_value = static_cast<char>(b);
         return *this;
     }
-    // March compares the stored byte (sign-extended) with b, both as int.
     __forceinline phys_bool operator==(bool b) const { return phys_bool(m_bool_value == b); }
     __forceinline phys_bool operator!=(bool b) const { return phys_bool(m_bool_value != b); }
 
@@ -32,7 +30,6 @@ public:
     __forceinline phys_enum(ENUM_VALUE_TYPE e) : m_storage(static_cast<STORAGE_TYPE>(e)) {}
     __forceinline operator ENUM_VALUE_TYPE() const { return static_cast<ENUM_VALUE_TYPE>(m_storage); }
     __forceinline void operator=(ENUM_VALUE_TYPE e) { m_storage = static_cast<STORAGE_TYPE>(e); }
-    // March narrows e to the storage type before comparing.
     __forceinline phys_bool operator==(ENUM_VALUE_TYPE e) const
     {
         return phys_bool(m_storage == static_cast<STORAGE_TYPE>(e));
@@ -46,7 +43,6 @@ private:
     STORAGE_TYPE m_storage;
 };
 
-// A set of flag bits stored in an integer. No March rows; the methods are the ones tree units call.
 template <typename FLAG_BITS_TYPE, typename STORAGE_TYPE> class phys_flags
 {
 public:
@@ -74,7 +70,6 @@ public:
     __forceinline void operator=(T v) { m_storage = v; }
     __forceinline T val() const { return m_storage; }
     __forceinline T operator->() const { return m_storage; }
-    // March's conversion calls val().
     __forceinline operator T() const { return val(); }
 
 private:

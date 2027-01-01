@@ -4,7 +4,6 @@
 #include <stddef.h>
 #include "tag_files/tag_types.h"
 
-// March's recursive settings readers name the interface/edit-reference types.
 // Each option holds its category, display strings, flags, and parameter.
 struct s_variant_setting_option
 {

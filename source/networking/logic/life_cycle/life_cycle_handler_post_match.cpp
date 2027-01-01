@@ -793,8 +793,8 @@ void c_life_cycle_state_handler_post_match::update()
     c_network_session *squad_session = manager->get_active_squad_session();
     matchmaking_update_required_files_for_hopper();
     update_leader_idle_controllers();
-    if (!life_cycle_handler_post_match_flag_test(&m_flags, 0) && simulation_starting_up() &&
-        main_game_globals.game_change_in_progress == 0 && game_globals->options.game_mode == 3)
+    if (!life_cycle_handler_post_match_flag_test(&m_flags, 0) && game_in_progress() &&
+        main_game_globals.game_change_in_progress == 0 && game_globals->options.game_mode == _game_mode_mainmenu)
     {
         network_session_interface_set_peer_status_flag(11, true);
         m_flags |= 1;

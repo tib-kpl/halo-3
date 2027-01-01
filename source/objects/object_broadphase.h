@@ -34,7 +34,7 @@ bool object_broadphase_ray_cast(unsigned __int64 filter, unsigned long collision
                                 const real_vector3d *vector, long first_ignore_object_index,
                                 long second_ignore_object_index, long ignore_index, collision_result *result);
 
-// Data defined in tu/objectslibxbox/object_broadphase.cpp that other units use.
+// Data defined in source/objects/object_broadphase.cpp that other units use.
 
 struct s_object_broadphase_vtable_globals;
 

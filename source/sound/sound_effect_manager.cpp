@@ -159,15 +159,23 @@ extern "C" void sound_effect_manager_stop_all(void)
     }
 }
 
+enum e_sound_effect_flag_masks
+{
+    _sound_effect_flag_stopped = 1 << 0,
+    _sound_effect_flag_stopping_abnormally = 1 << 1,
+    _sound_effect_flag_tracking_done = 1 << 3,
+    _sound_effect_flag_source_stopped = 1 << 4
+};
+
 bool sound_effect_track_component_sound(long sound_index, long playback_index, const void *origin,
                                         s_sound_source *sound_source)
 {
     long effect_index = ((const sound_effect_manager_origin *)origin)->effect_index;
     s_sound_effect_datum *effect = (s_sound_effect_datum *)datum_try_and_get_inline(g_sound_effect_data, effect_index);
-    bool result = effect != 0 && (effect->flags & 1) == 0;
+    bool result = effect != 0 && (effect->flags & _sound_effect_flag_stopped) == 0;
     if (result && effect != 0)
     {
-        bool stopped = (effect->flags >> 4) & 1;
+        bool stopped = (effect->flags & _sound_effect_flag_source_stopped) != 0;
         if (!stopped)
             sound_effect_get_source(effect_index, sound_source);
     }
@@ -180,7 +188,7 @@ bool sound_effect_track_origin_sound(long sound_index, long playback_index, cons
     long effect_index = ((const sound_effect_manager_origin *)origin)->effect_index;
     const s_sound_effect_datum *effect =
         datum_get<s_sound_effect_datum>(((s_data_array *)g_sound_effect_data), effect_index);
-    bool result = (effect->flags & 16) == 0;
+    bool result = (effect->flags & _sound_effect_flag_source_stopped) == 0;
     if (result)
         sound_effect_get_source(effect_index, sound_source);
     return result;
@@ -198,11 +206,11 @@ void sound_effect_on_origin_sound_stop(long sound_index, long sound_datum_index,
             sound->tracker->stop(sound_index, sound_datum_index, stop_reason);
         if (stop_reason != _sound_event_stop_reason_ended)
         {
-            effect->flags |= 2;
+            effect->flags |= _sound_effect_flag_stopping_abnormally;
             ::sound_effect_stop_internal(sound->effect_index);
             return;
         }
-        effect->flags &= 0xfffd;
+        effect->flags &= ~_sound_effect_flag_stopping_abnormally;
         ::sound_effect_stop_internal(sound->effect_index);
     }
 }
@@ -224,15 +232,16 @@ bool sound_effect_track_and_update_internal(long sound_effect_index)
     switch (sound_effect->source_type.m_value)
     {
     case _sound_effect_source_sound:
-        if (!(sound_effect->flags & 8) && !(sound_effect->flags & 16))
+        if (!(sound_effect->flags & _sound_effect_flag_tracking_done) &&
+            !(sound_effect->flags & _sound_effect_flag_source_stopped))
         {
             long sound_index = sound_effect->sound_index;
             sound_effect_manager_sound_datum *sound =
                 datum_get<sound_effect_manager_sound_datum>(g_sound_data, sound_index);
             c_flags<e_sound_datum_flag_bits, unsigned short, 11> track_flags;
             result = sound_track_and_update(sound_index, sound->tracker, &track_flags);
-            if (track_flags.test(_sound_datum_flag_bit5))
-                sound_effect->flags |= 8;
+            if (track_flags.test(_sound_datum_tracker_lost_bit))
+                sound_effect->flags |= _sound_effect_flag_tracking_done;
         }
         else
             result = true;
@@ -240,7 +249,7 @@ bool sound_effect_track_and_update_internal(long sound_effect_index)
     case _sound_effect_source_impulse:
         return false;
     case _sound_effect_source_manual:
-        result = !(sound_effect->flags & 16);
+        result = !(sound_effect->flags & _sound_effect_flag_source_stopped);
         break;
     default:
         break;
@@ -282,7 +291,7 @@ void sound_effect_get_source(long sound_effect_index, s_sound_source *sound_sour
         if (sound_source != &sound->source)
         {
             memcpy(sound_source, &sound->source, sizeof(s_sound_source));
-            if (sound_source->source_flags.test(_sound_source_bit8))
+            if (sound_source->source_flags.test(_sound_source_use_3d_radio_hack_bit))
             {
                 sound_source->minimum_distance =
                     sound_effect_manager_sound_source_get_minimum_distance(&sound->source, sound->definition_index);
@@ -290,7 +299,7 @@ void sound_effect_get_source(long sound_effect_index, s_sound_source *sound_sour
                 sound_source->maximum_distance =
                     sound_effect_manager_sound_source_get_maximum_distance(&sound->source, sound->definition_index);
                 sound_source->source_flags.set(_sound_source_maximum_distance_valid_bit, true);
-                sound_source->source_flags.set(_sound_source_bit9, true);
+                sound_source->source_flags.set(_sound_source_radio_hack_distances_valid_bit, true);
             }
         }
         break;
@@ -353,7 +362,7 @@ long sound_effect_manager_create_impulse(long sound_index, s_sound_impulse_defin
         const s_platform_sound_playback_definition *platform =
             game_sound_get_platform_playback_definition(sound_index, playback_index);
         if (platform && (platform->flags & 1))
-            impulse->source.flags |= 0x100;
+            impulse->source.flags |= FLAG(_sound_source_use_3d_radio_hack_bit);
         sound_effect_set_track_data(effect_index, impulse);
         result = sound_impulse_new(sound_index, impulse, 0);
         if (result != -1)
@@ -376,10 +385,10 @@ long sound_effect_manager_create_impulse(long sound_index, s_sound_impulse_defin
 void sound_effect_stop_internal(long effect_index)
 {
     s_sound_effect_datum *effect = datum_get<s_sound_effect_datum>(((s_data_array *)g_sound_effect_data), effect_index);
-    effect->flags |= 8;
-    effect->flags |= 16;
+    effect->flags |= _sound_effect_flag_tracking_done;
+    effect->flags |= _sound_effect_flag_source_stopped;
     sound_effect_update_components_internal(effect_index, _sound_effect_refresh_stop);
-    effect->flags |= 1;
+    effect->flags |= _sound_effect_flag_stopped;
 }
 
 static __forceinline void sound_effect_manager_set_scale_manual_internal(long effect_index, float scale)
@@ -428,7 +437,7 @@ void sound_effects_update()
     {
         long effect_index = iterator.index;
         s_sound_effect_datum *effect = (s_sound_effect_datum *)iterator.datum;
-        if (effect->flags & 1)
+        if (effect->flags & _sound_effect_flag_stopped)
             sound_effect_manager_delete_internal(effect_index);
         else if (sound_effect_track_and_update_internal(effect_index))
             sound_effect_update_components_internal(effect_index, _sound_effect_refresh_update);

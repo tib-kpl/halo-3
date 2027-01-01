@@ -38,6 +38,16 @@ enum e_transfer_vector_vertex_types
 
 enum e_rasterizer_vertex_format
 {
+    _rasterizer_vertex_format_real = 0,
+    _rasterizer_vertex_format_real2 = 1,
+    _rasterizer_vertex_format_real3 = 2,
+    _rasterizer_vertex_format_real4 = 3,
+    _rasterizer_vertex_format_ubyte4 = 4,
+    _rasterizer_vertex_format_ubyte4_normalized = 5,
+    _rasterizer_vertex_format_color = 6,
+    _rasterizer_vertex_format_short2 = 7,
+    _rasterizer_vertex_format_short4 = 8,
+    _rasterizer_vertex_format_short2_normalized = 9,
     _rasterizer_vertex_format_short4_normalized = 10,
     _rasterizer_vertex_format_ushort2_normalized = 11,
     _rasterizer_vertex_format_ushort4_normalized = 12,

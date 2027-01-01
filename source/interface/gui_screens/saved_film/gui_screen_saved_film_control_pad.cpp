@@ -89,22 +89,22 @@ void c_saved_film_control_pad::refresh_button_keys()
     }
     switch (slot_count)
     {
-    case 3:
-    case 4:
+    case _saved_film_recording_waiting_for_start_tick:
+    case _saved_film_recording_recording:
         data->set_disabled_element(STRING_ID(gui, item), _film_control_start_recording);
         data->set_disabled_element(STRING_ID(gui, item), _film_control_set_end);
         break;
-    case 6:
+    case _saved_film_recording_stopped:
         data->set_disabled_element(STRING_ID(gui, item), _film_control_start_recording);
         data->set_disabled_element(STRING_ID(gui, item), _film_control_set_start);
         break;
-    case 0:
-    case 1:
-    case 2:
-    case 5:
-    case 7:
-    case 8:
-    case 9:
+    case _saved_film_recording_none:
+    case _saved_film_recording_pending:
+    case _saved_film_recording_starting:
+    case _saved_film_recording_stopping:
+    case _saved_film_recording_prompt_name:
+    case _saved_film_recording_waiting_for_name:
+    case _saved_film_recording_prompt_description:
     case _saved_film_recording_waiting_for_description:
     case _saved_film_recording_copy:
     case _saved_film_recording_waiting_for_copy:
@@ -136,9 +136,9 @@ bool c_saved_film_control_pad::handle_controller_input_message(const c_controlle
     bool suppress = false;
     switch (message->m_component)
     {
-    case 1:
-    case 2:
-        if (saved_film_get_save_state() == 0)
+    case _controller_component_button_b:
+    case _controller_component_button_x:
+        if (saved_film_get_save_state() == _saved_film_recording_none)
             saved_film_control_pad_close(this);
         handled = true;
         break;
@@ -369,7 +369,7 @@ void c_saved_film_control_pad::update(unsigned long current_milliseconds)
                 bitmap->set_visible(true);
             switch (state)
             {
-            case 0:
+            case _saved_film_recording_none:
                 if (button_name == _film_control_save_primary)
                 {
                     if (saved_film_control_pad_playback() && saved_film_control_pad_playback()->state != 0)
@@ -378,23 +378,23 @@ void c_saved_film_control_pad::update(unsigned long current_milliseconds)
                         item->set_enabled(true);
                 }
                 break;
-            case 3:
+            case _saved_film_recording_waiting_for_start_tick:
                 if (button_name == _film_control_set_start)
                     item->set_enabled(true);
                 else
                     item->set_enabled(false);
                 break;
-            case 6:
+            case _saved_film_recording_stopped:
                 if (button_name == _film_control_set_end &&
                     g_saved_film_playback_tick.value > saved_film_get_target_tick())
                 {
                     item->set_enabled(true);
                     break;
                 }
-            case 1:
-            case 2:
-            case 4:
-            case 5:
+            case _saved_film_recording_pending:
+            case _saved_film_recording_starting:
+            case _saved_film_recording_recording:
+            case _saved_film_recording_stopping:
             case _saved_film_recording_waiting_for_playback:
                 item->set_enabled(false);
                 break;
@@ -405,8 +405,8 @@ void c_saved_film_control_pad::update(unsigned long current_milliseconds)
                 item->set_enabled(false);
             if (button_name == _film_control_start_recording)
             {
-                bool enabled = simulation_starting_up() && tls_game_globals()->options.game_mode == 2 &&
-                               tls_game_globals()->options.game_playback == 1 &&
+                bool enabled = game_in_progress() && tls_game_globals()->options.game_mode == _game_mode_multiplayer &&
+                               tls_game_globals()->options.game_playback == _game_playback_local &&
                                tls_player_mapping_globals()->local_player_count == 1 &&
                                saved_film_get_target_tick() == -1 && saved_film_get_current_tick() != 0 &&
                                controller_get_first_signed_in_non_guest() != -1;
@@ -415,12 +415,12 @@ void c_saved_film_control_pad::update(unsigned long current_milliseconds)
             }
             if (button_name == _film_control_save_primary)
             {
-                bool enabled = simulation_starting_up() && tls_game_globals()->options.game_playback == 1 &&
+                bool enabled = game_in_progress() && tls_game_globals()->options.game_playback == _game_playback_local &&
                                tls_player_mapping_globals()->local_player_count == 1;
                 if (!enabled)
                     item->set_enabled(false);
             }
-            if (button_name == _film_control_reset_speed && tls_game_globals()->options.game_mode == 1)
+            if (button_name == _film_control_reset_speed && tls_game_globals()->options.game_mode == _game_mode_campaign)
                 item->set_enabled(false);
         }
     }

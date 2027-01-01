@@ -41,7 +41,6 @@ static __forceinline void *offset_pointer(void *pointer, long offset)
     return static_cast<unsigned char *>(pointer) + offset;
 }
 
-// Byte distance from base to pointer (March cseries_windows.cpp).
 static __forceinline long pointer_difference(const void *base, const void *pointer)
 {
     return (const char *)pointer - (const char *)base;

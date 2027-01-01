@@ -4,7 +4,6 @@
 class phys_world;
 class phys_entity;
 
-// March's asserts locate this class in physics/havok_entity_iterator.cpp.
 class c_havok_entity_iterator
 {
 public:

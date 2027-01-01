@@ -17,7 +17,6 @@ public:
         m_world(0), m_sim_island(0), m_user_data(action_user_data), m_name(0)
     {
     }
-    // March 0x8350a1d8 calls the default ReferencedObject constructor.
     inline phys_action(phys_fixup_tag flag) {}
     virtual ~phys_action() {}
     virtual void apply_action(const phys_step_info &step_info) = 0;

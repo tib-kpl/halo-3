@@ -26,14 +26,7 @@ struct s_behavior_impulse
     c_sector_ref sector;
 };
 
-// One layer of an actor's behavior stack (ai\behavior.h; the March 2007 debug build asserts from
-// ..\..\source\ai\behavior.h). A plain class: the March map owns no method of it. Each behavior keeps its
-// own data after this header in a derived class (March names c_flee_state_data, c_patrol_state_data,
-// c_kamikaze_state_data, c_cure_isolation_data, c_formation_data, c_joint_behavior_data), so a behavior
-// callback that takes a c_behavior_state * converts it to its own derived class.
-// Offsets: March behavior_clear_layer_state writes +0 (halfword), +4 (halfword) and +8 (word);
-// behavior_state_fail_child writes +2 and +4. The derived data starts at +0x24 in every unit
-// (behavior_guard_perform_state_data, swarm_scatter_behavior, flood stalker, scarab).
+// Base class for per-behavior state structs; derived behavior data begins at offset +0x24.
 class c_behavior_state
 {
 public:
@@ -50,10 +43,8 @@ static_assert((offsetof(c_behavior_state, start_time)) == 0x08, "behavior_state_
 static_assert((offsetof(c_behavior_state, impulse.index)) == 0x10, "behavior_state_offset_impulse_index");
 static_assert((offsetof(c_behavior_state, impulse.sector)) == 0x20, "behavior_state_offset_impulse_sector");
 
-// Deploy-turret behavior state, written by the deploy atom (ai_atoms.cpp) and read by the
-// deploy_turret behavior callbacks (behavior.cpp). March behavior_deploy_turret_setup (82f00620)
-// sets keep at +0x39 and point_ref at +0x3c; behavior_deploy_turret_activate (82f00710) writes
-// +0x24 (false), +0x28 (NONE) and +0x38 (false).
+// Deploy-turret behavior state, written by the deploy atom (ai_atoms.cpp) and read by
+// behavior_deploy_turret_activate.
 struct deploy_turret_state_data : public c_behavior_state
 {
     bool b24;
@@ -171,7 +162,7 @@ short berserk_get_impulse(long actor_index, c_behavior_state *state);
 short behavior_decide_prioritized(long actor_index, short layer, c_behavior_state *state);
 short behavior_decide_sequential(long actor_index, short layer, c_behavior_state *state);
 
-// Data defined in tu/ailibxbox/behavior.cpp that other units use.
+// Data defined in source/ai/behavior.cpp that other units use.
 
 struct child_entry;
 struct precomputed_child_list

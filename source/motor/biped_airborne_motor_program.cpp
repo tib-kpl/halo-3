@@ -140,7 +140,7 @@ void biped_airborne_reset_falling_cooldown(long object_index)
 static __forceinline bool biped_airborne_game_is_predicted()
 {
     bool result = false;
-    if (tls_game_globals()->options.simulation_type == 4)
+    if (tls_game_globals()->options.simulation_type == _game_simulation_distributed_client)
         result = true;
     return result;
 }
@@ -159,7 +159,8 @@ e_motor_program biped_airborne_move(long biped_index, c_motor_request *motor_req
     biped_datum *biped = biped_airborne_object_get(biped_index);
     unsigned long move_flags;
     if (biped_airborne_physics_move(biped_index, &move_flags) &&
-        biped->biped.physics.get_mode() == c_character_physics_component::_mode_ground && (move_flags & (1 << 1)) != 0)
+        biped->biped.physics.get_mode() == c_character_physics_component::_mode_ground &&
+        TEST_BIT(move_flags, _character_physics_move_output_landed_bit))
     {
         float landing_velocity = biped->biped.physics.get_mode_ground()->get_landing_velocity();
         real_vector3d velocity;
@@ -218,7 +219,7 @@ bool biped_airborne_update(long object_index, s_animation_control_data *control_
         while (parent_index != -1)
         {
             biped_datum *parent = (biped_datum *)object_header_get(parent_index)->datum;
-            if (!(bool)((parent->object.flags >> 26) & 1))
+            if (!(bool)((parent->object.flags >> _object_data_flag_26) & 1))
                 break;
             parent_index = parent->object.parent_object_index;
         }
@@ -328,7 +329,6 @@ void biped_falling_danger(long object_index)
     }
 }
 
-// March debug: g_airborne_arc_enabled (biped_airborne_motor_program.obj), passed on to the arc collision estimate.
 bool g_airborne_arc_enabled;
 
 static const float k_airborne_descent_test_duration = 1.0f;

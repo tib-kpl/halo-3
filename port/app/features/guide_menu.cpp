@@ -1,4 +1,4 @@
-// port/probe/extra (port/GAME-CHANGES.md, "The Guide's menu sounds and hold-to-repeat"): the Guide's link to Halo 3's
+// PC port: the Guide's link to Halo 3's
 // own menus, once per UI update (update_xenon_messages, on the game's thread, just after user_interface_controller_update
 // has run the game's own menus' input). PC-only game code, compiled like a game unit; the console build has no such
 // unit (on the console the system's Guide has sounds of its own).

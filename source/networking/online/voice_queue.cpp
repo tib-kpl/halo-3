@@ -10,7 +10,7 @@
 #include "main/main_halt.h"
 #include "networking/online/voice_filter.h"
 #include "sound/sound_xaudio_xenon_imports.h"
-// the Waves import view's slot 3 (bss 0x828c43e8 on the Xbox)
+// Waves import view slot 3
 #define g_voice_queue_get_effect_version \
     (reinterpret_cast<voice_queue_get_effect_version_proc &>(sound_xaudio_waves_procedure_slot(3)))
 

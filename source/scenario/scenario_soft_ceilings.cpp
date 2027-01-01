@@ -103,7 +103,6 @@ void scenario_soft_ceilings_initialize()
         (unsigned long *)(&g_scenario_soft_ceilings_allocator)->reserve_memory("soft surface globals", 0, 16, 0);
 }
 
-// The March release map folds this empty game-system callback into the shared blr at 0x5bec98.
 void scenario_soft_ceilings_dispose() {}
 
 void scenario_soft_ceilings_initialize_for_new_map()
@@ -707,10 +706,16 @@ extern "C" void scenario_soft_ceilings_query_triangles_in_sphere(s_soft_ceiling_
                             type = -1;
                         else
                         {
+                            enum
+                            {
+                                _soft_ceiling_type_acceleration = 0,
+                                _soft_ceiling_type_soft_kill = 1,
+                                _soft_ceiling_type_slip_surface = 2,
+                            };
                             type = (short)group->type;
                             switch (type)
                             {
-                            case 0:
+                            case _soft_ceiling_type_acceleration:
                             {
                                 if (flag_a)
                                 {
@@ -729,12 +734,12 @@ extern "C" void scenario_soft_ceilings_query_triangles_in_sphere(s_soft_ceiling_
                                 }
                                 break;
                             }
-                            case 1:
+                            case _soft_ceiling_type_soft_kill:
                                 max_d = threshold;
                                 if (((1 << flags) & 0x1003) == 0)
                                     type = -1;
                                 break;
-                            case 2:
+                            case _soft_ceiling_type_slip_surface:
                                 max_d = k_soft_ceiling_trigger_distance;
                                 if (!flag_b)
                                     type = -1;

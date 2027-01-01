@@ -1,4 +1,4 @@
-// PC 64-bit override for tu/networkinglibxbox/online_session_search_xenon.cpp:
+// 64-bit layout notes for source/networking/online/online_session_search_xenon.cpp:
 // 1. Callers (logic_matchmaking_seeker.cpp, logic_recruiting_seeker.cpp, online_guide_xenon.cpp)
 //    pass `(const char *)search_task + 8` assuming a 32-bit 8-byte c_overlapped_task base.
 //    On 64-bit, c_overlapped_task has an 8-byte vptr + 4 bytes of flags/state, so `+ 8` reads

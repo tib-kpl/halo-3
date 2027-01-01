@@ -1,7 +1,7 @@
 #ifndef INCLUDE_PHYS_TRIANGLE_UTIL_H
 #define INCLUDE_PHYS_TRIANGLE_UTIL_H
 
-// Triangle queries defined in tu/hkcollide/hkTriangleUtil.cpp.
+// Triangle queries defined in third_party/havok/hkcollide/hkTriangleUtil.cpp.
 
 #include "phys/phys_math.h"
 

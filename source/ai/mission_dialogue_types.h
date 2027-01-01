@@ -4,7 +4,6 @@
 #include <stddef.h>
 #include "tag_files/tag_types.h"
 
-// Mission dialogue (mdlg) tag: lines, each with per-voice variants. Type names from the March 2007 maps (mangled actor_can_fill_role, cs_cast_internal).
 struct s_ai_mission_dialogue_variant
 {
     long id;

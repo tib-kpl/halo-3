@@ -316,11 +316,11 @@ void c_player_view::compute_visibility()
 
 void render_player_view_setup_albedo_targets(bool unused)
 {
-    c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)3);
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)17);
-    c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)19);
-    c_rasterizer::set_render_target(2, (c_rasterizer::e_surface)0);
-    c_rasterizer::set_render_target(3, (c_rasterizer::e_surface)0);
+    c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_depth_stencil);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_albedo);
+    c_rasterizer::set_render_target(1, c_rasterizer::_surface_normal);
+    c_rasterizer::set_render_target(2, c_rasterizer::_surface_none);
+    c_rasterizer::set_render_target(3, c_rasterizer::_surface_none);
 
     unsigned long clear_target = 16;
     unsigned long clear_color = 0x8d1b3c8d;
@@ -385,20 +385,20 @@ void c_rasterizer::setup_targets_static_lighting(float exposure, float multiplie
                                                  bool clear_targets)
 {
     stops = c_camera_fx_values::g_HDR_target_stops;
-    c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)3);
+    c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_depth_stencil);
     c_rasterizer::g_HDR_alpha_blend = 0;
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)13);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_accum_LDR);
     if (hdr_alpha_blend)
     {
         c_rasterizer::g_HDR_alpha_blend = 0;
-        c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)14);
+        c_rasterizer::set_render_target(1, c_rasterizer::_surface_accum_HDR);
     }
     else
     {
-        c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)0);
+        c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
     }
-    c_rasterizer::set_render_target(2, (c_rasterizer::e_surface)0);
-    c_rasterizer::set_render_target(3, (c_rasterizer::e_surface)0);
+    c_rasterizer::set_render_target(2, c_rasterizer::_surface_none);
+    c_rasterizer::set_render_target(3, c_rasterizer::_surface_none);
     c_rasterizer::refresh_tiling_render_targets();
     float maximum_z = 1.0f;
     c_rasterizer::set_viewport(g_rasterizer_last_rectangles.viewport, 0.0f, maximum_z);
@@ -687,7 +687,7 @@ static __forceinline void render_player_view_object_pop()
 
 extern "C" void player_view_render_transparent_objects(bool render_objects, bool render_decals)
 {
-    ::c_rasterizer::set_z_buffer_mode((c_rasterizer::e_z_buffer_mode)1);
+    ::c_rasterizer::set_z_buffer_mode(c_rasterizer::_z_buffer_mode_read_only);
     c_rasterizer::begin_high_quality_blend();
     if (render_objects)
     {
@@ -711,13 +711,13 @@ extern "C" bool player_view_resolve_albedo_surfaces(const rectangle2d *rectangle
 {
     if (D3DDevice_GetDeviceState(g_rasterizer_device) & 1)
     {
-        c_rasterizer::resolve_surface_tiled((c_rasterizer::e_surface)17, 0, false, false);
-        c_rasterizer::resolve_surface_tiled((c_rasterizer::e_surface)19, 1, false, g_rasterizer_resolve_samples != 0);
+        c_rasterizer::resolve_surface_tiled(c_rasterizer::_surface_albedo, 0, false, false);
+        c_rasterizer::resolve_surface_tiled(c_rasterizer::_surface_normal, 1, false, g_rasterizer_resolve_samples != 0);
     }
     else
     {
-        c_rasterizer::resolve_surface((c_rasterizer::e_surface)17, 0, rectangle, rectangle->x0, rectangle->y0);
-        c_rasterizer::resolve_surface((c_rasterizer::e_surface)19, 1, rectangle, rectangle->x0, rectangle->y0);
+        c_rasterizer::resolve_surface(c_rasterizer::_surface_albedo, 0, rectangle, rectangle->x0, rectangle->y0);
+        c_rasterizer::resolve_surface(c_rasterizer::_surface_normal, 1, rectangle, rectangle->x0, rectangle->y0);
     }
     return true;
 }
@@ -726,12 +726,12 @@ void c_player_view::submit_occlusion_tests(bool render_objects, bool render_deca
 {
     if (rasterizer_tiling_get_state()->enabled)
         return;
-    ::c_rasterizer::set_z_buffer_mode((c_rasterizer::e_z_buffer_mode)1);
-    c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)3);
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)0);
-    c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)0);
-    c_rasterizer::set_render_target(2, (c_rasterizer::e_surface)0);
-    c_rasterizer::set_render_target(3, (c_rasterizer::e_surface)0);
+    ::c_rasterizer::set_z_buffer_mode(c_rasterizer::_z_buffer_mode_read_only);
+    c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_depth_stencil);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_none);
+    c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
+    c_rasterizer::set_render_target(2, c_rasterizer::_surface_none);
+    c_rasterizer::set_render_target(3, c_rasterizer::_surface_none);
     c_rasterizer::set_viewport(g_rasterizer_last_rectangles.viewport, 0.0f, 1.0f);
     c_rasterizer::set_scissor_rect(&g_rasterizer_last_rectangles.scissor);
     if (render_objects)
@@ -746,11 +746,11 @@ extern "C" void player_view_draw_static_lighting_composite(const c_player_view *
 {
     if (c_rasterizer::set_explicit_shaders(68, _vertex_type_screen, _transfer_vector_vertex_none, _entry_point_default))
     {
-        c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)8);
-        c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)13);
-        c_rasterizer::set_render_target(2, (c_rasterizer::e_surface)14);
-        c_rasterizer::set_render_target(3, (c_rasterizer::e_surface)0);
-        c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)0);
+        c_rasterizer::set_render_target(0, c_rasterizer::_surface_color_stencil);
+        c_rasterizer::set_render_target(1, c_rasterizer::_surface_accum_LDR);
+        c_rasterizer::set_render_target(2, c_rasterizer::_surface_accum_HDR);
+        c_rasterizer::set_render_target(3, c_rasterizer::_surface_none);
+        c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_none);
         D3DDevice_SetRenderState_ColorWriteEnable(g_rasterizer_device, 15);
         D3DDevice_SetRenderState_ColorWriteEnable1(g_rasterizer_device, 15);
         D3DDevice_SetRenderState_ColorWriteEnable2(g_rasterizer_device, 15);
@@ -760,38 +760,38 @@ extern "C" void player_view_draw_static_lighting_composite(const c_player_view *
             D3DDevice_SetRenderState_AlphaBlendEnable(g_rasterizer_device, 0);
         }
         c_rasterizer::end_high_quality_blend();
-        ::c_rasterizer::set_z_buffer_mode((c_rasterizer::e_z_buffer_mode)2);
-        c_rasterizer::set_aliased_surface_as_texture(0, (c_rasterizer::e_surface)13);
-        c_rasterizer::set_sampler_address_mode(0, (c_rasterizer::e_sampler_address_mode)(1),
-                                               (c_rasterizer::e_sampler_address_mode)(1),
-                                               (c_rasterizer::e_sampler_address_mode)(1));
+        ::c_rasterizer::set_z_buffer_mode(c_rasterizer::_z_buffer_mode_off);
+        c_rasterizer::set_aliased_surface_as_texture(0, c_rasterizer::_surface_accum_LDR);
+        c_rasterizer::set_sampler_address_mode(0, c_rasterizer::_sampler_address_clamp,
+                                               c_rasterizer::_sampler_address_clamp,
+                                               c_rasterizer::_sampler_address_clamp);
         c_rasterizer::set_sampler_filter_mode(0, c_rasterizer::_sampler_filter_mode_point);
-        c_rasterizer::set_aliased_surface_as_texture(1, (c_rasterizer::e_surface)14);
-        c_rasterizer::set_sampler_address_mode(1, (c_rasterizer::e_sampler_address_mode)(1),
-                                               (c_rasterizer::e_sampler_address_mode)(1),
-                                               (c_rasterizer::e_sampler_address_mode)(1));
+        c_rasterizer::set_aliased_surface_as_texture(1, c_rasterizer::_surface_accum_HDR);
+        c_rasterizer::set_sampler_address_mode(1, c_rasterizer::_sampler_address_clamp,
+                                               c_rasterizer::_sampler_address_clamp,
+                                               c_rasterizer::_sampler_address_clamp);
         c_rasterizer::set_sampler_filter_mode(1, c_rasterizer::_sampler_filter_mode_point);
-        c_rasterizer::set_aliased_surface_as_texture(2, (c_rasterizer::e_surface)8);
-        c_rasterizer::set_sampler_address_mode(2, (c_rasterizer::e_sampler_address_mode)(1),
-                                               (c_rasterizer::e_sampler_address_mode)(1),
-                                               (c_rasterizer::e_sampler_address_mode)(1));
+        c_rasterizer::set_aliased_surface_as_texture(2, c_rasterizer::_surface_color_stencil);
+        c_rasterizer::set_sampler_address_mode(2, c_rasterizer::_sampler_address_clamp,
+                                               c_rasterizer::_sampler_address_clamp,
+                                               c_rasterizer::_sampler_address_clamp);
         c_rasterizer::set_sampler_filter_mode(2, c_rasterizer::_sampler_filter_mode_point);
         c_rasterizer::draw_fullscreen_quad();
         rasterizer_set_sampler_texture_reference(0, c_rasterizer_texture_ref());
         rasterizer_set_sampler_texture_reference(1, c_rasterizer_texture_ref());
         rasterizer_set_sampler_texture_reference(2, c_rasterizer_texture_ref());
-        c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)0);
-        c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)0);
-        c_rasterizer::set_render_target(2, (c_rasterizer::e_surface)0);
-        c_rasterizer::set_render_target(3, (c_rasterizer::e_surface)0);
-        c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)4);
+        c_rasterizer::set_render_target(0, c_rasterizer::_surface_none);
+        c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
+        c_rasterizer::set_render_target(2, c_rasterizer::_surface_none);
+        c_rasterizer::set_render_target(3, c_rasterizer::_surface_none);
+        c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_depth_stencil_multisample);
         D3DDevice_FlushHiZStencil(g_rasterizer_device, D3DFHZS_SYNCHRONOUS);
         rasterizer_rebuild_hierarchical_z_buffer();
     }
     bool hdr_alpha_blend = c_screen_postprocess::x_editable_settings.enabled || rasterizer_tiling_get_state()->enabled;
     c_rasterizer::setup_targets_static_lighting(params->exposure, params->exposure_multiplier, hdr_alpha_blend,
                                                 c_camera_fx_values::g_HDR_target_stops, false);
-    ::c_rasterizer::set_z_buffer_mode((c_rasterizer::e_z_buffer_mode)0);
+    ::c_rasterizer::set_z_buffer_mode(c_rasterizer::_z_buffer_mode_normal);
 }
 
 struct structure_camera_fx_palette_entry;
@@ -910,8 +910,8 @@ extern "C" void player_view_handle_occlusion_callback(long)
     bool should_set_z_buffer = !c_rasterizer::get_is_tiling_enabled() && layout.view_count == 1;
     c_transparency_renderer::render(should_set_z_buffer);
     long height =
-        g_rasterizer_surface_groups[52].get_specialized_surface((c_rasterizer::e_surface)52)->description.height;
-    c_render_surface *surface = g_rasterizer_surface_groups[52].get_specialized_surface((c_rasterizer::e_surface)52);
+        g_rasterizer_surface_groups[52].get_specialized_surface(c_rasterizer::_surface_distortion)->description.height;
+    c_render_surface *surface = g_rasterizer_surface_groups[52].get_specialized_surface(c_rasterizer::_surface_distortion);
     if (g_chud_text_render_target_dirty)
         chud_draw_composite(surface->description.width, height);
 }
@@ -1122,7 +1122,7 @@ extern "C" void render_player_view_setup_first_person_camera(c_first_person_view
     render_camera *camera = &first_person_view->rasterizer_camera;
     memcpy(camera, first_person_view->original_camera, sizeof(render_camera));
     float width = (float)(camera->window_pixel_bounds.y1 - camera->window_pixel_bounds.y0);
-    // PC (port/GAME-CHANGES.md, "Custom resolutions"): 1.8 is the 360's full screen, 1152x640: a view wider than the
+    // PC: 1.8 is the 360's full screen, 1152x640: a view wider than the
     // screen is a split-screen one (2 or 3 players), whose weapon is drawn with less field of view. At a custom
     // resolution the screen is wider than 1.8 (21:9) or narrower (16:9), so the test is against the screen itself.
     const float split_aspect_ratio =
@@ -1254,10 +1254,38 @@ extern "C" bool render_texture_camera_try_and_get(long camera_type, s_render_tex
     camera->width = width;
     camera->height = height;
     camera->vertical_field_of_view = globals->field_of_view;
+    enum
+    {
+        _texture_camera_type_scripted = 1,
+        _texture_camera_type_monitor = 2,
+    };
+    enum
+    {
+        _texture_camera_position_object = 0,
+        _texture_camera_position_point = 1,
+    };
+    enum
+    {
+        _texture_camera_target_object = 0,
+        _texture_camera_target_point = 1,
+    };
+    enum
+    {
+        _texture_camera_orientation_look_at_target = 0,
+        _texture_camera_orientation_position_marker = 1,
+        _texture_camera_orientation_target_marker = 2,
+        _texture_camera_orientation_explicit_vectors = 3,
+        _texture_camera_orientation_position_object = 4,
+    };
+    enum
+    {
+        _texture_camera_fov_explicit = 0,
+        _texture_camera_fov_target_bounding_radius = 1,
+    };
     bool result;
     switch (camera_type)
     {
-    case 1:
+    case _texture_camera_type_scripted:
     {
         result = globals->enabled;
         if (result)
@@ -1272,7 +1300,7 @@ extern "C" bool render_texture_camera_try_and_get(long camera_type, s_render_tex
 
             switch (globals->position_type)
             {
-            case 0:
+            case _texture_camera_position_object:
             {
                 long object_index = globals->object_index;
                 position_object = (object_datum *)object_try_and_get_and_verify_type(object_index, (unsigned long)-1);
@@ -1298,14 +1326,14 @@ extern "C" bool render_texture_camera_try_and_get(long camera_type, s_render_tex
                 }
                 break;
             }
-            case 1:
+            case _texture_camera_position_point:
                 add_points3d(&globals->position, &globals->position_offset_point, &camera->position);
                 break;
             }
 
             switch (globals->target_type)
             {
-            case 0:
+            case _texture_camera_target_object:
             {
                 long object_index = globals->target_object_index;
                 target_object = (object_datum *)object_try_and_get_and_verify_type(object_index, (unsigned long)-1);
@@ -1329,7 +1357,7 @@ extern "C" bool render_texture_camera_try_and_get(long camera_type, s_render_tex
                 }
                 break;
             }
-            case 1:
+            case _texture_camera_target_point:
                 target_point = &globals->target;
                 break;
             }
@@ -1339,10 +1367,10 @@ extern "C" bool render_texture_camera_try_and_get(long camera_type, s_render_tex
                 bool look_at_target = false;
                 switch (globals->orientation_type)
                 {
-                case 0:
+                case _texture_camera_orientation_look_at_target:
                     look_at_target = true;
                     break;
-                case 1:
+                case _texture_camera_orientation_position_marker:
                     if (position_marker_valid)
                     {
                         camera->forward = position_marker.matrix.forward;
@@ -1353,7 +1381,7 @@ extern "C" bool render_texture_camera_try_and_get(long camera_type, s_render_tex
                         look_at_target = true;
                     }
                     break;
-                case 2:
+                case _texture_camera_orientation_target_marker:
                     if (target_marker_valid)
                     {
                         camera->forward = target_marker.matrix.forward;
@@ -1364,11 +1392,11 @@ extern "C" bool render_texture_camera_try_and_get(long camera_type, s_render_tex
                         look_at_target = true;
                     }
                     break;
-                case 3:
+                case _texture_camera_orientation_explicit_vectors:
                     camera->forward = globals->camera_forward;
                     camera->up = globals->camera_up;
                     break;
-                case 4:
+                case _texture_camera_orientation_position_object:
                     if (position_object)
                     {
                         camera->forward = position_object->forward;
@@ -1399,10 +1427,10 @@ extern "C" bool render_texture_camera_try_and_get(long camera_type, s_render_tex
 
                 switch (globals->field_of_view_type)
                 {
-                case 0:
+                case _texture_camera_fov_explicit:
                     camera->vertical_field_of_view = globals->field_of_view;
                     break;
-                case 1:
+                case _texture_camera_fov_target_bounding_radius:
                     if (target_point && target_object)
                     {
                         float radius = target_object->bounding_radius * globals->field_of_view;
@@ -1420,7 +1448,7 @@ extern "C" bool render_texture_camera_try_and_get(long camera_type, s_render_tex
         }
         break;
     }
-    case 2:
+    case _texture_camera_type_monitor:
         if (globals->enabled)
         {
             result = false;
@@ -1606,9 +1634,24 @@ static __forceinline bool render_player_view_texture_camera_rendered()
     return (g_frame_texture_flags >> 1) & 1;
 }
 
+enum e_player_view_frame_texture_flags
+{
+    _player_view_frame_texture_camera_rendered_bit = 1
+};
+
+enum e_player_render_tuning_flags
+{
+    _player_render_tuning_disable_lightmap_shadows_bit = 2
+};
+
+enum e_player_view_scene_texture_flags
+{
+    _player_view_scene_texture_depth_of_field_bit = 0
+};
+
 static __forceinline void render_player_view_set_texture_camera_rendered()
 {
-    g_frame_texture_flags |= FLAG(1);
+    g_frame_texture_flags |= FLAG(_player_view_frame_texture_camera_rendered_bit);
 }
 
 void c_player_view::create_frame_textures(long view_index)
@@ -1664,7 +1707,7 @@ void c_player_view::create_frame_textures(long view_index)
             c_texture_camera_view texture_camera_view;
             texture_camera_view.set_render_flags((g_render_texture_camera_globals->render_lights ? 0x200 : 0) | 188);
             texture_camera_view.set_render_target(target->accumulation_texture, target->albedo_texture,
-                                                  target->normal_texture, -1, (c_rasterizer::e_surface)3);
+                                                  target->normal_texture, -1, c_rasterizer::_surface_depth_stencil);
             texture_camera_view.set_render_target(target->accumulation_surface, target->albedo_surface,
                                                   target->normal_surface, -1, target->depth_surface);
             texture_camera_view.setup_camera(&observer, -1);
@@ -1713,7 +1756,7 @@ extern "C" void player_view_setup_lighting(long view_index, long user_index)
 
 extern "C" void lightmap_shadows_view_render_object(c_lightmap_shadows_view *view, long object_index, long user_index)
 {
-    if (TEST_BIT(g_player_render_tuning.flags, 2))
+    if (TEST_BIT(g_player_render_tuning.flags, _player_render_tuning_disable_lightmap_shadows_bit))
         return;
 
     real one = 1.0f;
@@ -1807,7 +1850,7 @@ void c_player_view::render_first_person()
     }
 }
 
-// PC (port/GAME-CHANGES.md, "Custom resolutions"): the window's depth-of-field source (the scope screens' scene
+// PC: the window's depth-of-field source (the scope screens' scene
 // texture), retail's arithmetic as player_view_resolve_depth_of_field_source had it inline: the quarter-size centre of
 // a width x height window around its title-safe centre (window pixels), cropped to the scene texture's 9:5.
 static void player_view_depth_of_field_source_bounds(int width, int height, real center_x, real center_y,
@@ -1860,7 +1903,7 @@ extern "C" void player_view_depth_of_field_source_extents(const rectangle2d *win
 extern "C" void player_view_resolve_depth_of_field_source(long user_index, const rectangle2d *window_bounds,
                                                           bool unused)
 {
-    if (!TEST_BIT(g_uses_scene_texture, 0))
+    if (!TEST_BIT(g_uses_scene_texture, _player_view_scene_texture_depth_of_field_bit))
         return;
 
     int width = window_bounds->x1 - window_bounds->x0;
@@ -1884,9 +1927,10 @@ extern "C" void player_view_resolve_depth_of_field_source(long user_index, const
     // the copy into the scene texture (55) is the texture's size, through the depth resolve's (53) texels: retail's
     // 288x160 and 1 / 320x192 at 1152x640 (rasterizer_render_targets_screen_size)
     const c_render_surface *scene_texture =
-        g_rasterizer_surface_groups[55].get_specialized_surface((c_rasterizer::e_surface)55);
+        g_rasterizer_surface_groups[55].get_specialized_surface(c_rasterizer::_surface_dynamic);
     const c_render_surface *depth_resolve =
-        g_rasterizer_surface_groups[53].get_specialized_surface((c_rasterizer::e_surface)53);
+        g_rasterizer_surface_groups[c_rasterizer::_surface_dynamic_depth].get_specialized_surface(
+            c_rasterizer::_surface_dynamic_depth);
     const real texel_width = 1.0f / (real)depth_resolve->description.width;
     const real texel_height = 1.0f / (real)depth_resolve->description.height;
     real x_offset = 0.0f;
@@ -1896,19 +1940,19 @@ extern "C" void player_view_resolve_depth_of_field_source(long user_index, const
     long depth_surface = 5;
     switch (g_antialiasing_mode)
     {
-    case 0:
+    case _rasterizer_antialiasing_mode_none:
         resolve_bounds.x0 /= 2;
         resolve_bounds.y0 /= 2;
         resolve_bounds.x1 /= 2;
         resolve_bounds.y1 /= 2;
         break;
-    case 1:
+    case _rasterizer_antialiasing_mode_2x:
         resolve_bounds.x0 /= 2;
         x_offset = 0.0f;
         x_extent = (real)scene_texture->description.width * 0.5f;
         resolve_bounds.x1 /= 2;
         break;
-    case 3:
+    case _rasterizer_antialiasing_mode_2x_wide:
         resolve_bounds.x0 /= 2;
         depth_surface = 6;
         x_offset = 0.0f;
@@ -1941,18 +1985,18 @@ extern "C" void player_view_resolve_depth_of_field_source(long user_index, const
     c_rasterizer::set_render_target(0, c_rasterizer::_surface_none);
     c_rasterizer::set_render_target(1, c_rasterizer::_surface_none);
     c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)depth_surface);
-    c_rasterizer::resolve_surface((c_rasterizer::e_surface)53, 4, &resolve_bounds, 0, 0);
+    c_rasterizer::resolve_surface(c_rasterizer::_surface_dynamic_depth, 4, &resolve_bounds, 0, 0);
     c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_none);
     c_screen_postprocess::setup_rasterizer_for_postprocess(false);
-    c_rasterizer::set_aliased_surface_as_texture(1, (c_rasterizer::e_surface)54);
+    c_rasterizer::set_aliased_surface_as_texture(1, c_rasterizer::_surface_dynamic_depth_color);
     real_rectangle2d texcoords = {x_offset * texel_width, x_extent * texel_width, y_offset * texel_height,
                                   y_extent * texel_height};
     c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_none);
-    c_screen_postprocess::copy(60, (c_rasterizer::e_surface)53, (c_rasterizer::e_surface)55,
-                               (c_rasterizer::e_sampler_filter_mode)1, (c_rasterizer::e_sampler_address_mode)1,
+    c_screen_postprocess::copy(60, c_rasterizer::_surface_dynamic_depth, c_rasterizer::_surface_dynamic,
+                               c_rasterizer::_sampler_filter_mode_point, c_rasterizer::_sampler_address_clamp,
                                k_game_engine_invalid_dead_point.z, 1000.0f, k_game_engine_invalid_dead_point.z, 1.0f,
                                &texcoords);
-    c_rasterizer::resolve_surface((c_rasterizer::e_surface)55, 0, 0, 0, 0);
+    c_rasterizer::resolve_surface(c_rasterizer::_surface_dynamic, 0, 0, 0, 0);
 }
 
 extern "C"
@@ -2004,12 +2048,12 @@ extern "C" void player_view_render_distortion(c_player_view *player_view)
         bounds.x1 = player_view->rasterizer_camera.window_pixel_bounds.x1 / 2;
         switch (player_view->antialiasing_mode)
         {
-        case 1:
-        case 3:
+        case _rasterizer_antialiasing_mode_2x:
+        case _rasterizer_antialiasing_mode_2x_wide:
             bounds.y0 *= 2;
             bounds.y1 *= 2;
             break;
-        case 2:
+        case _rasterizer_antialiasing_mode_4x:
             bounds.x0 *= 2;
             bounds.x1 *= 2;
             bounds.y0 *= 2;
@@ -2026,7 +2070,7 @@ extern "C" void player_view_render_distortion(c_player_view *player_view)
                                          &occlusion_result, &g_distortion_occlusion_context);
         if (g_distortion_occlusion_context != -1)
             D3DDevice_BeginConditionalRendering(g_rasterizer_device, g_distortion_occlusion_context);
-        c_rasterizer::resolve_surface((c_rasterizer::e_surface)52, 0, &bounds, bounds.x0, bounds.y0);
+        c_rasterizer::resolve_surface(c_rasterizer::_surface_distortion, 0, &bounds, bounds.x0, bounds.y0);
         if (g_distortion_occlusion_context != -1)
             D3DDevice_EndConditionalRendering(g_rasterizer_device);
     }
@@ -2040,7 +2084,7 @@ void c_player_view::render_lens_flares()
     g_rasterizer_device->SetPixelShaderConstantB(0, &enabled, 1);
     rasterizer_occlusions_retrieve(user_index);
     lens_flares_render(view_index);
-    bool albedo = rasterizer_is_surface_resolved((c_rasterizer::e_surface)17);
+    bool albedo = rasterizer_is_surface_resolved(c_rasterizer::_surface_albedo);
     g_rasterizer_using_albedo_sampler = albedo;
     int disabled = !albedo;
     g_rasterizer_device->SetPixelShaderConstantB(0, &disabled, 1);
@@ -2074,7 +2118,7 @@ static __forceinline c_director *render_player_view_get_director(long user)
 
 static __forceinline bool render_player_view_clear_cooperative_albedo(c_player_view *view)
 {
-    return game_is_cooperative() && game_globals->options.game_mode == 1 &&
+    return game_is_playback() && game_globals->options.game_mode == _game_mode_campaign &&
            render_player_view_get_director(view->view_index)->get_type() == 1 &&
            render_player_view_get_director(view->view_index)->get_camera()->get_type() == 2;
 }
@@ -2145,7 +2189,7 @@ bool c_player_view::render_albedo()
         }
     }
     c_rasterizer::set_gprs_allocation((c_rasterizer::e_gpr_allocation)1);
-    if (!TEST_BIT(g_uses_scene_texture, 0))
+    if (!TEST_BIT(g_uses_scene_texture, _player_view_scene_texture_depth_of_field_bit))
         render_first_person();
     c_object_renderer::render_albedo(1);
     c_structure_renderer::render_albedo();
@@ -2155,18 +2199,18 @@ bool c_player_view::render_albedo()
     player_view_render_transparent_objects(true, true);
     if (!(D3DDevice_GetDeviceState(g_rasterizer_device) & 1))
         player_view_resolve_depth_of_field_source(user_index, &get_rasterizer_camera()->window_pixel_bounds, false);
-    c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)3);
-    c_rasterizer::set_render_target(0, (c_rasterizer::e_surface)17);
-    c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)19);
-    c_rasterizer::set_render_target(2, (c_rasterizer::e_surface)0);
-    c_rasterizer::set_render_target(3, (c_rasterizer::e_surface)0);
+    c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_depth_stencil);
+    c_rasterizer::set_render_target(0, c_rasterizer::_surface_albedo);
+    c_rasterizer::set_render_target(1, c_rasterizer::_surface_normal);
+    c_rasterizer::set_render_target(2, c_rasterizer::_surface_none);
+    c_rasterizer::set_render_target(3, c_rasterizer::_surface_none);
     c_rasterizer::set_viewport(g_rasterizer_last_rectangles.viewport, 0.0f, 1.0f);
     c_rasterizer::set_scissor_rect(&g_rasterizer_last_rectangles.scissor);
-    if (TEST_BIT(g_uses_scene_texture, 0))
+    if (TEST_BIT(g_uses_scene_texture, _player_view_scene_texture_depth_of_field_bit))
         render_first_person();
     if (D3DDevice_GetDeviceState(g_rasterizer_device) & 1)
     {
-        c_rasterizer::resolve_surface_tiled((c_rasterizer::e_surface)3, 4, false, true);
+        c_rasterizer::resolve_surface_tiled(c_rasterizer::_surface_depth_stencil, 4, false, true);
         const c_render_surface *surface =
             render_texture_slot_get_surface(&g_rasterizer_surface_groups[3], 3, c_rasterizer::g_screen_resolution, 0);
         g_rasterizer_resolved_surface_mask[surface->index >> 5] |= 1 << (surface->index & 31);
@@ -2174,7 +2218,7 @@ bool c_player_view::render_albedo()
     else
     {
         const rectangle2d *bounds = &get_rasterizer_camera()->window_pixel_bounds;
-        c_rasterizer::resolve_surface((c_rasterizer::e_surface)3, 4, bounds, bounds->x0, bounds->y0);
+        c_rasterizer::resolve_surface(c_rasterizer::_surface_depth_stencil, 4, bounds, bounds->x0, bounds->y0);
     }
     c_rasterizer::begin_high_quality_blend();
     if (player_view_resolve_albedo_surfaces(&get_rasterizer_camera()->window_pixel_bounds))
@@ -2274,10 +2318,10 @@ void c_player_view::render_static_lighting()
         if (c_rasterizer::set_explicit_shaders(shader, _vertex_type_screen, _transfer_vector_vertex_none,
                                                _entry_point_default))
         {
-            c_rasterizer::set_aliased_surface_as_texture(0, (c_rasterizer::e_surface)3);
-            c_rasterizer::set_sampler_address_mode(0, (c_rasterizer::e_sampler_address_mode)1,
-                                                   (c_rasterizer::e_sampler_address_mode)1,
-                                                   (c_rasterizer::e_sampler_address_mode)1);
+            c_rasterizer::set_aliased_surface_as_texture(0, c_rasterizer::_surface_depth_stencil);
+            c_rasterizer::set_sampler_address_mode(0, c_rasterizer::_sampler_address_clamp,
+                                                   c_rasterizer::_sampler_address_clamp,
+                                                   c_rasterizer::_sampler_address_clamp);
             c_rasterizer::set_sampler_filter_mode(0, c_rasterizer::_sampler_filter_mode_point);
             real_vector4d constants;
             constants.n[0] = (float)pow(2.0, (double)render_debug_depth_render_scale_r);
@@ -2285,8 +2329,8 @@ void c_player_view::render_static_lighting()
             constants.n[2] = (float)pow(2.0, (double)render_debug_depth_render_scale_b);
             constants.n[3] = 1.0f;
             c_rasterizer::set_pixel_shader_constant(2, 1, &constants);
-            c_rasterizer::draw_fullscreen_quad(c_rasterizer::get_surface_height((c_rasterizer::e_surface)3),
-                                               c_rasterizer::get_surface_width((c_rasterizer::e_surface)3));
+            c_rasterizer::draw_fullscreen_quad(c_rasterizer::get_surface_height(c_rasterizer::_surface_depth_stencil),
+                                               c_rasterizer::get_surface_width(c_rasterizer::_surface_depth_stencil));
         }
         set_alpha_blend_mode_cached(0);
     }
@@ -2324,7 +2368,7 @@ extern "C" void player_view_render_first_person_effects(c_player_view *view, uns
     if (zoom != -1)
         return;
 
-    c_rasterizer::set_depth_stencil_surface((c_rasterizer::e_surface)3);
+    c_rasterizer::set_depth_stencil_surface(c_rasterizer::_surface_depth_stencil);
     c_rasterizer::set_z_buffer_mode(c_rasterizer::_z_buffer_mode_normal);
     view->lights_view.submit_simple_light_draw_list_to_shader();
 
@@ -2388,7 +2432,7 @@ extern "C" void player_view_render_first_person_effects(c_player_view *view, uns
     c_visible_items::pop_marker();
     c_object_renderer::pop_marker();
     c_transparency_renderer::pop_marker();
-    c_rasterizer::set_using_albedo_sampler(rasterizer_is_surface_resolved((c_rasterizer::e_surface)17));
+    c_rasterizer::set_using_albedo_sampler(rasterizer_is_surface_resolved(c_rasterizer::_surface_albedo));
 }
 
 t_restricted_allocation_manager<3, static_cast<void (*)(void *)>(0), static_cast<void (*)(void *)>(0),

@@ -9,6 +9,7 @@
 #include "interface/gui_screens/start_menu/start_menu_string_ids.h"
 #include "shell/shell.h"
 #include "saved_games/game_content_types.h"
+#include "saved_games/saved_game_file_category_types.h"
 #include <string.h>
 #include <stddef.h>
 #include "memory/static_arrays.h"
@@ -738,19 +739,19 @@ void c_gui_start_menu_hq_service_record_file_share_choose_item::update(unsigned 
     long title;
     switch (m_file_type)
     {
-    case 0:
+    case _saved_game_file_category_film:
         title = _start_menu_string_film;
         break;
-    case 1:
+    case _saved_game_file_category_clip:
         title = _start_menu_string_film_clip;
         break;
-    case 2:
+    case _saved_game_file_category_map:
         title = _start_menu_string_map_variant;
         break;
-    case 4:
+    case _saved_game_file_category_game_variant:
         title = _start_menu_string_map;
         break;
-    case 3:
+    case _saved_game_file_category_screenshot:
         title = _start_menu_string_screenshot;
         break;
     default:

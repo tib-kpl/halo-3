@@ -124,7 +124,7 @@ static __forceinline s_weapon_action_block *weapon_actions_header_block_get(unit
 static __forceinline bool weapon_actions_unit_acceleration_prevent_action(long index)
 {
     unit_datum *unit = ((unit_datum *)object_get(index));
-    return (unit->unit.unit_flags & (1 << 24)) != 0;
+    return (unit->unit.unit_flags & (1UL << _unit_flag_acceleration_stun)) != 0;
 }
 
 static __forceinline bool weapon_actions_unit_can_use_weapon(long unit_index, long weapon_index)
@@ -150,8 +150,14 @@ bool unit_weapon_in_overheated_loop(long unit_index, long weapon_slot)
         long weapon_index = unit->unit.weapon_object_indices[current_weapon_index];
         if (weapon_index != -1)
         {
+            enum e_weapon_overheat_flags
+            {
+                _weapon_flag_overheated_bit = 1,
+                _weapon_flag_overheated_exit_bit = 2
+            };
             unsigned short flags = ((weapon_datum *)object_get(weapon_index))->flags;
-            result = flag_test(flags, 1) && !flag_test(flags, 2);
+            result =
+                flag_test(flags, _weapon_flag_overheated_bit) && !flag_test(flags, _weapon_flag_overheated_exit_bit);
         }
     }
     return result;
@@ -744,7 +750,7 @@ extern "C" long unit_throw_grenade(long unit_index, const real_point3d *position
     long result = -1;
     unit_datum *unit = ((unit_datum *)object_get(unit_index));
     s_weapon_action_block *block = weapon_actions_header_block_get(unit);
-    if (block->grenade_index != -1 && !object_try_and_get_and_verify_type(block->grenade_index, 0xffffffff))
+    if (block->grenade_index != -1 && !object_try_and_get_and_verify_type(block->grenade_index, _object_mask_all))
         block->grenade_index = -1;
     if (block->grenade_index != -1)
     {
@@ -756,7 +762,7 @@ extern "C" long unit_throw_grenade(long unit_index, const real_point3d *position
         block->grenade_type = -1;
         unsigned long flags = grenade->flags;
         session_flag_set(grenade->flags, 17, false);
-        grenade->physics_flags &= ~(1 << 1);
+        grenade->physics_flags &= ~(1UL << _object_physics_flag_1);
         object_detach(grenade_index);
         session_flag_set(grenade->flags, 17, weapon_actions_seat_flag_test(flags, 17));
         real_point3d camera_position;
@@ -924,7 +930,7 @@ void unit_throw_grenade_release(long unit_index, bool release, const real_point3
     unit_datum *unit = ((unit_datum *)object_get(unit_index));
     s_weapon_action_block *block = weapon_actions_header_block_get(unit);
     unit_definition *definition = (unit_definition *)tag_get('unit', unit->object.definition_index);
-    if (block->grenade_index != -1 && !object_try_and_get_and_verify_type(block->grenade_index, 0xffffffff))
+    if (block->grenade_index != -1 && !object_try_and_get_and_verify_type(block->grenade_index, _object_mask_all))
         block->grenade_index = -1;
     if (block->grenade_index != -1)
     {
@@ -1032,6 +1038,17 @@ void unit_throw_grenade_release(long unit_index, bool release, const real_point3
     }
 }
 
+namespace
+{
+enum e_grenade_throw_state
+{
+    _grenade_throw_state_idle = 0,
+    _grenade_throw_state_starting = 1,
+    _grenade_throw_state_releasing = 2,
+    _grenade_throw_state_finishing = 3
+};
+} // namespace
+
 bool unit_action_throw_grenade_update(long unit_index, e_action action)
 {
     bool result = true;
@@ -1040,19 +1057,19 @@ bool unit_action_throw_grenade_update(long unit_index, e_action action)
     block->throw_ticks++;
     switch (block->grenade_throw_state)
     {
-    case 1:
+    case _grenade_throw_state_starting:
         if (block->throw_ticks >= 2)
             unit_throw_grenade_initiate(unit_index, false);
         break;
-    case 3:
+    case _grenade_throw_state_finishing:
         if (!motor_animation_running(unit_index, 34) && !motor_animation_running(unit_index, 112))
         {
             unit_throw_grenade_release(unit_index, true, 0, 0);
-            block->grenade_throw_state = 0;
+            block->grenade_throw_state = _grenade_throw_state_idle;
             result = false;
         }
         break;
-    case 2:
+    case _grenade_throw_state_releasing:
         if (block->throw_ticks >= block->release_ticks)
             unit_throw_grenade_release(unit_index, false, 0, 0);
         break;
@@ -1092,7 +1109,11 @@ static __forceinline bool weapon_actions_actor_allow_weapon_stow(long actor_inde
     bool result = true;
     character_general_properties *properties = character_definition_general_properties_get(
         datum_get<actor_datum>(actor_data, actor_index)->character_definition_index);
-    if (properties && (properties->flags & (1 << 6)))
+    enum e_character_general_properties_stow_flags
+    {
+        _character_general_properties_disallow_weapon_stow_bit = 6
+    };
+    if (properties && TEST_BIT(properties->flags, _character_general_properties_disallow_weapon_stow_bit))
         result = false;
     return result;
 }
@@ -1335,7 +1356,7 @@ void unit_action_weapon_ready(long unit_index, long animation, bool immediate, b
             weapon_actions_inventory_get_weapon(
                 unit_index,
                 ((unit_datum *)object_get(unit_index))->unit.desired_weapon_indices[other_weapon_set_index]) != -1;
-        bool is_vehicle = ((1 << unit->object.object_type) & 2) != 0;
+        bool is_vehicle = ((1 << unit->object.object_type) & _object_mask_vehicle) != 0;
         long inventory_index = unit->unit.desired_weapon_indices[weapon_set_index];
         long weapon_index = weapon_actions_desired_ready_weapon_get(unit_index, inventory_index);
         if (weapon_index != -1)
@@ -1493,7 +1514,7 @@ bool unit_action_throw_grenade_submit(long unit_index, const action_request *req
         if (player_index != -1 && datum_get<player_datum>(player_data, player_index)->grenade_recovery_ticks > 0)
             control = true;
     }
-    if (unit->object.object_type == 0)
+    if (unit->object.object_type == _object_type_biped)
     {
         if (!weapon_actions_weapon_prevents_grenade_throwing(weapon_index) &&
             (!weapon_actions_grenade_acceleration_prevent_action(unit_index) && !control || request->simulated))
@@ -1631,8 +1652,8 @@ bool unit_action_weapon_trade_submit(long unit_index, const action_request *requ
         {
             switch (program)
             {
-            case 0:
-            case 1:
+            case _motor_program_ground:
+            case _motor_program_airborne:
             {
                 real_vector3d forward;
                 real_point3d player_head_position;
@@ -1646,9 +1667,9 @@ bool unit_action_weapon_trade_submit(long unit_index, const action_request *requ
                 facing_checked = true;
                 break;
             }
-            case 3:
-            case 6:
-            case 9:
+            case _motor_program_biped_vehicle:
+            case _motor_program_bunker:
+            case _motor_program_posture:
                 trade = true;
                 break;
             }

@@ -1,4 +1,5 @@
 #include "tag_files/string_ids.h"
+#include "tag_files/string_id_defines.h"
 #include "simulation/simulation_queue_global_events.h"
 #include "cseries/crt_xdk.h"
 #include "interface/user_interface_session.h"
@@ -40,6 +41,11 @@ enum e_controller_index;
 #include "networking/logic/life_cycle/life_cycle_session.h"
 #include "networking/network_configuration.h"
 #include "simulation/simulation_abort.h"
+#include "networking/session/network_session_map_status_types.h"
+#include "networking/session/network_game_simulation_protocol_types.h"
+#include "networking/session/network_session_class.h"
+#include "networking/session/session_game_start_error_types.h"
+#include "game/game_simulation_types.h"
 #include "saved_games/saved_film_description.h"
 #include "networking/session/network_session_parameter_variant_types.h"
 #include "saved_games/saved_film_globals.h"
@@ -157,19 +163,19 @@ void c_life_cycle_state_handler_in_game::update()
         }
         else
         {
-            if (simulation_starting_up() && session->is_host())
+            if (game_in_progress() && session->is_host())
             {
                 bool handled = false;
-                bool coop = game_is_cooperative();
+                bool coop = game_is_playback();
                 float elapsed;
                 if ((!coop && life_cycle_in_game_game_finished()) ||
-                    (!coop && tls_game_globals()->options.game_mode == 1 && tls_game_globals()->game_finished != 0) ||
+                    (!coop && tls_game_globals()->options.game_mode == _game_mode_campaign && tls_game_globals()->game_finished != 0) ||
                     (saved_film_try_and_get_timer_elapsed(&elapsed) && elapsed >= 4.0f))
                 {
                     params->m_parameters.session_mode.set(_network_session_mode_end_game);
                     handled = true;
                 }
-                else if (!game_is_cooperative() && tls_game_globals()->options.game_mode == 1)
+                else if (!game_is_playback() && tls_game_globals()->options.game_mode == _game_mode_campaign)
                 {
                     bool timeout = false;
                     if (m_time == 0 || life_cycle_in_game_network_time_since(m_time) > 2000)
@@ -231,7 +237,7 @@ void c_life_cycle_state_handler_in_game::update()
                     }
                 }
             }
-            if (simulation_starting_up())
+            if (game_in_progress())
             {
                 const game_globals_storage *game = tls_game_globals();
                 if (game->options.game_instance == (unsigned __int64)m_match_start_time &&
@@ -264,16 +270,16 @@ void c_life_cycle_state_handler_in_game::update()
             unsigned long player_mask = 0;
             switch (network_life_cycle_session_get_map_load_status(map_id, &progress, &player_mask, 0))
             {
-            case 1:
-                status.error = 12;
+            case _network_session_map_status_failed:
+                status.error = _session_game_start_error_map_load_failure;
                 status.player_error_mask = (short)player_mask;
                 break;
-            case 0:
-            case 2:
+            case _network_session_map_status_none:
+            case _network_session_map_status_precaching:
                 status.player_error_mask = 0;
-                status.error = 13;
-            case 3:
-            case 4:
+                status.error = _session_game_start_error_map_load_precaching;
+            case _network_session_map_status_precached:
+            case _network_session_map_status_loaded:
                 status.map_load_progress = (short)PIN(progress, 0, 100);
                 break;
             }
@@ -285,7 +291,7 @@ void c_life_cycle_state_handler_in_game::update()
     }
     if (host_end)
     {
-        if (simulation_starting_up() && tls_game_globals()->options.game_mode == 1)
+        if (game_in_progress() && tls_game_globals()->options.game_mode == _game_mode_campaign)
             main_globals.shutdown_requested = 1;
         if (!session->is_host())
             session->disband_and_reestablish_as_host(false);
@@ -302,15 +308,15 @@ extern "C" bool life_cycle_handle_simulation_abort(c_network_session *session, b
     {
         switch (g_simulation_globals.abort_reason)
         {
-        case 6:
-            if (simulation_starting_up() && game_is_cooperative() && !game_is_film_playback_active())
+        case _simulation_abort_reason_connection_lost:
+            if (game_in_progress() && game_is_playback() && !game_is_playback_authority())
                 (&g_gui_error_manager)
                     ->post_error_with_custom_message(STRING_ID(gui_alert, saved_film_lost_connection),
                                                      (wchar_t const *)(0), (wchar_t const *)(0), k_any_controller,
                                                      false, true);
             break;
-        case 7:
-            if (simulation_starting_up() && game_is_cooperative())
+        case _simulation_abort_reason_7:
+            if (game_in_progress() && game_is_playback())
                 (&g_gui_error_manager)
                     ->post_error_with_custom_message(STRING_ID(gui_alert, saved_film_oos_alert), (wchar_t const *)(0),
                                                      (wchar_t const *)(0), k_any_controller, false, true);
@@ -319,8 +325,8 @@ extern "C" bool life_cycle_handle_simulation_abort(c_network_session *session, b
                     ->post_error_with_custom_message(STRING_ID(gui_alert, network_coop_oos_alert), (wchar_t const *)(0),
                                                      (wchar_t const *)(0), k_any_controller, false, true);
             break;
-        case 9:
-            if (simulation_starting_up() && game_is_cooperative())
+        case _simulation_abort_reason_film_request_pending:
+            if (game_in_progress() && game_is_playback())
                 (&g_gui_error_manager)
                     ->post_error_with_custom_message(STRING_ID(gui_alert, saved_film_playback_error),
                                                      (wchar_t const *)(0), (wchar_t const *)(0), k_any_controller,
@@ -331,9 +337,9 @@ extern "C" bool life_cycle_handle_simulation_abort(c_network_session *session, b
     }
     if (!gui_error_manager_find_queued_error(g_gui_error_manager.errors, k_any_controller, 0x20059, 0) &&
         !gui_error_manager_find_queued_error(g_gui_error_manager.errors, k_any_controller, 0x2005a, 0) &&
-        !gui_error_manager_find_queued_error(g_gui_error_manager.errors, k_any_controller, 0x2005b, 0))
+        !gui_error_manager_find_queued_error(g_gui_error_manager.errors, k_any_controller, STRING_ID(gui_alert, saved_film_playback_error), 0))
     {
-        gui_error_manager_find_queued_error(g_gui_error_manager.errors, k_any_controller, 0x20033, 0);
+        gui_error_manager_find_queued_error(g_gui_error_manager.errors, k_any_controller, STRING_ID(gui_alert, network_coop_oos_alert), 0);
     }
     long elapsed;
     if (*start_time == ~0u)
@@ -419,7 +425,7 @@ unsigned __int64 c_life_cycle_state_handler_in_game::end_load_map(c_network_sess
         if (map && options && options->campaign_id == map->campaign_id && options->map_id == map->map_id)
         {
             result = life_cycle_in_game_options_get()->game_instance;
-            bool special = options->game_simulation == 4 || options->game_simulation == 5;
+            bool special = options->game_simulation == _game_simulation_distributed_client || options->game_simulation == _game_simulation_distributed_server;
             if (options->game_playback)
                 special = false;
             session->set_close_session_for_matchmaking(special);
@@ -707,14 +713,14 @@ extern "C" bool life_cycle_in_game_initialize_options_from_session(c_network_ses
             long protocol;
             switch (*simulation_protocol)
             {
-            case 0:
-                protocol = 1;
+            case _network_game_simulation_protocol_local:
+                protocol = _game_simulation_local;
                 break;
-            case 1:
-                protocol = host ? 3 : 2;
+            case _network_game_simulation_protocol_synchronous:
+                protocol = host ? _game_simulation_synchronous_server : _game_simulation_synchronous_client;
                 break;
             default:
-                protocol = host ? 5 : 4;
+                protocol = host ? _game_simulation_distributed_server : _game_simulation_distributed_client;
                 break;
             }
             game_options_initialize_default(&options);
@@ -725,13 +731,13 @@ extern "C" bool life_cycle_in_game_initialize_options_from_session(c_network_ses
             options.game_simulation = protocol;
             switch (session_class)
             {
-            case 0:
+            case _network_session_class_offline:
                 options.game_network_type = 1;
                 break;
-            case 1:
+            case _network_session_class_system_link:
                 options.game_network_type = 2;
                 break;
-            case 2:
+            case _network_session_class_xbox_live:
                 options.game_network_type = 3;
                 break;
             }
@@ -739,7 +745,7 @@ extern "C" bool life_cycle_in_game_initialize_options_from_session(c_network_ses
             options.random_seed = *random_seed;
             if (*game_mode == 0)
             {
-                options.game_mode = 1;
+                options.game_mode = _game_mode_campaign;
                 short difficulty = (short)*campaign_difficulty;
                 short scoring = *metagame_scoring;
                 options.survival_mode_enabled = false;
@@ -764,7 +770,7 @@ extern "C" bool life_cycle_in_game_initialize_options_from_session(c_network_ses
             }
             else
             {
-                options.game_mode = 2;
+                options.game_mode = _game_mode_multiplayer;
                 if (game_variant)
                     options.game_variant.copy_from_and_validate(game_variant);
                 if (map_variant)

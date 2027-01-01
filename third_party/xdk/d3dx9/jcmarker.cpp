@@ -5,13 +5,10 @@
    jmorecfg.h: Copyright (C) 1991-1997, Thomas G. Lane.
    jpeglib.h: Copyright (C) 1991-1998, Thomas G. Lane.
    This file is part of the Independent JPEG Group's software.
-   For conditions of distribution and use, see IJG's README file (its LEGAL ISSUES section);
-   docs/THIRD_PARTY.md records what a distribution of this source would need.
+   For conditions of distribution and use, see IJG's README file (its LEGAL ISSUES section).
 
-   Altered: one function of the library per file for byte-matching the Xbox 360 build (compiled as C++ in
-   D3DX's namespace, with D3DX's int boolean; the function and the static ones it calls are GLOBAL here,
-   the file's functions it inlines are LOCAL; only the declarations the function uses are kept;
-   D3DX's jpeg_compress_struct has two more booleans, after write_Adobe_marker). */
+   Altered: adapted for C++ compilation in D3DX's namespace with int boolean and two extra
+   boolean fields in jpeg_compress_struct after write_Adobe_marker. */
 
 #include <stddef.h>
 

@@ -1,4 +1,5 @@
 #include "cache/restricted_memory.h"
+#include "objects/object_types.h"
 #include "rasterizer/rasterizer_hue_saturation.h"
 #include "simulation/simulation_watcher_types.h"
 #include "render/water_interaction_tls.h"
@@ -236,14 +237,14 @@ extern "C"
 
 __declspec(thread) game_globals_storage *game_globals;
 
-bool game_is_cooperative(void)
+bool game_is_playback(void)
 {
     game_globals_storage *globals = game_globals;
     bool active = globals && (globals->initializing || globals->map_active);
-    return active && globals->options.game_playback != 0;
+    return active && globals->options.game_playback != _game_playback_none;
 }
 
-extern "C" bool game_is_map_active(void)
+extern "C" bool game_options_valid(void)
 {
     game_globals_storage *globals = game_globals;
     return globals && (globals->initializing || globals->map_active);
@@ -285,11 +286,11 @@ bool game_is_authoritative(void)
     return !game_is_predicted_inline();
 }
 
-bool game_campaign_is_multiplayer(void)
+bool game_is_cooperative(void)
 {
     game_globals_storage *globals = game_globals;
     bool result = false;
-    if (globals->options.game_mode == 1)
+    if (globals->options.game_mode == _game_mode_campaign)
     {
         long player_count = players_get_active_and_in_game_count(true);
         result = 1 < player_count;
@@ -301,7 +302,7 @@ short game_difficulty_level_get(void)
 {
     game_globals_storage *globals = game_globals;
     long result;
-    if (globals->options.game_mode == 1)
+    if (globals->options.game_mode == _game_mode_campaign)
         result = (unsigned short)globals->options.campaign_difficulty;
     else
         result = 1;
@@ -337,8 +338,8 @@ extern "C" unsigned char game_is_scoreboard_blocked(int *out_reason)
     {
         can_run = true;
     }
-    can_run = can_run && state->options.game_mode != 3;
-    if (state->options.game_mode == 1)
+    can_run = can_run && state->options.game_mode != _game_mode_mainmenu;
+    if (state->options.game_mode == _game_mode_campaign)
     {
         can_run = can_run && network_squad_session_get_peer_count() > 1;
     }
@@ -367,7 +368,7 @@ extern "C" unsigned char game_is_scoreboard_blocked(int *out_reason)
             {
                 reason = 4;
             }
-            else if (simulation_is_pending_start())
+            else if (simulation_starting_up())
             {
                 reason = 1;
             }
@@ -434,7 +435,7 @@ static __forceinline long game_decrement_grief_count(long count)
 
 extern "C" void game_update_grief_decay(void)
 {
-    if (!game_is_cooperative())
+    if (!game_is_playback())
     {
         long now = GetTickCount();
         long betrayal_count = global_preferences_get_betrayal_count();
@@ -764,7 +765,7 @@ extern "C"
 
 static __forceinline bool game_is_multiplayer_inline()
 {
-    return game_globals->options.game_mode == 2;
+    return game_globals->options.game_mode == _game_mode_multiplayer;
 }
 static __forceinline void game_set_random_seed_inline(unsigned long seed)
 {
@@ -790,7 +791,7 @@ void game_dispose_from_old_map(void)
     unlock_resources_and_resume_render_thread(wait_flags);
 }
 
-extern "C" void game_dispose_from_old_structure_bsp(const game_options *options)
+extern "C" void game_options_new(const game_options *options)
 {
     memcpy(&game_globals->options, options, sizeof(game_options));
     game_globals->options.load_level_only = false;
@@ -819,7 +820,7 @@ void game_initialize_for_new_map(const game_options *options)
     if (g_shell_floating_point_exceptions_enabled)
         _controlfp(0x100001f, 0xfffff);
     game_globals->initializing = true;
-    game_dispose_from_old_structure_bsp(options);
+    game_options_new(options);
     unsigned int remaining = 92;
     const s_game_system *game_system = g_game_systems;
     do
@@ -834,11 +835,11 @@ void game_initialize_for_new_map(const game_options *options)
     unlock_resources_and_resume_render_thread(wait_flags);
 }
 
-static __forceinline bool game_is_cooperative_inline()
+static __forceinline bool game_is_playback_inline()
 {
     game_globals_storage *globals = game_globals;
     bool active = globals && (globals->initializing || globals->map_active);
-    return active && globals->options.game_playback != 0;
+    return active && globals->options.game_playback != _game_playback_none;
 }
 
 static __forceinline void game_simulation_notify_players_created()
@@ -865,8 +866,8 @@ void game_create_players()
             if (options->players[player_index].valid)
                 player_new(player_index, &options->players[player_index], false);
         }
-        if (game_is_cooperative_inline())
-            players_remap_cooperative_users(1);
+        if (game_is_playback_inline())
+            players_remap_playback_users(1);
         game_simulation_notify_players_created();
     }
 }
@@ -874,8 +875,8 @@ void game_create_players()
 extern "C" void game_options_initialize_default(game_options *options)
 {
     memset(options, 0, sizeof(game_options));
-    options->game_mode = 1;
-    options->game_simulation = 1;
+    options->game_mode = _game_mode_campaign;
+    options->game_simulation = _game_simulation_local;
     options->playtest_mode = g_default_playtest_mode;
     options->game_network_type = 0;
 
@@ -893,7 +894,7 @@ extern "C" void game_options_initialize_default(game_options *options)
     }
     options->language = language;
 
-    options->campaign_difficulty = 1;
+    options->campaign_difficulty = _campaign_difficulty_level_normal;
     options->campaign_id = _campaign_id_none;
     options->map_id = _map_id_none;
 
@@ -924,9 +925,7 @@ extern "C" void game_options_validate_variants(game_options *options)
 {
     game_options_validate(options);
 }
-// The port links the zero identifier by its C name (game/game_runtime_globals.h): game_options_verify reads
-// 8 zero bytes from it, so this unit owns the one external definition. (360 .rdata placement stays tag-only;
-// see REPORT.md for the image-side blocker.)
+// Zero player identifier referenced by game_options_verify (8 zero bytes).
 extern "C"
 {
     const unsigned char k_zero_identifier[sizeof(s_player_identifier)] = {0};
@@ -947,9 +946,9 @@ static __forceinline unsigned int game_csstrnlen(const char *string, unsigned in
 bool game_options_verify(const game_options *options, char *error_string, long error_string_length)
 {
     bool valid = true;
-    if (valid && (options->game_mode < 0 || options->game_mode >= 5))
+    if (valid && (options->game_mode < _game_mode_none || options->game_mode >= k_game_mode_count))
         valid = false;
-    if (valid && (options->game_simulation < 0 || options->game_simulation >= 6))
+    if (valid && (options->game_simulation < _game_simulation_none || options->game_simulation >= k_game_simulation_count))
         valid = false;
     if (valid && (options->game_tick_rate <= 0 || options->game_tick_rate > 300))
         valid = false;
@@ -957,9 +956,9 @@ bool game_options_verify(const game_options *options, char *error_string, long e
         valid = false;
     if (valid && (options->initial_zone_set_index < 0 || options->initial_zone_set_index >= 48))
         valid = false;
-    if (valid && (options->game_playback < 0 || options->game_playback >= 4))
+    if (valid && (options->game_playback < _game_playback_none || options->game_playback >= k_game_playback_count))
         valid = false;
-    if (valid && options->record_saved_film && options->game_playback != 0)
+    if (valid && options->record_saved_film && options->game_playback != _game_playback_none)
         valid = false;
     if (valid && options->map_variant.m_map_id != -1 && options->map_id != options->map_variant.m_map_id)
         valid = false;
@@ -1031,27 +1030,27 @@ bool game_options_verify(const game_options *options, char *error_string, long e
         }
         switch (options->game_mode)
         {
-        case 1:
-            if (valid && (options->campaign_difficulty < 0 || options->campaign_difficulty >= 4))
+        case _game_mode_campaign:
+            if (valid && (options->campaign_difficulty < _campaign_difficulty_level_easy || options->campaign_difficulty >= k_number_of_campaign_difficulty_levels))
                 valid = false;
             if (valid && (player_count < 1 || player_count > 4))
                 valid = false;
             if (valid && !options->local_machine_exists)
                 valid = false;
             break;
-        case 2:
+        case _game_mode_multiplayer:
             if (valid && (player_count < 1 || player_count > 16))
                 valid = false;
             if (valid && !options->local_machine_exists)
                 valid = false;
             break;
-        case 3:
+        case _game_mode_mainmenu:
             if (valid && player_count == 0)
                 valid = false;
             if (valid && !options->local_machine_exists)
                 valid = false;
             break;
-        case 4:
+        case _game_mode_shared:
             break;
         default:
             if (!valid)
@@ -1138,10 +1137,10 @@ bool game_options_match(const game_options *options1, const game_options *option
     {
         switch (options1->game_mode)
         {
-        case 1:
+        case _game_mode_campaign:
             match = match && options1->campaign_difficulty == options2->campaign_difficulty;
             break;
-        case 2:
+        case _game_mode_multiplayer:
             match = match && options1->game_variant.is_equal_to(&options2->game_variant);
             break;
         }
@@ -1230,7 +1229,7 @@ void game_options_setup_default_players(long player_count, game_options *options
         player->player_identifier.data[3] = 255;
         ustrnzcpy_inline(player->configuration.client.name, game_empty_player_name(), 16);
         player_appearance_initialize(&player->configuration.client.appearance);
-        if (options->game_mode == 2)
+        if (options->game_mode == _game_mode_multiplayer)
             player->configuration.host.team = player_index;
         else
             player->configuration.host.team = 1;
@@ -1278,10 +1277,10 @@ static __forceinline bool game_map_active_inline()
     game_globals_storage *globals = game_globals;
     return globals && (globals->initializing || globals->map_active);
 }
-extern "C" bool game_is_film_playback_active()
+extern "C" bool game_is_playback_authority()
 {
-    return game_map_active_inline() && game_globals->options.game_playback != 0 &&
-           game_globals->options.game_playback != 3;
+    return game_map_active_inline() && game_globals->options.game_playback != _game_playback_none &&
+           game_globals->options.game_playback != _game_playback_network_client;
 }
 
 static __forceinline void game_simulation_notify_game_start()
@@ -1322,14 +1321,14 @@ void game_simulation_set(e_game_simulation_type simulation_type)
 
 static __forceinline bool game_skull_active_inline(long skull)
 {
-    unsigned long active_skulls = game_globals->options.game_mode == 1 ? game_globals->options.active_skulls : 0;
+    unsigned long active_skulls = game_globals->options.game_mode == _game_mode_campaign ? game_globals->options.active_skulls : 0;
     if ((active_skulls >> skull) & 1)
         return true;
     return false;
 }
 extern "C" bool game_is_coop_respawn_allowed()
 {
-    return !game_skull_active_inline(0);
+    return !game_skull_active_inline(_campaign_skull_primary_iron);
 }
 
 void game_finish()
@@ -1348,10 +1347,10 @@ void game_mark_map_completed_at_difficulty(short campaign_difficulty)
         return;
 
     game_globals_storage *globals = game_globals;
-    if (globals->options.game_mode != 1)
+    if (globals->options.game_mode != _game_mode_campaign)
         return;
 
-    if (game_is_cooperative())
+    if (game_is_playback())
         return;
 
     int map = levels_get_campaign_map_index(globals->options.campaign_id, globals->options.map_id);
@@ -1395,10 +1394,16 @@ s_cluster_reference game_pvs_scripted_get_cluster_reference()
 {
     s_cluster_reference result;
     cluster_reference_invalidate(&result);
+    enum e_game_pvs_scripted_type
+    {
+        _game_pvs_scripted_none = 0,
+        _game_pvs_scripted_object = 1,
+        _game_pvs_scripted_cluster = 2,
+    };
     switch (game_globals->scripted_type)
     {
-    case 1:
-        if (object_try_and_get_and_verify_type(game_globals->scripted_object, ~0ul))
+    case _game_pvs_scripted_object:
+        if (object_try_and_get_and_verify_type(game_globals->scripted_object, _object_mask_all))
         {
             object_datum *object =
                 game_scripted_object_get(game_scripted_ultimate_parent(game_globals->scripted_object));
@@ -1407,9 +1412,9 @@ s_cluster_reference game_pvs_scripted_get_cluster_reference()
                 result = object->location.cluster_reference;
         }
         else
-            game_globals->scripted_type = 0;
+            game_globals->scripted_type = _game_pvs_scripted_none;
         break;
-    case 2:
+    case _game_pvs_scripted_cluster:
         result = game_globals->scripted_cluster;
         break;
     }
@@ -1468,7 +1473,7 @@ extern "C" void game_pvs_compute_combined(s_game_cluster_bit_vectors *pvs, bool 
     const game_globals_storage *globals = game_globals;
     long zone_index = global_zone_set_index;
     long scenario_index = global_scenario_index;
-    if (globals->options.game_mode != 3)
+    if (globals->options.game_mode != _game_mode_mainmenu)
     {
         players_compute_combined_pvs(pvs, use_observers, 0);
     }
@@ -1612,7 +1617,7 @@ static __forceinline bool game_update_in_progress(void)
 }
 static __forceinline bool game_update_is_campaign(void)
 {
-    return game_globals->options.game_mode == 1;
+    return game_globals->options.game_mode == _game_mode_campaign;
 }
 
 static __forceinline unsigned short game_update_random_next(unsigned long *seed)
@@ -1648,16 +1653,16 @@ void game_tick_pulse_random_seed_deterministic(struct simulation_update const *u
 
 static __forceinline bool game_is_campaign_inline()
 {
-    return game_globals->options.game_mode == 1;
+    return game_globals->options.game_mode == _game_mode_campaign;
 }
 static __forceinline bool game_coop_allow_respawn_inline()
 {
-    return !game_skull_active_inline(0);
+    return !game_skull_active_inline(_campaign_skull_primary_iron);
 }
 static __forceinline bool game_survival_reset_inline()
 {
     bool result = false;
-    if (!game_campaign_is_multiplayer() && game_skull_active_inline(0))
+    if (!game_is_cooperative() && game_skull_active_inline(_campaign_skull_primary_iron))
         result = true;
     return result;
 }
@@ -1677,7 +1682,7 @@ void game_loss_update()
     {
         bool players_dead;
         bool players_alive;
-        if (game_campaign_is_multiplayer() && !game_coop_allow_respawn_inline())
+        if (game_is_cooperative() && !game_coop_allow_respawn_inline())
             players_death_status_calculate((unsigned char *)&players_dead, (unsigned char *)&players_alive);
         else
             players_death_status_calculate((unsigned char *)&players_alive, (unsigned char *)&players_dead);
@@ -1697,7 +1702,7 @@ void game_loss_update()
     }
 }
 
-/* as tu/blamlibxbox/players.cpp declares it */
+/* as source/game/players.cpp declares it */
 
 bool game_can_create_additonal_ragdoll(e_ragdoll_source ragdoll_source)
 {
@@ -1762,7 +1767,6 @@ void game_time_get_date_and_time(s_date_and_time *date_and_time)
     date_and_time->second = local_time.wSecond;
 }
 
-// game_time_get_holiday (local/debugnames pairs that name with 0x31d7f8, its caller)
 extern "C" e_game_time_holiday game_time_compute_holiday()
 {
     e_game_time_holiday holiday = _game_time_holiday_none;
@@ -1806,30 +1810,30 @@ extern "C" float game_time_get_holiday(void)
 {
     float result = k_game_holiday_zero;
     e_game_time_holiday holiday = game_time_compute_holiday();
-    switch (holiday - 1)
+    switch (holiday)
     {
-    case 0:
+    case _game_time_holiday_new_years_day:
         result = k_game_holiday_eighth;
         break;
-    case 1:
+    case _game_time_holiday_earth_day:
         result = 0.25f;
         break;
-    case 2:
+    case _game_time_holiday_cinco_de_mayo:
         result = k_game_time_cinco_de_mayo;
         break;
-    case 3:
+    case _game_time_holiday_independence_day:
         result = k_game_holiday_half;
         break;
-    case 4:
+    case _game_time_holiday_july_seventh:
         result = k_game_time_july_seventh;
         break;
-    case 5:
+    case _game_time_holiday_halloween:
         result = k_game_holiday_three_quarters;
         break;
-    case 6:
+    case _game_time_holiday_veterans_day:
         result = 0.875f;
         break;
-    case 8:
+    case _game_time_holiday_christmas:
         result = k_game_holiday_one;
         break;
     }
@@ -1858,7 +1862,7 @@ extern "C" void game_saved_film_start_timer(void)
     game_globals_storage *globals = game_globals;
     if (globals && globals->in_progress && !globals->initializing && globals->map_active)
         saved_film_in_progress = true;
-    if (saved_film_in_progress && game_is_cooperative() && game_is_film_playback_active())
+    if (saved_film_in_progress && game_is_playback() && game_is_playback_authority())
         saved_film_initialize_timer();
 }
 
@@ -1873,15 +1877,13 @@ static __forceinline bool game_saved_film_in_progress_inline()
 
 extern "C" void game_saved_film_reset_playback_speed(void)
 {
-    if (game_saved_film_in_progress_inline() && game_is_cooperative() && game_is_film_playback_active() &&
+    if (game_saved_film_in_progress_inline() && game_is_playback() && game_is_playback_authority() &&
         saved_film_test_slot_available())
     {
         g_saved_film_timer_globals.timer_other = 0;
         saved_film_set_playback_rate(1.0f, 0);
     }
 }
-// (resubmitted unchanged in code: the earlier refusal was a link placement flake in another unit, see NOTES.md)
-
 static __forceinline bool game_won_in_progress(void)
 {
     game_globals_storage *globals = game_globals;
@@ -1900,11 +1902,11 @@ static __forceinline void game_won_unlock_map(c_player_profile_interface *profil
 {
     if (map_index >= 0 && map_index < 32)
     {
-        profile->set_unknown_flag_9c(map_index, true, true);
+        profile->set_campaign_map_unlocked(map_index, true, true);
         if (map_index + 1 < 32)
         {
             short next_map_index = map_index + 1;
-            profile->set_unknown_flag_9c(next_map_index, true, true);
+            profile->set_campaign_map_unlocked(next_map_index, true, true);
             profile->set_map_completed_at_difficulty_level(next_map_index, 0, true, true);
         }
     }
@@ -1912,16 +1914,16 @@ static __forceinline void game_won_unlock_map(c_player_profile_interface *profil
 
 extern "C" void game_record_campaign_completion(void)
 {
-    if (!game_won_in_progress() || game_is_cooperative())
+    if (!game_won_in_progress() || game_is_playback())
         return;
 
     game_options *options = &game_globals->options;
-    if (options->game_mode != 1 || options->map_id == -1)
+    if (options->game_mode != _game_mode_campaign || options->map_id == -1)
         return;
 
     long map_index = levels_get_campaign_map_index(options->campaign_id, options->map_id);
     e_campaign_game_mode campaign_game_mode =
-        game_campaign_is_multiplayer() ? _campaign_game_mode_cooperative : _campaign_game_mode_solo;
+        game_is_cooperative() ? _campaign_game_mode_cooperative : _campaign_game_mode_solo;
     long difficulty = options->campaign_difficulty;
     __int64 time = _time64(0);
     bool first_insertion_point = options->campaign_insertion_point == 0;
@@ -1938,7 +1940,7 @@ extern "C" void game_record_campaign_completion(void)
         {
             if (difficulty > 0)
                 campaign_metagame_grant_map_achievement(controller_index, options->map_id);
-            profile->set_unknown_level_flag_40(campaign_game_mode, map_index, (e_campaign_difficulty_level)difficulty,
+            profile->set_campaign_map_completed(campaign_game_mode, map_index, (e_campaign_difficulty_level)difficulty,
                                                true, true);
             if (game_won_controller_signed_in(controller))
             {
@@ -1962,7 +1964,7 @@ extern "C" void game_record_campaign_completion(void)
     if (!game_main_requests().campaign_progress_saved)
     {
         game_main_requests().campaign_progress_saved = true;
-        if (simulation_starting_up())
+        if (game_in_progress())
             chud_messaging_special_progress(true);
     }
 }
@@ -2023,7 +2025,7 @@ static __forceinline s_campaign_metagame_player_globals *game_won_slot_globals_g
 
 void game_won(void)
 {
-    if (simulation_starting_up())
+    if (game_in_progress())
     {
         long game_mode = game_globals->options.game_mode;
         if (game_mode == 1)
@@ -2031,7 +2033,7 @@ void game_won(void)
             game_record_campaign_completion();
             if (campaign_metagame_is_enabled())
                 campaign_metagame_handle_game_won();
-            if (!game_is_cooperative())
+            if (!game_is_playback())
                 game_lsp_submit_campaign_result(&game_globals->options, game_won_metagame_globals_get(),
                                                 game_won_slot_globals_get());
             main_game_globals.game_won = true;
@@ -2200,7 +2202,7 @@ void game_tick()
                 long ticks = --game_globals->finish_ticks;
                 if (!game_globals->finish_immediate && !(game_time_globals->tick_length * (float)ticks > 2.0f))
                 {
-                    if (!game_is_cooperative())
+                    if (!game_is_playback())
                         game_sound_disable_at_game_finish();
                     game_globals->finish_immediate = true;
                 }

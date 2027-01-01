@@ -10,7 +10,6 @@ class c_bitstream;
 class c_replication_event_manager;
 
 // Virtual order and fields are shared with replication_event_manager_view.cpp;
-// March send_event (826da858) reads m_view_index at +0x0c and increments +0x20.
 class c_replication_event_manager_view : public c_replication_scheduler_client
 {
 private:

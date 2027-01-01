@@ -26,7 +26,7 @@ class phys_memory;
 extern "C" int havok_get_memory_condition_type(int);
 float havok_memory_runtime_pool_memory_fraction(phys_memory *memory);
 
-// Data defined in tu/blamlibxbox/havok_memory.cpp that other units use.
+// Data defined in source/physics/havok_memory.cpp that other units use.
 
 class c_havok_memory;
 

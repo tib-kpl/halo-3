@@ -121,16 +121,16 @@ float c_function_definition::evaluate_legacy(float input, float range) const
     {
         switch (definition->type)
         {
-        case 0:
+        case _function_type_identity:
             result = input;
             break;
-        case 1:
+        case _function_type_constant:
             if (((const s_function_definition_internal *)(const void *)m_data.address)->flags & 1)
                 result = range;
             else
                 result = 0.0f;
             break;
-        case 2:
+        case _function_type_transition:
         {
             const c_transition_function_compact *function =
                 (const c_transition_function_compact *)definition->compact_data;
@@ -139,7 +139,7 @@ float c_function_definition::evaluate_legacy(float input, float range) const
                 result = interpolate_linear(result, (function + 1)->evaluate(input), range);
             break;
         }
-        case 9:
+        case _function_type_exponent:
         {
             const c_exponent_function_compact *function =
                 (const c_exponent_function_compact *)((const s_function_definition_internal *)(const void *)
@@ -150,7 +150,7 @@ float c_function_definition::evaluate_legacy(float input, float range) const
                 result = interpolate_linear(result, (function + 1)->evaluate(input), range);
             break;
         }
-        case 3:
+        case _function_type_periodic:
         {
             const c_periodic_function_compact *function = (const c_periodic_function_compact *)definition->compact_data;
             result = function->evaluate(input);
@@ -158,7 +158,7 @@ float c_function_definition::evaluate_legacy(float input, float range) const
                 result = interpolate_linear(result, (function + 1)->evaluate(input), range);
             break;
         }
-        case 4:
+        case _function_type_linear:
         {
             const c_linear_function_compact *function = (const c_linear_function_compact *)definition->compact_data;
             result = function->evaluate(input);
@@ -166,7 +166,7 @@ float c_function_definition::evaluate_legacy(float input, float range) const
                 result = interpolate_linear(result, (function + 1)->evaluate(input), range);
             break;
         }
-        case 5:
+        case _function_type_linear_key:
         {
             const c_linear_key_function *function = (const c_linear_key_function *)definition->compact_data;
             result = function->evaluate(input);
@@ -174,7 +174,7 @@ float c_function_definition::evaluate_legacy(float input, float range) const
                 result = interpolate_linear(result, (function + 1)->evaluate(input), range);
             break;
         }
-        case 7:
+        case _function_type_spline:
         {
             const c_spline_function_compact *function = (const c_spline_function_compact *)definition->compact_data;
             result = function->evaluate(input);
@@ -193,7 +193,7 @@ float c_function_definition::evaluate_legacy(float input, float range) const
                 result = interpolate_linear(result, (function + 1)->evaluate(input), range);
             break;
         }
-        case 8:
+        case _function_type_multi_spline:
         {
             const c_multi_part_function_compact *function =
                 (const c_multi_part_function_compact *)((const s_function_definition_internal *)(const void *)
@@ -209,7 +209,7 @@ float c_function_definition::evaluate_legacy(float input, float range) const
             }
             break;
         }
-        case 6:
+        case _function_type_multi_linear_key:
         default:
             break;
         }
@@ -233,14 +233,14 @@ inline float c_multi_part_function_compact::evaluate(float value) const
     {
         switch (part->type)
         {
-        case 4:
+        case c_function_definition::_function_type_linear:
             if (value <= part->domain_max)
             {
                 result = ((const c_linear_function_compact *)&part[1])->evaluate(value);
                 found = true;
             }
             break;
-        case 7:
+        case c_function_definition::_function_type_spline:
             if (value <= part->domain_max)
             {
                 result = ((const c_spline_function_compact *)&part[1])->evaluate(value);

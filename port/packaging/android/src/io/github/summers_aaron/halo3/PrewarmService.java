@@ -92,6 +92,7 @@ public final class PrewarmService extends Service {
         int[] out = new int[4];
         String error = null;
         try {
+            GpuDriverManager.applyEnvironment(this);
             System.loadLibrary("halo3");
             String pack = args.getString(KEY_PACK);
             String data = args.getString(KEY_DATA);

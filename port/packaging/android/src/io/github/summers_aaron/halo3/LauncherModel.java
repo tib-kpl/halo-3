@@ -7,14 +7,12 @@ import android.os.*;
 import android.provider.OpenableColumns;
 import java.io.*;
 import java.nio.file.*;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.*;
 
 // Owned by the launcher process. A picker, rotation or new shortcut activity
 // can reconnect to an import without duplicating its file or network workers.
 final class LauncherModel {
-    static final int ISO = 1, TREE = 2, ODST = 3, PACK = 4;
+    static final int ISO = 1, TREE = 2, ODST = 3, PACK = 4, GPU_DRIVER = 6, EXPORT_LOG = 7, EXPORT_BACKUP = 8, IMPORT_BACKUP = 9;
     private static LauncherModel instance;
     static LauncherModel get(Context context) {
         if (instance == null) instance = new LauncherModel(context);
@@ -28,10 +26,10 @@ final class LauncherModel {
     final Context app;
     File root;
     boolean busy, cancellable, prepared, checking, installing;
-    boolean optimizing;
+    boolean optimizing, exporting;
     File launchPack, launchData;
     volatile boolean canceled;
-    String message = "", progressFile = "", updateStatus;
+    String message = "", progressFile = "", updateStatus = "Check for a new version";
     long bytes, total = -1;
     Release available;
     String manifest;
@@ -43,7 +41,6 @@ final class LauncherModel {
     private LauncherModel(Context context) {
         app = context.getApplicationContext();
         updates = new Updates(app);
-        updateStatus = app.getString(R.string.st_check);
     }
     void changed(boolean progressOnly) { if (listener != null) listener.changed(progressOnly); }
 
@@ -72,6 +69,7 @@ final class LauncherModel {
             main.post(() -> {
                 busy = false;
                 cancellable = false;
+                exporting = false;
                 if (result == null) success.run();
                 else {
                     message = result;
@@ -236,9 +234,16 @@ final class LauncherModel {
             try {
                 updates.bundleHdMapIcons(data, Updates.SILENT);
                 updates.bundleNavmeshes(data, Updates.SILENT);
+                GpuDriverManager.applyEnvironment(app);
                 String file = pack.getAbsolutePath(), dir = data.getAbsolutePath();
                 String content = root.getAbsolutePath(), apk = app.getApplicationInfo().sourceDir;
-                long stamp = PipelinePrewarm.probe(file, dir, content, apk);
+                long stamp;
+                GpuDriverManager.armCrashGuard(app, "probe");
+                try {
+                    stamp = PipelinePrewarm.probe(file, dir, content, apk);
+                } finally {
+                    GpuDriverManager.clearCrashGuard(app, "probe");
+                }
                 if (stamp != 0) {
                     main.post(() -> {
                         optimizing = cancellable = true;
@@ -246,35 +251,49 @@ final class LauncherModel {
                         total = -1;
                         changed(false);
                     });
-                    while (stamp != 0) {
-                        int chunkBegin = 0, priorBuilt = 0, priorFailures = 0;
-                        int chunkSize = PREWARM_CHUNK_SIZE;
-                        int result = 0;
-                        while (true) {
-                            ChunkResult chunk = runPrewarmChunk(file, dir, content, stamp,
-                                    chunkBegin, chunkSize, priorBuilt, priorFailures);
-                            if (canceled || chunk.canceled)
-                                throw new InterruptedIOException("Shader optimization canceled.");
-                            if (chunk.died && chunkSize > MIN_PREWARM_CHUNK_SIZE) {
-                                chunkSize = Math.max(MIN_PREWARM_CHUNK_SIZE, chunkSize / 2);
-                                android.util.Log.w("Halo3", "Prewarm worker exited under memory pressure; retrying from "
-                                        + chunkBegin + " with chunk size " + chunkSize);
-                                continue;
+                    GpuDriverManager.armCrashGuard(app, "prewarm");
+                    try {
+                        while (stamp != 0) {
+                            int chunkBegin = 0, priorBuilt = 0, priorFailures = 0;
+                            int chunkSize = PREWARM_CHUNK_SIZE;
+                            int result = 0;
+                            while (true) {
+                                ChunkResult chunk = runPrewarmChunk(file, dir, content, stamp,
+                                        chunkBegin, chunkSize, priorBuilt, priorFailures);
+                                if (canceled || chunk.canceled)
+                                    throw new InterruptedIOException("Shader optimization canceled.");
+                                if (chunk.died && chunkSize > MIN_PREWARM_CHUNK_SIZE) {
+                                    chunkSize = Math.max(MIN_PREWARM_CHUNK_SIZE, chunkSize / 2);
+                                    android.util.Log.w("Halo3", "Prewarm worker exited under memory pressure; retrying from "
+                                            + chunkBegin + " with chunk size " + chunkSize);
+                                    continue;
+                                }
+                                result = chunk.status;
+                                if (result == 0) {
+                                    String err = chunk.error != null ? chunk.error
+                                            : "Could not prepare graphics for this device.";
+                                    if (chunk.died && GpuDriverManager.getActive(app) != null) {
+                                        GpuDriverManager.DriverInfo active = GpuDriverManager.getActive(app);
+                                        String dName = active != null ? active.name : "Custom driver";
+                                        GpuDriverManager.selectDriver(app, null);
+                                        err = "Custom GPU driver \"" + dName
+                                                + "\" crashed during shader optimization and was reset to System Default.";
+                                    }
+                                    throw new IOException(err);
+                                }
+                                priorBuilt += chunk.built;
+                                priorFailures += chunk.failures;
+                                if (result != 3) break;
+                                chunkBegin = chunk.nextBegin;
                             }
-                            result = chunk.status;
-                            if (result == 0)
-                                throw new IOException(chunk.error != null ? chunk.error
-                                        : "Could not prepare graphics for this device.");
-                            priorBuilt += chunk.built;
-                            priorFailures += chunk.failures;
-                            if (result != 3) break;
-                            chunkBegin = chunk.nextBegin;
+                            if (result == 2) break; // Custom pack with no applicable pipelines.
+                            // A release download can atomically replace a pack or seed while we compile.
+                            long current = PipelinePrewarm.probe(file, dir, content, apk);
+                            if (current == stamp) throw new IOException("Could not verify the saved shader cache.");
+                            stamp = current;
                         }
-                        if (result == 2) break; // Custom pack with no applicable pipelines.
-                        // A release download can atomically replace a pack or seed while we compile.
-                        long current = PipelinePrewarm.probe(file, dir, content, apk);
-                        if (current == stamp) throw new IOException("Could not verify the saved shader cache.");
-                        stamp = current;
+                    } finally {
+                        GpuDriverManager.clearCrashGuard(app, "prewarm");
                     }
                     android.util.Log.i("Halo3", "Launcher shader optimization completed in " +
                             (SystemClock.elapsedRealtimeNanos() - start) / 1e6 + " ms");
@@ -291,7 +310,7 @@ final class LauncherModel {
                 if (result == null && !canceled) {
                     launchPack = pack;
                     launchData = data;
-                } else message = result != null ? result : app.getString(R.string.m_canceled);
+                } else message = result != null ? result : "Shader optimization canceled.";
                 changed(false);
             });
         });
@@ -304,32 +323,12 @@ final class LauncherModel {
         String detail = e.getLocalizedMessage();
         return detail == null || detail.isEmpty() ? "Could not read or write the selected file." : displayName(detail);
     }
-    // App-specific folders on every mounted volume (internal storage first, then the SD card if any).
-    File[] volumes() {
-        List<File> found = new ArrayList<>();
-        for (File dir : app.getExternalFilesDirs(null))
-            if (dir != null && Environment.getExternalStorageState(dir).equals(Environment.MEDIA_MOUNTED)) found.add(dir);
-        return found.toArray(new File[0]);
-    }
-    private File storageRoot() {
-        File[] all = volumes();
-        String saved = updates.prefs.getString("storage-choice", "");
-        for (File dir : all) if (dir.getAbsolutePath().equals(saved)) return dir;
-        return all.length > 0 ? all[0] : null;
-    }
-    void chooseStorage(File dir) {
-        if (busy) return;
-        updates.prefs.edit().putString("storage-choice", dir.getAbsolutePath()).apply();
-        prepared = false;
-        message = app.getString(R.string.st_stored, dir.getAbsolutePath());
-        prepare();
-    }
     void prepare() {
         if (busy) return;
-        root = storageRoot();
+        root = app.getExternalFilesDir(null);
         if (root == null) {
             prepared = false;
-            message = app.getString(R.string.st_unavail);
+            message = "Game storage is unavailable. Reconnect the device storage and retry.";
             changed(false);
             return;
         }
@@ -339,10 +338,9 @@ final class LauncherModel {
             return;
         }
         prepared = false;
-        job(app.getString(R.string.j_prepare), false, () -> {
+        job("Preparing game files", false, () -> {
             DiscImport.recover(root);
             updates.bundle(root, this::progress);
-            updates.useRoot(root);
             updates.bundleHdMapIcons(app.getFilesDir(), this::progress);
             updates.bundleNavmeshes(app.getFilesDir(), this::progress);
             bundled = updates.prefs.contains("bundle");
@@ -366,7 +364,13 @@ final class LauncherModel {
             if (!busy) prepare();
             return;
         }
-        job(app.getString(R.string.j_read), true, () -> {
+        final String[] importedDriverName = { null };
+        job(kind == GPU_DRIVER ? "Installing GPU driver" : "Reading selected document", true, () -> {
+            if (kind == GPU_DRIVER) {
+                GpuDriverManager.DriverInfo info = GpuDriverManager.importZip(app, uri, this::progress);
+                if (info != null) importedDriverName[0] = info.shortLabel();
+                return;
+            }
             DiscImport.recover(root);
             if (kind == PACK) importPack(uri);
             else {
@@ -377,7 +381,9 @@ final class LauncherModel {
                 } else DocumentImport.iso(app.getContentResolver(), uri, disc, root, this::progress);
             }
             updates.defaultPack(root);
-        }, () -> message = kind == ODST ? app.getString(R.string.m_odst) : app.getString(R.string.m_done));
+        }, () -> message = kind == GPU_DRIVER
+                ? ("GPU driver active: " + (importedDriverName[0] != null ? importedDriverName[0] : "Custom driver"))
+                : kind == ODST ? "13 multiplayer maps imported." : "Import complete.");
     }
 
     private void importPack(Uri uri) throws IOException {
@@ -402,6 +408,47 @@ final class LauncherModel {
         } finally { Files.deleteIfExists(tmp.toPath()); }
     }
 
+    void exportLog(File logFile, Uri dest) {
+        if (logFile == null || !logFile.isFile()) {
+            message = "No halo3.log found yet. Launch Halo 3 at least once to generate a log.";
+            changed(false);
+            return;
+        }
+        exporting = true;
+        job("Exporting " + logFile.getName(), true, () -> {
+            long size = logFile.length();
+            byte[] buf = new byte[65536];
+            long copied = 0;
+            try (InputStream in = new FileInputStream(logFile);
+                 OutputStream out = app.getContentResolver().openOutputStream(dest, "wt")) {
+                if (out == null) throw new IOException("Cannot write to the selected location.");
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    copied += n;
+                    progress(logFile.getName(), copied, size);
+                }
+                out.flush();
+            }
+        }, () -> message = "Exported " + logFile.getName() + ".");
+    }
+
+    void exportBackup(File userData, Uri dest) {
+        exporting = true;
+        final int[] count = {0};
+        job("Exporting backup", true, () -> {
+            count[0] = UserBackup.exportBackup(app.getContentResolver(), dest, app.getFilesDir(), userData, this::progress);
+        }, () -> message = "Backup exported (" + count[0] + (count[0] == 1 ? " file)." : " files)."));
+    }
+
+    void importBackup(File userData, Uri src) {
+        final int[] count = {0};
+        job("Restoring backup", true, () -> {
+            count[0] = UserBackup.importBackup(app.getContentResolver(), src, app.getFilesDir(), userData, this::progress);
+            if (root != null) updates.defaultPack(root);
+        }, () -> message = "Backup restored (" + count[0] + (count[0] == 1 ? " file)." : " files)."));
+    }
+
     void feedChanged() {
         feedRevision++;
         available = null;
@@ -412,7 +459,7 @@ final class LauncherModel {
     void check(boolean manual) {
         if (checking || installing || !prepared) return;
         checking = true;
-        if (manual) updateStatus = app.getString(R.string.st_checking);
+        if (manual) updateStatus = "Checking GitHub Releases…";
         changed(false);
         int revision = feedRevision;
         network.execute(() -> {
@@ -421,14 +468,14 @@ final class LauncherModel {
                 Release release = new Release(Release.text(Release.url(updates.endpoint())), includePre);
                 String sums = release.sums == null ? null : Release.text(release.sums.url);
                 boolean newer = release.apk != null && Release.newer(release.tag, updates.version, includePre);
-                String apkStatus = app.getString(R.string.st_none);
+                String apkStatus = "No newer Android release";
                 String apkManifest = sums;
                 if (newer) {
                     try {
                         if (apkManifest == null && release.apkSum != null && release.apk.name.equals(Release.ARM64_APK))
                             apkManifest = Release.text(release.apkSum.url);
                         release.apk.checksum(apkManifest);
-                        apkStatus = release.prerelease ? "Pre-release " + release.tag + " is available" : app.getString(R.string.st_avail, release.tag);
+                        apkStatus = (release.prerelease ? "Pre-release " : "Version ") + release.tag + " is available";
                     } catch (IOException e) {
                         newer = false;
                         apkStatus = error(e);
@@ -453,7 +500,7 @@ final class LauncherModel {
                     if (data) {
                         try { updates.defaultPack(root); }
                         catch (IOException e) { message = error(e); }
-                        if (release.apk == null || !Release.newer(release.tag, updates.version, includePre)) updateStatus = app.getString(R.string.st_data);
+                        if (release.apk == null || !Release.newer(release.tag, updates.version, includePre)) updateStatus = "Game data updated";
                     }
                     changed(false);
                 });
@@ -461,7 +508,7 @@ final class LauncherModel {
                 main.post(() -> {
                     if (revision != feedRevision) return;
                     checking = false;
-                    if (manual) updateStatus = app.getString(R.string.st_failed, error(e));
+                    if (manual) updateStatus = "Update check failed. " + error(e);
                     changed(false);
                 });
             }
@@ -473,9 +520,9 @@ final class LauncherModel {
         Release release = available;
         String sums = manifest;
         installing = true;
-        job(app.getString(R.string.j_download, release.tag), false, () -> {
+        job("Downloading " + release.tag, false, () -> {
             try { updates.install(release, sums, this::progress); }
             finally { main.post(() -> installing = false); }
-        }, () -> message = app.getString(R.string.m_continue));
+        }, () -> message = "Continue in the Android installer.");
     }
 }

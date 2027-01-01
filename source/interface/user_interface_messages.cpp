@@ -287,7 +287,7 @@ static __forceinline void user_interface_messages_content_changed(c_window_manag
     if (screen)
         screen->transition_out_with_transition_type(0, _screen_transition_normal);
 }
-// PC (port/GAME-CHANGES.md, "Game invites and lobby codes"): the console's XAM delivers invites only to Xbox Live
+// PC: the console's XAM delivers invites only to Xbox Live
 // sessions (an online peer XNKID), which the invite joins as Xbox Live; the port's lobby codes also carry System Link
 // lobbies (a System Link XNKID, XNetXnKidIsSystemLink), which join as System Link, the class the game browser joins
 // them with (port/sdk/online/invite.h).
@@ -297,12 +297,12 @@ static e_network_session_class user_interface_messages_invite_session_class(cons
                                                               : _network_session_class_xbox_live;
 }
 
-// PC (port/GAME-CHANGES.md, "Game invites and lobby codes"): the squad session's lobby, reported to the port's invites
-// once per UI update (port/probe/extra/invite_lobby.cpp): what a lobby code or a Live invite names.
+// PC: the squad session's lobby, reported to the port's invites
+// once per UI update (port/app/features/invite_lobby.cpp): what a lobby code or a Live invite names.
 extern "C" void invite_lobby_update(void);
 
-// PC (port/GAME-CHANGES.md, "The Guide's menu sounds and hold-to-repeat"): the Guide's menu sounds played and its
-// repeat timing read, once per UI update (port/probe/extra/guide_menu.cpp), after the game's own menus' input.
+// PC: the Guide's menu sounds played and its
+// repeat timing read, once per UI update (port/app/features/guide_menu.cpp), after the game's own menus' input.
 extern "C" void guide_menu_update(void);
 
 void update_xenon_messages()

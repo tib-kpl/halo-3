@@ -52,7 +52,6 @@ protected:
         phys_batch_agent_track m_agent_track;
         float m_stream_mode_sweep_dist;
     };
-    // March 0x834a2c08 asserts !m_inGskMode, then returns the manifold storage at +48.
     __forceinline convex_list_stream_data &get_stream()
     {
         return *reinterpret_cast<convex_list_stream_data *>(&m_box_manifold);

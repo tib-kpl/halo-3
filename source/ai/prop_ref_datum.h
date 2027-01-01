@@ -51,7 +51,6 @@ struct prop_ref_datum
     union
     {
         unsigned char flags;
-        // March clump_dialogue_update 82f97588 calls this specialization's set/test.
         c_flags_no_init<e_prop_ref_flags, unsigned char, 3> m_flags;
     };
     short status_refresh_ticks;

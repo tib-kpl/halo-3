@@ -456,21 +456,21 @@ extern "C" bool parse_xml_match_outcome(void *context, wchar_t *buffer, long buf
 extern "C" bool gui_screen_carnage_report_parse_campaign_difficulty(void *context, wchar_t *buffer, long buffer_length)
 {
     bool result = false;
-    if (game_globals->options.game_mode == 1)
+    if (game_globals->options.game_mode == _game_mode_campaign)
     {
         long string_id = -1;
         switch (game_globals->options.campaign_difficulty)
         {
-        case 0:
+        case _campaign_difficulty_level_easy:
             string_id = _carnage_report_string_easy;
             break;
-        case 1:
+        case _campaign_difficulty_level_normal:
             string_id = _carnage_report_string_normal;
             break;
-        case 2:
+        case _campaign_difficulty_level_heroic:
             string_id = _carnage_report_string_heroic;
             break;
-        case 3:
+        case _campaign_difficulty_level_legendary:
             string_id = _carnage_report_string_legendary;
             break;
         }
@@ -799,15 +799,15 @@ bool c_gui_game_results_data::get_text_value(long element_index, long value_name
             else
             {
                 long game_engine_index;
-                switch (value_name - _carnage_report_string_objectives_1)
+                switch (value_name)
                 {
-                case 0:
+                case _carnage_report_string_objectives_1:
                     game_engine_index = results->game_variant.get_game_engine_index();
-                    if (game_engine_index != 3)
+                    if (game_engine_index != _game_engine_oddball)
                     {
-                        if (game_engine_index != 4)
+                        if (game_engine_index != _game_engine_king)
                         {
-                            if (game_engine_index == 10)
+                            if (game_engine_index == _game_engine_infection)
                             {
                                 user_interface_get_timespan_string(statistics->values[50] >> 1, 1, false, value);
                                 result = true;
@@ -825,50 +825,50 @@ bool c_gui_game_results_data::get_text_value(long element_index, long value_name
                         result = true;
                     }
                     break;
-                case 1:
+                case _carnage_report_string_objectives_2:
                     game_engine_index = results->game_variant.get_game_engine_index();
-                    if (game_engine_index == 4)
+                    if (game_engine_index == _game_engine_king)
                     {
                         user_interface_get_timespan_string(statistics->values[30] >> 1, 1, false, value);
                         result = true;
                     }
                     break;
-                case 2:
-                    switch (results->game_variant.get_game_engine_index() - 4)
+                case _carnage_report_string_objectives_3:
+                    switch (results->game_variant.get_game_engine_index())
                     {
-                    case 0:
+                    case _game_engine_king:
                         game_engine_get_score_string(player->final_score, &text);
                         value->set(text.m_string);
                         return true;
-                    case 2:
+                    case _game_engine_vip:
                         user_interface_get_timespan_string(statistics->values[37] >> 1, 1, false, value);
                         result = true;
                         break;
-                    case 4:
+                    case _game_engine_territories:
                         user_interface_get_timespan_string(statistics->values[47] >> 1, 1, false, value);
                         result = true;
                         break;
-                    case 3:
+                    case _game_engine_juggernaut:
                         user_interface_get_timespan_string(statistics->values[41] >> 1, 1, false, value);
                         result = true;
                         break;
                     }
                     break;
-                case 3:
-                    switch (results->game_variant.get_game_engine_index() - 2)
+                case _carnage_report_string_objectives_4:
+                    switch (results->game_variant.get_game_engine_index())
                     {
-                    case 0:
-                    case 1:
-                    case 4:
-                    case 5:
-                    case 8:
+                    case _game_engine_slayer:
+                    case _game_engine_oddball:
+                    case _game_engine_vip:
+                    case _game_engine_juggernaut:
+                    case _game_engine_infection:
                         game_engine_get_score_string(player->final_score, &text);
                         value->set(text.m_string);
                         return true;
-                    case 2:
-                    case 3:
-                    case 6:
-                    case 7:
+                    case _game_engine_king:
+                    case _game_engine_sandbox:
+                    case _game_engine_territories:
+                    case _game_engine_assault:
                     default:
                         break;
                     }
@@ -1598,7 +1598,7 @@ bool c_gui_campaign_metagame_data::initialize(long name)
 static __forceinline bool gui_screen_carnage_report_is_playback()
 {
     bool playback = false;
-    if (game_globals->options.game_simulation == 4)
+    if (game_globals->options.game_simulation == _game_simulation_distributed_client)
         playback = true;
     return playback;
 }
@@ -1611,7 +1611,7 @@ bool c_gui_screen_carnage_report::handle_controller_input_message(const c_contro
     {
         switch (message->get_component())
         {
-        case 5:
+        case _controller_component_button_left_bumper:
             if (current_value_name == pages->get_first_element_handle())
             {
                 while (pages->get_next_element_handle(current_value_name) != -1)
@@ -1623,22 +1623,22 @@ bool c_gui_screen_carnage_report::handle_controller_input_message(const c_contro
             }
             handled = true;
             break;
-        case 4:
+        case _controller_component_button_right_bumper:
             if (pages->get_next_element_handle(current_value_name) == -1)
                 current_value_name = pages->get_first_element_handle();
             else
                 current_value_name = pages->get_next_element_handle(current_value_name);
             handled = true;
             break;
-        case 1:
-            if (game_globals->options.game_mode == 1 && !gui_screen_carnage_report_is_playback())
+        case _controller_component_button_b:
+            if (game_globals->options.game_mode == _game_mode_campaign && !gui_screen_carnage_report_is_playback())
             {
                 campaign_metagame_reset_finished();
                 handled = true;
             }
             break;
         case _controller_component_button_start:
-            if (game_globals->options.game_mode == 1)
+            if (game_globals->options.game_mode == _game_mode_campaign)
                 handled = true;
             break;
         }
@@ -1881,7 +1881,7 @@ c_gui_screen_carnage_report::create_bitmap_widget(const s_runtime_bitmap_widget_
 
 static __forceinline short carnage_report_get_campaign_difficulty()
 {
-    return game_globals->options.game_mode == 1 ? game_globals->options.campaign_difficulty : 1;
+    return game_globals->options.game_mode == _game_mode_campaign ? game_globals->options.campaign_difficulty : 1;
 }
 
 void c_gui_screen_carnage_report::update(unsigned long current_milliseconds)

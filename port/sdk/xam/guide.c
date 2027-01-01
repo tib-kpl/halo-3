@@ -1,7 +1,7 @@
 // port/sdk/xam (both hosts): the Guide (guide.h): its pages, who operates them, and how a request ends.
 //
-// The guide holds one request at a time. Its panes are the controllers': a sign-in request shows all four (each
-// controller signs its own user in), any other request the pane of the controller that opened it. A pane is a stack of
+// The guide holds one request at a time. Only a multiplayer sign-in request opens the controller grid.
+// Profiles and single-user requests go straight to the requesting controller's profile list. A pane is a stack of
 // pages (the first is the request's; the menu leads to others), each a list of items with one selected, built from the
 // state it shows (the profiles, the request) whenever it is drawn or acted on. Pages:
 //   menu           Resume Game, Profiles, Achievements, Friends, Recent Players, Messages, Copy
@@ -44,6 +44,7 @@ char *getenv(const char *name);
 #include "xam_profile.h"
 #include "xam_ui.h"
 #include "../input/port_input.h"
+#include "../kernel/storage.h"
 #include "../online/invite.h"
 #include "../online/keyboard_ui_host.h"
 #include "../online/live.h"
@@ -86,7 +87,7 @@ char *getenv(const char *name);
 #define GUIDE_STICK_DEAD_ZONE 7849
 #define GUIDE_STICK_THRESHOLD 15000
 
-#define GUIDE_STACK 4
+#define GUIDE_STACK 8
 #define GUIDE_PAGE_STEP 8 // Page Up / Page Down when the rows shown are not known (no in-game layout yet)
 
 typedef struct {
@@ -133,7 +134,7 @@ typedef struct {
     int depth;
     int osk_key, osk_shift;                    // highlighted cell and letter case on the controller keyboard
     int osk_menu_focus;                        // the mouse or list navigation selected the action below the field
-    int awaiting_live;                         // this page requested an existing profile connection
+    enum { LIVE_IDLE, LIVE_RESUME_PROFILE, LIVE_SIGN_IN } awaiting_live;
     char field[GUIDE_FIELD];                   // the profile name, Live gamertag or lobby code
     char notice[GUIDE_LABEL * 2];             // the last action's outcome
     char code[PORT_INVITE_CODE_MAX];           // the lobby code page's code ("" while it is made)
@@ -146,7 +147,11 @@ typedef struct {
     guide_dpad dpad;                           // the controller's D-pad
     unsigned long stale;                       // D-pad directions held since before the first poll (ignored)
     guide_repeat repeat;                       // ... and its left stick and D-pad's repeat
-    int signin_user;                           // player slot (0..3) being edited by GUIDE_PAGE_SIGNIN/CREATE/LIVE_CONNECT, -1 own
+    int signin_user;                           // player slot (0..3) being edited by signin subpages, -1 own
+    char live_login[161];                      // SlopBox Live gamertag or email across LOGIN <-> PASSWORD
+    char live_register_gamertag[PORT_PROFILE_GAMERTAG_MAX + 1];  // gamertag kept across CREATE -> EMAIL -> PASSWORD
+    char live_register_email[161];             // email kept across EMAIL <-> PASSWORD
+    char live_claim_email[161];                // email kept across CLAIM_EMAIL <-> CLAIM_PASSWORD
 } guide_pane;
 
 static const int k_review_choice_ids[] = {
@@ -232,13 +237,24 @@ static void guide_unlock(void) { __atomic_clear(&g_guide.busy, __ATOMIC_RELEASE)
 typedef struct {
     int create_pane;        // >= 0: create the profile named create_name for create_user
     unsigned long create_user;
-    int create_online;
     char create_name[PORT_PROFILE_GAMERTAG_MAX + 1];
     int connect_live_pane;  // >= 0: start async Live connect for connect_live_user
     unsigned long connect_live_user;
-    char connect_live_name[PORT_PROFILE_GAMERTAG_MAX + 1];
     char connect_live_profile[PORT_PROFILE_GAMERTAG_MAX + 1];
     unsigned int connect_live_generation;
+    int live_login_pane;    // >= 0: authenticate with live_login + live_login_password for live_login_user
+    unsigned long live_login_user;
+    char live_login[161];
+    char live_login_password[129];
+    int live_register_pane; // >= 0: register a new SlopBox Live account (gamertag + email + password)
+    unsigned long live_register_user;
+    char live_register_gamertag[PORT_PROFILE_GAMERTAG_MAX + 1];
+    char live_register_email[161];
+    char live_register_password[129];
+    int live_claim_pane;    // >= 0: claim legacy SlopBox Live account (email + password)
+    unsigned long live_claim_user;
+    char live_claim_email[161];
+    char live_claim_password[129];
     int load_achievements;  // >= 0: load that user's achievements
     int code_pane;          // >= 0: make the lobby code for that pane (and copy it)
     int copy_pane;          // >= 0: copy that pane's lobby code to the clipboard
@@ -263,6 +279,9 @@ static void effects_init(guide_effects *fx)
     __builtin_memset(fx, 0, sizeof(*fx));
     fx->create_pane = -1;
     fx->connect_live_pane = -1;
+    fx->live_login_pane = -1;
+    fx->live_register_pane = -1;
+    fx->live_claim_pane = -1;
     fx->load_achievements = -1;
     fx->code_pane = fx->copy_pane = fx->paste_pane = fx->invite_pane = fx->accept_pane = -1;
 }
@@ -283,6 +302,80 @@ static int achievements_current(long user)
 // ---- text ----
 
 #include "../runtime/menu_text.h"
+
+static void guide_wipe(void *ptr, unsigned long len)
+{
+    volatile unsigned char *p = (volatile unsigned char *)ptr;
+    for (unsigned long i = 0; i < len; i++)
+        p[i] = 0;
+}
+
+static int live_login_nonempty(const char *text)
+{
+    int any = 0;
+    unsigned long len = 0;
+    for (const unsigned char *p = (const unsigned char *)text; *p != 0; p++) {
+        if (*p < 0x20 || *p > 0x7e)
+            return 0;
+        if (*p != ' ')
+            any = 1;
+        len++;
+        if (len > 160)
+            return 0;
+    }
+    return any;
+}
+
+static void trim_login(const char *in, char *out, unsigned long cap)
+{
+    const char *start = in;
+    while (*start == ' ')
+        start++;
+    const char *end = start + text_length(start);
+    while (end > start && end[-1] == ' ')
+        end--;
+    unsigned long n = (unsigned long)(end - start);
+    if (n >= cap)
+        n = cap - 1;
+    if (n > 0)
+        __builtin_memcpy(out, start, n);
+    out[n] = 0;
+}
+
+static int live_email_valid(const char *text)
+{
+    char trimmed[161];
+    trim_login(text, trimmed, sizeof(trimmed));
+    if (!trimmed[0])
+        return 0;
+    const char *at = 0;
+    const char *last_dot = 0;
+    for (const unsigned char *p = (const unsigned char *)trimmed; *p != 0; p++) {
+        if (*p <= 0x20 || *p > 0x7e)
+            return 0;
+        if (*p == '@') {
+            if (at || p == (const unsigned char *)trimmed)
+                return 0;
+            at = (const char *)p;
+        } else if (*p == '.' && at) {
+            last_dot = (const char *)p;
+        }
+    }
+    return at != 0 && last_dot != 0 && last_dot > at + 1 && last_dot[1] != 0;
+}
+
+static int live_credential_page(int page)
+{
+    return page == GUIDE_PAGE_LIVE_LOGIN || page == GUIDE_PAGE_LIVE_PASSWORD ||
+           page == GUIDE_PAGE_LIVE_REGISTER_EMAIL || page == GUIDE_PAGE_LIVE_REGISTER_PASSWORD ||
+           page == GUIDE_PAGE_LIVE_CLAIM_EMAIL || page == GUIDE_PAGE_LIVE_CLAIM_PASSWORD;
+}
+
+static int signin_subpage(int page)
+{
+    return page == GUIDE_PAGE_SIGNIN || page == GUIDE_PAGE_CREATE_KIND || page == GUIDE_PAGE_CREATE ||
+           page == GUIDE_PAGE_LIVE_CLAIM_PROMPT || live_credential_page(page);
+}
 
 static void append_hex(char *to, unsigned long capacity, unsigned long long value)
 {
@@ -343,7 +436,7 @@ PORT_MS_ABI void guide_enable_guest_signin(int enable)
 // ---- Halo 3's menu sounds and timing (guide.h) ----
 //
 // The sounds wait in a queue under a lock of their own, the innermost (taken under the guide's, never the other way),
-// until the game's UI update plays them on its thread (port/probe/extra/guide_menu.cpp: user_interface_play_sound).
+// until the game's UI update plays them on its thread (port/app/features/guide_menu.cpp: user_interface_play_sound).
 
 extern PORT_MS_ABI unsigned long GetTickCount(void);
 
@@ -657,8 +750,7 @@ static unsigned long pane_user(int pane_index)
 {
     const guide_pane *pane = &g_guide.panes[pane_index];
     const int page = pane->depth > 0 ? pane->stack[pane->depth - 1].page : GUIDE_PAGE_MENU;
-    if ((page == GUIDE_PAGE_SIGNIN || page == GUIDE_PAGE_CREATE || page == GUIDE_PAGE_LIVE_CONNECT) &&
-        pane->signin_user >= 0 && pane->signin_user < GUIDE_PANES)
+    if (signin_subpage(page) && pane->signin_user >= 0 && pane->signin_user < GUIDE_PANES)
         return (unsigned long)pane->signin_user;
     return (unsigned long)pane_index;
 }
@@ -668,7 +760,13 @@ enum { OSK_COLUMNS = 10, OSK_ROWS = 4 };
 static const char *osk_grid(const guide_pane *pane)
 {
     const int page = pane->stack[pane->depth - 1].page;
-    if (page == GUIDE_PAGE_CREATE || page == GUIDE_PAGE_LIVE_CONNECT || page == GUIDE_PAGE_KEYBOARD)
+    if (live_credential_page(page)) {
+        if (pane->osk_shift == 2)
+            return "!@#$%&*()_" "-+=[]{};:'" "\",.<>/?\\|^" "`~@._- \t\b\r";
+        return pane->osk_shift == 1 ? "1234567890" "QWERTYUIOP" "ASDFGHJKL^" "ZXCVBNM@\b\r"
+                                    : "1234567890" "qwertyuiop" "asdfghjkl^" "zxcvbnm \b\r";
+    }
+    if (page == GUIDE_PAGE_CREATE || page == GUIDE_PAGE_KEYBOARD)
         return pane->osk_shift ? "1234567890" "QWERTYUIOP" "ASDFGHJKL^" "ZXCVBNM \b\r"
                                : "1234567890" "qwertyuiop" "asdfghjkl^" "zxcvbnm \b\r";
     if (page == GUIDE_PAGE_JOIN_CODE)
@@ -717,15 +815,29 @@ static int signin_room(void)
 
 static void add_live_signin(unsigned long user, const port_profile_user_info *info, guide_item *items, int *count)
 {
-    if (!port_live_enabled() || info->kind != PORT_SIGNIN_PROFILE || user_on_live(user, info))
+    if (!port_live_enabled() || user_on_live(user, info))
         return;
     guide_item *item = &items[(*count)++];
     item->id = GUIDE_ITEM_CONNECT_LIVE;
     copy(item->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_SIGN_IN_LIVE));
-    item->enabled = !port_live_user_connecting((unsigned int)user);
-    copy(item->detail, GUIDE_LABEL, port_l10n_get(item->enabled ? PORT_L10N_GUIDE_PLAY_ONLINE_DETAIL : PORT_L10N_GUIDE_SIGNING_IN));
-    item->why = port_l10n_get(PORT_L10N_GUIDE_SIGNING_IN_LIVE);
-    copy(item->about, sizeof(item->about), port_l10n_get(PORT_L10N_GUIDE_LINK_LIVE_ABOUT));
+    const int connecting = port_live_user_connecting((unsigned int)user);
+    item->enabled = !connecting && (signin_room() || info->kind != PORT_SIGNIN_NONE);
+    if (connecting)
+        copy(item->detail, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_SIGNING_IN));
+    item->why = port_l10n_get(connecting ? PORT_L10N_GUIDE_SIGNING_IN_LIVE : PORT_L10N_GUIDE_WHY_NO_MORE_PLAYERS);
+    copy(item->about, sizeof(item->about), port_l10n_get(PORT_L10N_GUIDE_LIVE_ACCOUNT_SIGNIN_ABOUT));
+}
+
+static void add_live_claim_item(unsigned long user, guide_item *items, int *count)
+{
+    if (!port_live_user_needs_claim((unsigned int)user))
+        return;
+    guide_item *item = &items[(*count)++];
+    item->id = GUIDE_ITEM_LIVE_CLAIM_START;
+    copy(item->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LIVE_CLAIM_MENU));
+    copy(item->detail, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LIVE_CLAIM_DETAIL));
+    copy(item->about, sizeof(item->about), port_l10n_get(PORT_L10N_GUIDE_LIVE_CLAIM_ABOUT));
+    item->enabled = 1;
 }
 
 static void signin_items(unsigned long user, guide_item *items, int *count)
@@ -735,8 +847,10 @@ static void signin_items(unsigned long user, guide_item *items, int *count)
     const int guest_only = request->kind == GUIDE_KIND_SIGNIN && (request->flags & GUIDE_XSSUI_CONVERTOFFLINETOGUEST);
     port_profile_user_info info;
     port_profile_user(user, &info);
-    if (!guest_only)
+    if (!guest_only) {
         add_live_signin(user, &info, items, count);
+        add_live_claim_item(user, items, count);
+    }
     const unsigned long profiles = port_profile_count();
     for (unsigned long i = 0; i < profiles && *count < GUIDE_ITEMS - 4 && !guest_only; i++) {
         guide_item *item = &items[(*count)++];
@@ -902,8 +1016,7 @@ static int build_level_items(int pane_index, const guide_level *level, guide_ite
     guide_pane *pane = &g_guide.panes[pane_index];
     const guide_request *request = &g_guide.request;
     const unsigned long user =
-        (level->page == GUIDE_PAGE_SIGNIN || level->page == GUIDE_PAGE_CREATE || level->page == GUIDE_PAGE_LIVE_CONNECT) &&
-        pane->signin_user >= 0 && pane->signin_user < GUIDE_PANES
+        signin_subpage(level->page) && pane->signin_user >= 0 && pane->signin_user < GUIDE_PANES
             ? (unsigned long)pane->signin_user
             : (unsigned long)pane_index;
     int count = 0;
@@ -936,6 +1049,7 @@ static int build_level_items(int pane_index, const guide_level *level, guide_ite
         for (unsigned i = 0; i < sizeof(k_menu) / sizeof(k_menu[0]); i++) {
             if (k_menu[i].id == GUIDE_ITEM_CONNECT_LIVE) {
                 add_live_signin(user, &info, items, &count);
+                add_live_claim_item(user, items, &count);
                 continue;
             }
             guide_item *item = &items[count++];
@@ -994,27 +1108,134 @@ static int build_level_items(int pane_index, const guide_level *level, guide_ite
     case GUIDE_PAGE_SIGNIN:
         signin_items(user, items, &count);
         break;
-    case GUIDE_PAGE_CREATE:
-    case GUIDE_PAGE_LIVE_CONNECT: {
-        const int create = level->page == GUIDE_PAGE_CREATE;
-        const int online = port_live_enabled();
+    case GUIDE_PAGE_CREATE_KIND: {
+        guide_item *online_item = &items[count++];
+        online_item->id = GUIDE_ITEM_CREATE_ONLINE_CHOICE;
+        copy(online_item->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_CREATE_ONLINE_CHOICE));
+        copy(online_item->detail, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_ONLINE));
+        copy(online_item->about, sizeof(online_item->about), port_l10n_get(PORT_L10N_GUIDE_CREATE_ONLINE_ABOUT));
+        online_item->enabled = port_profile_count() < PORT_PROFILE_CATALOG_MAX;
+        online_item->why = port_l10n_get(PORT_L10N_GUIDE_WHY_NO_ROOM_PROFILE);
+
+        guide_item *local_item = &items[count++];
+        local_item->id = GUIDE_ITEM_CREATE_LOCAL_CHOICE;
+        copy(local_item->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LOCAL_PROFILE));
+        copy(local_item->detail, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_OFFLINE_ONLY));
+        copy(local_item->about, sizeof(local_item->about), port_l10n_get(PORT_L10N_GUIDE_CREATE_LOCAL_ABOUT));
+        local_item->enabled = port_profile_count() < PORT_PROFILE_CATALOG_MAX;
+        local_item->why = port_l10n_get(PORT_L10N_GUIDE_WHY_NO_ROOM_PROFILE);
+        break;
+    }
+    case GUIDE_PAGE_CREATE: {
+        const int online = level->arg != 0 && port_live_enabled();
         guide_item *item = &items[count++];
-        item->id = create ? GUIDE_ITEM_CREATE_CONFIRM : GUIDE_ITEM_CONNECT_LIVE_CONFIRM;
+        item->id = online ? GUIDE_ITEM_CREATE_CONFIRM : GUIDE_ITEM_CREATE_OFFLINE;
         copy(item->text, GUIDE_LABEL,
-             port_l10n_get(create ? PORT_L10N_GUIDE_CREATE_AND_SIGN_IN : PORT_L10N_GUIDE_SIGN_IN_LIVE));
-        if (create && online)
-            copy(item->detail, GUIDE_LABEL, "SlopBox Live");
-        item->enabled = port_profile_gamertag_valid(pane->field) &&
-                        (create || !port_live_user_connecting((unsigned int)user));
+             port_l10n_get(online ? PORT_L10N_GUIDE_LIVE_NEXT_EMAIL_PASS : PORT_L10N_GUIDE_CREATE_AND_SIGN_IN));
+        copy(item->detail, GUIDE_LABEL,
+             online ? "SlopBox Live" : port_l10n_get(PORT_L10N_GUIDE_OFFLINE_ONLY));
+        item->enabled = port_profile_gamertag_valid(pane->field);
         item->why = port_l10n_get(PORT_L10N_GUIDE_WHY_GAMERTAG_RULES);
-        if (create && online && !signin_online_only()) {
-            guide_item *offline = &items[count++];
-            offline->id = GUIDE_ITEM_CREATE_OFFLINE;
-            copy(offline->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_OFFLINE_ONLY));
-            copy(offline->detail, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_CREATE_ON_DEVICE));
-            offline->enabled = item->enabled;
-            offline->why = item->why;
-        }
+        break;
+    }
+    case GUIDE_PAGE_LIVE_REGISTER_EMAIL: {
+        guide_item *next = &items[count++];
+        next->id = GUIDE_ITEM_LIVE_REGISTER_EMAIL_NEXT;
+        copy(next->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LIVE_EMAIL_NEXT));
+        copy(next->detail, GUIDE_LABEL, "SlopBox Live");
+        next->enabled = live_email_valid(pane->field);
+        next->why = port_l10n_get(PORT_L10N_GUIDE_LIVE_EMAIL_WHY);
+        guide_item *paste = &items[count++];
+        paste->id = GUIDE_ITEM_PASTE;
+        copy(paste->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_PASTE));
+        copy(paste->about, sizeof(paste->about), port_l10n_get(PORT_L10N_GUIDE_PASTE_ABOUT));
+        paste->enabled = 1;
+        break;
+    }
+    case GUIDE_PAGE_LIVE_REGISTER_PASSWORD: {
+        guide_item *submit = &items[count++];
+        submit->id = GUIDE_ITEM_LIVE_REGISTER_SUBMIT;
+        copy(submit->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LIVE_CREATE_ACCOUNT_SUBMIT));
+        copy(submit->detail, GUIDE_LABEL, "SlopBox Live");
+        const unsigned long plen = text_length(pane->field);
+        const int connecting = port_live_user_connecting((unsigned int)user);
+        submit->enabled = plen >= 15 && plen <= 128 && !connecting;
+        submit->why = port_l10n_get(connecting ? PORT_L10N_GUIDE_SIGNING_IN_LIVE : PORT_L10N_GUIDE_LIVE_CREATE_PASS_WHY);
+        guide_item *paste = &items[count++];
+        paste->id = GUIDE_ITEM_PASTE;
+        copy(paste->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_PASTE));
+        copy(paste->about, sizeof(paste->about), port_l10n_get(PORT_L10N_GUIDE_PASTE_ABOUT));
+        paste->enabled = 1;
+        break;
+    }
+    case GUIDE_PAGE_LIVE_LOGIN: {
+        guide_item *next = &items[count++];
+        next->id = GUIDE_ITEM_LIVE_LOGIN_NEXT;
+        copy(next->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_CONTINUE));
+        copy(next->detail, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LIVE_PASSWORD_DETAIL));
+        next->enabled = live_login_nonempty(pane->field);
+        next->why = port_l10n_get(PORT_L10N_GUIDE_LIVE_LOGIN_WHY);
+        guide_item *paste = &items[count++];
+        paste->id = GUIDE_ITEM_PASTE;
+        copy(paste->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_PASTE));
+        copy(paste->about, sizeof(paste->about), port_l10n_get(PORT_L10N_GUIDE_PASTE_ABOUT));
+        paste->enabled = 1;
+        break;
+    }
+    case GUIDE_PAGE_LIVE_PASSWORD: {
+        guide_item *submit = &items[count++];
+        submit->id = GUIDE_ITEM_LIVE_PASSWORD_SUBMIT;
+        copy(submit->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_SIGN_IN_LIVE));
+        const int connecting = port_live_user_connecting((unsigned int)user);
+        submit->enabled = pane->field[0] != 0 && !connecting;
+        submit->why = port_l10n_get(connecting ? PORT_L10N_GUIDE_SIGNING_IN_LIVE : PORT_L10N_GUIDE_LIVE_PASSWORD_WHY);
+        guide_item *paste = &items[count++];
+        paste->id = GUIDE_ITEM_PASTE;
+        copy(paste->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_PASTE));
+        copy(paste->about, sizeof(paste->about), port_l10n_get(PORT_L10N_GUIDE_PASTE_ABOUT));
+        paste->enabled = 1;
+        break;
+    }
+    case GUIDE_PAGE_LIVE_CLAIM_PROMPT: {
+        guide_item *start = &items[count++];
+        start->id = GUIDE_ITEM_LIVE_CLAIM_START;
+        copy(start->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LIVE_CLAIM_MENU));
+        copy(start->detail, GUIDE_LABEL, "SlopBox Live");
+        copy(start->about, sizeof(start->about), port_l10n_get(PORT_L10N_GUIDE_LIVE_CLAIM_ABOUT));
+        start->enabled = 1;
+        guide_item *later = &items[count++];
+        later->id = GUIDE_ITEM_LIVE_CLAIM_LATER;
+        copy(later->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LIVE_CLAIM_LATER));
+        later->enabled = 1;
+        break;
+    }
+    case GUIDE_PAGE_LIVE_CLAIM_EMAIL: {
+        guide_item *next = &items[count++];
+        next->id = GUIDE_ITEM_LIVE_CLAIM_EMAIL_NEXT;
+        copy(next->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LIVE_EMAIL_NEXT));
+        copy(next->detail, GUIDE_LABEL, "SlopBox Live");
+        next->enabled = live_email_valid(pane->field);
+        next->why = port_l10n_get(PORT_L10N_GUIDE_LIVE_EMAIL_WHY);
+        guide_item *paste = &items[count++];
+        paste->id = GUIDE_ITEM_PASTE;
+        copy(paste->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_PASTE));
+        copy(paste->about, sizeof(paste->about), port_l10n_get(PORT_L10N_GUIDE_PASTE_ABOUT));
+        paste->enabled = 1;
+        break;
+    }
+    case GUIDE_PAGE_LIVE_CLAIM_PASSWORD: {
+        guide_item *submit = &items[count++];
+        submit->id = GUIDE_ITEM_LIVE_CLAIM_SUBMIT;
+        copy(submit->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LIVE_CLAIM_SAVE));
+        copy(submit->detail, GUIDE_LABEL, "SlopBox Live");
+        const unsigned long plen = text_length(pane->field);
+        submit->enabled = plen >= 15 && plen <= 128;
+        submit->why = port_l10n_get(PORT_L10N_GUIDE_LIVE_CREATE_PASS_WHY);
+        guide_item *paste = &items[count++];
+        paste->id = GUIDE_ITEM_PASTE;
+        copy(paste->text, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_PASTE));
+        copy(paste->about, sizeof(paste->about), port_l10n_get(PORT_L10N_GUIDE_PASTE_ABOUT));
+        paste->enabled = 1;
         break;
     }
     case GUIDE_PAGE_MESSAGE_BOX:
@@ -1346,6 +1567,7 @@ static void pane_view(int pane_index, guide_view_pane *view)
     num_text(user + 1, unum);
     port_l10n_fmt(view->heading, GUIDE_LABEL, PORT_L10N_GUIDE_PLAYER_FMT, unum, 0);
     user_name(user, view->status);
+    view->picture_user = port_profile_signed_in(user) ? (int)user : -1;
     guide_item *items = g_items;
     view->item_count = build_items(pane_index, items);
     for (int i = 0; i < view->item_count; i++) {
@@ -1373,18 +1595,84 @@ static void pane_view(int pane_index, guide_view_pane *view)
         copy(view->title, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_CHOOSE_PROFILE));
         port_l10n_fmt(view->body, GUIDE_TEXT, PORT_L10N_GUIDE_SELECT_PROFILE_FMT, unum, 0);
         break;
-    case GUIDE_PAGE_CREATE:
+    case GUIDE_PAGE_CREATE_KIND:
         copy(view->title, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_CREATE_PROFILE));
+        copy(view->body, GUIDE_TEXT, port_l10n_get(PORT_L10N_GUIDE_CREATE_KIND_BODY));
+        break;
+    case GUIDE_PAGE_CREATE:
+        copy(view->title, GUIDE_LABEL,
+             port_l10n_get(level->arg != 0 && port_live_enabled() ? PORT_L10N_GUIDE_CREATE_ONLINE_CHOICE
+                                                                  : PORT_L10N_GUIDE_LOCAL_PROFILE));
         copy(view->body, GUIDE_TEXT, port_l10n_get(PORT_L10N_GUIDE_CREATE_BODY));
         copy(view->field, GUIDE_FIELD, pane->field);
         view->has_field = 1;
         break;
-    case GUIDE_PAGE_LIVE_CONNECT:
-        copy(view->title, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_CHOOSE_ONLINE_TAG));
-        copy(view->body, GUIDE_TEXT, port_l10n_get(PORT_L10N_GUIDE_ONLINE_TAG_BODY));
+    case GUIDE_PAGE_LIVE_LOGIN:
+        copy(view->title, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LIVE_LOGIN_TITLE));
+        copy(view->body, GUIDE_TEXT, port_l10n_get(PORT_L10N_GUIDE_LIVE_LOGIN_BODY));
         copy(view->field, GUIDE_FIELD, pane->field);
         view->has_field = 1;
         break;
+    case GUIDE_PAGE_LIVE_PASSWORD: {
+        copy(view->title, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LIVE_PASSWORD_TITLE));
+        port_l10n_fmt(view->body, GUIDE_TEXT, PORT_L10N_GUIDE_LIVE_PASSWORD_BODY_FMT, pane->live_login, 0);
+        unsigned long n = text_length(pane->field);
+        if (n >= GUIDE_FIELD)
+            n = GUIDE_FIELD - 1;
+        for (unsigned long k = 0; k < n; k++)
+            view->field[k] = '*';
+        view->field[n] = 0;
+        view->has_field = 1;
+        break;
+    }
+    case GUIDE_PAGE_LIVE_REGISTER_EMAIL:
+        copy(view->title, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LIVE_EMAIL_TITLE));
+        port_l10n_fmt(view->body, GUIDE_TEXT, PORT_L10N_GUIDE_LIVE_EMAIL_BODY_FMT, pane->live_register_gamertag, 0);
+        copy(view->field, GUIDE_FIELD, pane->field);
+        view->has_field = 1;
+        break;
+    case GUIDE_PAGE_LIVE_REGISTER_PASSWORD: {
+        copy(view->title, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LIVE_CREATE_PASS_TITLE));
+        port_l10n_fmt(view->body, GUIDE_TEXT, PORT_L10N_GUIDE_LIVE_CREATE_PASS_BODY_FMT, pane->live_register_gamertag, 0);
+        unsigned long n = text_length(pane->field);
+        if (n >= GUIDE_FIELD)
+            n = GUIDE_FIELD - 1;
+        for (unsigned long k = 0; k < n; k++)
+            view->field[k] = '*';
+        view->field[n] = 0;
+        view->has_field = 1;
+        break;
+    }
+    case GUIDE_PAGE_LIVE_CLAIM_PROMPT: {
+        const char *tag = port_live_user_gamertag((unsigned int)user);
+        copy(view->title, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LIVE_CLAIM_PROMPT_TITLE));
+        port_l10n_fmt(view->body, GUIDE_TEXT, PORT_L10N_GUIDE_LIVE_CLAIM_PROMPT_BODY_FMT,
+                      tag && tag[0] ? tag : "SlopBox Live", 0);
+        break;
+    }
+    case GUIDE_PAGE_LIVE_CLAIM_EMAIL: {
+        const char *tag = port_live_user_gamertag((unsigned int)user);
+        copy(view->title, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LIVE_EMAIL_TITLE));
+        port_l10n_fmt(view->body, GUIDE_TEXT, PORT_L10N_GUIDE_LIVE_EMAIL_BODY_FMT,
+                      tag && tag[0] ? tag : "SlopBox Live", 0);
+        copy(view->field, GUIDE_FIELD, pane->field);
+        view->has_field = 1;
+        break;
+    }
+    case GUIDE_PAGE_LIVE_CLAIM_PASSWORD: {
+        const char *tag = port_live_user_gamertag((unsigned int)user);
+        copy(view->title, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LIVE_CREATE_PASS_TITLE));
+        port_l10n_fmt(view->body, GUIDE_TEXT, PORT_L10N_GUIDE_LIVE_CREATE_PASS_BODY_FMT,
+                      tag && tag[0] ? tag : "SlopBox Live", 0);
+        unsigned long n = text_length(pane->field);
+        if (n >= GUIDE_FIELD)
+            n = GUIDE_FIELD - 1;
+        for (unsigned long k = 0; k < n; k++)
+            view->field[k] = '*';
+        view->field[n] = 0;
+        view->has_field = 1;
+        break;
+    }
     case GUIDE_PAGE_LOBBY_CODE:
         copy(view->title, GUIDE_LABEL, port_l10n_get(PORT_L10N_GUIDE_LOBBY_CODE));
         if (pane->code[0] == 0) {
@@ -1492,8 +1780,6 @@ static void pane_view(int pane_index, guide_view_pane *view)
         port_l10n_fmt(pad_line, sizeof(pad_line), PORT_L10N_GUIDE_OSK_PAD_HINT_FMT,
                       guide_osk_label(grid[pane->osk_key], 0, literal), 0);
         append(help, sizeof(help), pad_line);
-        if (level->page == GUIDE_PAGE_CREATE && port_live_enabled() && !signin_online_only())
-            append(help, sizeof(help), port_l10n_get(PORT_L10N_GUIDE_OSK_OFFLINE_HINT));
         copy(view->hint, sizeof(view->hint), help);
     }
 }
@@ -1538,6 +1824,7 @@ static void signin_grid_view(int pane_index, guide_view *view, const char **grid
             copy(vp->status, GUIDE_LABEL, vp->heading);
             copy(vp->body, GUIDE_TEXT, port_l10n_get(PORT_L10N_GUIDE_CONNECT_CONTROLLER));
         }
+        vp->picture_user = info.kind == PORT_SIGNIN_NONE ? -1 : q;
         vp->focused = q == focus_slot;
         vp->depth = pane->depth - 1;
         vp->page = GUIDE_PAGE_SIGNIN_GRID;
@@ -1587,7 +1874,7 @@ static void view_build(guide_view *view, const char **grids, int *selected)
         pane_view(i, &view->panes[index]);
         if (grids) {
             grids[index] = osk_grid(&g_guide.panes[i]);
-            selected[index] = g_guide.panes[i].osk_key;
+            selected[index] = g_guide.panes[i].osk_menu_focus ? -1 : g_guide.panes[i].osk_key;
             if (grids[index] && !g_guide.panes[i].osk_menu_focus)
                 view->panes[index].selected = -1;
         }
@@ -1656,6 +1943,13 @@ static void end_request(guide_effects *fx, int result, unsigned long value)
 {
     if (!g_guide.open)
         return;
+    for (int i = 0; i < GUIDE_PANES; i++) {
+        guide_wipe(g_guide.panes[i].field, sizeof(g_guide.panes[i].field));
+        guide_wipe(g_guide.panes[i].live_login, sizeof(g_guide.panes[i].live_login));
+        guide_wipe(g_guide.panes[i].live_register_gamertag, sizeof(g_guide.panes[i].live_register_gamertag));
+        guide_wipe(g_guide.panes[i].live_register_email, sizeof(g_guide.panes[i].live_register_email));
+        guide_wipe(g_guide.panes[i].live_claim_email, sizeof(g_guide.panes[i].live_claim_email));
+    }
     __atomic_store_n(&g_guide.open, 0, __ATOMIC_RELEASE);
     fx->ended = 1;
     fx->result = result;
@@ -1674,7 +1968,7 @@ static void push_page(int pane_index, int page, int arg, guide_effects *fx)
     level->arg = arg;
     level->selected = 0;
     pane->notice[0] = 0;
-    pane->awaiting_live = 0;
+    pane->awaiting_live = LIVE_IDLE;
     pane->osk_key = OSK_COLUMNS; // Q, at the start of the first letter row
     pane->osk_shift = page == GUIDE_PAGE_JOIN_CODE;
     pane->osk_menu_focus = 0;
@@ -1689,7 +1983,7 @@ static void push_page(int pane_index, int page, int arg, guide_effects *fx)
                 first_enabled = i;
         }
         level->selected = chosen >= 0 ? chosen : first_enabled >= 0 ? first_enabled : 0;
-        const unsigned int user = (unsigned int)pane_index;
+        const unsigned int user = (unsigned int)pane_user(pane_index);
         port_live_auth_result result;
         if (port_live_user_auth_result(user, port_live_user_generation(user), &result) &&
             result.status == PORT_LIVE_AUTH_RENAMED_SUFFIX)
@@ -1697,11 +1991,15 @@ static void push_page(int pane_index, int page, int arg, guide_effects *fx)
     }
     if (page == GUIDE_PAGE_CREATE)
         port_profile_suggest_gamertag(pane->field);
-    if (page == GUIDE_PAGE_LIVE_CONNECT) {
-        port_profile_user_info profile;
-        port_profile_user((unsigned long)pane_index, &profile);
-        copy(pane->field, sizeof(pane->field), profile.name);
-    }
+    if (page == GUIDE_PAGE_LIVE_LOGIN)
+        copy(pane->field, sizeof(pane->field), pane->live_login);
+    if (page == GUIDE_PAGE_LIVE_REGISTER_EMAIL)
+        copy(pane->field, sizeof(pane->field), pane->live_register_email);
+    if (page == GUIDE_PAGE_LIVE_CLAIM_EMAIL)
+        copy(pane->field, sizeof(pane->field), pane->live_claim_email);
+    if (page == GUIDE_PAGE_LIVE_PASSWORD || page == GUIDE_PAGE_LIVE_REGISTER_PASSWORD ||
+        page == GUIDE_PAGE_LIVE_CLAIM_PASSWORD)
+        guide_wipe(pane->field, sizeof(pane->field));
     if (page == GUIDE_PAGE_JOIN_CODE)
         pane->field[0] = 0;
     if (page == GUIDE_PAGE_LOBBY_CODE) { // made (and copied) once the lock is released
@@ -1755,7 +2053,7 @@ static int signin_complete(void)
 static void show_signed_in(int pane_index, guide_effects *fx)
 {
     guide_pane *pane = &g_guide.panes[pane_index];
-    pane->awaiting_live = 0;
+    pane->awaiting_live = LIVE_IDLE;
     const unsigned long user = pane_user(pane_index);
     const int online = signin_user_on_live(user);
     char name[GUIDE_LABEL];
@@ -1773,8 +2071,8 @@ static void show_signed_in(int pane_index, guide_effects *fx)
             pane->depth--; // return to the 2x2 grid for remaining players
             pane->signin_user = -1;
         }
-    } else if (pane->depth > 1 && (!port_live_enabled() || online)) {
-        pane->depth--; // from Choose Profile back to the 2x2 Sign-In grid
+    } else if (pane->depth > 1) {
+        pane->depth--; // from Choose Profile back to the Guide
         if (pane_level(pane)->page == GUIDE_PAGE_SIGNIN_GRID || pane_level(pane)->page == GUIDE_PAGE_MENU)
             pane->signin_user = -1;
     }
@@ -1835,10 +2133,8 @@ static void choose(int pane_index, guide_effects *fx)
         end_request(fx, GUIDE_RESULT_CHOSEN, 0);
         break;
     case GUIDE_ITEM_PROFILES:
-        pane->signin_user = -1;
-        push_page(pane_index, GUIDE_PAGE_SIGNIN_GRID, 0, fx);
-        pane_level(pane)->selected = pane_index;
-        changed(fx);
+        pane->signin_user = pane_index;
+        push_page(pane_index, GUIDE_PAGE_SIGNIN, 0, fx);
         break;
     case GUIDE_ITEM_SIGNIN_SLOT:
         pane->signin_user = (int)item->arg;
@@ -1887,46 +2183,37 @@ static void choose(int pane_index, guide_effects *fx)
         port_exit(0);
         break;
     case GUIDE_ITEM_PROFILE:
-        error = port_profile_sign_in(user, item->arg, &bits);
-        if (error == 0) {
-            port_profile_user_info cur;
-            if (port_live_enabled() && port_profile_user(user, &cur) && cur.kind == PORT_SIGNIN_PROFILE &&
-                !port_live_user_signed_in((unsigned int)user) && !port_live_user_connecting((unsigned int)user)) {
-                signin_changed(bits);
-                if (bits != 0)
-                    g_guide.signins++;
-                fx->connect_live_pane = pane_index;
-                fx->connect_live_user = user;
-                copy(fx->connect_live_profile, sizeof(fx->connect_live_profile), cur.name);
-                copy(fx->connect_live_name, sizeof(fx->connect_live_name), cur.name);
-                fx->connect_live_generation = port_live_user_generation((unsigned int)user);
-                fx->session = g_guide.session;
-                pane->awaiting_live = 1;
-                copy(pane->notice, sizeof(pane->notice), port_l10n_get(PORT_L10N_GUIDE_SIGNING_IN_LIVE));
-            } else {
-                signed_in(pane_index, bits, fx);
+    case GUIDE_ITEM_CONNECT_LIVE: {
+        const int selecting = item->id == GUIDE_ITEM_PROFILE;
+        if (selecting) {
+            error = port_profile_sign_in(user, item->arg, &bits);
+            if (error) {
+                error_notice(pane, port_l10n_get(PORT_L10N_GUIDE_ERR_CANNOT_SIGN_IN), error);
+                changed(fx);
+                break;
             }
-        } else {
-            error_notice(pane, port_l10n_get(PORT_L10N_GUIDE_ERR_CANNOT_SIGN_IN), error);
+            signin_changed(bits);
+            if (bits != 0)
+                g_guide.signins++;
         }
-        changed(fx);
-        break;
-    case GUIDE_ITEM_CONNECT_LIVE:
-    case GUIDE_ITEM_CONNECT_LIVE_CONFIRM: {
         port_profile_user_info cur;
-        if (port_live_enabled() && port_profile_user(user, &cur) && cur.kind == PORT_SIGNIN_PROFILE &&
-            !port_live_user_signed_in((unsigned int)user) && !port_live_user_connecting((unsigned int)user)) {
+        if (!port_live_enabled() || port_live_user_signed_in((unsigned int)user)) {
+            show_signed_in(pane_index, fx);
+        } else if (port_profile_user(user, &cur) && cur.kind == PORT_SIGNIN_PROFILE &&
+                   !port_live_user_connecting((unsigned int)user)) {
+            // Only resume a saved identity. Never send a bare local name to the account creation API.
             fx->connect_live_pane = pane_index;
             fx->connect_live_user = user;
             copy(fx->connect_live_profile, sizeof(fx->connect_live_profile), cur.name);
-            copy(fx->connect_live_name, sizeof(fx->connect_live_name),
-                 item->id == GUIDE_ITEM_CONNECT_LIVE ? cur.name : pane->field);
             fx->connect_live_generation = port_live_user_generation((unsigned int)user);
             fx->session = g_guide.session;
-            pane->awaiting_live = 1;
+            pane->awaiting_live = selecting && !signin_online_only() ? LIVE_RESUME_PROFILE : LIVE_SIGN_IN;
             copy(pane->notice, sizeof(pane->notice), port_l10n_get(PORT_L10N_GUIDE_SIGNING_IN_LIVE));
-            changed(fx);
+        } else if (!port_live_user_connecting((unsigned int)user)) {
+            pane->live_login[0] = 0;
+            push_page(pane_index, GUIDE_PAGE_LIVE_LOGIN, 0, fx);
         }
+        changed(fx);
         break;
     }
     case GUIDE_ITEM_GUEST:
@@ -1938,15 +2225,95 @@ static void choose(int pane_index, guide_effects *fx)
         changed(fx);
         break;
     case GUIDE_ITEM_CREATE:
+        if (port_live_enabled() && !signin_online_only())
+            push_page(pane_index, GUIDE_PAGE_CREATE_KIND, 0, fx);
+        else
+            push_page(pane_index, GUIDE_PAGE_CREATE, port_live_enabled() ? 1 : 0, fx);
+        break;
+    case GUIDE_ITEM_CREATE_ONLINE_CHOICE:
+        push_page(pane_index, GUIDE_PAGE_CREATE, 1, fx);
+        break;
+    case GUIDE_ITEM_CREATE_LOCAL_CHOICE:
         push_page(pane_index, GUIDE_PAGE_CREATE, 0, fx);
         break;
-    case GUIDE_ITEM_CREATE_CONFIRM:
-    case GUIDE_ITEM_CREATE_OFFLINE:
-        fx->create_online = item->id == GUIDE_ITEM_CREATE_CONFIRM && port_live_enabled();
-        if (fx->create_online) {
+    case GUIDE_ITEM_LIVE_LOGIN_NEXT:
+        if (live_login_nonempty(pane->field)) {
+            trim_login(pane->field, pane->live_login, sizeof(pane->live_login));
+            push_page(pane_index, GUIDE_PAGE_LIVE_PASSWORD, 0, fx);
+        }
+        break;
+    case GUIDE_ITEM_LIVE_PASSWORD_SUBMIT:
+        if (pane->field[0] != 0 && pane->live_login[0] != 0) {
+            fx->live_login_pane = pane_index;
+            fx->live_login_user = user;
+            copy(fx->live_login, sizeof(fx->live_login), pane->live_login);
+            copy(fx->live_login_password, sizeof(fx->live_login_password), pane->field);
+            fx->session = g_guide.session;
             copy(pane->notice, sizeof(pane->notice), port_l10n_get(PORT_L10N_GUIDE_SIGNING_IN_LIVE));
+            g_guide.working = 1;
             changed(fx);
         }
+        break;
+    case GUIDE_ITEM_LIVE_REGISTER_EMAIL_NEXT:
+        if (live_email_valid(pane->field)) {
+            trim_login(pane->field, pane->live_register_email, sizeof(pane->live_register_email));
+            push_page(pane_index, GUIDE_PAGE_LIVE_REGISTER_PASSWORD, 0, fx);
+        }
+        break;
+    case GUIDE_ITEM_LIVE_REGISTER_SUBMIT:
+        if (text_length(pane->field) >= 15 && pane->live_register_gamertag[0] != 0 &&
+            pane->live_register_email[0] != 0) {
+            fx->live_register_pane = pane_index;
+            fx->live_register_user = user;
+            copy(fx->live_register_gamertag, sizeof(fx->live_register_gamertag), pane->live_register_gamertag);
+            copy(fx->live_register_email, sizeof(fx->live_register_email), pane->live_register_email);
+            copy(fx->live_register_password, sizeof(fx->live_register_password), pane->field);
+            fx->session = g_guide.session;
+            copy(pane->notice, sizeof(pane->notice), port_l10n_get(PORT_L10N_GUIDE_SIGNING_IN_LIVE));
+            g_guide.working = 1;
+            changed(fx);
+        }
+        break;
+    case GUIDE_ITEM_LIVE_CLAIM_START:
+        pane->live_claim_email[0] = 0;
+        push_page(pane_index, GUIDE_PAGE_LIVE_CLAIM_EMAIL, 0, fx);
+        break;
+    case GUIDE_ITEM_LIVE_CLAIM_LATER:
+        end_request(fx, GUIDE_RESULT_CANCELLED, 0);
+        break;
+    case GUIDE_ITEM_LIVE_CLAIM_EMAIL_NEXT:
+        if (live_email_valid(pane->field)) {
+            trim_login(pane->field, pane->live_claim_email, sizeof(pane->live_claim_email));
+            push_page(pane_index, GUIDE_PAGE_LIVE_CLAIM_PASSWORD, 0, fx);
+        }
+        break;
+    case GUIDE_ITEM_LIVE_CLAIM_SUBMIT:
+        if (text_length(pane->field) >= 15 && pane->live_claim_email[0] != 0) {
+            fx->live_claim_pane = pane_index;
+            fx->live_claim_user = user;
+            copy(fx->live_claim_email, sizeof(fx->live_claim_email), pane->live_claim_email);
+            copy(fx->live_claim_password, sizeof(fx->live_claim_password), pane->field);
+            fx->session = g_guide.session;
+            copy(pane->notice, sizeof(pane->notice), port_l10n_get(PORT_L10N_GUIDE_SIGNING_IN_LIVE));
+            g_guide.working = 1;
+            changed(fx);
+        }
+        break;
+    case GUIDE_ITEM_CREATE_CONFIRM:
+        if (port_live_enabled()) {
+            const unsigned long local_err = port_profile_create_error(pane->field);
+            if (local_err) {
+                error_notice(pane, port_l10n_get(PORT_L10N_GUIDE_ERR_CANNOT_CREATE), local_err);
+                changed(fx);
+            } else {
+                copy(pane->live_register_gamertag, sizeof(pane->live_register_gamertag), pane->field);
+                pane->live_register_email[0] = 0;
+                push_page(pane_index, GUIDE_PAGE_LIVE_REGISTER_EMAIL, 0, fx);
+            }
+            break;
+        }
+        // fall through to offline creation when Live is disabled
+    case GUIDE_ITEM_CREATE_OFFLINE:
         fx->create_pane = pane_index;
         fx->create_user = user;
         copy(fx->create_name, sizeof(fx->create_name), pane->field);
@@ -2112,10 +2479,39 @@ static void back(int pane_index, guide_effects *fx)
 {
     guide_pane *pane = &g_guide.panes[pane_index];
     if (pane->depth > 1) {
+        const int leaving = pane_level(pane)->page;
+        if (leaving == GUIDE_PAGE_LIVE_PASSWORD || leaving == GUIDE_PAGE_LIVE_REGISTER_PASSWORD ||
+            leaving == GUIDE_PAGE_LIVE_CLAIM_PASSWORD)
+            guide_wipe(pane->field, sizeof(pane->field));
         pane->depth--;
-        pane->awaiting_live = 0;
+        pane->awaiting_live = LIVE_IDLE;
         pane->notice[0] = 0;
         const int page = pane_level(pane)->page;
+        if (leaving == GUIDE_PAGE_LIVE_PASSWORD && page == GUIDE_PAGE_LIVE_LOGIN) {
+            copy(pane->field, sizeof(pane->field), pane->live_login);
+            pane->osk_shift = 0;
+            pane->osk_menu_focus = 0;
+        } else if (leaving == GUIDE_PAGE_LIVE_REGISTER_PASSWORD && page == GUIDE_PAGE_LIVE_REGISTER_EMAIL) {
+            copy(pane->field, sizeof(pane->field), pane->live_register_email);
+            pane->osk_shift = 0;
+            pane->osk_menu_focus = 0;
+        } else if (leaving == GUIDE_PAGE_LIVE_CLAIM_PASSWORD && page == GUIDE_PAGE_LIVE_CLAIM_EMAIL) {
+            copy(pane->field, sizeof(pane->field), pane->live_claim_email);
+            pane->osk_shift = 0;
+            pane->osk_menu_focus = 0;
+        } else if (leaving == GUIDE_PAGE_LIVE_CLAIM_EMAIL) {
+            pane->live_claim_email[0] = 0;
+            pane->osk_shift = 0;
+            pane->osk_menu_focus = 0;
+        } else if (leaving == GUIDE_PAGE_LIVE_REGISTER_EMAIL) {
+            if (page == GUIDE_PAGE_CREATE)
+                copy(pane->field, sizeof(pane->field), pane->live_register_gamertag);
+            pane->live_register_email[0] = 0;
+            pane->osk_shift = 0;
+            pane->osk_menu_focus = 0;
+        } else if (leaving == GUIDE_PAGE_LIVE_LOGIN) {
+            pane->live_login[0] = 0;
+        }
         if (page == GUIDE_PAGE_SIGNIN_GRID || page == GUIDE_PAGE_MENU)
             pane->signin_user = -1;
         changed(fx);
@@ -2159,17 +2555,37 @@ static int switch_tab(int pane_index, int step, int keyboard, guide_effects *fx)
 // Whether a page accepts text input.
 static int text_page(int page)
 {
-    return page == GUIDE_PAGE_CREATE || page == GUIDE_PAGE_LIVE_CONNECT || page == GUIDE_PAGE_JOIN_CODE || page == GUIDE_PAGE_KEYBOARD;
+    return page == GUIDE_PAGE_CREATE || live_credential_page(page) ||
+           page == GUIDE_PAGE_JOIN_CODE || page == GUIDE_PAGE_KEYBOARD;
 }
 
 // A character typed (or pasted) into the pane's field: a gamertag's letters, digits and spaces (at most 15), a lobby
-// code's letters, digits and dashes, or any printable character for XShowKeyboardUI. Returns 1 when it was taken, -1
-// for a space or line break in a lobby code (which a code's reader skips, so it is not kept and not refused), 0 when it
-// was refused (not allowed, or the field full).
+// code's letters, digits and dashes, or any printable ASCII character for SlopBox account login and XShowKeyboardUI.
+// Returns 1 when it was taken, -1 for a space or line break in a lobby code (which a code's reader skips, so it is not
+// kept and not refused), 0 when it was refused (not allowed, or the field full).
 static int type_character(int pane_index, unsigned long character, guide_effects *fx)
 {
     guide_pane *pane = &g_guide.panes[pane_index];
     const int page = pane_level(pane)->page;
+    if (live_credential_page(page)) {
+        if (character < 0x20 || character >= 0x7f)
+            return 0;
+        if ((page == GUIDE_PAGE_LIVE_REGISTER_EMAIL || page == GUIDE_PAGE_LIVE_CLAIM_EMAIL) && character == ' ')
+            return 0;
+        const unsigned long n = text_length(pane->field);
+        const unsigned long limit =
+            (page == GUIDE_PAGE_LIVE_LOGIN || page == GUIDE_PAGE_LIVE_REGISTER_EMAIL ||
+             page == GUIDE_PAGE_LIVE_CLAIM_EMAIL) ? 160ul : 128ul;
+        if (n >= limit)
+            return 0;
+        pane->field[n] = (char)character;
+        pane->field[n + 1] = 0;
+        pane->notice[0] = 0;
+        pane_level(pane)->selected = 0;
+        pane->osk_menu_focus = 0;
+        changed(fx);
+        return 1;
+    }
     if (page == GUIDE_PAGE_KEYBOARD) {
         if (character < 0x20 || character >= 0x7f)
             return 0;
@@ -2216,10 +2632,53 @@ static int type_character(int pane_index, unsigned long character, guide_effects
 // Controller-only shortcuts. On other pages the guide ignores these buttons.
 enum { OSK_ERASE = GUIDE_KEY_SCROLL_DOWN + 1, OSK_SHIFT, OSK_SUBMIT };
 
-static void osk_move(guide_pane *pane, int key, guide_effects *fx)
+static void osk_move(int pane_index, int key, guide_effects *fx)
 {
+    guide_pane *pane = &g_guide.panes[pane_index];
+    guide_level *level = pane_level(pane);
+    const int count = build_items(pane_index, g_items);
+    if (pane->osk_menu_focus) {
+        if (key == GUIDE_KEY_UP) {
+            if (level->selected > 0) {
+                level->selected--;
+                pane->notice[0] = 0;
+            } else {
+                pane->osk_menu_focus = 0;
+                pane->osk_key = (OSK_ROWS - 1) * OSK_COLUMNS + (pane->osk_key % OSK_COLUMNS);
+            }
+            guide_sound_post(GUIDE_SOUND_VERTICAL_NAVIGATION);
+            changed(fx);
+        } else if (key == GUIDE_KEY_DOWN) {
+            if (level->selected + 1 < count) {
+                level->selected++;
+                pane->notice[0] = 0;
+            } else {
+                pane->osk_menu_focus = 0;
+                pane->osk_key = pane->osk_key % OSK_COLUMNS;
+            }
+            guide_sound_post(GUIDE_SOUND_VERTICAL_NAVIGATION);
+            changed(fx);
+        }
+        return;
+    }
     int row = pane->osk_key / OSK_COLUMNS, col = pane->osk_key % OSK_COLUMNS;
     if (key == GUIDE_KEY_UP || key == GUIDE_KEY_DOWN) {
+        if (key == GUIDE_KEY_DOWN && row == OSK_ROWS - 1 && count > 0) {
+            pane->osk_menu_focus = 1;
+            level->selected = 0;
+            pane->notice[0] = 0;
+            guide_sound_post(GUIDE_SOUND_VERTICAL_NAVIGATION);
+            changed(fx);
+            return;
+        }
+        if (key == GUIDE_KEY_UP && row == 0 && count > 0) {
+            pane->osk_menu_focus = 1;
+            level->selected = count - 1;
+            pane->notice[0] = 0;
+            guide_sound_post(GUIDE_SOUND_VERTICAL_NAVIGATION);
+            changed(fx);
+            return;
+        }
         row = (row + (key == GUIDE_KEY_UP ? OSK_ROWS - 1 : 1)) % OSK_ROWS;
         guide_sound_post(GUIDE_SOUND_VERTICAL_NAVIGATION);
     } else {
@@ -2238,40 +2697,44 @@ static int osk_pad_key(int pane_index, int key, unsigned long *character, int *s
     if (!grid)
         return key;
     const int direction = dpad_of_key(key);
-    if (direction < 0) {
-        switch (key) {
-        case GUIDE_KEY_ACCEPT:
-            *character = (unsigned char)grid[pane->osk_key];
-            *sound = GUIDE_SOUND_A_BUTTON;
-            break;
-        case OSK_ERASE: *character = '\b'; break;
-        case OSK_SHIFT: *character = '^'; break;
-        case GUIDE_KEY_NEXT_TAB:
-            if (pane_level(pane)->page != GUIDE_PAGE_CREATE || !port_live_enabled() || signin_online_only())
-                return key;
-            pane_level(pane)->selected = 1;
-            choose(pane_index, fx);
-            pane_level(pane)->selected = 0;
-            return -1;
-        case OSK_SUBMIT: *character = '\r'; break;
-        default: return key;
+    if (direction >= 0) {
+        if (g_guide.focus != pane_index) {
+            g_guide.focus = pane_index;
+            changed(fx);
         }
+        osk_move(pane_index, key, fx);
+        return -1;
+    }
+    if (key == GUIDE_KEY_ACCEPT && pane->osk_menu_focus) {
+        if (g_guide.focus != pane_index)
+            g_guide.focus = pane_index;
+        choose(pane_index, fx);
+        return -1;
+    }
+    switch (key) {
+    case GUIDE_KEY_ACCEPT:
+        *character = (unsigned char)grid[pane->osk_key];
+        *sound = GUIDE_SOUND_A_BUTTON;
+        break;
+    case OSK_ERASE: *character = '\b'; break;
+    case OSK_SHIFT: *character = '^'; break;
+    case OSK_SUBMIT: *character = '\r'; break;
+    default: return key;
     }
     if (g_guide.focus != pane_index || pane->osk_menu_focus) {
         g_guide.focus = pane_index; // physical typing follows the controller editing this pane
         pane->osk_menu_focus = 0;
         changed(fx);
     }
-    if (direction >= 0) {
-        osk_move(pane, key, fx);
-        return -1;
-    }
     switch (*character) {
-    case '^':
-        pane->osk_shift = !pane->osk_shift;
+    case '^': {
+        const int page = pane_level(pane)->page;
+        const int modes = live_credential_page(page) ? 3 : 2;
+        pane->osk_shift = (pane->osk_shift + 1) % modes;
         changed(fx);
         guide_sound_post(GUIDE_SOUND_A_BUTTON);
         return -1;
+    }
     case '\r':
         // The mouse or physical keyboard may have selected Paste. Done always chooses Create or Join.
         pane_level(pane)->selected = 0;
@@ -2568,6 +3031,18 @@ static const char *live_failure_notice(const port_live_auth_result *result)
         return port_l10n_get(PORT_L10N_GUIDE_LIVE_UNREACHABLE);
     case PORT_LIVE_AUTH_STORAGE_ERROR:
         return result->detail;
+    case PORT_LIVE_AUTH_INVALID_CREDENTIALS:
+        return port_l10n_get(PORT_L10N_GUIDE_LIVE_INVALID_CREDS);
+    case PORT_LIVE_AUTH_HTTPS_REQUIRED:
+        return port_l10n_get(PORT_L10N_GUIDE_LIVE_HTTPS_REQUIRED);
+    case PORT_LIVE_AUTH_PASSWORD_UNAVAILABLE:
+        return port_l10n_get(PORT_L10N_GUIDE_LIVE_PASSWORD_UNAVAILABLE);
+    case PORT_LIVE_AUTH_EMAIL_TAKEN:
+        return port_l10n_get(PORT_L10N_GUIDE_LIVE_EMAIL_TAKEN);
+    case PORT_LIVE_AUTH_EMAIL_INVALID:
+        return port_l10n_get(PORT_L10N_GUIDE_LIVE_EMAIL_INVALID);
+    case PORT_LIVE_AUTH_PASSWORD_INVALID:
+        return port_l10n_get(PORT_L10N_GUIDE_LIVE_PASSWORD_TOO_SHORT);
     default:
         return port_l10n_get(PORT_L10N_GUIDE_LIVE_GENERIC_FAIL);
     }
@@ -2596,17 +3071,17 @@ static void live_connect_done(unsigned int user_index, unsigned int generation, 
     }
     guide_pane *pane = &g_guide.panes[target_pane];
     if (g_guide.open && g_guide.session == session && pane->awaiting_live) {
-        pane->awaiting_live = 0;
-        if (ok) {
+        const int local = pane->awaiting_live == LIVE_RESUME_PROFILE;
+        pane->awaiting_live = LIVE_IDLE;
+        if (ok || (local && result.status == PORT_LIVE_AUTH_NO_SAVED_ACCOUNT)) {
             show_signed_in(target_pane, &fx);
+        } else if (result.status == PORT_LIVE_AUTH_NO_SAVED_ACCOUNT ||
+                   result.status == PORT_LIVE_AUTH_TOKEN_REJECTED) {
+            pane->live_login[0] = 0;
+            push_page(target_pane, GUIDE_PAGE_LIVE_LOGIN, 0, &fx);
         } else {
             guide_sound_post(GUIDE_SOUND_ERROR);
-            if (result.status == PORT_LIVE_AUTH_GAMERTAG_TAKEN && pane_level(pane)->page != GUIDE_PAGE_LIVE_CONNECT) {
-                push_page(target_pane, GUIDE_PAGE_LIVE_CONNECT, 0, &fx);
-                port_l10n_fmt(pane->notice, sizeof(pane->notice), PORT_L10N_GUIDE_LIVE_TAKEN_PICK_FMT, pane->field, 0);
-            } else {
-                copy(pane->notice, sizeof(pane->notice), live_failure_notice(&result));
-            }
+            copy(pane->notice, sizeof(pane->notice), live_failure_notice(&result));
         }
         changed(&fx);
     } else if (ok && g_guide.open) {
@@ -2625,12 +3100,12 @@ static void run_effects_now(guide_effects *fx)
             const unsigned long user = fx->connect_live_user;
             fx->connect_live_pane = -1;
             const int started = port_live_connect_user_async((unsigned int)user, fx->connect_live_profile,
-                fx->connect_live_name, fx->connect_live_generation, live_connect_done, (void *)(__SIZE_TYPE__)fx->session);
+                0, fx->connect_live_generation, live_connect_done, (void *)(__SIZE_TYPE__)fx->session);
             if (started != 0) {
                 guide_lock();
                 if (g_guide.open && g_guide.session == fx->session && g_guide.panes[pane_index].awaiting_live &&
                     fx->connect_live_generation == port_live_user_generation((unsigned int)user)) {
-                    g_guide.panes[pane_index].awaiting_live = 0;
+                    g_guide.panes[pane_index].awaiting_live = LIVE_IDLE;
                     guide_sound_post(GUIDE_SOUND_ERROR);
                     copy(g_guide.panes[pane_index].notice, sizeof(g_guide.panes[pane_index].notice),
                          port_l10n_get(PORT_L10N_GUIDE_LIVE_START_FAIL));
@@ -2646,25 +3121,13 @@ static void run_effects_now(guide_effects *fx)
             char name[PORT_PROFILE_GAMERTAG_MAX + 1];
             copy(name, sizeof(name), fx->create_name);
             fx->create_pane = -1;
-            const int online = fx->create_online;
-            port_live_account account;
-            port_live_auth_result auth = { 0 };
             unsigned long index = 0;
-            unsigned long error = online ? port_profile_create_error(name) : 0;
-            const int rejected = online && !error && !port_live_prepare_profile(name, &account, &auth);
-            if (!error && !rejected)
-                error = port_profile_create(name, &index);
-            int activated = 0;
+            unsigned long error = port_profile_create(name, &index);
             guide_lock();
             if (g_guide.open && g_guide.session == fx->session) {
                 guide_pane *pane = &g_guide.panes[pane_index];
                 g_guide.working = 0;
-                if (rejected) {
-                    guide_sound_post(GUIDE_SOUND_ERROR);
-                    copy(pane->notice, sizeof(pane->notice),
-                        auth.status == PORT_LIVE_AUTH_UNREACHABLE && !signin_online_only()
-                        ? port_l10n_get(PORT_L10N_GUIDE_LIVE_UNREACHABLE_OFFLINE) : live_failure_notice(&auth));
-                } else if (error) {
+                if (error) {
                     error_notice(pane, port_l10n_get(PORT_L10N_GUIDE_ERR_CANNOT_CREATE), error);
                 } else {
                     unsigned long bits = 0;
@@ -2672,17 +3135,275 @@ static void run_effects_now(guide_effects *fx)
                     if (error) {
                         error_notice(pane, port_l10n_get(PORT_L10N_GUIDE_ERR_CANNOT_SIGN_IN), error);
                     } else {
-                        if (online)
-                            activated = port_live_activate_profile((unsigned int)user,
-                                port_live_user_generation((unsigned int)user), name, &account, &auth);
                         signed_in(pane_index, bits, fx);
                     }
                 }
                 changed(fx);
             }
             guide_unlock();
+            continue;
+        }
+        if (fx->live_login_pane >= 0) {
+            const int pane_index = fx->live_login_pane;
+            const unsigned long user = fx->live_login_user;
+            char login[sizeof(fx->live_login)];
+            char password[sizeof(fx->live_login_password)];
+            copy(login, sizeof(login), fx->live_login);
+            copy(password, sizeof(password), fx->live_login_password);
+            guide_wipe(fx->live_login_password, sizeof(fx->live_login_password));
+            fx->live_login_pane = -1;
+
+            port_live_account account = { 0 };
+            port_live_auth_result auth = { 0 };
+            const int authed = port_live_login_password(login, password, &account, &auth);
+            guide_wipe(password, sizeof(password));
+
+            int activated = 0;
+            if (!authed) {
+                guide_lock();
+                if (g_guide.open && g_guide.session == fx->session) {
+                    guide_pane *pane = &g_guide.panes[pane_index];
+                    g_guide.working = 0;
+                    guide_sound_post(GUIDE_SOUND_ERROR);
+                    copy(pane->notice, sizeof(pane->notice), live_failure_notice(&auth));
+                    if (auth.status == PORT_LIVE_AUTH_INVALID_CREDENTIALS &&
+                        pane_level(pane)->page == GUIDE_PAGE_LIVE_PASSWORD)
+                        guide_wipe(pane->field, sizeof(pane->field));
+                    changed(fx);
+                }
+                guide_unlock();
+                guide_wipe(&account, sizeof(account));
+                continue;
+            }
+
+            // Resolve local profile target and persist the token outside guide_lock().
+            unsigned long target_index = 0;
+            unsigned long profile_error = 0;
+            char target_profile[PORT_PROFILE_GAMERTAG_MAX + 1] = { 0 };
+            // Only a matching online XUID can resume a profile, even after a rename.
+            int found = 0;
+            const unsigned long total = port_profile_count();
+            for (unsigned long i = 0; i < total; ++i) {
+                char existing[PORT_PROFILE_GAMERTAG_MAX + 1];
+                if (!port_profile_get(i, existing, 0) || port_live_profile_binding(existing, account.xuid) != 1)
+                    continue;
+                const long on = port_profile_signed_in_on(i);
+                if (on >= 0 && (unsigned long)on != user)
+                    profile_error = 85;
+                else {
+                    target_index = i;
+                    copy(target_profile, sizeof(target_profile), existing);
+                }
+                found = 1;
+                break;
+            }
+            if (!found) {
+                // Leave an unrelated same-name offline save intact. Live displays the online name.
+                copy(target_profile, sizeof(target_profile), account.gamertag);
+                if (port_profile_create_error(target_profile))
+                    port_profile_suggest_gamertag(target_profile);
+                profile_error = port_profile_create(target_profile, &target_index);
+            }
+            guide_lock();
+            const int still_open = g_guide.open && g_guide.session == fx->session;
+            guide_unlock();
+            const int saved = still_open && !profile_error && port_live_save_profile_account(target_profile, &account, &auth);
+
+
+            guide_lock();
+            if (g_guide.open && g_guide.session == fx->session) {
+                guide_pane *pane = &g_guide.panes[pane_index];
+                g_guide.working = 0;
+                if (profile_error) {
+                    error_notice(pane, port_l10n_get(PORT_L10N_GUIDE_ERR_CANNOT_SIGN_IN), profile_error);
+                } else if (!saved) {
+                    guide_sound_post(GUIDE_SOUND_ERROR);
+                    copy(pane->notice, sizeof(pane->notice), live_failure_notice(&auth));
+                } else {
+                    unsigned long bits = 0;
+                    unsigned long err = 0;
+                    port_profile_user_info cur;
+                    if (port_profile_user(user, &cur) && cur.kind == PORT_SIGNIN_PROFILE &&
+                        cur.profile == target_index) {
+                        port_live_sign_out(user);
+                        bits = 1ul << user;
+                    } else {
+                        err = port_profile_sign_in(user, target_index, &bits);
+                    }
+                    if (err) {
+                        error_notice(pane, port_l10n_get(PORT_L10N_GUIDE_ERR_CANNOT_SIGN_IN), err);
+                    } else {
+                        activated = port_live_activate_profile((unsigned int)user,
+                            port_live_user_generation((unsigned int)user), target_profile, &account, &auth);
+                        guide_wipe(pane->field, sizeof(pane->field));
+                        pane->live_login[0] = 0;
+                        signed_in(pane_index, bits, fx);
+                    }
+                }
+                changed(fx);
+            }
+            guide_unlock();
+            guide_wipe(&account, sizeof(account));
             if (activated)
                 port_live_finish_signin((unsigned int)user);
+            continue;
+        }
+        if (fx->live_register_pane >= 0) {
+            const int pane_index = fx->live_register_pane;
+            const unsigned long user = fx->live_register_user;
+            char gamertag[sizeof(fx->live_register_gamertag)];
+            char email[sizeof(fx->live_register_email)];
+            char password[sizeof(fx->live_register_password)];
+            copy(gamertag, sizeof(gamertag), fx->live_register_gamertag);
+            copy(email, sizeof(email), fx->live_register_email);
+            copy(password, sizeof(password), fx->live_register_password);
+            guide_wipe(fx->live_register_password, sizeof(fx->live_register_password));
+            fx->live_register_pane = -1;
+
+            port_live_account account = { 0 };
+            port_live_auth_result auth = { 0 };
+            const int registered = port_live_register_account(gamertag, email, password, &account, &auth);
+            guide_wipe(password, sizeof(password));
+
+            int activated = 0;
+            if (!registered) {
+                guide_lock();
+                if (g_guide.open && g_guide.session == fx->session) {
+                    guide_pane *pane = &g_guide.panes[pane_index];
+                    g_guide.working = 0;
+                    guide_sound_post(GUIDE_SOUND_ERROR);
+                    if (auth.status == PORT_LIVE_AUTH_GAMERTAG_TAKEN ||
+                        auth.status == PORT_LIVE_AUTH_INVALID_GAMERTAG) {
+                        guide_wipe(pane->field, sizeof(pane->field));
+                        while (pane->depth > 1 && pane_level(pane)->page != GUIDE_PAGE_CREATE)
+                            pane->depth--;
+                        copy(pane->field, sizeof(pane->field), pane->live_register_gamertag);
+                        pane->osk_shift = 0;
+                        pane->osk_menu_focus = 0;
+                    } else if (auth.status == PORT_LIVE_AUTH_EMAIL_TAKEN ||
+                               auth.status == PORT_LIVE_AUTH_EMAIL_INVALID) {
+                        guide_wipe(pane->field, sizeof(pane->field));
+                        while (pane->depth > 1 && pane_level(pane)->page != GUIDE_PAGE_LIVE_REGISTER_EMAIL)
+                            pane->depth--;
+                        copy(pane->field, sizeof(pane->field), pane->live_register_email);
+                        pane->osk_shift = 0;
+                        pane->osk_menu_focus = 0;
+                    }
+                    copy(pane->notice, sizeof(pane->notice), live_failure_notice(&auth));
+                    changed(fx);
+                }
+                guide_unlock();
+                guide_wipe(&account, sizeof(account));
+                continue;
+            }
+
+            unsigned long target_index = 0;
+            unsigned long profile_error = 0;
+            char target_profile[PORT_PROFILE_GAMERTAG_MAX + 1] = { 0 };
+            profile_error = port_profile_create(account.gamertag, &target_index);
+            if (!profile_error)
+                port_profile_get(target_index, target_profile, 0);
+            guide_lock();
+            const int still_open = g_guide.open && g_guide.session == fx->session;
+            guide_unlock();
+            const int saved = still_open && !profile_error && port_live_save_profile_account(target_profile, &account, &auth);
+
+            guide_lock();
+            if (g_guide.open && g_guide.session == fx->session) {
+                guide_pane *pane = &g_guide.panes[pane_index];
+                g_guide.working = 0;
+                if (profile_error) {
+                    error_notice(pane, port_l10n_get(PORT_L10N_GUIDE_ERR_CANNOT_CREATE), profile_error);
+                } else if (!saved) {
+                    guide_sound_post(GUIDE_SOUND_ERROR);
+                    copy(pane->notice, sizeof(pane->notice), live_failure_notice(&auth));
+                } else {
+                    unsigned long bits = 0;
+                    const unsigned long err = port_profile_sign_in(user, target_index, &bits);
+                    if (err) {
+                        error_notice(pane, port_l10n_get(PORT_L10N_GUIDE_ERR_CANNOT_SIGN_IN), err);
+                    } else {
+                        activated = port_live_activate_profile((unsigned int)user,
+                            port_live_user_generation((unsigned int)user), target_profile, &account, &auth);
+                        guide_wipe(pane->field, sizeof(pane->field));
+                        pane->live_register_gamertag[0] = 0;
+                        pane->live_register_email[0] = 0;
+                        signed_in(pane_index, bits, fx);
+                    }
+                }
+                changed(fx);
+            }
+            guide_unlock();
+            guide_wipe(&account, sizeof(account));
+            if (activated)
+                port_live_finish_signin((unsigned int)user);
+            continue;
+        }
+        if (fx->live_claim_pane >= 0) {
+            const int pane_index = fx->live_claim_pane;
+            const unsigned long user = fx->live_claim_user;
+            char email[sizeof(fx->live_claim_email)];
+            char password[sizeof(fx->live_claim_password)];
+            copy(email, sizeof(email), fx->live_claim_email);
+            copy(password, sizeof(password), fx->live_claim_password);
+            guide_wipe(fx->live_claim_password, sizeof(fx->live_claim_password));
+            fx->live_claim_pane = -1;
+
+            port_live_auth_result auth = { 0 };
+            const int claimed = port_live_claim_account((unsigned int)user, email, password, &auth);
+            guide_wipe(password, sizeof(password));
+
+            guide_lock();
+            if (g_guide.open && g_guide.session == fx->session) {
+                guide_pane *pane = &g_guide.panes[pane_index];
+                g_guide.working = 0;
+                if (claimed) {
+                    const char *tag = port_live_user_gamertag((unsigned int)user);
+                    char saved_msg[GUIDE_LABEL * 2];
+                    port_l10n_fmt(saved_msg, sizeof(saved_msg), PORT_L10N_GUIDE_LIVE_CLAIM_SAVED_FMT,
+                                  tag && tag[0] ? tag : "SlopBox Live", 0);
+                    guide_wipe(pane->field, sizeof(pane->field));
+                    pane->live_claim_email[0] = 0;
+                    if (g_guide.request.kind == GUIDE_KIND_LIVE_CLAIM) {
+                        guide_toast_post(GUIDE_TOAST_SIGNIN, "SlopBox Live", saved_msg, "", "");
+                        end_request(fx, GUIDE_RESULT_CHOSEN, 0);
+                    } else {
+                        while (pane->depth > 1 && pane_level(pane)->page != GUIDE_PAGE_MENU &&
+                               pane_level(pane)->page != GUIDE_PAGE_SIGNIN)
+                            pane->depth--;
+                        copy(pane->notice, sizeof(pane->notice), saved_msg);
+                        changed(fx);
+                    }
+                } else {
+                    guide_sound_post(GUIDE_SOUND_ERROR);
+                    if (auth.status == PORT_LIVE_AUTH_EMAIL_TAKEN ||
+                        auth.status == PORT_LIVE_AUTH_EMAIL_INVALID) {
+                        guide_wipe(pane->field, sizeof(pane->field));
+                        while (pane->depth > 1 && pane_level(pane)->page != GUIDE_PAGE_LIVE_CLAIM_EMAIL)
+                            pane->depth--;
+                        copy(pane->field, sizeof(pane->field), pane->live_claim_email);
+                        pane->osk_shift = 0;
+                        pane->osk_menu_focus = 0;
+                        copy(pane->notice, sizeof(pane->notice), live_failure_notice(&auth));
+                    } else if (auth.status == PORT_LIVE_AUTH_PROFILE_HAS_ACCOUNT) {
+                        guide_wipe(pane->field, sizeof(pane->field));
+                        pane->live_claim_email[0] = 0;
+                        if (g_guide.request.kind == GUIDE_KIND_LIVE_CLAIM) {
+                            end_request(fx, GUIDE_RESULT_CHOSEN, 0);
+                        } else {
+                            while (pane->depth > 1 && pane_level(pane)->page != GUIDE_PAGE_MENU &&
+                                   pane_level(pane)->page != GUIDE_PAGE_SIGNIN)
+                                pane->depth--;
+                            copy(pane->notice, sizeof(pane->notice),
+                                 port_l10n_get(PORT_L10N_GUIDE_LIVE_CLAIM_ALREADY));
+                        }
+                    } else {
+                        copy(pane->notice, sizeof(pane->notice), live_failure_notice(&auth));
+                    }
+                    changed(fx);
+                }
+            }
+            guide_unlock();
             continue;
         }
         if (fx->save_config) {
@@ -2784,7 +3505,9 @@ static void run_effects_now(guide_effects *fx)
                     copy(pane->notice, sizeof(pane->notice),
                          taken == 0 ? (got ? port_l10n_get(page == GUIDE_PAGE_JOIN_CODE
                                                                ? PORT_L10N_GUIDE_CLIP_NO_CODE
-                                                               : PORT_L10N_GUIDE_CLIP_NO_TAG)
+                                                               : live_credential_page(page)
+                                                                     ? PORT_L10N_GUIDE_CLIP_EMPTY
+                                                                     : PORT_L10N_GUIDE_CLIP_NO_TAG)
                                            : port_l10n_get(PORT_L10N_GUIDE_CLIP_EMPTY))
                          : code_result != PORT_INVITE_CODE_OK ? port_invite_code_message(code_result)
                                                               : "");
@@ -2794,6 +3517,7 @@ static void run_effects_now(guide_effects *fx)
                 }
             }
             guide_unlock();
+            guide_wipe(text, sizeof(text));
             continue;
         }
         if (fx->load_friends) {
@@ -2921,9 +3645,9 @@ static struct {
 
 static int effects_slow(const guide_effects *fx)
 {
-    return (fx->create_pane >= 0 && fx->create_online) || fx->code_pane >= 0 || fx->copy_pane >= 0 ||
-           fx->paste_pane >= 0 || fx->load_friends || fx->invite_pane >= 0 ||
-           fx->decline_id[0] != 0 || fx->accept_pane >= 0;
+    return fx->live_login_pane >= 0 || fx->live_register_pane >= 0 ||
+           fx->live_claim_pane >= 0 || fx->code_pane >= 0 || fx->copy_pane >= 0 || fx->paste_pane >= 0 ||
+           fx->load_friends || fx->invite_pane >= 0 || fx->decline_id[0] != 0 || fx->accept_pane >= 0;
 }
 
 // Moves the slow effects of `fx` to `job` (otherwise empty, of the same session).
@@ -2933,9 +3657,27 @@ static void effects_take_slow(guide_effects *fx, guide_effects *job)
     job->session = fx->session;
     job->create_pane = fx->create_pane;
     job->create_user = fx->create_user;
-    job->create_online = fx->create_online;
     copy(job->create_name, sizeof(job->create_name), fx->create_name);
     fx->create_pane = -1;
+    job->live_login_pane = fx->live_login_pane;
+    job->live_login_user = fx->live_login_user;
+    copy(job->live_login, sizeof(job->live_login), fx->live_login);
+    copy(job->live_login_password, sizeof(job->live_login_password), fx->live_login_password);
+    guide_wipe(fx->live_login_password, sizeof(fx->live_login_password));
+    fx->live_login_pane = -1;
+    job->live_register_pane = fx->live_register_pane;
+    job->live_register_user = fx->live_register_user;
+    copy(job->live_register_gamertag, sizeof(job->live_register_gamertag), fx->live_register_gamertag);
+    copy(job->live_register_email, sizeof(job->live_register_email), fx->live_register_email);
+    copy(job->live_register_password, sizeof(job->live_register_password), fx->live_register_password);
+    guide_wipe(fx->live_register_password, sizeof(fx->live_register_password));
+    fx->live_register_pane = -1;
+    job->live_claim_pane = fx->live_claim_pane;
+    job->live_claim_user = fx->live_claim_user;
+    copy(job->live_claim_email, sizeof(job->live_claim_email), fx->live_claim_email);
+    copy(job->live_claim_password, sizeof(job->live_claim_password), fx->live_claim_password);
+    guide_wipe(fx->live_claim_password, sizeof(fx->live_claim_password));
+    fx->live_claim_pane = -1;
     job->code_pane = fx->code_pane;
     job->copy_pane = fx->copy_pane;
     job->paste_pane = fx->paste_pane;
@@ -3036,9 +3778,13 @@ static unsigned long complete_at_once(const guide_request *request)
     }
     port_xam_signin_changed(changed_bits);
     if (trace_on()) {
-        static const char *const k_kinds[] = { "menu", "sign-in", "message box", "device selector", "page" };
+        static const char *const k_kinds[] = {
+            "menu", "sign-in", "message box", "device selector", "page", "keyboard", "live claim"
+        };
         port_write_error("guide: (automatic) ");
-        port_write_error(k_kinds[request->kind]);
+        const int idx = request->kind >= 0 && request->kind < (int)(sizeof(k_kinds) / sizeof(k_kinds[0]))
+            ? request->kind : 0;
+        port_write_error(k_kinds[idx]);
         port_write_error(result == GUIDE_RESULT_CHOSEN ? " answered\n" : " cancelled\n");
     }
     if (finished.done != 0)
@@ -3067,8 +3813,9 @@ static void kbd_utf16_to_utf8(const unsigned short *from, char *to, unsigned lon
 
 PORT_MS_ABI unsigned int guide_open(const guide_request *request)
 {
+    guide_register_live_hooks();
     if (request == 0 || request->user >= GUIDE_PANES || request->kind < GUIDE_KIND_MENU ||
-        request->kind > GUIDE_KIND_KEYBOARD ||
+        request->kind > GUIDE_KIND_LIVE_CLAIM ||
         (request->kind == GUIDE_KIND_SIGNIN && request->panes != 1 && request->panes != 2 && request->panes != 4) ||
         (request->kind == GUIDE_KIND_BLADE && (request->blade < 0 || request->blade >= GUIDE_BLADE_COUNT)))
         return GUIDE_ERROR_INVALID_PARAMETER;
@@ -3121,6 +3868,7 @@ PORT_MS_ABI unsigned int guide_open(const guide_request *request)
         case GUIDE_KIND_DEVICE_SELECTOR: page = GUIDE_PAGE_DEVICES; break;
         case GUIDE_KIND_BLADE: page = GUIDE_PAGE_BLADE; blade = request->blade; break;
         case GUIDE_KIND_KEYBOARD: page = GUIDE_PAGE_KEYBOARD; break;
+        case GUIDE_KIND_LIVE_CLAIM: page = GUIDE_PAGE_LIVE_CLAIM_PROMPT; break;
         default: break;
         }
         push_page(i, page, blade, &fx);
@@ -3267,9 +4015,7 @@ void guide_controller(unsigned long user, unsigned short buttons, unsigned char 
         g_guide.panes[g_guide.focus].active && g_guide.panes[g_guide.focus].depth > 0) {
         const guide_pane *fp = &g_guide.panes[g_guide.focus];
         const int fpage = fp->stack[fp->depth - 1].page;
-        if (fpage == GUIDE_PAGE_SIGNIN_GRID ||
-            ((fpage == GUIDE_PAGE_SIGNIN || fpage == GUIDE_PAGE_CREATE || fpage == GUIDE_PAGE_LIVE_CONNECT) &&
-             fp->signin_user == (int)user))
+        if (fpage == GUIDE_PAGE_SIGNIN_GRID || (signin_subpage(fpage) && fp->signin_user == (int)user))
             target_pane = g_guide.focus;
     }
     if (g_guide.open && target_pane >= 0) {
@@ -3444,3 +4190,306 @@ static void pointer_at(int pane, int item, int choose_it, int hover)
 void guide_click(int pane, int item, int choose_it) { pointer_at(pane, item, choose_it, 0); }
 
 void guide_hover(int pane, int item) { pointer_at(pane, item, 0, 1); }
+
+// ---- SlopBox Live cloud profile sync & legacy claim prompt ----
+
+#define CLOUD_STORE_HEADER_SIZE 24u
+#define CLOUD_STORE_VERSION 1u
+#define CLOUD_SETTINGS_MAGIC 0x53503348u     // "H3PS"
+#define CLOUD_ACHIEVEMENTS_MAGIC 0x43413348u // "H3AC"
+#define CLOUD_STORE_CAPACITY 65536u
+#define CLOUD_ACH_CAPACITY 128u
+
+static volatile char g_cloud_sync_busy;
+static unsigned char g_cloud_local_buf[CLOUD_STORE_CAPACITY];
+static unsigned char g_cloud_remote_buf[CLOUD_STORE_CAPACITY];
+static unsigned long long g_claim_prompted_xuid;
+
+static unsigned int cloud_get32(const unsigned char *p)
+{
+    return (unsigned int)p[0] | ((unsigned int)p[1] << 8) | ((unsigned int)p[2] << 16) | ((unsigned int)p[3] << 24);
+}
+
+static void cloud_put32(unsigned char *p, unsigned int v)
+{
+    p[0] = (unsigned char)v;
+    p[1] = (unsigned char)(v >> 8);
+    p[2] = (unsigned char)(v >> 16);
+    p[3] = (unsigned char)(v >> 24);
+}
+
+static unsigned int cloud_fnv1a(const unsigned char *data, unsigned int size)
+{
+    unsigned int hash = 0x811c9dc5u;
+    for (unsigned int i = 0; i < size; i++)
+        hash = (hash ^ data[i]) * 0x01000193u;
+    return hash;
+}
+
+static void cloud_local_path(unsigned long long offline_xuid, const char *leaf, char out[64])
+{
+    unsigned int n = 0;
+    for (const char *s = "profiles/"; *s != 0; s++)
+        out[n++] = *s;
+    for (int shift = 60; shift >= 0; shift -= 4)
+        out[n++] = "0123456789ABCDEF"[(offline_xuid >> shift) & 15];
+    out[n++] = '/';
+    for (; *leaf != 0 && n + 1 < 64; leaf++)
+        out[n++] = *leaf;
+    out[n] = 0;
+}
+
+static int cloud_validate_store(const unsigned char *buf, unsigned int size, unsigned int expected_magic,
+    unsigned int *count_out, unsigned int *payload_out, unsigned int *ts_out)
+{
+    if (size < CLOUD_STORE_HEADER_SIZE)
+        return 0;
+    const unsigned int magic = cloud_get32(buf);
+    const unsigned int version = cloud_get32(buf + 4);
+    const unsigned int count = cloud_get32(buf + 8);
+    const unsigned int payload = cloud_get32(buf + 12);
+    const unsigned int hash = cloud_get32(buf + 16);
+    const unsigned int ts = cloud_get32(buf + 20);
+    if (magic != expected_magic || version != CLOUD_STORE_VERSION || payload != size - CLOUD_STORE_HEADER_SIZE)
+        return 0;
+    if (cloud_fnv1a(buf + CLOUD_STORE_HEADER_SIZE, payload) != hash)
+        return 0;
+    if (count_out)
+        *count_out = count;
+    if (payload_out)
+        *payload_out = payload;
+    if (ts_out)
+        *ts_out = ts;
+    return 1;
+}
+
+// Only this worker uses the scratch buffers. The XUser lock covers local file
+// operations, never a round-trip. No local bytes captured before a GET are reused.
+static unsigned char g_cloud_base_buf[CLOUD_STORE_CAPACITY];
+
+typedef struct {
+    unsigned int user;
+    unsigned int generation;
+    unsigned long long offline;
+    const port_live_account *account;
+} cloud_context;
+
+static int cloud_current(const cloud_context *ctx)
+{
+    port_profile_user_info info;
+    unsigned long long online = 0;
+    return port_profile_user(ctx->user, &info) && info.kind == PORT_SIGNIN_PROFILE && info.xuid == ctx->offline &&
+        port_live_profile_identity(ctx->user, info.name, &online, 0, 0) && online == ctx->account->xuid &&
+        port_live_user_generation(ctx->user) == ctx->generation;
+}
+
+static int cloud_read(const char *name, unsigned char *buf, unsigned int *size)
+{
+    const unsigned int rc = port_storage_data_read(name, buf, CLOUD_STORE_CAPACITY, size);
+    if (rc == 2 || rc == 3) { // file/path not found
+        *size = 0;
+        return 1;
+    }
+    return rc == 0 && *size >= CLOUD_STORE_HEADER_SIZE;
+}
+
+static int cloud_valid(const unsigned char *data, unsigned int size, unsigned int magic)
+{
+    unsigned int count = 0, payload = 0;
+    if (!cloud_validate_store(data, size, magic, &count, &payload, 0))
+        return 0;
+    if (magic == CLOUD_SETTINGS_MAGIC)
+        return port_cloud_settings_valid(data + CLOUD_STORE_HEADER_SIZE, payload, count);
+    if (count > CLOUD_ACH_CAPACITY || payload != count * 16u)
+        return 0;
+    for (unsigned int i = 0; i < count; ++i) {
+        const unsigned char *record = data + CLOUD_STORE_HEADER_SIZE + i * 16u;
+        if ((cloud_get32(record + 4) & 0x20000u) == 0)
+            return 0;
+        for (unsigned int j = 0; j < i; ++j)
+            if (cloud_get32(data + CLOUD_STORE_HEADER_SIZE + j * 16u) == cloud_get32(record))
+                return 0;
+    }
+    return 1;
+}
+
+static unsigned long long cloud_ticks(const unsigned char *r)
+{
+    return ((unsigned long long)cloud_get32(r + 12) << 32) | cloud_get32(r + 8);
+}
+
+// The server also unions by ID. A second device that writes between GET and
+// PUT therefore cannot remove an unlock, including one this device hasn't seen.
+static int cloud_merge_unlocks(const cloud_context *ctx, const char *name, unsigned int local_size,
+    unsigned int remote_size, unsigned int *send_size)
+{
+    unsigned char *local = g_cloud_local_buf;
+    const unsigned char *remote = g_cloud_remote_buf;
+    unsigned int count = local_size ? cloud_get32(local + 8) : 0;
+    const unsigned int other = remote_size ? cloud_get32(remote + 8) : 0;
+    int changed = 0, push = 0;
+    for (unsigned int i = 0; i < other; ++i) {
+        const unsigned char *src = remote + CLOUD_STORE_HEADER_SIZE + i * 16u;
+        unsigned char *dst = local + CLOUD_STORE_HEADER_SIZE;
+        unsigned int j = 0;
+        for (; j < count && cloud_get32(dst) != cloud_get32(src); ++j)
+            dst += 16;
+        if (j == count) {
+            if (count == CLOUD_ACH_CAPACITY)
+                return 0;
+            __builtin_memcpy(dst, src, 16);
+            count++;
+            changed = 1;
+        } else {
+            const unsigned long long a = cloud_ticks(dst), b = cloud_ticks(src);
+            if (b && (!a || b < a)) {
+                __builtin_memcpy(dst + 8, src + 8, 8);
+                changed = 1;
+            } else if (a && (!b || a < b)) {
+                push = 1;
+            }
+        }
+    }
+    const unsigned int bytes = CLOUD_STORE_HEADER_SIZE + count * 16u;
+    if (changed) {
+        cloud_put32(local, CLOUD_ACHIEVEMENTS_MAGIC);
+        cloud_put32(local + 4, CLOUD_STORE_VERSION);
+        cloud_put32(local + 8, count);
+        cloud_put32(local + 12, count * 16u);
+        cloud_put32(local + 16, cloud_fnv1a(local + CLOUD_STORE_HEADER_SIZE, count * 16u));
+        cloud_put32(local + 20, 0);
+        if (port_storage_data_write(name, local, bytes) != 0)
+            return 0;
+        port_profile_bump_serial(ctx->user);
+    }
+    if (push || count > other)
+        *send_size = bytes;
+    return 1;
+}
+
+static int cloud_equal(const unsigned char *a, unsigned int an, const unsigned char *b, unsigned int bn)
+{
+    return an == bn && an >= CLOUD_STORE_HEADER_SIZE &&
+        __builtin_memcmp(a, b, 20) == 0 && __builtin_memcmp(a + 24, b + 24, an - 24) == 0;
+}
+
+// A durable base distinguishes an offline edit from an unchanged local copy.
+// A concurrent edit never silently replaces either side: save the unsent
+// version beside the profile before installing the winning remote revision.
+static int cloud_merge_settings(const cloud_context *ctx, const char *name, const char *base_name,
+    unsigned int local_size, unsigned int remote_size, unsigned int *send_size)
+{
+    unsigned char *local = g_cloud_local_buf, *base = g_cloud_base_buf, *remote = g_cloud_remote_buf;
+    unsigned int base_size = 0;
+    if (!cloud_read(base_name, base, &base_size) ||
+        (base_size && !cloud_valid(base, base_size, CLOUD_SETTINGS_MAGIC)))
+        return 0;
+    const unsigned int revision = remote_size ? cloud_get32(remote + 20) : 0;
+    if (remote_size && !revision)
+        return 0;
+    if (base_size && revision < cloud_get32(base + 20))
+        return 0;
+    const int same = cloud_equal(local, local_size, remote, remote_size);
+    if (!same && local_size && (!remote_size || (base_size && revision == cloud_get32(base + 20)))) {
+        cloud_put32(local + 20, revision);
+        *send_size = local_size;
+        return 1;
+    }
+    if (!remote_size)
+        return 1;
+    if (!same) {
+        if (local_size && !cloud_equal(local, local_size, base, base_size)) {
+            char conflict[64], leaf[] = "settings-00000000.conflict";
+            for (unsigned int i = 0; i < 8; ++i)
+                leaf[9 + i] = "0123456789ABCDEF"[(revision >> (28 - 4 * i)) & 15u];
+            cloud_local_path(ctx->offline, leaf, conflict);
+            if (port_storage_data_write(conflict, local, local_size) != 0)
+                return 0;
+        }
+        if (port_storage_data_write(name, remote, remote_size) != 0)
+            return 0;
+        port_profile_bump_serial(ctx->user);
+    }
+    return (base_size == remote_size && __builtin_memcmp(base, remote, remote_size) == 0) ||
+        port_storage_data_write(base_name, remote, remote_size) == 0;
+}
+
+static int cloud_reconcile(const cloud_context *ctx, const char *leaf, unsigned int magic)
+{
+    if (!cloud_current(ctx))
+        return 0;
+    char name[64], base_name[64];
+    cloud_local_path(ctx->offline, leaf, name);
+    cloud_local_path(ctx->offline, "settings.base", base_name);
+    unsigned int local_size = 0, remote_size = 0, send_size = 0;
+    const int rc = port_live_cloud_get(ctx->account, leaf, g_cloud_remote_buf, CLOUD_STORE_CAPACITY, &remote_size);
+    if (rc < 0 || (!rc && !remote_size))
+        return 0;
+    port_cloud_store_lock();
+    int ok = cloud_current(ctx) && (!remote_size || cloud_valid(g_cloud_remote_buf, remote_size, magic)) &&
+        cloud_read(name, g_cloud_local_buf, &local_size) && (!local_size || cloud_valid(g_cloud_local_buf, local_size, magic));
+    if (ok) {
+        ok = magic == CLOUD_ACHIEVEMENTS_MAGIC ?
+            cloud_merge_unlocks(ctx, name, local_size, remote_size, &send_size) :
+            cloud_merge_settings(ctx, name, base_name, local_size, remote_size, &send_size);
+    }
+    port_cloud_store_unlock();
+    if (!ok || !send_size)
+        return ok;
+    if (!cloud_current(ctx) || port_live_cloud_put(ctx->account, leaf, g_cloud_local_buf, send_size) != 0)
+        return 0;
+    if (magic == CLOUD_SETTINGS_MAGIC) {
+        cloud_put32(g_cloud_local_buf + 20, cloud_get32(g_cloud_local_buf + 20) + 1u);
+        port_cloud_store_lock();
+        ok = cloud_current(ctx) && port_storage_data_write(base_name, g_cloud_local_buf, send_size) == 0;
+        port_cloud_store_unlock();
+    }
+    return ok;
+}
+
+int port_cloud_sync_profile(unsigned int user, const port_live_account *account, unsigned int generation)
+{
+    if (!account || !account->xuid || !account->token[0] || user >= 4 || !port_live_enabled() ||
+        __atomic_test_and_set(&g_cloud_sync_busy, __ATOMIC_ACQUIRE))
+        return 0;
+    const cloud_context ctx = { user, generation, port_profile_user_xuid(user), account };
+    int ok = 0;
+    if (ctx.offline && cloud_current(&ctx)) {
+        char name[64];
+        cloud_local_path(ctx.offline, "cloud.owner", name);
+        unsigned long long owner = 0;
+        unsigned int size = 0;
+        unsigned int rc = port_storage_data_read(name, &owner, sizeof(owner), &size);
+        if (rc == 2 || rc == 3)
+            ok = port_storage_data_write(name, &account->xuid, sizeof(owner)) == 0;
+        else
+            ok = !rc && size == sizeof(owner) && owner == account->xuid;
+        if (ok) {
+            const int achievements = cloud_reconcile(&ctx, "achievements.bin", CLOUD_ACHIEVEMENTS_MAGIC);
+            const int settings = cloud_reconcile(&ctx, "profile_settings.bin", CLOUD_SETTINGS_MAGIC);
+            ok = achievements && settings;
+        }
+    }
+    __atomic_clear(&g_cloud_sync_busy, __ATOMIC_RELEASE);
+    return ok;
+}
+
+PORT_MS_ABI void guide_register_live_hooks(void)
+{
+    port_live_set_cloud_sync_hook(port_cloud_sync_profile);
+}
+
+void guide_maybe_prompt_live_claim(void)
+{
+    if (guide_showing() || !guide_interactive() || !port_live_user_needs_claim(0))
+        return;
+    const unsigned long long xuid = port_live_user_xuid(0);
+    if (xuid == 0 || xuid == __atomic_load_n(&g_claim_prompted_xuid, __ATOMIC_ACQUIRE))
+        return;
+    guide_request request;
+    __builtin_memset(&request, 0, sizeof(request));
+    request.kind = GUIDE_KIND_LIVE_CLAIM;
+    request.user = 0;
+    if (guide_open(&request) == GUIDE_ERROR_SUCCESS)
+        __atomic_store_n(&g_claim_prompted_xuid, xuid, __ATOMIC_RELEASE);
+}

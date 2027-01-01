@@ -3,7 +3,6 @@
 
 #include "phys/phys_singleton.h"
 
-// March 2007: hkError's constructor calls hkSingleton<hkError>; its section hooks are empty.
 class phys_error : public phys_singleton<phys_error>
 {
 public:

@@ -23,9 +23,7 @@ float phys_shape::get_max_projection(const phys_vec4 &direction) const
     return static_cast<float>(box_half_extents.dot3(direction));
 }
 
-// Port link (P5): the float sign mask at 0x82000f00, owned by
-// hkcollide:hkShape.obj (data-owners.tsv). Three separately-named users alias
-// the same 16 bytes; -0.0f is exactly 0x80000000 per lane.
+// Float sign-bit masks (-0.0f = 0x80000000 per lane).
 __vector4 g_phys_quad_sign_mask = {-0.0f, -0.0f, -0.0f, -0.0f};
 __vector4 k_havok_component_vector_sign_mask = {-0.0f, -0.0f, -0.0f, -0.0f};
 __vector4 k_phys_axis_sweep_negate_mask = {-0.0f, -0.0f, -0.0f, -0.0f};

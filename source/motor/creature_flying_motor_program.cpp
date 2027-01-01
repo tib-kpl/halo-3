@@ -30,7 +30,7 @@ bool creature_flying_activate(long object_index)
     creature_datum *creature = creature_flying_motor_program_get(object_index);
     creature->creature.physics.set_mode(c_character_physics_component::_mode_flying);
     motor_task_set_mode_and_state(object_index, _motor_task_default, _action_none, 1, 1, 0.0f, 1, 2, 31, false);
-    creature->creature.flags |= 1 << 5;
+    creature->creature.flags |= FLAG(_creature_flag_airborne);
     return true;
 }
 
@@ -49,7 +49,7 @@ bool creature_flying_update(long object_index, s_animation_control_data *animati
     bool result = false;
     creature_datum *creature = creature_flying_motor_program_get(object_index);
     creature_definition *definition = TAG_GET('crea', creature_definition, creature->object.definition_index);
-    bool dead = (creature->object.damage_flags >> 2) & 1;
+    bool dead = (creature->object.damage_flags >> _object_damage_body_depleted_bit) & 1;
     if (dead && creature->creature.physics.m_mode != c_character_physics_component::_mode_dead)
         creature->creature.physics.set_mode(c_character_physics_component::_mode_dead);
     if (creature->object.havok_component_index != NONE)
@@ -58,7 +58,7 @@ bool creature_flying_update(long object_index, s_animation_control_data *animati
         control.state = 226;
         creature_datum *object = creature_flying_motor_program_get(object_index);
         bool control_valid = false;
-        bool object_dead = (object->object.damage_flags >> 2) & 1;
+        bool object_dead = (object->object.damage_flags >> _object_damage_body_depleted_bit) & 1;
         c_animation_manager *animation =
             (c_animation_manager *)object_header_block_get(object, &object->object.animation);
         if (!object_dead)

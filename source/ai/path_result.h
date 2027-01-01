@@ -5,7 +5,6 @@
 #include "ai/path_types.h"
 #include "math/real_math.h"
 
-// March 82f49660: point +0, vector +16, sector +28, distance +32.
 class c_path_destination
 {
 public:

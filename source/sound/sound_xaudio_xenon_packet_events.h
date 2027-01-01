@@ -28,7 +28,6 @@ extern "C"
     extern s_sound_xaudio_packet_completion_queue g_xaudio_packet_completion_queue;
 }
 
-// March 82aba2d0 writes the caller context at entry +0x10.
 static __forceinline void *sound_xaudio_xenon_allocate_packet_completion_event(void *context)
 {
     s_sound_xaudio_packet_completion_entry *event =

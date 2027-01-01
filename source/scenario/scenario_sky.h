@@ -4,7 +4,6 @@
 struct s_game_cluster_bit_vectors;
 struct scenario;
 
-// March 82be6d68..82be7028: static methods, scenario\scenario_sky.cpp (the class name is Bungie's spelling).
 class c_scenerio_sky_objects_helper
 {
 public:

@@ -10,13 +10,8 @@
 class phys_out_stream;
 struct phys_memory_stats;
 
-// A first-fit pool over one caller-supplied buffer. Allocation records grow down from the end of the
-// buffer; allocations grow up from its start.
-// March 2007 debug build: physics\havok_memory_pool.h (asserts at lines 35, 158, 172-176, 187-232, 255-277,
-// 297-305, 318-356, 369, 379). Member names come from those asserts (m_buffer, m_buffer_count,
-// m_current_allocation_count, m_minimum_allocation_size, allocation.count); access from the mangled names.
-// The constructor, the virtuals other than the destructor, alignedAllocate and alignedDeallocate are defined out
-// of line. The destructor is an inline COMDAT (March debug map: ??1c_havok_memory_pool in havok_startup_pool.obj).
+// First-fit memory pool over a caller-supplied buffer. Allocation records grow down from the
+// end of the buffer while allocations grow up from the start.
 class c_havok_memory_pool : public phys_memory
 {
 public:
@@ -43,7 +38,6 @@ public:
     virtual void print_memory_stats(phys_out_stream *stream);
     virtual void getStatSynopsis(phys_memory_stats *statistics);
 
-    // March physics\havok_memory_pool.h:158.
     __forceinline s_allocation *get_allocation(long index)
     {
         return (s_allocation *)(m_buffer + m_buffer_count) - (index + 1);
@@ -52,7 +46,6 @@ public:
     __forceinline bool can_create_additional_allocation_record();
     __forceinline s_allocation *add_allocation();
 
-    // March 0x82bd46a8 (havok_memory.obj, inlined into the memory statistics).
     __forceinline unsigned long calculate_maximum_allocation_size()
     {
         unsigned long maximum = 0;
@@ -110,7 +103,6 @@ __forceinline c_havok_memory_pool::s_allocation *c_havok_memory_pool::add_alloca
     return get_allocation(m_current_allocation_count - 1);
 }
 
-// March physics\havok_memory_pool.h:318-356.
 __forceinline void *c_havok_memory_pool::alignedAllocateInSpace(s_allocation *allocation, long alignment, long nbytes,
                                                                 long start_address, long end_address)
 {

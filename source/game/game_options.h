@@ -32,7 +32,6 @@ struct s_campaign_armaments
 };
 
 // The hopper a matchmade game was started from (life_cycle_handler_in_match builds it from the session's hopper
-// parameters; the March signature begin_load_map(c_network_session *, const s_game_matchmaking_options *) names it).
 struct s_game_matchmaking_options
 {
     unsigned short hopper_identifier; // (copied only for matchmade games)
@@ -48,7 +47,7 @@ struct s_game_matchmaking_options
 };
 
 // The machines taking part (encoded as one 864-bit block "machines" by game_options_encode/decode, copied whole by
-// life_cycle_in_game_initialize_options_from_session; name from the Halo Online build).
+// life_cycle_in_game_initialize_options_from_session).
 struct game_machine_options
 {
     unsigned long valid_machine_mask;
